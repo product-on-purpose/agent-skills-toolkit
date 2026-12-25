@@ -25,7 +25,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **A plugin that still declares a tier is checked exactly as before, and gets one line saying that tiers are retired.** The line also says how many errors its tier holds back that would start to count without it. Measured on 81 plugins with four commands each: no verdict, finding or exit code differs from 1.23.0.
 - **For a plugin without a tier, a setting the check cannot honour stops the run with exit code 2 and names the setting.** That covers an unknown key, rule, profile or mode, an invalid severity, and a waiver it cannot read. An ignored setting could have been a rule the author asked for. A plugin that declares a tier keeps its warning until the next major version.
-- **A folder with nothing to check is no longer a pass.** `check` exits 2 for a folder without a plugin in it, and for the folder of a single skill, which `evaluate` checks.
+- **A folder with nothing to check now gets "Could not run" and exit code 2.** That is a folder without a plugin in it, or the folder of a single skill, which `evaluate` checks. Before, it failed with exit code 1, and it passed under `--profile plain-plugin`.
 - **Nothing this toolkit writes declares a tier any more.** The seed plugin, the templates, the builder skills and their examples left it out, and `tests/unit/no-tier-in-scaffolds.test.mjs` keeps it that way. Builder skills that wait for a house rule now run the check with `--profile house`, because a plugin without a tier would never run that rule.
 
 ### Fixed
