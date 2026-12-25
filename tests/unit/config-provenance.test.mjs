@@ -163,10 +163,13 @@ test("W1a: no entry point hand-rolls the grader merge, so the five paths cannot 
   // so it inherits check.mjs's ownership rather than building config of its own. That is the property
   // ADR 0034's rooted-per-member invariant was built to give, and a separate merge there would be a
   // second place for the answer to differ.
-  const entryPoints = ["scripts/check.mjs", "scripts/evaluate.mjs"];
+  const entryPoints = ["scripts/check.mjs", "scripts/evaluate.mjs", "scripts/tier-report.mjs", "scripts/gen-tier-badge.mjs"];
   for (const rel of entryPoints) {
     const src = readFileSync(path.join(REPO, rel), "utf8");
-    assert.ok(src.includes("withGraderOptions"), `${rel} must merge caller options through withGraderOptions`);
+    assert.ok(src.includes("resolveRunConfig("), `${rel} must take its configuration from resolveRunConfig`);
+    // Since ADR 0067 the default profile depends on the target, so an entry point that loads the file and
+    // merges the options itself would skip that step and run different rules from the others.
+    assert.ok(!/\b(loadConfig|withGraderOptions)\(/.test(src), `${rel} must not assemble its own configuration`);
     assert.ok(
       !/\.\.\.\s*\(\s*(opts\.)?mode\s*\?/.test(src),
       `${rel} still spreads a raw mode option over config, which erases its origin`
@@ -182,7 +185,7 @@ test("W1a: no entry point hand-rolls the grader merge, so the five paths cannot 
   const tierReport = readFileSync(path.join(REPO, "scripts/tier-report.mjs"), "utf8");
   assert.ok(
     !/profile:\s*"askit-library"/.test(tierReport),
-    "tier-report.mjs must take its config from loadConfig, never assemble one"
+    "tier-report.mjs must take its config from resolveRunConfig, never assemble one"
   );
 });
 

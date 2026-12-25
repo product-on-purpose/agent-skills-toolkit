@@ -198,16 +198,15 @@ test("F-011: --json keeps stdout one document and keeps the operator finding in 
 
 // --- F-037 / B-07: the plain-plugin verdict comes first ---------------------------------------------
 
-test("F-037 (a folder of loose skills gets a wall of Gold): the plain-plugin hint leads the output", () => {
+test("F-037 (a folder of loose skills got a wall of house rules): it now runs the core rules, and says how to run more", () => {
   withLooseSkills((dir) => {
     const out = runCli([dir]);
-    const hintAt = out.stdout.indexOf("--profile plain-plugin");
-    const firstFindingAt = out.stdout.indexOf("[error/");
-    assert.ok(hintAt >= 0, "the profile built for this exact case must be named in the output");
-    assert.ok(firstFindingAt >= 0, "the findings are unchanged - this is ordering and a hint, not a new verdict");
-    assert.ok(hintAt < firstFindingAt, "the hint that explains the wall must precede the wall");
-    assert.match(out.stdout, /No library\.json here/);
-    assert.match(out.stdout, /"profile": "plain-plugin"/, "both opt-ins are named: the flag and the config key");
+    assert.equal(out.code, 0);
+    assert.doesNotMatch(out.stdout, /\[error\//, "no house rule fires on a folder that never asked for one");
+    const hintAt = out.stdout.indexOf("--profile house");
+    assert.ok(hintAt >= 0, "what a reader can no longer see from the output is that more rules exist");
+    assert.ok(hintAt < out.stdout.indexOf("Pass"), "the hint precedes the result it explains");
+    assert.match(out.stdout, /`rules` in askit\.config\.json/, "both ways in are named: the flag and the config key");
   });
 });
 
@@ -228,13 +227,17 @@ test("F-037: the hint is silent once anybody has chosen a profile", () => {
   });
 });
 
-test("F-037: the hint never fires for a plugin that HAS a library.json, readable or not", () => {
+test("F-037: the hint fires only when the core rules ran because nobody chose otherwise", () => {
   const def = configFrom({}, ORIGIN.DEFAULT);
-  assert.equal(hintsFor({ library: { data: { name: "x" } } }, def).length, 0);
-  // A library.json that is PRESENT but malformed is not a plain plugin, and "no library.json here"
-  // would be a false statement to its author. U1 already reports that case.
-  assert.equal(hintsFor({ library: { data: null, parseError: "Unexpected token" } }, def).length, 0);
-  assert.equal(hintsFor({ library: { data: null, parseError: null } }, def).length, 1);
+  const ctx = (library) => ({ root: ".", skills: [{ name: "a" }], library });
+  assert.equal(hintsFor(ctx({ data: null, parseError: null }), def).length, 1, "a folder of skills");
+  assert.equal(hintsFor(ctx({ data: { name: "x" }, parseError: null }), def).length, 1, "a library.json without a tier");
+  // Both of these run the full ladder, so "running the core rules" would be a false statement to the author.
+  assert.equal(hintsFor(ctx({ data: { name: "x", tier: "universal" }, parseError: null }), def).length, 0, "a declared tier");
+  assert.equal(hintsFor(ctx({ data: null, parseError: "Unexpected token" }), def).length, 0, "a library.json nobody can read");
+  // Somebody did choose, by rule or by a setting the tool had to reject.
+  assert.equal(hintsFor(ctx({ data: null, parseError: null }), configFrom({ rules: { G4: "error" } }, ORIGIN.SUBJECT)).length, 0);
+  assert.equal(hintsFor(ctx({ data: null, parseError: null }), def, [{ check: "config", operator: true }]).length, 0);
 });
 
 // --- F-011, the second surface: evaluate.mjs must not disagree with check.mjs -----------------------
@@ -311,7 +314,7 @@ test("F-011: the Action's own pipeline survives a broken rubric and reports it a
     const lines = bridge.stdout.trim().split("\n");
     // advisory-count=1: ADV4 (W6) fires on golden/minimal-skill's own deliberately short skill body - a
     // real substance signal, orthogonal to the operator-error path this test is actually about.
-    assert.deepEqual(lines, ["tier=universal", "errors=0", "warnings=1", "operator-errors=1", "advisory-count=1"]);
+    assert.deepEqual(lines, ["result=could-not-run", "tier=universal", "errors=0", "warnings=1", "operator-errors=1", "advisory-count=1"]);
 
     // `errors=0` is true and `operator-errors=1` is what stops it being a false pass: a workflow running
     // with fail-on-error: false reads both, and folding them into one number would put back the exact

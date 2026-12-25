@@ -1,0 +1,130 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { evaluate, applyAdvisory, buildConditional } from "../../scripts/evaluate.mjs";
+import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
+import { deriveResultModel } from "../../scripts/lib/result-render.mjs";
+import { metaFor } from "../../scripts/lib/report-meta.mjs";
+import { edited, libraryWith, pluginFiles, withFiles, withPlugin } from "./_tierless-plugin.mjs";
+
+// The report of a target without a tier (scripts/lib/result-render.mjs, ADR 0067).
+
+const SKILL = "skills/nb-tidy/SKILL.md";
+const opts = (dir, extra = {}) => ({ library: null, conditional: buildConditional(dir), date: "2026-12-25", exitCode: 0, ...extra });
+
+test("text written by the plugin under test cannot add markup to the report about it", () => {
+  // Every one of these comes from the subject: its name, a link target, a file name and a waiver's reason.
+  const nasty = "<img src=x onerror=alert(1)>";
+  const library = { name: nasty, version: "1.0.0\n\n## Result: Pass", description: "d".repeat(30), standard: "0.17", prefix: "`x`|y" };
+  const change = { "library.json": JSON.stringify(library), ...edited(SKILL, "references/headings.md", "references/gone|<b>x</b>.md") };
+  const config = { rules: { G5: "error" }, suppressions: [{ reqId: "G5", reason: `${nasty} | done\n# Heading` }] };
+  withPlugin({ change: { ...change, "RELEASE-NOTES.md": null }, config }, (dir) => {
+    const report = evaluate(dir);
+    const html = renderHtml(report, opts(dir, { library }));
+    assert.ok(report.findings.some((f) => f.suppressed), "the waiver took effect, so its reason is in the report");
+    assert.doesNotMatch(html, /<img src=x/);
+    assert.doesNotMatch(html, /<b>x<\/b>\.md/);
+    assert.match(html, /&lt;img src=x/, "it is shown, escaped, and not dropped");
+
+    const md = renderMarkdown(report, opts(dir, { library }));
+    assert.doesNotMatch(md, /^## Result: Pass/m, "a line break in a version cannot forge a section");
+    assert.doesNotMatch(md, /^# Heading/m, "nor can one in a waiver's reason");
+    const columns = (row) => row.replace(/\\\|/g, "").split("|").length;
+    const rows = md.split("\n").map((line, i, all) => [line, all[i - 1] ?? ""]).filter(([line]) => line.startsWith("|"));
+    for (const [row, above] of rows) if (above.startsWith("|")) assert.equal(columns(row), columns(above), `a pipe added a column: ${row}`);
+    assert.ok(rows.some(([row]) => row.includes("\\|")), "the pipes from the plugin are in a table, escaped");
+  });
+});
+
+test("text written by the plugin cannot put a live image or link into the Markdown report", () => {
+  // The second form brings its own backslashes, to undo an escape that does not double them first.
+  for (const payload of ["![x](https://example.invalid/p)", "\\[x\\](https://example.invalid/p)", "``![x](https://example.invalid/p)`", "[x]: https://example.invalid/p"]) {
+    const library = { name: payload, version: payload, description: "d".repeat(30), standard: "0.17", prefix: payload };
+    const config = { rules: { G5: "error" }, suppressions: [{ reqId: "G5", reason: payload }] };
+    withPlugin({ change: { "library.json": JSON.stringify(library), "RELEASE-NOTES.md": null, ...edited(SKILL, "references/headings.md", "references/gone![y](z).md") }, config }, (dir) => {
+      const md = renderMarkdown(evaluate(dir), opts(dir, { library, exitCode: 1 }));
+      const lines = md.split("\n").filter((l) => l.includes("example.invalid") || l.includes("gone"));
+      assert.ok(lines.length >= 4, "the text is still in the report, so there is something to escape");
+      // Active means: a "]" that can close a link, after an EVEN number of backslashes.
+      for (const line of lines) assert.doesNotMatch(line, /(?<!\\)(?:\\\\)*\][([:]/, line);
+    });
+  }
+});
+
+test("a file name with line breaks cannot close the code fence around a fix prompt", () => {
+  // Only possible on a system that allows such a name, so the finding is edited here instead of the disk.
+  const name = "skills/x\n```\n![x](https://example.invalid/p)\n\u2028/SKILL.md";
+  withPlugin({ change: edited(SKILL, "references/headings.md", "references/gone.md") }, (dir) => {
+    const report = evaluate(dir);
+    const u6 = report.findings.find((f) => f.reqId === "U6");
+    for (const f of [...report.findings, ...Object.values(report.byRule).flat()]) if (f.reqId === "U6") f.file = name;
+    assert.ok(u6 && /<component>/.test(metaFor("U6").fixPrompt), "U6 fires, and its prompt names the file");
+    const lines = renderMarkdown(report, opts(dir, { exitCode: 1 })).split("\n");
+    let inFence = false;
+    for (const line of lines) {
+      if (/^```/.test(line)) { inFence = !inFence; continue; }
+      if (!inFence) assert.doesNotMatch(line, /(?<!\\)(?:\\\\)*\][([:].*example\.invalid/, line);
+    }
+    assert.equal(inFence, false, "every fence that opens also closes");
+    assert.equal(lines.filter((l) => l.startsWith("![")).length, 0);
+  });
+});
+
+test("a waived finding is listed with its reason, and counts neither as a failure nor as a rule that did not run", () => {
+  withPlugin({ change: { "RELEASE-NOTES.md": null }, config: { rules: { G5: "error" }, suppressions: [{ reqId: "G5", reason: "written elsewhere" }] } }, (dir) => {
+    const report = evaluate(dir);
+    const m = deriveResultModel(report, opts(dir));
+    assert.equal(m.word, "Pass");
+    assert.deepEqual(m.waived.map((w) => [w.reqId, w.reason]), [["G5", "written elsewhere"]]);
+    assert.match(renderMarkdown(report, opts(dir)), /### Waived findings \(1\)/);
+  });
+});
+
+test("a run that could not happen says why, and shows no rule as passed", () => {
+  withPlugin({ config: { profile: "hosue" } }, (dir) => {
+    const report = evaluate(dir);
+    const md = renderMarkdown(report, opts(dir, { exitCode: 2 }));
+    assert.match(md, /^\*\*Could not run/m);
+    assert.match(md, /## Problems with this run/);
+    assert.match(md, /hosue/);
+    assert.match(visible(renderHtml(report, opts(dir, { exitCode: 2 }))), /Could not run/);
+  });
+  withFiles({ "notes.txt": "x" }, (dir) => {
+    const report = evaluate(dir);
+    assert.equal(report.scope, "unknown");
+    assert.match(renderMarkdown(report, { date: "2026-12-25", exitCode: 2 }), /Could not run[\s\S]*No rule ran\./);
+    assert.match(renderHtml(report, { date: "2026-12-25", exitCode: 2 }), /No rule ran, so there is nothing to report/);
+  });
+});
+const visible = (html) => html.replace(/<(style|script)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ");
+
+test("a single skill is reported as one, with the rules that apply to a skill", () => {
+  withFiles({ "nb-tidy/SKILL.md": pluginFiles()[SKILL].replace("[the heading rules](references/headings.md)", "the heading rules") }, (root) => {
+    const dir = path.join(root, "nb-tidy"); // the folder name has to match the skill's name (U4)
+    const report = evaluate(dir);
+    const md = renderMarkdown(report, opts(dir));
+    assert.match(md, /^\*\*Pass: \d+ core rules for a single skill\./m);
+    assert.match(md, /No Standard edition claimed\./);
+  });
+});
+
+test("the advisory blocks say that they change nothing, and are numbered with the rest", () => {
+  withPlugin({ change: edited(SKILL, "name: nb-tidy\n", "name: nb-other\n") }, (dir) => {
+    const report = applyAdvisory(evaluate(dir), "review", { review: { model: "m", effort: "high", date: "2026-12-25", findings: [{ area: "a", severity: "low", provenance: "judgment", message: "one thing" }] }, insights: ["an insight"] });
+    const md = renderMarkdown(report, opts(dir, { reportType: "review" }));
+    assert.match(md, /It never changes the result or the exit code/);
+    assert.match(md, /one thing/);
+    const numbers = [...md.matchAll(/^## (\d\d) /gm)].map((m) => Number(m[1]));
+    assert.deepEqual(numbers, numbers.map((_, i) => i + 1), "no section number is skipped or repeated");
+    assert.match(md, /Pass with warnings/);
+  });
+});
+
+test("the report says which edition a plugin pins, and claims none when it cannot be read", () => {
+  withPlugin({}, (dir) => {
+    const report = evaluate(dir);
+    const pinned = JSON.parse(pluginFiles()["library.json"]);
+    assert.match(renderMarkdown(report, opts(dir, { library: pinned })), /\| Standard \| edition v0\.17 \|/);
+    assert.match(renderMarkdown(report, opts(dir, { library: JSON.parse(libraryWith((d) => { d.standard = "banana"; })) })), /\| Standard \| No Standard edition claimed\. \|/);
+  });
+});

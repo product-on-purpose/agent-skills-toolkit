@@ -18,6 +18,8 @@ import { computeTierReport } from "../../tier-report.mjs";
 // already but never health. Reuses the SAME computeHealth() every other scope calls, fed from this
 // member's own runGate() result (gate.advisoryFindings / gate.adv4Measurement), never recomputed.
 import { computeHealth } from "../health-score.mjs";
+import { declaresNoTier } from "../config.mjs";
+import { resultWord, rulesSentence } from "../run-result.mjs";
 import { shippedStandardEdition } from "../shipped-standard.mjs";
 import { finding, SEVERITY } from "../findings.mjs";
 import { readMarketplaceManifest, looksLikeMarketplaceOfSkills, MANIFEST_REL } from "./manifest.mjs";
@@ -136,7 +138,9 @@ function gradeMember(resolution, opts) {
     // plugin branch reads it for the same category - never the ceiling-only `pinned` resolveFindings
     // was given, which currencyCategory() does not take as an input at all.
     const health = computeHealth(ctx, {
-      advisoryLayer: gate.advisoryLayer, profile: opts.profile, pinned: ctx.library?.data?.standard,
+      // The profile this member was graded under, never the caller's raw option: a member without a tier runs
+      // the core rules, and health has to know that the house signals were off (ADR 0067).
+      advisoryLayer: gate.advisoryLayer, profile: gate.config.profile, pinned: ctx.library?.data?.standard,
       shipped: shippedStandardEdition(), resolved: gate.findings,
       advisoryFindings: gate.advisoryFindings, adv4Measurement: gate.adv4Measurement,
     });
@@ -151,6 +155,10 @@ function gradeMember(resolution, opts) {
       health,
       declaredTier: ctx.library?.data?.tier ?? null,
       earnedTier: tierReport.tier,
+      // ADR 0067. `noTier` is what separates "declares none" from a manifest nobody could read.
+      noTier: declaresNoTier(ctx.library),
+      result: gate.result,
+      rules: rulesSentence(gate.described),
       standardPin: ctx.library?.data?.standard ?? null,
       errors: gate.errorCount,
       warns: gate.warnCount,
@@ -381,9 +389,9 @@ export function formatMarketplaceReport(r) {
       lines.push(`  [${m.status}] ${label} (${m.sourceKind ?? "unknown source"}): ${m.reason}`);
       continue;
     }
-    const claim = m.declaredTier ? `declares ${m.declaredTier}, earns ${m.earnedTier}` : `undeclared, earns ${m.earnedTier}`;
+    const claim = m.noTier ? `${resultWord(m.result, m.warns)}: ${m.rules.replace(/\.$/, "")}` : m.declaredTier ? `declares ${m.declaredTier}, earns ${m.earnedTier}` : `undeclared, earns ${m.earnedTier}`;
     lines.push(
-      `  [${m.failsOwnClaim ? "FAILS OWN CLAIM" : "ok"}] ${label}: ${claim}; ${m.errors} error(s), ${m.warns} warning(s), Standard debt ${m.standardDebt}` +
+      `  [${m.failsOwnClaim ? (m.noTier ? "FAILS" : "FAILS OWN CLAIM") : "ok"}] ${label}: ${claim}; ${m.errors} error(s), ${m.warns} warning(s), Standard debt ${m.standardDebt}` +
       ` | pin ${short(m.pinSha)} entry ${m.entryVersion ?? "-"} graded ${short(m.gradedSha)}${m.diverged ? " DIVERGED" : ""}`
     );
     // ADR 0063: the member's own advisory findings, the same "section of its own" check.mjs and
@@ -391,7 +399,7 @@ export function formatMarketplaceReport(r) {
     // the layer just because it is grading several plugins at once. "" (nothing printed) when the
     // member's own gate never ran (an unresolved/errored member: advisoryFindings is null) or ran and
     // found nothing.
-    const memberAdvisory = formatAdvisorySection(m.advisoryFindings);
+    const memberAdvisory = formatAdvisorySection(m.advisoryFindings, { noTier: m.noTier });
     if (memberAdvisory) lines.push(memberAdvisory);
   }
   if (r.findings.length) {
@@ -410,7 +418,8 @@ export function formatMarketplaceReport(r) {
     `${r.coverage.unresolvable ? `, ${r.coverage.unresolvable} unresolvable entr${r.coverage.unresolvable === 1 ? "y" : "ies"}` : ""}.`);
   lines.push(`${r.summary.errors} collection error(s), ${r.summary.warns} collection warning(s).`);
   if (r.summary.failingMembers.length) {
-    lines.push(`Members failing their own declared claim: ${r.summary.failingMembers.join(", ")}`);
+    const anyTier = r.members.some((m) => m.status === "resolved" && !m.noTier);
+    lines.push(`${anyTier ? "Members failing their own declared claim" : "Members that fail"}: ${r.summary.failingMembers.join(", ")}`);
   }
   return lines.join("\n");
 }

@@ -31,6 +31,19 @@
       "required": ["errors", "warns"],
       "properties": { "errors": { "type": "integer", "minimum": 0 }, "warns": { "type": "integer", "minimum": 0 } }
     },
+    "result": {
+      "description": "ADR 0067: the result of the run. 'Pass with warnings' is 'pass' plus a non-zero summary.warns. Not required, because a report written before v1.24.0 does not carry it.",
+      "type": "string",
+      "enum": ["pass", "fail", "could-not-run"]
+    },
+    "verdict": {
+      "description": "ADR 0067: the result as a sentence, naming the core and house rules that ran and how many did not. Present only when the target declares no tier. For such a target, plugin-scope 'tier' is the string 'none': a temporary value that report format 2 removes.",
+      "type": "string"
+    },
+    "tierRetirementNotice": {
+      "description": "ADR 0067: one informational line, present only when the target still declares a tier. It changes no count and no exit code.",
+      "type": "string"
+    },
     "advisoryLayer": { "type": "string", "enum": ["on", "off"] },
     "advisoryFindings": {
       "description": "ADR 0063 sec 1: an array when advisoryLayer is 'on' (possibly empty), null when it is 'off'.",

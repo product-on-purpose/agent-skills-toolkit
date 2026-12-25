@@ -19,40 +19,48 @@ const SILVER_FIXTURE = path.join(ROOT, "tests", "fixtures", "golden", "silver-fi
 // --- toGithubOutputLines: the pure function, given an already-built report object ---
 
 test("toGithubOutputLines projects tier/errorCount/warnCount/operatorErrorCount/advisory into GITHUB_OUTPUT-format lines", () => {
-  const lines = toGithubOutputLines({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 2, exitCode: 0, operatorErrorCount: 0, advisoryLayer: "on", advisoryFindings: [] });
-  assert.deepEqual(lines, ["tier=advanced", "errors=0", "warnings=2", "operator-errors=0", "advisory-count=0"]);
+  const lines = toGithubOutputLines({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 2, exitCode: 0, result: "pass", operatorErrorCount: 0, advisoryLayer: "on", advisoryFindings: [] });
+  assert.deepEqual(lines, ["result=pass", "tier=advanced", "errors=0", "warnings=2", "operator-errors=0", "advisory-count=0"]);
+});
+
+test("validateReport refuses a missing or unknown result, so a workflow never branches on an empty one (ADR 0067)", () => {
+  const base = { tierReport: { tier: "none" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0, advisoryLayer: "off", advisoryFindings: null };
+  for (const result of [undefined, "", "green", "warn"]) {
+    assert.ok(validateReport({ ...base, result }).some((p) => p.startsWith("result:")), JSON.stringify(result));
+  }
+  for (const result of ["pass", "fail", "could-not-run"]) assert.deepEqual(validateReport({ ...base, result }), []);
 });
 
 // --- ADR 0063 sec 1: advisoryLayer / advisoryFindings, the fail-closed off-marker ---
 
 test("toGithubOutputLines projects advisory-count from advisoryFindings.length when the layer is on", () => {
-  const lines = toGithubOutputLines({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0, advisoryLayer: "on", advisoryFindings: [{ advisoryId: "ADV1" }, { advisoryId: "ADV2" }] });
-  assert.equal(lines[4], "advisory-count=2");
+  const lines = toGithubOutputLines({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0, advisoryLayer: "on", advisoryFindings: [{ advisoryId: "ADV1" }, { advisoryId: "ADV2" }] });
+  assert.equal(lines[5], "advisory-count=2");
 });
 
 test("toGithubOutputLines projects advisory-count as EMPTY (not 0) when the layer is off", () => {
-  const lines = toGithubOutputLines({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0, advisoryLayer: "off", advisoryFindings: null });
-  assert.equal(lines[4], "advisory-count=", "an empty output, not a string '0', so a workflow can tell 'off' from 'ran and found nothing'");
+  const lines = toGithubOutputLines({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0, advisoryLayer: "off", advisoryFindings: null });
+  assert.equal(lines[5], "advisory-count=", "an empty output, not a string '0', so a workflow can tell 'off' from 'ran and found nothing'");
 });
 
 test("validateReport rejects a report with no advisoryLayer at all", () => {
-  const problems = validateReport({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0 });
+  const problems = validateReport({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0 });
   assert.ok(problems.some((p) => p.startsWith("advisoryLayer:")), `expected an advisoryLayer problem, got:\n${problems.join("\n")}`);
 });
 
 test("validateReport rejects advisoryLayer \"off\" beside a non-null advisoryFindings array", () => {
-  const problems = validateReport({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0, advisoryLayer: "off", advisoryFindings: [] });
+  const problems = validateReport({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0, advisoryLayer: "off", advisoryFindings: [] });
   assert.ok(problems.some((p) => p.startsWith("advisoryFindings:")), `expected an advisoryFindings problem, got:\n${problems.join("\n")}`);
 });
 
 test("validateReport rejects advisoryLayer \"on\" beside a non-array advisoryFindings", () => {
-  const problems = validateReport({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0, advisoryLayer: "on", advisoryFindings: null });
+  const problems = validateReport({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0, advisoryLayer: "on", advisoryFindings: null });
   assert.ok(problems.some((p) => p.startsWith("advisoryFindings:")), `expected an advisoryFindings problem, got:\n${problems.join("\n")}`);
 });
 
 test("validateReport accepts advisoryLayer \"off\" paired with advisoryFindings: null, and \"on\" paired with an array", () => {
-  assert.deepEqual(validateReport({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0, advisoryLayer: "off", advisoryFindings: null }), []);
-  assert.deepEqual(validateReport({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0, advisoryLayer: "on", advisoryFindings: [] }), []);
+  assert.deepEqual(validateReport({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0, advisoryLayer: "off", advisoryFindings: null }), []);
+  assert.deepEqual(validateReport({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0, advisoryLayer: "on", advisoryFindings: [] }), []);
 });
 
 // Finding 2 (pre-release adversarial review, v1.11.0): the bridge must FAIL CLOSED, never substitute a
@@ -62,7 +70,7 @@ test("validateReport accepts advisoryLayer \"off\" paired with advisoryFindings:
 // behavior this finding requires removing.
 
 test("toGithubOutputLines throws (does not default to tier=none) when tierReport is absent", () => {
-  assert.throws(() => toGithubOutputLines({ errorCount: 1, warnCount: 0, exitCode: 1, operatorErrorCount: 0 }), /tierReport\.tier/);
+  assert.throws(() => toGithubOutputLines({ errorCount: 1, warnCount: 0, exitCode: 1, result: "fail", operatorErrorCount: 0 }), /tierReport\.tier/);
 });
 
 test("toGithubOutputLines throws naming every missing/invalid field when the report is empty", () => {
@@ -77,18 +85,18 @@ test("toGithubOutputLines throws naming every missing/invalid field when the rep
 
 test("toGithubOutputLines throws on an out-of-domain tier value rather than passing it through", () => {
   assert.throws(
-    () => toGithubOutputLines({ tierReport: { tier: "gold" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0 }),
+    () => toGithubOutputLines({ tierReport: { tier: "gold" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0 }),
     /tierReport\.tier/
   );
 });
 
 test("toGithubOutputLines throws on a non-integer or negative errorCount/warnCount", () => {
   assert.throws(
-    () => toGithubOutputLines({ tierReport: { tier: "none" }, errorCount: "0", warnCount: 0, exitCode: 0, operatorErrorCount: 0 }),
+    () => toGithubOutputLines({ tierReport: { tier: "none" }, errorCount: "0", warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0 }),
     /errorCount/
   );
   assert.throws(
-    () => toGithubOutputLines({ tierReport: { tier: "none" }, errorCount: 0, warnCount: -1, exitCode: 0, operatorErrorCount: 0 }),
+    () => toGithubOutputLines({ tierReport: { tier: "none" }, errorCount: 0, warnCount: -1, exitCode: 0, result: "pass", operatorErrorCount: 0 }),
     /warnCount/
   );
 });
@@ -100,8 +108,8 @@ test("toGithubOutputLines throws on a non-integer or negative errorCount/warnCou
 // test's real job - that an out-of-domain or absent exitCode is refused rather than defaulted - is kept.
 test("toGithubOutputLines accepts exitCode 2 (an operator error) and throws on anything outside {0, 1, 2}", () => {
   assert.deepEqual(
-    toGithubOutputLines({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 1, exitCode: 2, operatorErrorCount: 1, advisoryLayer: "on", advisoryFindings: [] }),
-    ["tier=universal", "errors=0", "warnings=1", "operator-errors=1", "advisory-count=0"],
+    toGithubOutputLines({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 1, exitCode: 2, result: "could-not-run", operatorErrorCount: 1, advisoryLayer: "on", advisoryFindings: [] }),
+    ["result=could-not-run", "tier=universal", "errors=0", "warnings=1", "operator-errors=1", "advisory-count=0"],
     "a plugin whose GRADE is clean but whose rubric did not load still projects its grade"
   );
   assert.throws(
@@ -119,25 +127,25 @@ test("toGithubOutputLines refuses a report with no operatorErrorCount rather tha
   // report this file could not actually read that field from - a green answer derived from absence,
   // which is the failure mode this module exists to refuse.
   assert.throws(
-    () => toGithubOutputLines({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0 }),
+    () => toGithubOutputLines({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass" }),
     /operatorErrorCount/
   );
 });
 
 test("toGithubOutputLines accepts a fully valid report and never substitutes a default", () => {
-  const lines = toGithubOutputLines({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0, advisoryLayer: "on", advisoryFindings: [] });
-  assert.deepEqual(lines, ["tier=advanced", "errors=0", "warnings=0", "operator-errors=0", "advisory-count=0"]);
+  const lines = toGithubOutputLines({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0, advisoryLayer: "on", advisoryFindings: [] });
+  assert.deepEqual(lines, ["result=pass", "tier=advanced", "errors=0", "warnings=0", "operator-errors=0", "advisory-count=0"]);
 });
 
 // --- validateReport: the underlying schema check, exercised directly ---
 
 test("validateReport returns an empty array for a fully valid report", () => {
-  assert.deepEqual(validateReport({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0, advisoryLayer: "on", advisoryFindings: [] }), []);
+  assert.deepEqual(validateReport({ tierReport: { tier: "universal" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0, advisoryLayer: "on", advisoryFindings: [] }), []);
 });
 
 test("validateReport returns one problem per missing/invalid field, not just the first", () => {
   const problems = validateReport({});
-  assert.equal(problems.length, 6, `expected 6 problems (tier, errorCount, warnCount, exitCode, operatorErrorCount, advisoryLayer), got:\n${problems.join("\n")}`);
+  assert.equal(problems.length, 7, `expected 7 problems (tier, result, errorCount, warnCount, exitCode, operatorErrorCount, advisoryLayer), got:\n${problems.join("\n")}`);
 });
 
 // --- CLI: reads a real check.mjs --json file and emits the four lines ---
@@ -150,14 +158,15 @@ test("CLI gha-action-outputs.mjs reads a check.mjs --json file and prints tier/e
     writeFileSync(reportFile, gateJson, "utf8");
     const out = execFileSync(process.execPath, [SCRIPT, reportFile], { encoding: "utf8" });
     const lines = out.trim().split("\n");
-    assert.equal(lines.length, 5);
-    assert.match(lines[0], /^tier=convergent$/);
-    assert.match(lines[1], /^errors=\d+$/);
-    assert.match(lines[2], /^warnings=\d+$/);
-    assert.match(lines[3], /^operator-errors=0$/, "this fixture carries no askit.config.json, so nothing is wrong with the RUN");
+    assert.equal(lines.length, 6);
+    assert.match(lines[0], /^result=pass$/);
+    assert.match(lines[1], /^tier=convergent$/);
+    assert.match(lines[2], /^errors=\d+$/);
+    assert.match(lines[3], /^warnings=\d+$/);
+    assert.match(lines[4], /^operator-errors=0$/, "this fixture carries no askit.config.json, so nothing is wrong with the RUN");
     // ADV4 (W6) fires once on this fixture's own deliberately short skill body - a real substance
     // signal, not a defect in this test or the fixture (advisory findings never gate anything).
-    assert.match(lines[4], /^advisory-count=1$/, "ADV4's substance floor fires on this fixture's short skill body");
+    assert.match(lines[5], /^advisory-count=1$/, "ADV4's substance floor fires on this fixture's short skill body");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

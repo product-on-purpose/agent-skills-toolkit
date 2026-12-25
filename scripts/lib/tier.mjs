@@ -24,6 +24,37 @@ export function tierForReq(reqId) {
   return "advanced"; // A-prefix and anything else (e.g. Gold G-prefix) maps to advanced
 }
 
+/**
+ * Does this target declare NO tier? (ADR 0067)
+ *
+ * PRESENCE, not nullishness: `"tier": null` and `"tier": "banana"` are declarations the tool cannot read,
+ * and they keep being reported as such. An unreadable library.json is not tierless either - we cannot know
+ * what it declares, and reading it as "declares nothing" would drop 22 rules because of a stray comma.
+ * No library.json at all declares nothing, and so does a single skill folder, which never has one.
+ */
+export function declaresNoTier(library) {
+  if (library?.parseError) return false;
+  const data = library?.data;
+  return data == null || !Object.hasOwn(Object(data), "tier");
+}
+
+/**
+ * A rule message without the name of a level, for a target that has none (ADR 0067). Nine house-rule
+ * messages say which level required the thing they ask for. Those sentences stay as they are for a plugin
+ * that declares a tier, whose output does not change in this release; release B rewords the messages
+ * themselves and deletes this function. tests/unit/no-level-names.test.mjs scans every rule for a level
+ * name this function would let through.
+ */
+export function withoutLevelNames(message) {
+  return message
+    .replace(/\(REQUIRED at Convergent\+; /g, "(required; ")
+    .replace(/ at every tier\b/g, "")
+    .replace(/\bA Bronze plugin\b/g, "A plugin")
+    .replace(/([;,]) at Gold it\b/g, "$1 it")
+    .replace(/ at Gold\b/g, "")
+    .replace(/\bGold requires\b/g, "this rule requires");
+}
+
 /** Map a declared-tier string to its index in TIER_ORDER. Missing/unknown -> last (no ceiling). */
 /**
  * Is this finding ABOVE the tier the plugin declared - a requirement of a rung it has not claimed?

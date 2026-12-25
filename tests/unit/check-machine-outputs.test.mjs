@@ -90,11 +90,21 @@ test("CLI check.mjs --json emits ONLY parseable JSON on stdout (no human banner,
 });
 
 test("CLI check.mjs --json exit code still reflects a real gate failure", () => {
-  const { code, stdout } = runCli([MISSING, "--json"]);
+  const { code, stdout } = runCli([path.join(ROOT, "tests/fixtures/anti/bad-plugin-json"), "--json"]);
   const parsed = JSON.parse(stdout);
   assert.equal(code, 1);
   assert.equal(parsed.exitCode, 1);
+  assert.equal(parsed.result, "fail");
   assert.ok(parsed.errorCount >= 1);
+});
+
+test("CLI check.mjs --json says could-not-run, on stdout and in the exit code, for a folder with nothing to check", () => {
+  const { code, stdout } = runCli([MISSING, "--json"]);
+  const parsed = JSON.parse(stdout);
+  assert.equal(code, 2);
+  assert.equal(parsed.exitCode, 2);
+  assert.equal(parsed.result, "could-not-run");
+  assert.match(parsed.verdict, /^Could not run/);
 });
 
 // --- formatGithubAnnotations: the pure function behind --gha ---

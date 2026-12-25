@@ -83,7 +83,8 @@ test("check.mjs text output drains a piped stdout larger than one pipe buffer, e
   assert.ok(Buffer.byteLength(r.stdout) > PIPE_BUFFER, `text output must exceed ${PIPE_BUFFER} bytes, got ${Buffer.byteLength(r.stdout)}`);
   // The summary line is written after every finding line, so its presence at the very end is the
   // proof that nothing before it was dropped either.
-  assert.match(r.stdout, /\n\d+ error\(s\), \d+ warning\(s\)\.\n$/, "the human output must end with its summary line");
+  // A plugin that declares a tier also gets the one-line notice about tiers after it (ADR 0067).
+  assert.match(r.stdout, /\n\d+ error\(s\), \d+ warning\(s\)\.\nTiers are retired [^\n]+\n$/, "the human output must end with its summary line and the notice");
   assert.equal(r.status, 1);
 });
 

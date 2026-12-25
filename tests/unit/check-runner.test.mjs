@@ -14,10 +14,20 @@ test("golden gate passes (exitCode 0, no errors)", () => {
   assert.equal(r.errorCount, 0);
 });
 
-test("missing library.json fails the gate (exitCode 1)", () => {
-  const r = runGate(missing);
-  assert.equal(r.exitCode, 1);
+test("missing library.json fails the gate under the house rules, which is where U1 lives (ADR 0067)", () => {
+  const r = runGate(missing, undefined, { profile: "house" });
+  assert.ok(r.findings.some((f) => f.reqId === "U1" && f.effectiveSeverity === "error"));
   assert.ok(r.errorCount >= 1);
+});
+
+test("a folder that holds nothing to check could not be run, whatever the profile (exitCode 2, never a pass)", () => {
+  // The fixture is one AGENTS.md. With core rules as the default nothing would fail, so without this the
+  // wrong folder would read "Pass".
+  for (const opts of [{}, { profile: "core" }, { profile: "house" }, { mode: "published-verdict" }]) {
+    const r = runGate(missing, undefined, opts);
+    assert.equal(r.exitCode, 2, JSON.stringify(opts));
+    assert.equal(r.result, "could-not-run", JSON.stringify(opts));
+  }
 });
 
 test("warnings alone do not fail the gate", () => {

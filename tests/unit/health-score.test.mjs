@@ -195,10 +195,17 @@ test("every category reports a componentCount in every state, not only when scor
 });
 
 test("component scope: currency is not-applicable (unpinned) since a lone skill has no library.json pin", () => {
-  const r = evaluate(LONE_SKILL);
+  const r = evaluate(LONE_SKILL, { profile: "house" });
   assert.equal(r.scope, "component");
   assert.equal(r.health.categories.currency.state, "not-applicable");
   assert.equal(r.health.categories.currency.reason, "unpinned");
+});
+
+test("a target without a tier runs the core rules, so the categories built on house signals say they were off", () => {
+  // Substance is the one a reader must not misread: "not measured" is a different fact from "nothing flagged".
+  const { categories } = evaluate(LONE_SKILL).health;
+  assert.equal(categories.substance.state, "off-by-profile");
+  assert.equal(categories.currency.state, "off-by-profile");
 });
 
 test("computeHealth returns null when the advisory layer is off", () => {

@@ -27,10 +27,18 @@ test("missing library.json is an error citing the file", () => {
   assert.match(err.message, /library\.json/);
 });
 
-test("missing required field (tier) is an error", () => {
+test("a missing required field is an error, for each field U1 requires", () => {
+  const full = { name: "x", version: "0.1.0", description: "d".repeat(40), standard: "0.7" };
+  for (const field of Object.keys(full)) {
+    const { [field]: _, ...data } = full;
+    const findings = check({ root: ".", library: { path: "library.json", data, parseError: null }, agentsMdPath: null, skills: [] });
+    assert.ok(findings.some((f) => f.severity === "error" && f.message.includes(`"${field}"`)), field);
+  }
+});
+
+test("a missing tier is not an error, because the tier is optional (ADR 0067)", () => {
   const ctx = { root: ".", library: { path: "library.json", data: { name: "x", version: "0.1.0", description: "d".repeat(40), standard: "0.7" }, parseError: null }, agentsMdPath: null, skills: [] };
-  const findings = check(ctx);
-  assert.ok(findings.some((f) => f.severity === "error" && /tier/.test(f.message)));
+  assert.deepEqual(check(ctx).filter((f) => /tier/.test(f.message)), []);
 });
 
 test("bad semver version is an error", () => {

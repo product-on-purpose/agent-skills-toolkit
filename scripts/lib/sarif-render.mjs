@@ -67,6 +67,8 @@ import { CHECKS } from "./registry.mjs";
 import { isAboveDeclaredTier, tierForReq } from "./tier.mjs";
 import { LIMITATIONS_URL } from "./tier-scope.mjs";
 import { metaFor } from "./report-meta.mjs";
+import { declaresNoTier } from "./config.mjs";
+import { RULES_URL, verdictLine } from "./run-result.mjs";
 import { ADVISORY_REGISTRY } from "./advisory-registry.mjs";
 
 const TOOL_NAME = "agent-skills-toolkit";
@@ -129,10 +131,10 @@ function fingerprintFinding(f) {
 /** One reportingDescriptor per registered check, id = reqId (every registered check has one - see
  *  scripts/lib/registry.mjs), carrying the check's own provenance as a rule property so a consumer can
  *  filter to portable objective/vendor-cited results without re-deriving anything (E9). */
-function buildRules() {
+function buildRules(noTier) {
   return CHECKS.map((m) => {
     const reqId = m.meta.reqId;
-    const why = metaFor(reqId).why;
+    const why = metaFor(reqId, { noTier }).why;
     return {
       id: reqId,
       name: m.meta.id,
@@ -141,8 +143,10 @@ function buildRules() {
       // RS-E3. SARIF is read in a consumer's Security tab, which is the surface furthest from this
       // repository's own documentation and therefore the one where an unqualified tier claim travels
       // furthest unaccompanied. helpUri is SARIF's own field for exactly this.
-      helpUri: LIMITATIONS_URL,
-      properties: { provenance: m.meta.provenance, tier: m.meta.tier },
+      // Without a tier there is no tier claim to qualify, and the page that says what the rule checks is
+      // the one a reader of a single alert wants.
+      helpUri: noTier ? RULES_URL : LIMITATIONS_URL,
+      properties: { provenance: m.meta.provenance, ...(noTier ? {} : { tier: m.meta.tier }) },
     };
   });
 }
@@ -257,6 +261,7 @@ function buildAdvisoryResults(advisoryFindings) {
  * @returns {object} a SARIF 2.1.0 log object, JSON-serializable as-is
  */
 export function renderSarif(ctx, r) {
+  const noTier = declaresNoTier(ctx?.library);
   return {
     $schema: SARIF_SCHEMA_URI,
     version: "2.1.0",
@@ -270,7 +275,7 @@ export function renderSarif(ctx, r) {
             // The spine's own rules, plus one descriptor per ADV1-ADV4 registry entry (buildAdvisoryRules,
             // above) so an advisory result's ruleId always resolves to a real reportingDescriptor, whether
             // or not any module for that id has shipped or run yet.
-            rules: [...buildRules(), ...buildAdvisoryRules()],
+            rules: [...buildRules(noTier), ...buildAdvisoryRules()],
           },
         },
         // ADR 0063 sec 1: advisory results are APPENDED, never merged into or re-derived from the
@@ -279,7 +284,11 @@ export function renderSarif(ctx, r) {
         results: [...buildResults(r.findings, ctx?.library?.data?.tier ?? null), ...buildAdvisoryResults(r.advisoryFindings)],
         properties: {
           standard: ctx?.library?.data?.standard ?? null,
-          declaredTier: ctx?.library?.data?.tier ?? null,
+          // ADR 0067: a target without a tier carries the sentence that states its result, and no level.
+          ...(noTier
+            ? (r.described ? { verdict: verdictLine({ result: r.result, warns: r.warnCount, described: r.described, library: ctx?.library }) } : {})
+            : { declaredTier: ctx?.library?.data?.tier ?? null }),
+          ...(r.result !== undefined ? { result: r.result } : {}),
           // ADR 0063: lets a SARIF consumer tell "the advisory layer ran and found nothing" ("on", zero
           // askit/advisory results) from "the layer was switched off" ("off") - the same distinction
           // advisory-count already makes on the Action's own outputs (gha-action-outputs.mjs). `null`

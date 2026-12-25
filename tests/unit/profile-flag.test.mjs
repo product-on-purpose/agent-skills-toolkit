@@ -67,11 +67,20 @@ test("evaluate component: opts.profile=plain-plugin turns the house U5 off and r
   assert.equal(r.summary.warns, 0, "an off finding is not counted as a warning");
 });
 
-test("evaluate component: default profile is askit-library and U5 still warns (regression guard)", () => {
+test("evaluate component: a skill folder declares no tier, so its default is the core rules and U5 is off (ADR 0067)", () => {
   const r = evaluate(VAGUE);
   assert.equal(r.scope, "component");
-  assert.equal(r.profile, "askit-library");
-  assert.equal(sevOf(r, "U5"), "warn", "U5 still fires as a warn under the default ladder");
+  assert.equal(r.profile, "plain-plugin");
+  assert.equal(sevOf(r, "U5"), "off");
+  assert.equal(r.checks.find((c) => c.reqId === "U5").outcome, "not-run", "and it is not reported as passed");
+});
+
+test("evaluate component: U5 still warns when the house rules are asked for, by either name (regression guard)", () => {
+  for (const profile of ["house", "askit-library"]) {
+    const r = evaluate(VAGUE, { profile });
+    assert.equal(r.profile, "askit-library", "the report keeps the older name");
+    assert.equal(sevOf(r, "U5"), "warn", profile);
+  }
 });
 
 test("CLI evaluate.mjs component scope threads --profile through to the JSON report", () => {
