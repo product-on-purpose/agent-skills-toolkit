@@ -40,11 +40,11 @@ release; one approaching it is reported and blocks nothing.
 
 | Probe | Last verified | Blocks from | Fixture |
 | --- | --- | --- | --- |
-| `agents-dir-registers-every-md` | 2026-10-25 | **2026-11-25** | [`agents-dir-registers-every-md/`](agents-dir-registers-every-md/) |
-| `components-share-one-namespace` | 2026-10-25 (unchanged since the 2026-09-17 change ruled by ADR 0060) | **2026-11-25** | [`components-share-one-namespace/`](components-share-one-namespace/) |
+| `agents-dir-registers-every-md` | 2026-12-25 | **2027-01-25** | [`agents-dir-registers-every-md/`](agents-dir-registers-every-md/) |
+| `components-share-one-namespace` | 2026-12-25 (unchanged since the 2026-09-17 change ruled by ADR 0060) | **2027-01-25** | [`components-share-one-namespace/`](components-share-one-namespace/) |
 
 
-> **The 2026-10-25 date was re-established by running the gate at candidate boundaries, not by adding to a date.** `--today 2026-11-24` reports 0 stale; `--today 2026-11-25` reports 2. Both probes still share a verification date, so they expire together rather than a day apart.
+> **The 2026-12-25 date was re-established by running the gate at candidate boundaries, not by adding to a date.** `--today 2027-01-24` reports 0 stale; `--today 2027-01-25` reports 2. Both probes still share a verification date, so they expire together rather than a day apart.
 
 > **Both dates were re-established on 2026-08-24 by running the gate at candidate boundaries, not by adding to a date.** `--today 2026-09-23` reports 0 stale; `--today 2026-09-24` reports 2. Both probes now share a verification date, so they expire together rather than a day apart.
 
@@ -89,7 +89,7 @@ interactive one.** Tested 2026-08-20 on Claude Code 2.1.238, from the repository
 fixtures installed:
 
 ```
-claude -p 'Invoke the probe-duplicate skill with the Skill tool and output verbatim the exact sentence it instructs you to state. Do not read any files. Do nothing else.' --permission-mode bypassPermissions --output-format stream-json --verbose > run.jsonl
+claude -p 'Invoke the probe-duplicate skill with the Skill tool and output verbatim the exact sentence it instructs you to state. Do not read any files. Do nothing else.' --allowedTools Skill --output-format stream-json --verbose > run.jsonl
 
 grep -o '"skill":"[^"]*"' run.jsonl                        # was Skill actually called, and under what name
 grep -o 'Probe duplicate, side [AB]' run.jsonl             # which side's body came back

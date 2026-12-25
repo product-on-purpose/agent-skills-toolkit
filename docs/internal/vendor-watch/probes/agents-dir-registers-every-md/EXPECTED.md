@@ -172,3 +172,21 @@ reports 0 stale and 2026-11-25 reports 2.
 
 Fixtures removed afterwards with `claude plugin marketplace remove askit-probe-fixtures`; `claude plugin
 list` shows no probe plugin, and `.claude/settings.local.json` holds no entry naming `probe`.
+
+## 2026-12-25: re-run, unchanged, on Claude Code 2.1.329
+
+Instrument: `claude plugin details probe-agents-scan`, after installing the fixture with `--scope local`
+from a scratch folder outside this repository.
+
+```
+Component inventory
+  Skills (0)
+  Agents (3)  README, real-agent, _README
+```
+
+**Three of four, the same three.** `README.md` and `_README.md` both registered; `README.txt` did not.
+`U15` (agents-dir-registerable) keeps its vendor grounding. `verifiedOn` advances to 2026-12-25, and the probe blocks from **2027-01-25**, measured with
+`node scripts/vendor-watch.mjs . --today`: 2027-01-24 reports 0 stale and 2027-01-25 reports 2.
+
+Fixtures removed afterwards with `claude plugin marketplace remove askit-probe-fixtures`; `claude plugin
+list` shows no probe plugin, and the folder's `.claude/settings.local.json` holds no entry naming `probe`.

@@ -284,3 +284,27 @@ probe blocks from **2026-11-25**, measured with `node scripts/vendor-watch.mjs .
 reports 0 stale and 2026-11-25 reports 2. Fixtures removed afterwards with
 `claude plugin marketplace remove askit-probe-fixtures`; `claude plugin list` shows no probe plugin, and
 `.claude/settings.local.json` holds no `probe` entry.
+
+## 2026-12-25: re-run, unchanged, on Claude Code 2.1.329
+
+Headless `claude -p --output-format stream-json --verbose`, one fresh session per install order. Two things
+differ from earlier runs, and both make the reading stricter. The sessions ran in a scratch folder outside
+this repository, so the fixtures could not be read from disk by accident. And they ran with
+`--allowedTools Skill` instead of `--permission-mode bypassPermissions`, which is all the probe needs.
+Each session made exactly one tool call, `Skill`, with the bare input `"skill":"probe-duplicate"`, and got
+back the raw `tool_result`:
+
+```
+A then B:  <tool_use_error>Unknown skill: probe-duplicate. Several skills match that name:
+           probe-collision-a:probe-duplicate, probe-collision-b:probe-duplicate - invoke one by its full name.</tool_use_error>
+B then A:  <tool_use_error>Unknown skill: probe-duplicate. Several skills match that name:
+           probe-collision-b:probe-duplicate, probe-collision-a:probe-duplicate - invoke one by its full name.</tool_use_error>
+```
+
+**The same refusal as every re-run since 2026-09-17.** No body came back in either run, so nothing wins, and
+only the order the candidates are listed in follows install order. ADR 0060's `warn` ruling stands
+unchanged. `verifiedOn` advances to 2026-12-25, and the probe blocks from **2027-01-25**, measured with
+`node scripts/vendor-watch.mjs . --today`: 2027-01-24 reports 0 stale and 2027-01-25 reports 2.
+
+Fixtures removed afterwards with `claude plugin marketplace remove askit-probe-fixtures`; `claude plugin
+list` shows no probe plugin, and the folder's `.claude/settings.local.json` holds no entry naming `probe`.
