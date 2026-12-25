@@ -9,6 +9,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-12-25
+
 ### Added
 
 - **A plugin no longer needs a tier ([ADR 0067 (retire the tiers: core rules for everyone, house rules by choice)](docs/internal/decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md)).** When `library.json` declares none, the check runs the 13 core rules, which look for plain defects and documented runtime limits. It answers Pass, Pass with warnings, Fail or Could not run, and says which rules ran. Every command, the marketplace check and the GitHub Action pick the same rules. Before, such a plugin failed on the missing field and was graded "None".
