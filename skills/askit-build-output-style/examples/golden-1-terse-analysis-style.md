@@ -27,7 +27,6 @@ name: terse-analysis
 description: Formats Claude Code responses as compact, structured findings. Use when the user asks for brief or terse analysis output, or in diagnostic sessions where explanation is not needed.
 metadata:
   version: 0.1.0
-  tier: advanced
   status: active
   agent-targets:
     - claude
@@ -84,7 +83,7 @@ findings, emit exactly: `0 findings.`
 ### `library.json` registration (the `components.outputStyles` entry to add)
 
 ```json
-{ "name": "terse-analysis", "version": "0.1.0", "tier": "advanced", "status": "active" }
+{ "name": "terse-analysis", "version": "0.1.0", "status": "active" }
 ```
 
 ## Why this is golden
@@ -113,7 +112,6 @@ $ node -e "import('./scripts/lib/frontmatter.mjs').then(m=>{const fs=require('fs
   "description": "Formats Claude Code responses as compact, structured findings. Use when the user asks for brief or terse analysis output, or in diagnostic sessions where explanation is not needed.",
   "metadata": {
     "version": "0.1.0",
-    "tier": "advanced",
     "status": "active",
     "agent-targets": [
       "claude"

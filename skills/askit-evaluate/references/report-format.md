@@ -6,7 +6,9 @@
 - `target`: the evaluated path
 - `findings`: array of `{ check, severity, message, file, reqId }`
 - `byRule`: findings grouped by requirement id (e.g. `U5`) or check id
-- `tier`, `satisfies`, `blocked`: present for plugin scope only
+- `result`: "pass" | "fail" | "could-not-run"
+- `verdict`: the result as one sentence, with the rules that ran and how many did not
+- `tier`, `satisfies`, `blocked`: present for plugin scope only, and retired. For a plugin that declares no tier, `tier` is `"none"` and the other two are empty. The next major version removes all three; read `result`
 - `summary`: `{ errors, warns }`
 
 Severity `error` fails a gate; `warn` is surfaced but does not fail. A lone component has no manifest, so no tier is reported.

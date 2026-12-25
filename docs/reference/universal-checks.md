@@ -12,7 +12,7 @@ The Universal tier is the **portable floor**: every plugin must pass it, on any 
 
 | reqId | Module | What it checks | Standard | Conditional? | Example fix |
 |---|---|---|---|---|---|
-| U1 | `scripts/checks/library-json.mjs` | `library.json` is present and valid JSON with the identity fields a tool needs (`name`, `version`, `tier`, `standard`) | sec 5, sec 5.1 | no | Add or repair `library.json` (use `askit-build-settings`), then re-run `npx agent-skills-toolkit`. |
+| U1 | `scripts/checks/library-json.mjs` | `library.json` is present and valid JSON with the identity fields a tool needs (`name`, `version`, `description`, `standard`) | sec 5, sec 5.1 | no | Add or repair `library.json` (use `askit-build-settings`), then re-run `npx agent-skills-toolkit`. |
 | U2 | `scripts/checks/anatomy.mjs` | The agentskills.io anatomy is present: a root `AGENTS.md` and the standard component folders | sec 3.10 | no | Scaffold the anatomy with `askit-init-plugin` (a root `AGENTS.md` and the `skills/` `agents/` `commands/` folders). |
 | U3 | `scripts/checks/frontmatter-valid.mjs` | Every component's frontmatter parses and carries a `name` and a `description` | sec 3.1 | no | Repair the `SKILL.md` frontmatter so it parses and carries a name and a description (`askit-build-skill` improve mode). |
 | U4 | `scripts/checks/name-matches-dir.mjs` | A component's declared `name` equals its directory in kebab-case | sec 3.1 | no | Make the component `name` equal its directory in kebab-case (`askit-build-skill` improve mode). |

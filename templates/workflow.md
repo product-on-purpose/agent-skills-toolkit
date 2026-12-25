@@ -3,7 +3,6 @@ name: example-workflow
 description: An example workflow. Describe the recurring multi-skill arc it formalizes and when to run it, with trigger keywords.
 metadata:
   version: 0.1.0
-  tier: convergent
   status: active
   agent-targets:
     - claude

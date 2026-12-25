@@ -176,7 +176,7 @@ nothing.
   spaces; the repo's own registration quotes it for exactly that reason.
 - `G1` requires every action to carry a `type` from `command`, `http`, `mcp_tool`, `prompt`, `agent`,
   and treats an entry with no actions, or a bare non-object entry, as an error.
-- Declare the hook in `library.json` `components.hooks` as `{ name, version, tier, status }`.
+- Declare the hook in `library.json` `components.hooks` as `{ name, version, status }`.
 - Claude also supports registration in `settings.json` and in component frontmatter; a **plugin**
   should use `hooks/hooks.json` so the hook travels with the install.
 
@@ -215,13 +215,13 @@ so a hook bug cannot wedge the session" is a complete failure statement. "Blocks
 
 `G3` (library-regression) requires each registered hook **event** to carry at least one eval under
 `evals/` declaring `"covers": { "hook": "<event>" }`. Adding a hook adds that obligation, so plan the
-eval with the hook rather than discovering it at the Gold gate.
+eval with the hook rather than discovering it when the house rule `G3` runs.
 
 ## Validate
 
-    node scripts/evaluate.mjs . --json
+    node scripts/evaluate.mjs . --json --profile house
 
-Hook documentation is graded at the Advanced tier (`G1`), and `G1` grades the registration's structure
+Hook documentation is checked by the house rule `G1`, and `G1` checks the registration's structure
 only. The four documented facts, the actionable message, idempotency, and the crash behavior are yours
 to verify by hand and to state in the docs.
 

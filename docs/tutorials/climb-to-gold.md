@@ -7,6 +7,8 @@ level: advanced
 
 # Climb a plugin from Bronze to Gold
 
+> **The tiers are retired.** This tutorial is for a plugin that already declares one, and it goes away with the next major version. A new plugin does not need a tier: it runs [the core rules](../reference/rules.md) and the house rules you choose. To move an existing plugin, see [Drop the tier](../how-to/drop-the-tier.md).
+
 This is the full climb. You start with a Bronze plugin (a folder of agentskills.io skills carrying a minimal `library.json`) and finish with a self-proving Gold plugin: `tier-report` prints `advanced` and the burndown is empty. The whole walk is driven by one tool - the deterministic gate, which always tells you the next thing to fix.
 
 The tiers are monotonic. Each rung is the floor the next one builds on, so nothing you do for Bronze or Silver is thrown away. The gate (`npx agent-skills-toolkit .`) reports the highest tier the plugin actually satisfies and, for the tier above it, the exact blocking requirements keyed to their requirement IDs. That `blocked` list is your worklist, not a grade.
@@ -83,7 +85,7 @@ You do not hand-maintain this. Regenerate the index and native manifests from th
 npx agent-skills-toolkit gen-manifest . --write --target=all
 ```
 
-Then add or align each component entry as `{ name, path, version, tier, status }`. Re-run the gate until `S3` and `S8` clear.
+Then add or align each component entry as `{ name, path, version, status }`. Re-run the gate until `S3` and `S8` clear.
 
 ### Step 4 - Make inter-component calls explicit (S4)
 

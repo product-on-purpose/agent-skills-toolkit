@@ -35,7 +35,6 @@ name: conventional-commit
 description: Writes a Conventional Commits message from the staged diff, choosing the type and scope and flagging a breaking change. Use when the user asks to commit, to write or rewrite a commit message, or to fix a message that commitlint rejected.
 metadata:
   version: 0.1.0
-  tier: universal
   audience: beginner
 ---
 

@@ -5,7 +5,7 @@
 
 ## Input
 
-The user asked: "I want a workflow that adopts an existing skills repo, fixes whatever is blocking Bronze, and confirms the final tier."
+The user asked: "I want a workflow that adopts an existing skills repo, fixes whatever fails the check, and confirms the final result."
 
 Create-mode interview answers:
 
@@ -13,9 +13,9 @@ Create-mode interview answers:
 |---|---|
 | Arc name | `adopt-and-raise` |
 | Ordered skills | assess the repo, fix blocking skill gaps, grade the result |
-| Decision point | after assess: if Bronze is already clean, skip the fix step |
-| What is handed between steps | gap report with error counts by tier; list of fixed skill paths; final evaluate report |
-| Exit criteria | `askit-evaluate` reports Bronze (or target tier) with 0 errors |
+| Decision point | after assess: if no skill has an error, skip the fix step |
+| What is handed between steps | gap report with error counts; list of fixed skill paths; final evaluate report |
+| Exit criteria | `askit-evaluate` reports 0 errors |
 | Target agents | claude only (step 2 dispatches a subagent, which Codex plugins cannot ship per sec 3.3) |
 | Inter-component invocation | step 2 (`askit-build-skill`) dispatches `askit-skill-author`; this edge is already declared and permitted |
 
@@ -26,10 +26,9 @@ Create-mode interview answers:
 ```markdown
 ---
 name: adopt-and-raise
-description: Assesses an existing skills repo, fixes blocking skill gaps, and confirms the final tier. Use when adopting a foreign plugin and wanting to raise it from its current state to a clean tier pass.
+description: Assesses an existing skills repo, fixes blocking skill gaps, and confirms the final result. Use when adopting a foreign plugin and wanting to take it from its current state to a passing check.
 metadata:
   version: 0.1.0
-  tier: convergent
   status: active
   agent-targets:
     - claude
@@ -47,27 +46,27 @@ steps:
 
 Input: the foreign plugin root path. If the repo has no `library.json`, run `askit-migrate` adopt mode first to scaffold the minimal manifest, then restart at step 1.
 
-Output: a gap report listing which checks fail and why, keyed to Bronze and then Silver. The report includes a count of Bronze errors.
+Output: a gap report listing which rules fail and why, the core rules first and then the house rules the maintainer wants. The report includes a count of errors in skills.
 
-Artifact handed on: `{ bronze_errors: N, silver_errors: M }` summary counts, plus the list of skill directories that have Universal-check failures.
+Artifact handed on: the count `skill_errors: N`, plus the list of skill directories that have errors.
 
 Exit criterion: the gap report is produced (exit 0 from `askit-migrate` assess). If the report cannot be produced because `library.json` is absent or unparseable, run `askit-migrate` adopt mode and re-run step 1.
 
 Failure: if the repo structure is too non-standard for `askit-migrate` to map (for example, no `skills/` directory at all), halt and surface the raw directory listing to the maintainer before attempting any further assessment.
 
-**DECISION after step 1:** if `bronze_errors == 0`, skip step 2 and jump to step 3. If `bronze_errors > 0`, run step 2 for each skill with Universal-check failures, then proceed to step 3.
+**DECISION after step 1:** if `skill_errors == 0`, skip step 2 and jump to step 3. If `skill_errors > 0`, run step 2 for each skill with errors, then proceed to step 3.
 
 **Step 2: `askit-build-skill` (improve mode, one skill at a time)**
 
-Input: a skill directory with Universal-check findings from step 1.
+Input: a skill directory with errors from step 1.
 
-Output: an updated `SKILL.md` that passes the Universal checks for that skill.
+Output: an updated `SKILL.md` without those errors.
 
 Artifact handed on: the list of improved skill paths (one path per invocation; iterate over all skills with failures).
 
 Inter-component invocation: `askit-build-skill` dispatches `askit-skill-author` for the drafting work. This is a real inter-component invocation. `askit-build-skill` declares `metadata.chain: askit-skill-author, askit-reviewer` (a comma-separated string, the recommended shape) in its own frontmatter, and `agents/_chain-permitted.yaml` permits the edge under `askit-build-skill: [askit-skill-author, askit-reviewer]`. S4 enforces this: if the frontmatter declares the edge but the contract entry is missing or incomplete, S4 emits an orphan error. This invocation is governed; no additional contract entry is required in the adopting plugin's contract for a call that `askit-build-skill` governs internally.
 
-Exit criterion: `node scripts/evaluate.mjs skills/<name> --json` reports 0 Universal errors for the improved skill. Repeat for each skill in the failure list from step 1 before moving to step 3.
+Exit criterion: `node scripts/evaluate.mjs skills/<name> --json` reports 0 errors for the improved skill. Repeat for each skill in the failure list from step 1 before moving to step 3.
 
 Failure: if a skill cannot be made clean in two improve passes, record the blocking check ID and its message, skip that skill, and note the skip in the step 3 report. A blocked skill shows up as a remaining error in step 3.
 
@@ -75,17 +74,17 @@ Failure: if a skill cannot be made clean in two improve passes, record the block
 
 Input: the plugin root (with improvements from step 2 applied, if step 2 ran).
 
-Output: a per-rule report, the tier reached, and the count of remaining findings.
+Output: a per-rule report, the result, and the count of remaining findings.
 
-Artifact handed on: `{ exit_code, tier, errors, warnings }` summary.
+Artifact handed on: `{ exit_code, result, errors, warnings }` summary.
 
-Exit criterion: the report shows 0 errors at the target tier (Bronze if that was the goal; Silver if the maintainer aimed higher). Warnings at the target tier are acceptable, but record them for the next climb.
+Exit criterion: the report shows 0 errors, so the result is Pass or Pass with warnings. Record any warnings, so that someone decides about each one.
 
-Failure: if the report shows errors, read the check ID and route back to the owning step. A U-check error means step 2 missed a skill (re-run step 2 for that skill). A new S- or G-check error means a Silver gap that was not in scope for this arc (record it and scope a follow-up arc).
+Failure: if the report shows errors, read the file each one names and route back to the owning step. An error in a skill means step 2 missed it (re-run step 2 for that skill). An error outside the skills was not in scope for this arc (record it and scope a follow-up arc).
 
 ## Why this order matters
 
-Assess must precede fix: you cannot know which skills to improve until you have surveyed the full gap. Fix must precede the final grade: running `askit-evaluate` before the improvements are applied gives a stale result and wastes the maintainer's time. The branch after step 1 makes the arc efficient: when the repo is already clean at Bronze, the runner skips step 2 and goes straight to the confirmation.
+Assess must precede fix: you cannot know which skills to improve until you have surveyed the full gap. Fix must precede the final grade: running `askit-evaluate` before the improvements are applied gives a stale result and wastes the maintainer's time. The branch after step 1 makes the arc efficient: when no skill has an error, the runner skips step 2 and goes straight to the confirmation.
 
 ## Why the frontmatter lists all three steps
 
@@ -93,7 +92,7 @@ S5 validates only that each named skill exists on disk. Listing all three lets t
 
 ## Exit criteria
 
-`askit-evaluate` (step 3) reports 0 errors at the target tier. All skills that had Universal failures in step 1 are either clean or explicitly recorded as blocked with a reason.
+`askit-evaluate` (step 3) reports 0 errors. All skills that had errors in step 1 are either clean or explicitly recorded as blocked with a reason.
 ```
 
 Companion contract fragment (the existing entry in `agents/_chain-permitted.yaml` that governs the step 2 invocation):
@@ -108,10 +107,10 @@ This entry already exists in this toolkit's `agents/_chain-permitted.yaml`. The 
 
 ## Why this is golden
 
-- **Sec 3.4 (workflow, branching):** the flat `steps` sequence lists all three skills that can run. S5 validates each exists. The body carries the branch condition explicitly: "if `bronze_errors == 0`, skip step 2." The craft doc notes that `steps` is a flat YAML sequence and cannot express a branch; the body is the right place for branch logic, not the frontmatter.
+- **Sec 3.4 (workflow, branching):** the flat `steps` sequence lists all three skills that can run. S5 validates each exists. The body carries the branch condition explicitly: "if `skill_errors == 0`, skip step 2." The craft doc notes that `steps` is a flat YAML sequence and cannot express a branch; the body is the right place for branch logic, not the frontmatter.
 - **Inter-component invocation documented correctly (sec 3.4, 3.6):** step 2's body calls out exactly what S4 does and why: `askit-build-skill` has `metadata.chain: askit-skill-author, askit-reviewer` (string form) in its frontmatter; the contract has the matching entry; S4 enforces the edge. The workflow author does not need to add a new contract entry, but the body makes the invocation visible so a reader knows the arc is not purely runner-driven.
 - **`agent-targets: [claude]` narrowed honestly (sec 3.4):** step 2 uses `askit-build-skill`, which dispatches `askit-skill-author` as a subagent. Codex plugins cannot ship subagents (sec 3.3). Narrowing `agent-targets` to `[claude]` is accurate; copying `[claude, codex]` from the template would misrepresent the arc's capabilities.
-- **Body exit criteria are evaluable (craft doc):** "0 Universal errors for the improved skill" and "`askit-evaluate` reports 0 errors at the target tier" are conditions a reader can check. "The step is done" is not.
+- **Body exit criteria are evaluable (craft doc):** "0 errors for the improved skill" and "`askit-evaluate` reports 0 errors" are conditions a reader can check. "The step is done" is not.
 - **S5 (workflow-skills) would pass:** every skill in `steps` exists on disk. Verified by hand below.
 
 ## Verification
@@ -146,10 +145,9 @@ Frontmatter parsed with `node -e "import('./scripts/lib/frontmatter.mjs').then(m
 ```json
 {
   "name": "adopt-and-raise",
-  "description": "Assesses an existing skills repo, fixes blocking skill gaps, and confirms the final tier. Use when adopting a foreign plugin and wanting to raise it from its current state to a clean tier pass.",
+  "description": "Assesses an existing skills repo, fixes blocking skill gaps, and confirms the final result. Use when adopting a foreign plugin and wanting to take it from its current state to a passing check.",
   "metadata": {
     "version": "0.1.0",
-    "tier": "convergent",
     "status": "active",
     "agent-targets": [
       "claude"

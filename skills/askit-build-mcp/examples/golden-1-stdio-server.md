@@ -41,7 +41,7 @@ The create-mode interview (step 1):
 ```json
 "components": {
   "mcpServers": [
-    { "name": "text-stats", "version": "0.1.0", "tier": "universal", "status": "active" }
+    { "name": "text-stats", "version": "0.1.0", "status": "active" }
   ]
 }
 ```

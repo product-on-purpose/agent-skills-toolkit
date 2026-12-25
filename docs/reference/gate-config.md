@@ -1,6 +1,6 @@
 ---
 title: "Gate configuration (askit.config.json)"
-description: "Configure how the gate grades a plugin with per-rule severities, named profiles, a suppressions baseline, and a published-verdict mode."
+description: "Choose which rules run and how strict they are, with named profiles, per-rule severities, a suppressions baseline, and a published-verdict mode."
 audience: engineer
 level: intermediate
 tags: [gate, config, profiles, suppressions, provenance]
@@ -8,17 +8,18 @@ tags: [gate, config, profiles, suppressions, provenance]
 
 # Gate configuration (`askit.config.json`)
 
-By default the gate grades every plugin against the full Advanced Skill Library Standard spine. An **optional** `askit.config.json` at the plugin root lets a consuming team scope HOW the gate grades, without editing source: turn a rule down or off, grade against a lighter rubric, or durably waive a known finding. The configuration is consumer-side and is NOT part of the plugin contract (STANDARD.md sec 7.7): a plugin is conformant or not independent of how a grader is configured. With no file present, the gate behaves exactly as before.
+By default the check runs the 13 core rules, and none of the 22 house rules ([the rules](rules.md) lists both). An **optional** `askit.config.json` at the plugin root changes that without editing source: switch a house rule on, turn a rule down or off, or durably waive a known finding. A plugin that still declares a `tier` runs all 35 rules and is held to that tier, until the next major version ([Drop the tier](../how-to/drop-the-tier.md)). The configuration is consumer-side and is NOT part of the plugin contract (STANDARD.md sec 7.7): a plugin is conformant or not independent of how a grader is configured.
 
 ## Schema
 
 ```json
 {
   "mode": "local",
-  "profile": "askit-library",
+  "profile": "core",
   "rules": {
-    "G9": "warn",
-    "U6": "off"
+    "G4": "error",
+    "G7": "warn",
+    "U7": "off"
   },
   "suppressions": [
     { "reqId": "G7", "file": "docs/legacy/**", "reason": "pre-taxonomy archive, waived 2026-06" }
@@ -28,7 +29,7 @@ By default the gate grades every plugin against the full Advanced Skill Library 
 
 All keys are optional; an absent file, an empty `{}`, or any absent key falls back to the documented default. A malformed file is surfaced as a finding, never a crash.
 
-**A problem in this file is an OPERATOR error, not a conformance defect of the plugin.** `askit.config.json` selects the rubric; it is not part of what is being graded. Every finding the loader emits is labelled `[operator/...]` and can never move the tier, in either CLI. A fatal problem - the file is not valid JSON, or is not a JSON object - means the rubric in force is not the one you selected, so the run exits **2** (this CLI's operator-error code) rather than 1, which would say the plugin failed. Both CLIs treat a broken rubric this way. **They do NOT otherwise agree on exit codes for the same directory, and no claim here should be read as saying so** - `tests/fixtures/golden/lone-skill` is the standing counter-example: `check.mjs` exits 1 (no `library.json`, so it grades the folder as a plugin against the full ladder) while `evaluate.mjs` exits 0 (it detects component scope). That disagreement predates this change and is untouched by it. This is a CLI behaviour, not a Standard requirement: no check, severity or `since` window changed. Previously a trailing comma here took a conforming Bronze plugin to `Tier: None` with exit 1, measured on a clone of `tests/fixtures/golden/minimal-skill`.
+**A problem in this file is an OPERATOR error, not a conformance defect of the plugin.** `askit.config.json` selects the rubric; it is not part of what is being graded. Every finding the loader emits is labelled `[operator/...]` and can never move the tier, in either CLI. A fatal problem - the file is not valid JSON, or is not a JSON object - means the rubric in force is not the one you selected, so the run exits **2** (this CLI's operator-error code) rather than 1, which would say the plugin failed. Both CLIs treat a broken rubric this way. The two differ in one place by design: `check.mjs` is for plugins, so the folder of a single skill makes it exit 2 and name `evaluate.mjs`, which checks such a folder. This is a CLI behaviour, not a Standard requirement.
 
 Stated precisely, because the two CLIs report differently and one of them is not finished:
 
@@ -43,9 +44,11 @@ Stated precisely, because the two CLIs report differently and one of them is not
 | The GitHub Action | reported as its own `operator-errors` output, separate from `errors`, and annotated on the diff. See [run the gate in GitHub Actions](../how-to/run-the-gate-in-github-actions.md). |
 
 - **`mode`** (default `"local"`): `"local"` or `"published-verdict"`. See [Published-verdict mode](#published-verdict-mode).
-- **`profile`** (default `"askit-library"`): a named profile. See [Profiles](#profiles).
-- **`rules`** (default `{}`): a map of `reqId` to an effective severity, `"error" | "warn" | "off"`. `off` drops every finding from that check; the others override the severity the check emitted. An unknown `reqId` or an invalid severity is a config warning and is ignored.
+- **`profile`** (default `"core"`, or `"house"` for a plugin that still declares a tier): a named profile. See [Profiles](#profiles).
+- **`rules`** (default `{}`): a map of `reqId` to an effective severity, `"error" | "warn" | "off"`. `off` drops every finding from that check; the others override the severity the check emitted. Naming a house rule here switches it on.
 - **`suppressions`** (default `[]`): a baseline of waived findings. See [Suppressions](#suppressions).
+
+**A setting the check cannot honour stops the run.** That covers an unknown key, rule ID, profile or mode, an invalid severity, and a suppression that names no rule. The message names the setting and the exit code is 2, because an ignored setting could be a rule you asked for. For a plugin that still declares a tier, the same mistake is only a warning, as it was before. The next major version stops those runs too.
 
 ## Provenance
 
@@ -61,17 +64,19 @@ The report splits **real issues** (objective + vendor-cited errors that survive 
 
 A profile selects a base severity map applied before `rules`. The built-in profiles:
 
-- **`askit-library`** (default): the full Bronze/Silver/Gold spine, every check at its declared severity. A no-op, so omitting `profile` reproduces the default grading.
-- **`plain-plugin`**: grades a vanilla plugin on the portable, vendor-grounded universal checks only; the askit house checks are turned off - the manifest contract (`U1`), the root `AGENTS.md` anatomy (`U2`) and the description scorer (`U5`), the Convergent ladder (`S1-S8`), and Gold (`G1-G10`) (ADR 0029). Use this to grade a plain Claude Code or Codex plugin as itself, not against the askit library contract.
+- **`core`** (also `plain-plugin`; the default): the 13 core rules, which are portable and grounded in what the vendors document. The house rules are turned off - the manifest contract (`U1`), the root `AGENTS.md` anatomy (`U2`) and the description scorer (`U5`), the Convergent ladder (`S1-S8`), and Gold (`G1-G10`) (ADR 0029). Use this to grade a plain Claude Code or Codex plugin as itself, not against the askit library contract.
+- **`house`** (also `askit-library`): all 35 rules, each at its declared severity. It is the default for a plugin that still declares a tier.
 - **`house-style`**: the opt-in slot reserved (ADR 0028) for re-homed house preferences. Empty today; the dash preference remains the shipped `hooks/no-dashes.mjs` hook.
 
 Resolution runs in **four ordered steps** (ADR 0044). (1) Profile, then per-rule override, with precedence **per-rule override > profile > the severity the check emitted**. (2) Suppression matching. (3) The published-verdict trust step, which runs only in that mode and never for `house` findings. (4) The **Standard ceiling**, applied LAST and never raising, which holds a finding back to what your pinned `standard` permits.
 
 The ordering matters and it changed at Standard 0.13: the pin used to be applied as a pre-pass BEFORE your configuration resolved, which meant a per-rule override outranked it. **It no longer does.** A `rules.X = "error"` on a check introduced or tightened after your pin is honoured and then held back, and the reason is reported rather than the override silently appearing ignored.
 
-To grade a plugin you do not own under a profile, pass `--profile <name>` on the CLI instead of writing a config file into its tree (see [CLI](#cli)). This is the intended path for grading a third-party plugin: `--profile plain-plugin` drops the askit library-ladder findings so only portable defects remain.
+To grade a plugin you do not own under a profile, pass `--profile <name>` on the CLI instead of writing a config file into its tree (see [CLI](#cli)). This is the intended path for checking a third-party plugin: `--profile core` leaves only the portable defects, whatever the plugin declares.
 
-**The gate now names this profile for you when it is likely the one you want.** Pointing it at a directory with no `library.json` - a folder of loose skills, which is what a plain plugin usually is - grades it against the full askit ladder, so the output fills with house and Gold requirements the author never claimed. When no profile has been chosen (neither `--profile` nor a `profile` key in a config), the gate prints one line ahead of the findings saying so and naming both opt-ins. It is a hint and nothing more: no finding, no severity, and no effect on the verdict or the exit code.
+`core` and `house` are the names to use. The two older names mean the same, version 1.23.0 and older know only those, and a machine-readable report still prints them.
+
+When nobody has chosen any rules, the check prints one line ahead of the findings that says so and names both ways to add house rules. It is a hint and nothing more: no finding, no severity, and no effect on the result or the exit code.
 
 ## Suppressions
 
@@ -105,9 +110,10 @@ Both `scripts/check.mjs` and `scripts/evaluate.mjs` read `askit.config.json` aut
 ```
 npx agent-skills-toolkit .
 npx agent-skills-toolkit . --mode published-verdict
-npx agent-skills-toolkit <path> --profile plain-plugin
+npx agent-skills-toolkit <path> --profile core
+npx agent-skills-toolkit <path> --profile house
 npx agent-skills-toolkit evaluate <path> --json
-npx agent-skills-toolkit evaluate <path> --format=html --profile plain-plugin --out report.html
+npx agent-skills-toolkit evaluate <path> --format=html --profile core --out report.html
 ```
 
 An unknown `--profile` or `--mode` is rejected with exit code 2, and so is an `askit.config.json` that does not load (see [Schema](#schema)).

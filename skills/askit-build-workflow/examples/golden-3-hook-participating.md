@@ -1,4 +1,4 @@
-# Golden example: chain with a hook, and its Gold eval obligation
+# Golden example: chain with a hook, and its eval obligation
 
 **Demonstrates:** an arc where `askit-build-hook` participates by authoring a guard hook, and the craft doc's G3 consequence: the registered hook event requires an eval entry with `"covers": {"hook": "<event>"}` by the time the plugin is assessed at Gold.
 **Provenance:** authored by `askit-build-workflow` create mode on 2026-07-26 during the SP2b metered authoring pass; raw run artifact under the gitignored `_local/audit/eval-runs/2026-07-26/`.
@@ -28,7 +28,6 @@ name: skill-with-guard
 description: Authors a new skill, adds a companion guard hook for a tool-use event, creates the eval set including hook event coverage, and confirms the plugin is clean. Use when adding a skill that needs a PreToolUse or PostToolUse guard alongside it.
 metadata:
   version: 0.1.0
-  tier: convergent
   status: active
   agent-targets:
     - claude
@@ -45,13 +44,13 @@ steps:
 
 **Step 1: `askit-build-skill` (create mode)**
 
-Input: skill name (kebab-case), purpose sentence, trigger keywords, target tier.
+Input: skill name (kebab-case), purpose sentence, trigger keywords.
 
 Output: `skills/<name>/SKILL.md` with conformant frontmatter and a procedure body.
 
 Artifact handed on: the skill directory path (e.g., `skills/my-plugin-validate/`).
 
-Exit criterion: `node scripts/evaluate.mjs skills/<name> --json` reports 0 errors. Iterate in `askit-build-skill` improve mode until clean before moving to step 2.
+Exit criterion: `node scripts/evaluate.mjs skills/<name> --json --profile house` reports 0 errors. Iterate in `askit-build-skill` improve mode until clean before moving to step 2.
 
 Failure: a U5 description score below 0.7 means the description lacks the action verb or trigger keywords. Rewrite per the authoring guide and re-run evaluate; do not proceed to step 2 with a failing description because the hook's scope statement in step 2 references the skill by name, and a renamed skill invalidates that reference.
 
@@ -59,7 +58,7 @@ Failure: a U5 description score below 0.7 means the description lacks the action
 
 Input: the event to guard (e.g., `PreToolUse`); the tool matcher (e.g., `Write|Edit|NotebookEdit`); the scope (what the guard enforces); the failure behavior (block with an actionable message or warn-only); the skill name from step 1 as context for the scope description.
 
-Output: `hooks/hooks.json` (created or updated with the new hook registration); the hook command script (e.g., `hooks/no-content-violations.mjs`); a new entry in `library.json` `components.hooks` recording `{ name, version, tier: "advanced", status: "active" }`.
+Output: `hooks/hooks.json` (created or updated with the new hook registration); the hook command script (e.g., `hooks/no-content-violations.mjs`); a new entry in `library.json` `components.hooks` recording `{ name, version, status: "active" }`.
 
 Artifact handed on: the registered hook event name as a string (e.g., `"PreToolUse"`). This exact string is the value that step 3 must place in `covers.hook`.
 
@@ -103,9 +102,9 @@ Why after step 2: `askit-build-samples` must know the registered event name to p
 
 Input: plugin root.
 
-Output: per-rule conformance report and tier.
+Output: per-rule conformance report and result.
 
-Exit criterion: 0 errors on the plugin root. At Gold, the G3 `library-regression` check reads every `evals/*.eval.json` and confirms that each registered hook event has at least one eval entry with a matching `covers.hook` value. A missing or mismatched eval is a G3 error. At lower tiers, G3 is not yet in scope, but the eval file is already required by the arc so Gold is not a surprise.
+Exit criterion: 0 errors on the plugin root, with the house rule `G3` switched on (`"rules": { "G3": "error" }` in `askit.config.json`). `G3` (`library-regression`) reads every `evals/*.eval.json` and confirms that each registered hook event has at least one eval entry with a matching `covers.hook` value. A missing or mismatched eval is a `G3` error. Without that setting `G3` does not run, and a pass says nothing about the eval file.
 
 Failure: a G3 error naming a hook event means the eval file in step 3 is either missing, has the wrong `covers.hook` value, or was produced for a hook event that was later renamed. Return to step 3 and re-run `askit-build-samples` with the correct event string.
 
@@ -158,7 +157,6 @@ Frontmatter parsed with `node -e "import('./scripts/lib/frontmatter.mjs').then(m
   "description": "Authors a new skill, adds a companion guard hook for a tool-use event, creates the eval set including hook event coverage, and confirms the plugin is clean. Use when adding a skill that needs a PreToolUse or PostToolUse guard alongside it.",
   "metadata": {
     "version": "0.1.0",
-    "tier": "convergent",
     "status": "active",
     "agent-targets": [
       "claude"

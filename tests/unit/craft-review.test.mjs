@@ -46,9 +46,9 @@ const SAFE_FRONTMATTER = {
   category: "missing-frontmatter-field",
   severity: "minor",
   file: "SKILL.md",
-  message: "frontmatter declares no metadata.tier; Bronze components declare universal",
+  message: "frontmatter declares no metadata.status",
   provenance: "house-preference",
-  fix: { kind: "add-frontmatter-field", field: "metadata.tier", value: "universal" },
+  fix: { kind: "add-frontmatter-field", field: "metadata.status", value: "active" },
 };
 
 const SAFE_FORMATTING = {
@@ -106,6 +106,7 @@ test("SAFE is a CLOSED allowlist of exactly the three mechanical categories, and
   // description and name carry meaning and trigger quality; they are authored, never auto-filled.
   assert.ok(!SAFE_FRONTMATTER_FIELDS.includes("description"), "description is never a SAFE frontmatter field");
   assert.ok(!SAFE_FRONTMATTER_FIELDS.includes("name"), "name is never a SAFE frontmatter field");
+  assert.ok(!SAFE_FRONTMATTER_FIELDS.includes("metadata.tier"), "the tiers are retired: no tool writes one into a header");
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -171,7 +172,7 @@ test("fail closed: a SAFE category with no fix descriptor is JUDGMENT (nothing t
 });
 
 test("fail closed: a SAFE category whose fix kind does not match the category is JUDGMENT", () => {
-  const c = classifyCraftFinding({ ...SAFE_LINK, fix: { kind: "add-frontmatter-field", field: "metadata.tier", value: "universal" } });
+  const c = classifyCraftFinding({ ...SAFE_LINK, fix: { kind: "add-frontmatter-field", field: "metadata.status", value: "active" } });
   assert.equal(c.disposition, "judgment");
 });
 
@@ -203,7 +204,7 @@ test("fail closed: a fix target that is absolute, escapes the subject, or is mis
 test("fail closed: a frontmatter field outside the closed field list is JUDGMENT (description is meaning)", () => {
   const c = classifyCraftFinding({ ...SAFE_FRONTMATTER, fix: { kind: "add-frontmatter-field", field: "description", value: "Converts a doc." } });
   assert.equal(c.disposition, "judgment");
-  assert.equal(classifyCraftFinding({ ...SAFE_FRONTMATTER, fix: { kind: "add-frontmatter-field", field: "metadata.tier", value: "" } }).disposition, "judgment", "an empty value is not applicable");
+  assert.equal(classifyCraftFinding({ ...SAFE_FRONTMATTER, fix: { kind: "add-frontmatter-field", field: "metadata.status", value: "" } }).disposition, "judgment", "an empty value is not applicable");
 });
 
 test("normalization is lexical only: case and surrounding whitespace do not change which category is named", () => {
@@ -336,7 +337,7 @@ test("apply: a missing frontmatter field is inserted under metadata, and a prese
     const r = applySafeFixes(dir, [SAFE_FRONTMATTER], { consent: true });
     assert.equal(r.applied.length, 1);
     const text = readFileSync(path.join(dir, "SKILL.md"), "utf8");
-    assert.match(text, /^metadata:\r?\n(?:.*\r?\n)*?\s+tier: universal$/m, "the field is inserted inside the metadata map");
+    assert.match(text, /^metadata:\r?\n(?:.*\r?\n)*?\s+status: active$/m, "the field is inserted inside the metadata map");
     // Idempotence: a second run refuses, because the field is now present.
     const again = applySafeFixes(dir, [SAFE_FRONTMATTER], { consent: true });
     assert.equal(again.applied.length, 0);

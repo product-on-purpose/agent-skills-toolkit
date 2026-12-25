@@ -1,7 +1,7 @@
 {
   "name": "agent-skills-toolkit",
   "version": "1.23.0",
-  "description": "A deterministic, portable gate that grades an agent skill library (Claude Code and Codex plugins) against the Advanced Skill Library Standard and reports the Bronze/Silver/Gold tier it earns.",
+  "description": "A deterministic, portable check for agent skill plugins (Claude Code and Codex). Runs core rules by default, plus any house rules you switch on, and reports pass or fail.",
   "license": "Apache-2.0",
   "homepage": "https://product-on-purpose.github.io/agent-skills-toolkit/",
   "repository": {

@@ -7,6 +7,8 @@ level: intermediate
 
 # How to climb from Bronze to Silver
 
+> **The tiers are retired.** This page is for a plugin that already declares one, and it goes away with the next major version. A new plugin does not need a tier: it runs [the core rules](../reference/rules.md) and the house rules you choose. To move an existing plugin, see [Drop the tier](drop-the-tier.md).
+
 Silver is a to-do list, not a judgement call. The toolkit prints exactly what is standing in your way, and you work down the list.
 
 ## 1. Ask what is blocking you

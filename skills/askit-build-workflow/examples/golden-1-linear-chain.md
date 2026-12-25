@@ -5,29 +5,28 @@
 
 ## Input
 
-The user asked: "I want a workflow that takes a maintainer from zero to a Bronze-conformant plugin in one session."
+The user asked: "I want a workflow that takes a maintainer from zero to a plugin that passes the check in one session."
 
 Create-mode interview answers:
 
 | Question | Answer |
 |---|---|
-| Arc name | `new-plugin-to-bronze` |
+| Arc name | `new-plugin-to-pass` |
 | Ordered skills | init, then author first skill, then document, then grade |
 | What is handed between steps | plugin root path; first skill name; documented README; evaluate report |
-| Exit criteria | `askit-evaluate` reports Bronze tier with 0 errors |
+| Exit criteria | `askit-evaluate` reports the result Pass, or Pass with warnings |
 | Target agents | claude and codex (all four skills are portable markdown) |
 
 ## Output
 
-`_workflows/new-plugin-to-bronze.md`
+`_workflows/new-plugin-to-pass.md`
 
 ```markdown
 ---
-name: new-plugin-to-bronze
-description: Scaffolds a new plugin from scratch, authors the first skill, documents it, and confirms the Bronze pass. Use when starting a brand-new plugin and wanting the full scaffold-to-grade arc in one session.
+name: new-plugin-to-pass
+description: Scaffolds a new plugin from scratch, authors the first skill, documents it, and confirms that the check passes. Use when starting a brand-new plugin and wanting the full scaffold-to-grade arc in one session.
 metadata:
   version: 0.1.0
-  tier: convergent
   status: active
   agent-targets:
     - claude
@@ -39,19 +38,19 @@ steps:
   - skill: askit-evaluate
 ---
 
-# new-plugin-to-bronze
+# new-plugin-to-pass
 
 ## Steps
 
 **Step 1: `askit-init-plugin` (interview mode)**
 
-Input: the maintainer's answers to the onboarding questions (plugin name, scope, target agents, target tier, first skill name and description).
+Input: the maintainer's answers to the onboarding questions (plugin name, scope, target agents, first skill name and description).
 
-Output: a Bronze seed scaffold at `<plugin-root>/`: `library.json` with five required fields, a root `AGENTS.md`, and `README.md` / `CHANGELOG.md` starters.
+Output: a seed scaffold at `<plugin-root>/`: `library.json` with its four required fields, a root `AGENTS.md`, and `README.md` / `CHANGELOG.md` starters.
 
 Artifact handed on: the plugin root path (e.g., `my-plugin/`) and the first skill name the maintainer named during the interview (e.g., `my-plugin-fetch`).
 
-Exit criterion: `library.json` exists and contains `name`, `version`, `description`, `standard`, and `tier`. If any field is missing, re-run step 1 with the specific gap identified.
+Exit criterion: `library.json` exists and contains `name`, `version`, `description` and `standard`. If any field is missing, re-run step 1 with the specific gap identified.
 
 Failure: if the maintainer's answers are too sparse to scaffold, surface the onboarding questionnaire (`askit-init-plugin` questionnaire mode) and return to step 1 with the completed form.
 
@@ -63,11 +62,11 @@ Output: `skills/<name>/SKILL.md` with conformant frontmatter and a procedure bod
 
 Artifact handed on: the skill directory path (e.g., `skills/my-plugin-fetch/`).
 
-Exit criterion: `node scripts/evaluate.mjs skills/<name> --json` reports 0 errors. Iterate in `askit-build-skill` improve mode until the skill is clean before proceeding.
+Exit criterion: `node scripts/evaluate.mjs skills/<name> --json --profile house` reports 0 errors. Iterate in `askit-build-skill` improve mode until the skill is clean before proceeding.
 
-Failure: if the skill fails Universal checks after two improve passes, identify the blocking check by ID and address it directly (for example, a U5 description score below threshold requires rewriting the description to include the action verb and trigger keywords).
+Failure: if the skill still has errors after two improve passes, identify the blocking check by ID and address it directly (for example, a U5 description score below threshold requires rewriting the description to include the action verb and trigger keywords).
 
-Why after step 1: you cannot author a skill in a valid plugin until `library.json` exists; U1 checks the manifest at every tier, and a missing manifest means the conformance core cannot grade the plugin at all.
+Why after step 1: a skill needs a plugin to live in, and step 1 creates it, with the `library.json` that carries the plugin's name and version.
 
 **Step 3: `askit-build-docs` (create mode, readme mode)**
 
@@ -77,9 +76,9 @@ Output: an updated `README.md` whose inventory section describes the first skill
 
 Artifact handed on: the `README.md` path confirming the inventory is current.
 
-Exit criterion: the README exists, its `## Inventory` section lists `skills/<name>/` with a one-line description, and it has no relative links pointing to paths that do not exist. `askit-build-docs` folder-readme mode confirms the G8 inventory invariant.
+Exit criterion: the README exists, its `## Inventory` section lists `skills/<name>/` with a one-line description, and it has no relative links pointing to paths that do not exist. `askit-build-docs` folder-readme mode confirms the inventory. The rule for it, `G8`, is a house rule, so run the check with `--profile house` to see it.
 
-Failure: if G8 reports the README is missing inventory items after step 3, re-run `askit-build-docs` folder-readme mode with the current folder listing before step 4.
+Failure: if `G8` reports the README is missing inventory items after step 3, re-run `askit-build-docs` folder-readme mode with the current folder listing before step 4.
 
 Why after step 2: the README describes the skills in the plugin; authoring documentation before the skill exists inverts the dependency and guarantees drift. The README inventory cannot list a skill until the skill is on disk.
 
@@ -87,11 +86,11 @@ Why after step 2: the README describes the skills in the plugin; authoring docum
 
 Input: the plugin root.
 
-Output: a per-rule conformance report: tier, error count, warning count, and remediation per finding.
+Output: a report: the result, which rules ran, the error and warning counts, and remediation per finding.
 
-Exit criterion: the report shows tier Bronze with 0 errors. Warnings are acceptable at Bronze but record them for the Silver climb.
+Exit criterion: the result is Pass or Pass with warnings (`"result": "pass"` in the JSON report). Record any warnings, so that someone decides about each one.
 
-Failure: if the report shows errors, read the check ID and its message. Route back to the step that owns the failing surface: a U-check failure routes back to step 2 (the skill); a G-check failure routes back to step 3 (the docs); a U1 failure routes back to step 1 (the manifest). Re-run the owning step and re-run step 4.
+Failure: if the report shows errors, read the rule ID and the file it names. Route back to the step that owns that file: a skill routes back to step 2, the README to step 3, and a manifest (`U8`, `U9`) to step 1. Re-run the owning step and re-run step 4.
 
 ## Why this order matters
 
@@ -99,7 +98,7 @@ Steps 1 through 4 are non-swappable: each step depends on the on-disk artifact t
 
 ## Exit criteria
 
-`askit-evaluate` (step 4) reports tier Bronze with 0 errors. The maintainer has the plugin root, the first skill, the README, and the Bronze gate green in one session.
+`askit-evaluate` (step 4) reports Pass or Pass with warnings. The maintainer has the plugin root, the first skill, the README, and a passing check in one session.
 
 ## No chain contract is owed
 
@@ -108,9 +107,9 @@ This arc is runner-driven: the runner (human or orchestrating agent) reads each 
 
 ## Why this is golden
 
-- **Sec 3.4 (workflow):** the arc formalizes a recurring sequence (new-plugin to Bronze is the most common starting task) across skills that are each independently useful: `askit-init-plugin` is invoked on its own when onboarding, `askit-build-skill` is invoked on its own when adding a skill, and so on. The workflow buys repeatability and reviewability; it does not collapse the skills.
+- **Sec 3.4 (workflow):** the arc formalizes a recurring sequence (a new plugin that passes the check is the most common starting task) across skills that are each independently useful: `askit-init-plugin` is invoked on its own when onboarding, `askit-build-skill` is invoked on its own when adding a skill, and so on. The workflow buys repeatability and reviewability; it does not collapse the skills.
 - **Body completeness (craft doc "The body is the part nothing checks"):** each step names the artifact handed on (not "passes the result along"), states an evaluable exit criterion (a condition a reader can check, not "the step is done"), names the failure branch and what to do, and explains why the order cannot be swapped. The gate never reads the body; this discipline is the author's own guarantee.
-- **No chain contract obligation (sec 3.6):** the commentary in the body is explicit that the arc is runner-driven and nothing is owed. This is the distinction authors get wrong most often in the "safe" direction: they create an entry in `_chain-permitted.yaml` "to be safe" and manufacture phantom governance and a Gold `G3` eval obligation for an invocation that never happens.
+- **No chain contract obligation (sec 3.6):** the commentary in the body is explicit that the arc is runner-driven and nothing is owed. This is the distinction authors get wrong most often in the "safe" direction: they create an entry in `_chain-permitted.yaml` "to be safe" and manufacture phantom governance and, where `G3` is switched on, an eval obligation for an invocation that never happens.
 - **`agent-targets` narrowed honestly (sec 3.4):** all four skills are portable markdown and work on both claude and codex, so `agent-targets: [claude, codex]` is accurate rather than copied blindly from the template.
 - **S5 (workflow-skills) would pass:** every skill named in `steps` exists on disk. Verified by hand below.
 
@@ -136,11 +135,10 @@ Frontmatter parsed with `node -e "import('./scripts/lib/frontmatter.mjs').then(m
 
 ```json
 {
-  "name": "new-plugin-to-bronze",
-  "description": "Scaffolds a new plugin from scratch, authors the first skill, documents it, and confirms the Bronze pass. Use when starting a brand-new plugin and wanting the full scaffold-to-grade arc in one session.",
+  "name": "new-plugin-to-pass",
+  "description": "Scaffolds a new plugin from scratch, authors the first skill, documents it, and confirms that the check passes. Use when starting a brand-new plugin and wanting the full scaffold-to-grade arc in one session.",
   "metadata": {
     "version": "0.1.0",
-    "tier": "convergent",
     "status": "active",
     "agent-targets": [
       "claude",

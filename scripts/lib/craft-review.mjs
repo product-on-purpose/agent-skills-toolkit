@@ -23,7 +23,7 @@ export const SAFE_CATEGORIES = Object.freeze(["broken-link", "formatting", "miss
  * `description` are deliberately absent: they carry identity and trigger quality, which is authored
  * meaning and therefore always a JUDGMENT call (the description is itself a rubric dimension).
  */
-export const SAFE_FRONTMATTER_FIELDS = Object.freeze(["metadata.version", "metadata.tier", "metadata.audience", "metadata.status"]);
+export const SAFE_FRONTMATTER_FIELDS = Object.freeze(["metadata.version", "metadata.audience", "metadata.status"]);
 
 /** A SAFE literal substitution is bounded: single-line and no longer than this on either side. */
 export const MAX_SAFE_EDIT_CHARS = 200;

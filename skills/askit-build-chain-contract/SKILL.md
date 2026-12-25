@@ -19,10 +19,10 @@ When a skill or subagent declares a `chain:` to another component and you need t
 1. Scan components for `chain:` declarations (which caller invokes which callees). Skip the contract entirely if nothing chains (the conditional MUST).
 2. Author `agents/_chain-permitted.yaml`: one entry per caller, listing the components it may invoke. Copy `templates/chain-permitted.yaml` if none exists.
 3. Optionally author `agents/_pairing.yaml` for recommended (not required) skill plus subagent pairings.
-4. Evaluate (`node scripts/evaluate.mjs . --json`) until S4 is clean: every `chain:` invocation is permitted (no orphan) and every contract entry names an on-disk component (no phantom).
+4. Evaluate (`node scripts/evaluate.mjs . --json --profile house`) until S4 is clean: every `chain:` invocation is permitted (no orphan) and every contract entry names an on-disk component (no phantom).
 
 ## improve mode
-1. Run `node scripts/evaluate.mjs . --json` and read the S4 findings.
+1. Run `node scripts/evaluate.mjs . --json --profile house` and read the S4 findings.
 2. For an orphan, add the missing `caller: [callee]` permission. For a phantom, fix the misspelled name, remove the stale entry, or create the missing component.
 3. Re-run to confirm S4 is clean.
 

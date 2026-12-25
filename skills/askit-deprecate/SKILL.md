@@ -21,8 +21,8 @@ When deprecating a component, recording its replacement, or checking that deprec
 3. Point users at the replacement in the component's description or body; do not delete it yet.
 
 ## check mode
-1. Run `node scripts/check.mjs` (the aggregate gate, which includes the G6 `deprecation` check): every `deprecated` component declares `deprecated-by` + `remove-in`, and no component carries an invalid status.
-2. Confirm each deprecated component still passes its tier checks until `remove-in` (a deprecated component must keep validating during the migration window).
+1. Run `node scripts/check.mjs . --profile house` and read the G6 (`deprecation`) findings; G6 is a house rule, so a plain run leaves it out: every `deprecated` component declares `deprecated-by` + `remove-in`, and no component carries an invalid status.
+2. Confirm each deprecated component still passes its checks until `remove-in` (a deprecated component must keep validating during the migration window).
 
 ## Scope
-The G6 `deprecation` check enforces the contract deterministically; this skill is the front door and the policy. Actual removal at the `remove-in` version is a release-time action driven by `askit-release` (and recorded in the CHANGELOG). Deprecation is the Gold G6 baseline; a dedicated removal-automation skill is roadmap (the policy and frontmatter handling are what v1 requires).
+The G6 `deprecation` check enforces the contract deterministically; this skill is the front door and the policy. Actual removal at the `remove-in` version is a release-time action driven by `askit-release` (and recorded in the CHANGELOG). The policy stops at G6; a dedicated removal-automation skill is roadmap (the policy and frontmatter handling are what v1 requires).

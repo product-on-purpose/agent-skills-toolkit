@@ -78,8 +78,8 @@ Marketplace catalog generation (publishing many plugins) is a separate, later st
 ## 5. Adopting a plugin with hand-written manifest fields
 
 `askit-migrate`'s adopt mode writes the smallest `library.json` that makes a
-foreign repo gradeable: `name`, `version`, `description`, `standard`, and
-`tier`. That thin manifest does not carry `homepage`, `repository`, `license`,
+foreign repo gradeable: `name`, `version`, `description` and
+`standard`. That thin manifest does not carry `homepage`, `repository`, `license`,
 `author`, `keywords`, or a Codex display name. The repo's existing
 `.claude-plugin/plugin.json` or `.codex-plugin/plugin.json` might already carry
 them.

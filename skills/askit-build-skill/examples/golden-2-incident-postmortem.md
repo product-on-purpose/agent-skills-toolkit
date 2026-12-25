@@ -47,7 +47,6 @@ name: incident-postmortem
 description: Drafts a blameless incident postmortem from an event timeline, producing the narrative, the contributing factors, and owned action items with due dates. Use when the user asks to write a postmortem, an incident review, an RCA, or a writeup after an outage.
 metadata:
   version: 0.1.0
-  tier: universal
   audience: intermediate
 ---
 

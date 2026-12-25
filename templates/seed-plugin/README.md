@@ -8,4 +8,4 @@ REPLACE - the shortest path to using the plugin.
 
 ## Conformance
 
-This plugin targets the Advanced Skill Library Standard (`tier: universal` to start). Validate it with `askit-evaluate`, and climb tiers with the `askit-build-*` skills as you add components.
+This plugin targets the Advanced Skill Library Standard. Check it with `askit-evaluate`, and add components with the `askit-build-*` skills.

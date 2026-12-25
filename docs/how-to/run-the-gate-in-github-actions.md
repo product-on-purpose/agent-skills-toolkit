@@ -37,8 +37,9 @@ jobs:
           path: .
 ```
 
-That is the whole thing. The job fails if your library does not meet the tier it declares in
-`library.json`, and passes if it does.
+That is the whole thing. The job fails if the check finds an error, and passes if it does not. By
+default it runs the 13 core rules; [the rules](../reference/rules.md) shows how to add house rules. A
+plugin that still declares a `tier` in `library.json` is held to that tier instead.
 
 **Check out your repository first.** The Action grades a directory that is already on disk; it does
 not clone anything for you.
@@ -126,21 +127,22 @@ additive presentation, never the grade itself.
 
 | Output | Example | Notes |
 | --- | --- | --- |
-| `tier` | `advanced` | One of `universal`, `convergent`, `advanced`, `none`. |
-| `errors` | `0` | Gate-failing errors at your **declared** tier. |
+| `result` | `pass` | One of `pass`, `fail`, `could-not-run`. |
+| `tier` | `advanced` | One of `universal`, `convergent`, `advanced`, `none`. It reads `none` for a plugin without a tier, and the next major version removes it: use `result`. |
+| `errors` | `0` | Errors that count against the result. For a plugin that still declares a tier, errors above that tier are left out. |
 | `warnings` | `3` | Warnings, which never fail the gate. |
 | `operator-errors` | `0` | Problems with the **run**, not the plugin: an `askit.config.json` that does not load. Non-zero means the grade beside it was computed with default configuration, so read this before trusting a green `errors`. |
 | `sarif-path` | `/tmp/...sarif` | Empty unless `sarif: true`. |
 | `advisory-count` | `2` | Count of deterministic advisory findings (ADV1-ADV4); never affects `errors`, `warnings`, or the gate. Empty when the `advisory` input turned the layer off, not `0`. |
 
-The step's own exit status carries the same distinction: **1** means the plugin failed its declared
-tier, **2** means the run was misconfigured. With `fail-on-error: false` neither fails the build, which
+The step's own exit status carries the same distinction: **1** means the check found
+an error, **2** means the run was misconfigured. With `fail-on-error: false` neither fails the build, which
 is why `operator-errors` exists as an output rather than only as an exit code.
 
 Branch on them like any other step output:
 
 ```yaml
-      - run: echo "Earned ${{ steps.gate.outputs.tier }} with ${{ steps.gate.outputs.errors }} error(s)"
+      - run: echo "Result ${{ steps.gate.outputs.result }} with ${{ steps.gate.outputs.errors }} error(s)"
 ```
 
 ## Reporting without blocking, while you climb

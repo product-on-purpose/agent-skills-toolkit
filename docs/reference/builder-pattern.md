@@ -21,9 +21,9 @@ So the shared thing is the builder skill pattern, and it is captured here once.
 1. Interview the component's inputs (or read them from context).
 2. Copy the type's template from `templates/` to the canonical file (`commands/<name>.md`, `agents/<name>.md`, `skills/<name>/SKILL.md`, ...). If the repository keeps its own template for that type, copy that one instead: a house template governs over the toolkit's, because the repository's own gate enforces it.
 3. Author the Claude-native canonical file: frontmatter (per Standard sec 3.8 for the type) + body.
-4. Register the component in `library.json` `components.<type>` as `{ name, path, version, tier, status }`.
+4. Register the component in `library.json` `components.<type>` as `{ name, path, version, status }`.
 5. Wire any per-target manifest pointer by running `npx agent-skills-toolkit gen-manifest . --write --target=all` (skills/MCP are referenced by the native manifests; Claude auto-discovers `commands/` and `agents/`).
-6. Assess: `npx agent-skills-toolkit evaluate . --json` and iterate to 0 errors.
+6. Assess: `npx agent-skills-toolkit evaluate . --json --profile house`, and iterate until no finding names the component. The registration is checked by house rules, which are off by default.
 
 ## The shape (improve mode)
 1. `npx agent-skills-toolkit evaluate . --json` and read the findings.

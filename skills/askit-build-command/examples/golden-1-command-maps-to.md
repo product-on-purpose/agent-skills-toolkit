@@ -36,7 +36,7 @@ Invoke the `askit-build-docs` skill to create or improve documentation: $ARGUMEN
 ### `library.json` registration (the `components.commands` entry to add)
 
 ```json
-{ "name": "askit-build-docs", "path": "commands/askit-build-docs.md", "version": "0.1.0", "tier": "convergent", "status": "active" }
+{ "name": "askit-build-docs", "path": "commands/askit-build-docs.md", "version": "0.1.0", "status": "active" }
 ```
 
 ## Why this is golden

@@ -126,7 +126,7 @@ one allowlisted frontmatter field.
 |---|---|---|
 | `broken-link` | `{ "kind": "replace", "from": "...", "to": "..." }` | a relative link whose target does not resolve, where the correct target is unambiguous |
 | `formatting` | `{ "kind": "replace", "from": "...", "to": "..." }` | markup that renders wrong: a heading missing its space, a broken fence, a mangled list marker |
-| `missing-frontmatter-field` | `{ "kind": "add-frontmatter-field", "field": "metadata.version", "value": "0.1.0" }` | a missing bookkeeping field, one of `metadata.version`, `metadata.tier`, `metadata.audience`, `metadata.status` |
+| `missing-frontmatter-field` | `{ "kind": "add-frontmatter-field", "field": "metadata.version", "value": "0.1.0" }` | a missing bookkeeping field, one of `metadata.version`, `metadata.audience`, `metadata.status` |
 
 ### Everything else is JUDGMENT
 

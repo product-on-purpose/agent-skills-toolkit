@@ -5,7 +5,6 @@ tools:
   - Read
 metadata:
   version: 0.1.0
-  tier: convergent
   status: active
   agent-targets:
     - claude

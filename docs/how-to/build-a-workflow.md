@@ -19,9 +19,9 @@ Every skill named in a step must exist on disk (S5). Every chaining step must be
 
 ## 3. Validate
 
-    npx agent-skills-toolkit evaluate . --json
+    npx agent-skills-toolkit evaluate . --json --profile house
 
-Resolve any S5 finding (a step naming a skill not on disk) by fixing the name or creating the skill. Iterate to `0 error(s)`.
+Resolve any S5 finding (a step naming a skill not on disk) by fixing the name or creating the skill. Iterate until no finding names your workflow.
 
 ## See also
 

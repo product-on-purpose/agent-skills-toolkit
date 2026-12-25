@@ -187,7 +187,7 @@ the server offers, put that in the plugin's docs or the server's own README.
 
 ## Validate
 
-    node scripts/evaluate.mjs . --json
+    node scripts/evaluate.mjs . --json --profile house
 
 Then, because the gate cannot: launch the server by hand from outside the plugin root and confirm it
 starts.

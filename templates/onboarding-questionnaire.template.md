@@ -12,21 +12,13 @@ What is the plugin about, and what is explicitly in and out of scope?
 
 ## 2. Target agents
 
-Claude, Codex, or both? (Sets the tier path and which component types are plugin-distributable.)
+Claude, Codex, or both? (Decides which component types are plugin-distributable.)
 
 **Maintainer feedback:**
 
 **Agent response:**
 
-## 3. Target tier
-
-Bronze (skills + docs), Silver (cross-agent shape + packaging), or Gold (the full bar)?
-
-**Maintainer feedback:**
-
-**Agent response:**
-
-## 4. First components
+## 3. First components
 
 Which skills, commands, or subagents should be scaffolded first?
 

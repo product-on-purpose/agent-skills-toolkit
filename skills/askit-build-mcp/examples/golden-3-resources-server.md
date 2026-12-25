@@ -74,7 +74,7 @@ the verification section).
 ```json
 "components": {
   "mcpServers": [
-    { "name": "team-conventions", "version": "0.1.0", "tier": "universal", "status": "active" }
+    { "name": "team-conventions", "version": "0.1.0", "status": "active" }
   ]
 }
 ```

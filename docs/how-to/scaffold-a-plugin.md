@@ -17,13 +17,13 @@ Start a new, gradeable plugin with `askit-init-plugin`.
 
 ## What you get
 
-A Bronze seed copied from `templates/seed-plugin/`: a `library.json` with the five required fields (name, version, description, standard, tier), an `AGENTS.md`, and README/CHANGELOG starters. It passes the conformance core immediately (`askit-evaluate` reports `universal` with no errors).
+A seed copied from `templates/seed-plugin/`: a `library.json` with the four required fields (name, version, description, standard), an `AGENTS.md`, and README/CHANGELOG starters. It passes [the core rules](../reference/rules.md#core-rules) immediately (`askit-evaluate` reports `Pass` with no errors).
 
 ## Then
 
 - First skill: `askit-build-skill` (create).
 - Docs: `askit-build-docs`.
-- Climb to Silver: declare `agent-targets` + the prefix + a components index + native manifests (the `askit-build-*` skills and `askit-migrate` plan mode drive this).
+- Work on more than one agent: declare `agent-targets` + the prefix + a components index + native manifests (the `askit-build-*` skills and `askit-migrate` plan mode drive this).
 
 ## See also
 

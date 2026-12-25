@@ -1,16 +1,16 @@
 ---
 title: "askit-capability-advisor"
-description: "Reports which component types a target agent can run and recommends a conformance tier, before a plugin is built."
+description: "Reports which component types a target agent can run and recommends what to build first, before a plugin is built."
 audience: engineer
 level: intermediate
 ---
 
 # askit-capability-advisor (reference)
 
-Reports which component types a target agent can run and recommends a conformance tier, before a plugin is built.
+Reports which component types a target agent can run and recommends what to build first, before a plugin is built.
 
 ## Modes
-- `advise`: given target agents (`claude`, `codex`, or both), report the plugin-distributable component types per agent, the cross-agent asymmetries, and a recommended tier path.
+- `advise`: given target agents (`claude`, `codex`, or both), report the plugin-distributable component types per agent, the cross-agent asymmetries, and a recommended order to build in.
 - `check`: given a component or a whole plugin, report which declared targets can run it, and flag a Claude-only component shipped under a `codex` target.
 
 ## What it knows

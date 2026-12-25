@@ -49,10 +49,10 @@ pages that are actually on disk under [`docs/how-to/`](../../docs/how-to/README.
    way, the question is the same: does a `library.json` exist, which component types are present and
    where, which `agent-targets` are declared, and has the repo ever been graded.
 3. If a `library.json` exists, run `node scripts/evaluate.mjs <repo> --json` (via `askit-evaluate`) to
-   get the current tier and findings rather than re-deriving them. If none exists, report the
+   get the result and findings rather than re-deriving them. If none exists, report the
    pre-manifest state the way `askit-migrate` (assess mode) does - this skill reads that state, it does
    not write the fix.
-4. Report: current tier (or "pre-manifest"), component inventory, and which capability-map regions
+4. Report: the result (or "pre-manifest"), component inventory, and which capability-map regions
    (per `askit-capability-advisor` / `askit-capability-gap-analysis`, if already run) the adopter has
    and has not touched. This is the read-only survey; it produces no file.
 
@@ -60,7 +60,7 @@ pages that are actually on disk under [`docs/how-to/`](../../docs/how-to/README.
 1. Run (or reuse a fresh) `assess`, so the plan is grounded in the adopter's actual state rather than a
    generic checklist.
 2. Interview briefly, in the voice of `askit-init-plugin`'s interview mode: what is the adopter trying
-   to do (ship a new plugin, migrate an existing repo, climb a tier, add one component type), how much
+   to do (ship a new plugin, migrate an existing repo, switch on a house rule, add one component type), how much
    time do they have, and which of the doors in
    [references/routing-map.md](references/routing-map.md) sound relevant. Skip questions whose answers
    are already in context.
@@ -77,8 +77,8 @@ pages that are actually on disk under [`docs/how-to/`](../../docs/how-to/README.
 1. Read `.askit/onboarding-roadmap.md` from the adopter's repository. If it does not exist, say so and
    suggest `plan` mode instead; `next` has nothing to re-enter without a roadmap.
 2. Find the first step not yet marked done. If the roadmap's own "done" condition for that step is
-   something this skill can check mechanically (a file now exists, `askit-evaluate` now reports a
-   higher tier), check it and mark completed steps along the way; otherwise ask the adopter to confirm.
+   something this skill can check mechanically (a file now exists, `askit-evaluate` now
+   reports a pass), check it and mark completed steps along the way; otherwise ask the adopter to confirm.
 3. Name exactly one next step - the skill or docs page to go to, and why it is next - rather than
    re-presenting the whole roadmap. Offer to re-run `plan` mode if the adopter's goals have changed
    enough that the roadmap itself should be redone, rather than silently rewriting it here.

@@ -52,7 +52,7 @@ You need to read the output, understand the grades, and know what you are asking
 ## 3. Engineer starting a new plugin
 
 1. **[Quick start](../../QUICKSTART.md)** - install, grade something, see the output.
-2. **[Start a plugin and reach Bronze](../tutorials/start-a-plugin-and-reach-bronze.md)** - the guided version. Scaffold, add a skill, earn the grade.
+2. **[Start a plugin and pass the check](../tutorials/start-a-plugin-and-reach-bronze.md)** - the guided version. Scaffold, add a skill, pass the core rules.
 3. **[Build your first skill](../tutorials/build-your-first-skill.md)** - turns an idea into a conformant skill with `askit-build-skill`.
 4. **[Conformance and tiers](conformance-and-tiers.md)** - now that you have a grade, understand what it means.
 5. **[Universal checks](../reference/universal-checks.md)** - the Bronze floor, check by check. Read this when something fails and you want to know why the rule exists.

@@ -145,6 +145,6 @@ That last point is the whole arc of the toolkit in miniature. You did not just w
 
 A clean skill is a great start, but on its own it is still a loose component. To make it a *plugin* - a release unit with a manifest and a version that the gate can grade - and to earn your first tier, continue with the next lesson:
 
-- [Start a plugin and reach Bronze](start-a-plugin-and-reach-bronze.md) - scaffold a plugin around this skill, add the `library.json` manifest and a root `AGENTS.md`, and run the gate to see it report Bronze.
+- [Start a plugin and pass the check](start-a-plugin-and-reach-bronze.md) - scaffold a plugin around this skill, add the `library.json` manifest and a root `AGENTS.md`, and run the gate to see it report Bronze.
 
 If you want the terse, reference version of the loop you just learned, see the how-to [Build and evaluate a skill](../how-to/build-and-evaluate-a-skill.md). To understand the tier ladder you are about to climb, read [Conformance and tiers](../explanation/conformance-and-tiers.md).

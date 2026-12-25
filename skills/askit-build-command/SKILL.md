@@ -20,11 +20,11 @@ When the user asks to create, scaffold, or improve a slash command for a skill.
 2. Copy `templates/command.md` into `commands/<name>.md`.
 3. Fill the frontmatter: `description` (the caller-facing label: what invoking it does, non-empty; Standard sec 3.2 - NOT the sec 8.1 skill bar, which does not apply to commands); `maps-to` equal to the backing skill or workflow name; optional `argument-hint`/`allowed-tools`/`model`; `metadata.version`. The filename is the command name (no `name` key). Write a body that invokes the backing skill, passing `$ARGUMENTS`.
 4. Verify the `maps-to` target exists (a skill in `skills/` or a workflow in `_workflows/`).
-5. Register the command in `library.json` `components.commands` as `{ name, path, version, tier, status }`.
-6. Assess with `node scripts/evaluate.mjs . --json` and iterate until 0 errors (S3 components index + S7 command-contract must be clean).
+5. Register the command in `library.json` `components.commands` as `{ name, path, version, status }`.
+6. Assess with `node scripts/evaluate.mjs . --json --profile house` and iterate until no finding names the new command (S3 components index + S7 command-contract must be clean). Without `--profile house` the run covers only the core rules and the house rules this plugin chose, so it would not check the registration.
 
 ## improve mode
-1. Run `node scripts/evaluate.mjs . --json` and read the report.
+1. Run `node scripts/evaluate.mjs . --json --profile house` and read the report.
 2. For each finding: an S3 error -> declare/undeclare the command in `components.commands` to match disk; an S7 error -> add the missing `maps-to`, fix a `maps-to` that does not resolve, or add a missing `description`. For any other finding, read its message and apply the fix it states.
 3. Re-run evaluate to confirm.
 

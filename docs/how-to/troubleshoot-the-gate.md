@@ -7,7 +7,7 @@ level: intermediate
 
 # How to troubleshoot the gate
 
-The deterministic gate (`npx agent-skills-toolkit`) reports the highest tier a plugin satisfies and lists what blocks the next one. Every finding carries a `reqId` (for example `U5`, `S3`, `G2`) and an inline `Standard sec` pointer. This page maps the findings you hit most often to their cause and the exact remediation, so you can read a failing reqId off the gate and go straight to the fix.
+The deterministic gate (`npx agent-skills-toolkit`) says whether a plugin passes and lists what to fix. Every finding carries a `reqId` (for example `U5`, `S3`, `G2`) and an inline `Standard sec` pointer. This page maps the findings you hit most often to their cause and the exact remediation, so you can read a failing reqId off the gate and go straight to the fix.
 
 The gate is judgment-free: it never decides quality, only conformance to the Standard. Description scoring and behavioral evaluation sit beside it (`askit-evaluate` / `/askit-evaluate`) and never gate pass/fail.
 
@@ -20,7 +20,8 @@ npx agent-skills-toolkit
 Each line is `[severity] check (reqId): message -> file`. Two things matter:
 
 - **Severity.** An `error` can fail the gate; a `warn` never does (warnings are surfaced, not blocking - Standard sec 4.5). `U5`, `U7`, and `U8` are warnings; most others are errors.
-- **The declared-tier ceiling.** The gate only fails on errors at or below the tier you declared in `library.json` (`tier`). A `convergent` error on a plugin that declares `universal` does not fail the gate - it shows up in the burndown to the next tier instead. See it as a to-do list:
+- **Which rules ran.** A plugin without a tier runs [the core rules](../reference/rules.md) plus the house rules it chose, and any error fails it. The two points below about tiers do not apply to it.
+- **The declared-tier ceiling.** For a plugin that still declares a tier, the gate only fails on errors at or below the tier you declared in `library.json` (`tier`). A `convergent` error on a plugin that declares `universal` does not fail the gate - it shows up in the burndown to the next tier instead. See it as a to-do list:
 
 ```
 npx agent-skills-toolkit tier-report --json
@@ -37,8 +38,8 @@ These gate any plugin that declares `universal` or higher.
 ### U1 - library.json missing or not valid
 
 - **Symptom:** `library.json is missing...` or `...is not valid JSON` or `...missing required field "<key>"`.
-- **Cause:** the manifest that makes a directory a plugin is absent, malformed, or missing one of the five required fields: `name`, `version`, `description`, `standard`, `tier` (Standard sec 5.1). A bare folder of skills with no `library.json` is loose components, not a Bronze plugin.
-- **Fix:** scaffold one with `askit-init-plugin`, or add the missing field by hand. `version` must be semver; `tier` must be `universal`, `convergent`, or `advanced`; `standard` is the Standard version you target (currently `"0.11"`).
+- **Cause:** the manifest that makes a directory a plugin is absent, malformed, or missing one of the four required fields: `name`, `version`, `description`, `standard` (Standard sec 5.1). A bare folder of skills with no `library.json` is loose components, not a conformant plugin. `U1` is a house rule, so it runs only where a tier or your configuration switches it on.
+- **Fix:** scaffold one with `askit-init-plugin`, or add the missing field by hand. `version` must be semver; `standard` is the Standard version you target. A `tier` is optional and retired; if you still declare one, it must be `universal`, `convergent`, or `advanced`.
 
 ### U2 - AGENTS.md missing
 
@@ -118,7 +119,7 @@ These appear in `blocked.convergent` until you declare `convergent`, then they g
 
 - **Symptom:** `library.json components.skills declares "<x>" but it is not on disk` (phantom entry), or `skills/<x> exists on disk but is not declared` (undeclared component). The same applies to `subagents`, `commands`, and `mcpServers`.
 - **Cause:** the manifest's `components` index no longer mirrors what is on disk (Standard sec 5.1, 10.3). An undeclared component and a dangling declaration both fail.
-- **Fix:** add or remove the entry so the index matches disk, each entry carrying `{ name, path, version, tier, status }`. Regenerating the manifest keeps the index honest:
+- **Fix:** add or remove the entry so the index matches disk, each entry carrying `{ name, path, version, status }`. Regenerating the manifest keeps the index honest:
 
 ```
 npx agent-skills-toolkit gen-manifest . --write --target=all
@@ -220,7 +221,7 @@ So a `G4` error after upgrading is not a regression. It is the first time the ch
 
 1. Run `npx agent-skills-toolkit .` (or `npx agent-skills-toolkit tier-report . --json` for the list of what is blocking you).
 2. For each finding, find its `reqId` above and apply the fix - usually an `askit-build-*` skill or a generator under `scripts/generators/`.
-3. Re-run the gate. When the error count at your declared tier is zero, the gate exits `0`.
-4. To climb a tier, clear its `blocked.<tier>` list, then raise `tier` in `library.json`. The [Bronze-to-Silver](climb-from-bronze-to-silver.md) how-to walks that move; the same pattern climbs to Gold.
+3. Re-run the gate. When the error count is zero, the gate exits `0`.
+4. If your plugin still declares a tier and you want to climb: clear its `blocked.<tier>` list, then raise `tier` in `library.json`. The [Bronze-to-Silver](climb-from-bronze-to-silver.md) how-to walks that move; the same pattern climbs to Gold.
 
 If a finding cites a `Standard sec` you want to read in full, open [STANDARD.md](../../STANDARD.md) at that section - every message points at the rule it enforces.
