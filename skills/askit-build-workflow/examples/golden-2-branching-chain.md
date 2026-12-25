@@ -5,7 +5,7 @@
 
 ## Input
 
-The user asked: "I want a workflow that adopts an existing skills repo, fixes whatever fails the check, and confirms the final result."
+The user asked: "I want a workflow that adopts an existing skills repo, fixes the skills that fail the check, and reports the final result."
 
 Create-mode interview answers:
 
@@ -15,7 +15,7 @@ Create-mode interview answers:
 | Ordered skills | assess the repo, fix blocking skill gaps, grade the result |
 | Decision point | after assess: if no skill has an error, skip the fix step |
 | What is handed between steps | gap report with error counts; list of fixed skill paths; final evaluate report |
-| Exit criteria | `askit-evaluate` reports 0 errors |
+| Exit criteria | no error in the final `askit-evaluate` report names a skill; the result is reported as it stands |
 | Target agents | claude only (step 2 dispatches a subagent, which Codex plugins cannot ship per sec 3.3) |
 | Inter-component invocation | step 2 (`askit-build-skill`) dispatches `askit-skill-author`; this edge is already declared and permitted |
 
@@ -26,7 +26,7 @@ Create-mode interview answers:
 ```markdown
 ---
 name: adopt-and-raise
-description: Assesses an existing skills repo, fixes blocking skill gaps, and confirms the final result. Use when adopting a foreign plugin and wanting to take it from its current state to a passing check.
+description: Assesses an existing skills repo, fixes blocking skill gaps, and reports the final result. Use when adopting a foreign plugin and wanting to take it from its current state to a passing check.
 metadata:
   version: 0.1.0
   status: active
@@ -66,7 +66,7 @@ Artifact handed on: the list of improved skill paths (one path per invocation; i
 
 Inter-component invocation: `askit-build-skill` dispatches `askit-skill-author` for the drafting work. This is a real inter-component invocation. `askit-build-skill` declares `metadata.chain: askit-skill-author, askit-reviewer` (a comma-separated string, the recommended shape) in its own frontmatter, and `agents/_chain-permitted.yaml` permits the edge under `askit-build-skill: [askit-skill-author, askit-reviewer]`. S4 enforces this: if the frontmatter declares the edge but the contract entry is missing or incomplete, S4 emits an orphan error. This invocation is governed; no additional contract entry is required in the adopting plugin's contract for a call that `askit-build-skill` governs internally.
 
-Exit criterion: `node scripts/evaluate.mjs skills/<name> --json` reports 0 errors for the improved skill. Repeat for each skill in the failure list from step 1 before moving to step 3.
+Exit criterion: from the plugin root, `npx agent-skills-toolkit evaluate skills/<name>` reports 0 errors for the improved skill. Repeat for each skill in the failure list from step 1 before moving to step 3.
 
 Failure: if a skill cannot be made clean in two improve passes, record the blocking check ID and its message, skip that skill, and note the skip in the step 3 report. A blocked skill shows up as a remaining error in step 3.
 
@@ -78,9 +78,9 @@ Output: a per-rule report, the result, and the count of remaining findings.
 
 Artifact handed on: `{ exit_code, result, errors, warnings }` summary.
 
-Exit criterion: the report shows 0 errors, so the result is Pass or Pass with warnings. Record any warnings, so that someone decides about each one.
+Exit criterion: no error in the report names a skill, except one that step 2 recorded as blocked. Record the result as it stands, and any warnings.
 
-Failure: if the report shows errors, read the file each one names and route back to the owning step. An error in a skill means step 2 missed it (re-run step 2 for that skill). An error outside the skills was not in scope for this arc (record it and scope a follow-up arc).
+Failure: if an error names a skill that is not recorded as blocked, step 2 missed it. Re-run step 2 for that skill, then step 3. An error outside the skills, such as a native manifest that is not valid JSON, is not something this arc repairs. The result is then Fail. Say so, list the errors, and scope a follow-up arc.
 
 ## Why this order matters
 
@@ -92,7 +92,7 @@ S5 validates only that each named skill exists on disk. Listing all three lets t
 
 ## Exit criteria
 
-`askit-evaluate` (step 3) reports 0 errors. All skills that had errors in step 1 are either clean or explicitly recorded as blocked with a reason.
+No error in the `askit-evaluate` report (step 3) names a skill that was not recorded as blocked, and the result is reported as it stands, including a Fail. All skills that had errors in step 1 are either clean or explicitly recorded as blocked with a reason.
 ```
 
 Companion contract fragment (the existing entry in `agents/_chain-permitted.yaml` that governs the step 2 invocation):
@@ -110,7 +110,7 @@ This entry already exists in this toolkit's `agents/_chain-permitted.yaml`. The 
 - **Sec 3.4 (workflow, branching):** the flat `steps` sequence lists all three skills that can run. S5 validates each exists. The body carries the branch condition explicitly: "if `skill_errors == 0`, skip step 2." The craft doc notes that `steps` is a flat YAML sequence and cannot express a branch; the body is the right place for branch logic, not the frontmatter.
 - **Inter-component invocation documented correctly (sec 3.4, 3.6):** step 2's body calls out exactly what S4 does and why: `askit-build-skill` has `metadata.chain: askit-skill-author, askit-reviewer` (string form) in its frontmatter; the contract has the matching entry; S4 enforces the edge. The workflow author does not need to add a new contract entry, but the body makes the invocation visible so a reader knows the arc is not purely runner-driven.
 - **`agent-targets: [claude]` narrowed honestly (sec 3.4):** step 2 uses `askit-build-skill`, which dispatches `askit-skill-author` as a subagent. Codex plugins cannot ship subagents (sec 3.3). Narrowing `agent-targets` to `[claude]` is accurate; copying `[claude, codex]` from the template would misrepresent the arc's capabilities.
-- **Body exit criteria are evaluable (craft doc):** "0 errors for the improved skill" and "`askit-evaluate` reports 0 errors" are conditions a reader can check. "The step is done" is not.
+- **Body exit criteria are evaluable (craft doc):** "0 errors for the improved skill" and "no error in the report names a skill" are conditions a reader can check. "The step is done" is not.
 - **S5 (workflow-skills) would pass:** every skill in `steps` exists on disk. Verified by hand below.
 
 ## Verification
@@ -145,7 +145,7 @@ Frontmatter parsed with `node -e "import('./scripts/lib/frontmatter.mjs').then(m
 ```json
 {
   "name": "adopt-and-raise",
-  "description": "Assesses an existing skills repo, fixes blocking skill gaps, and confirms the final result. Use when adopting a foreign plugin and wanting to take it from its current state to a passing check.",
+  "description": "Assesses an existing skills repo, fixes blocking skill gaps, and reports the final result. Use when adopting a foreign plugin and wanting to take it from its current state to a passing check.",
   "metadata": {
     "version": "0.1.0",
     "status": "active",

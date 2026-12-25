@@ -50,7 +50,7 @@ Output: `skills/<name>/SKILL.md` with conformant frontmatter and a procedure bod
 
 Artifact handed on: the skill directory path (e.g., `skills/my-plugin-validate/`).
 
-Exit criterion: `node scripts/evaluate.mjs skills/<name> --json --profile house` reports 0 errors. Iterate in `askit-build-skill` improve mode until clean before moving to step 2.
+Exit criterion: from the plugin root, `npx agent-skills-toolkit evaluate skills/<name> --profile house` reports 0 errors. Iterate in `askit-build-skill` improve mode until clean before moving to step 2.
 
 Failure: a U5 description score below 0.7 means the description lacks the action verb or trigger keywords. Rewrite per the authoring guide and re-run evaluate; do not proceed to step 2 with a failing description because the hook's scope statement in step 2 references the skill by name, and a renamed skill invalidates that reference.
 
@@ -62,7 +62,7 @@ Output: `hooks/hooks.json` (created or updated with the new hook registration); 
 
 Artifact handed on: the registered hook event name as a string (e.g., `"PreToolUse"`). This exact string is the value that step 3 must place in `covers.hook`.
 
-Exit criterion: `hooks/hooks.json` exists and the hook entry uses `${CLAUDE_PLUGIN_ROOT}` in its command path. The event, trigger, scope, and failure behavior are documented in the hook's comments or in a companion `hooks/README.md` (Standard sec 3.5 MUST). `node scripts/evaluate.mjs . --json` shows no new errors after the registration is added to `library.json`.
+Exit criterion: `hooks/hooks.json` exists and the hook entry uses `${CLAUDE_PLUGIN_ROOT}` in its command path. The event, trigger, scope, and failure behavior are documented in the hook's comments or in a companion `hooks/README.md` (Standard sec 3.5 MUST). `npx agent-skills-toolkit .` shows no new errors after the registration is added to `library.json`.
 
 Failure: if the chosen event is not supported by the target agent (for example, Codex does not support `UserNotification`), narrow the event to one in Codex's supported set, or remove the hook if it is Claude-only and update `agent-targets` in step 1's skill frontmatter and in the workflow header to `[claude]`. Do not proceed to step 3 with a hook registered for an unsupported event; the eval file in step 3 names the event, and a mismatch between the registration and the eval is a G3 error at Gold.
 

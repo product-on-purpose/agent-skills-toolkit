@@ -7,7 +7,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,12 +29,34 @@ const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (
 const WAITS = /(?:^\| Exit criteria \||^Exit criterion:|^Artifact handed on:|^Input:).*\b(?:bronze|silver|gold|tier)\b/i;
 export const waitingLines = (text) => text.split(/\r?\n/).filter((l) => WAITS.test(l)).map((l) => l.slice(0, 100));
 
+/** A copy of the seed plugin with one skill in it, outside this repository. */
+function withSkill() {
+  const dir = mkdtempSync(path.join(tmpdir(), "askit-workflow-"));
+  cpSync(SEED, dir, { recursive: true });
+  mkdirSync(path.join(dir, "skills/hello-world"), { recursive: true });
+  writeFileSync(path.join(dir, "skills/hello-world/SKILL.md"), "---\nname: hello-world\ndescription: Writes a short greeting for a named person. Use when the user asks for a welcome message or a friendly hello.\n---\n\n# hello-world\n\nWrite one friendly sentence.\n");
+  return dir;
+}
+
 test("no worked workflow waits for a tier", () => {
   const dir = path.join(REPO, "skills/askit-build-workflow");
   const files = walk(dir).filter((f) => f.endsWith(".md"));
   assert.ok(files.filter((f) => /^Exit criterion:/m.test(readFileSync(f, "utf8"))).length >= 3, "the scan reaches the worked workflows");
   assert.deepEqual(files.flatMap((f) => waitingLines(readFileSync(f, "utf8")).map((l) => `${path.relative(REPO, f)}: ${l}`)), []);
   assert.equal(waitingLines("Exit criterion: the report shows tier Bronze with 0 errors.").length, 1, "RED: the old criterion is seen");
+});
+
+test("a worked workflow only calls commands that the new plugin's author has", () => {
+  // A new plugin has no scripts/ folder of this toolkit, so "node scripts/evaluate.mjs" cannot run there.
+  const dir = path.join(REPO, "skills/askit-build-workflow/examples");
+  const own = (text) => text.split(/\r?\n/).filter((l) => /node scripts\/(?:evaluate|check)\.mjs/.test(l));
+  assert.deepEqual(walk(dir).flatMap((f) => own(readFileSync(f, "utf8")).map((l) => `${path.basename(f)}: ${l.slice(0, 90)}`)), []);
+  assert.equal(own("Exit criterion: `node scripts/evaluate.mjs skills/x` reports 0 errors.").length, 1, "RED: the old command is seen");
+  const cwd = withSkill();
+  const run = spawnSync(process.execPath, [path.join(REPO, "bin/agent-skills-toolkit.mjs"), "evaluate", "skills/hello-world", "--profile", "house"], { cwd, encoding: "utf8" });
+  rmSync(cwd, { recursive: true, force: true });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.match(run.stdout, /0 error\(s\)/);
 });
 
 /** The lines of one file that write a tier. A SKILL.md's own header is skipped: it is this toolkit's metadata, not a sample. */

@@ -62,7 +62,7 @@ Output: `skills/<name>/SKILL.md` with conformant frontmatter and a procedure bod
 
 Artifact handed on: the skill directory path (e.g., `skills/my-plugin-fetch/`).
 
-Exit criterion: `node scripts/evaluate.mjs skills/<name> --json --profile house` reports 0 errors. Iterate in `askit-build-skill` improve mode until the skill is clean before proceeding.
+Exit criterion: from the plugin root, `npx agent-skills-toolkit evaluate skills/<name> --profile house` reports 0 errors. Iterate in `askit-build-skill` improve mode until the skill is clean before proceeding.
 
 Failure: if the skill still has errors after two improve passes, identify the blocking check by ID and address it directly (for example, a U5 description score below threshold requires rewriting the description to include the action verb and trigger keywords).
 
