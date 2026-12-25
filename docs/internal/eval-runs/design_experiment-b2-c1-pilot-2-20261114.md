@@ -19,6 +19,7 @@ Two rows below change in one respect, which section 3.7 sets out: the toolkit ar
 | The question | Does the toolkit's builder plus an eval-and-improve loop produce skills that beat no skill more often than skill-creator does, given the same brief, model and budget? |
 | Arms | `toolkit` (`askit-build-skill` plus nested `claude plugin eval`) and `skill-creator` (its full workflow, including the optimiser). The no-skill baseline comes from `--ablation with-without` |
 | Builder model and container | `claude-sonnet-5-5`, one fresh podman container per build, with the plugin mounted as an overlay |
+| Toolkit | `askit-build-skill` at tag `v1.23.0`, commit `eb6bfc3`, the same release that experiment B used. The maintainer pinned it on 2026-12-25, so a later toolkit release does not change this arm |
 | Build budget | The $25 harness stop per build. Dollar figures are API-equivalent estimates |
 | Build order rule | The arm that builds first alternates across briefs |
 | Scoring | `claude plugin eval --ablation with-without --runs 3`, a sonnet judge, and the same agent-model rule: haiku for the one brief aimed at a smaller model, sonnet for the others |
