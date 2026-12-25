@@ -4,6 +4,7 @@ import path from "node:path";
 import { evaluate, applyAdvisory, buildConditional } from "../../scripts/evaluate.mjs";
 import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { deriveResultModel } from "../../scripts/lib/result-render.mjs";
+import { metaFor } from "../../scripts/lib/report-meta.mjs";
 import { edited, libraryWith, pluginFiles, withFiles, withPlugin } from "./_tierless-plugin.mjs";
 
 // The report of a target without a tier (scripts/lib/result-render.mjs, ADR 0067).
@@ -48,6 +49,25 @@ test("text written by the plugin cannot put a live image or link into the Markdo
       for (const line of lines) assert.doesNotMatch(line, /(?<!\\)(?:\\\\)*\][([:]/, line);
     });
   }
+});
+
+test("a file name with line breaks cannot close the code fence around a fix prompt", () => {
+  // Only possible on a system that allows such a name, so the finding is edited here instead of the disk.
+  const name = "skills/x\n```\n![x](https://example.invalid/p)\n\u2028/SKILL.md";
+  withPlugin({ change: edited(SKILL, "references/headings.md", "references/gone.md") }, (dir) => {
+    const report = evaluate(dir);
+    const u6 = report.findings.find((f) => f.reqId === "U6");
+    for (const f of [...report.findings, ...Object.values(report.byRule).flat()]) if (f.reqId === "U6") f.file = name;
+    assert.ok(u6 && /<component>/.test(metaFor("U6").fixPrompt), "U6 fires, and its prompt names the file");
+    const lines = renderMarkdown(report, opts(dir, { exitCode: 1 })).split("\n");
+    let inFence = false;
+    for (const line of lines) {
+      if (/^```/.test(line)) { inFence = !inFence; continue; }
+      if (!inFence) assert.doesNotMatch(line, /(?<!\\)(?:\\\\)*\][([:].*example\.invalid/, line);
+    }
+    assert.equal(inFence, false, "every fence that opens also closes");
+    assert.equal(lines.filter((l) => l.startsWith("![")).length, 0);
+  });
 });
 
 test("a waived finding is listed with its reason, and counts neither as a failure nor as a rule that did not run", () => {

@@ -109,6 +109,9 @@ function normalize(data, findings, rejected) {
       if (!REQ_IDS.has(key)) { reject(`unknown rule id '${key}' in config.rules`, "ignored"); continue; }
       const sev = severityOf(raw);
       if (!SEVERITIES.has(sev)) { reject(`rule '${key}': '${sev}' is not error/warn/off`, "ignored"); continue; }
+      // { "severity": "off", "file": "docs/**" } reads like a rule switched off in one folder. It would be off everywhere.
+      const extra = raw && typeof raw === "object" ? Object.keys(raw).filter((k) => k !== "severity") : [];
+      if (extra.length) rejected.push(`rule '${key}' has a key it cannot use: ${extra.map((k) => `'${k}'`).join(", ")} (to waive a finding in one place, use suppressions)`);
       rules[key] = Object.freeze({ value: sev, origin: ORIGIN.SUBJECT });
     }
   } else if (data.rules !== undefined) {

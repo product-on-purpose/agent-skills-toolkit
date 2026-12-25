@@ -172,6 +172,7 @@ test("AC-1.17: a folder with nothing to check could not be run, and is never a p
 test("AC-1.18: a setting the tool cannot honour stops the run of a plugin without a tier, and names the setting", () => {
   const bad = { "an unknown profile": [{ profile: "hosue" }, /hosue/], "an unknown rule": [{ rules: { Z9: "error" } }, /Z9/], "an unknown severity": [{ rules: { G4: "eror" } }, /eror/], "broken JSON": ["{ \"rules\": ", /askit\.config\.json/],
     "a file that holds null": ["null", /contains null/], "rules as a list": [{ rules: [] }, /config\.rules is a list/],
+    "a rule with a limit it cannot have": [{ rules: { U6: { severity: "off", file: "docs/**" } } }, /rule 'U6' has a key it cannot use: 'file'/],
     // Each of these waivers has a limit the matcher would skip, and would then waive every U6 finding.
     "a waiver's file as a number": [{ suppressions: [{ reqId: "U6", file: 0, reason: "r" }] }, /'file' that is not text/], "a waiver's empty message": [{ suppressions: [{ reqId: "U6", message: "", reason: "r" }] }, /'message' that is not text/],
     "a waiver's misspelled key": [{ suppressions: [{ reqId: "U6", files: "docs/**", reason: "r" }] }, /unknown key 'files'/], "a waiver without a rule": [{ suppressions: [{ reason: "r" }] }, /a string reqId is required/] };

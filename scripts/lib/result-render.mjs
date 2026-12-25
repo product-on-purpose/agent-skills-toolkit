@@ -71,7 +71,9 @@ export function deriveResultModel(report, opts = {}) {
       module: `checks/${lead?.check ?? id}.mjs`,
       capNotices: notices("migrationNotice"), trustNotices: notices("trustNotice"),
       why: meta.why, effort: meta.effort,
-      fixPrompt: lead?.file ? meta.fixPrompt.replace(/<component>/g, lead.file) : meta.fixPrompt,
+      // A path is one line here whatever the file is called: the prompt goes inside a code fence, and a name with
+      // line breaks in it could close that fence and write the rest of the report.
+      fixPrompt: lead?.file ? meta.fixPrompt.replace(/<component>/g, () => lead.file.replace(/[\r\n\u2028\u2029]+/g, " ")) : meta.fixPrompt,
     };
   });
 
