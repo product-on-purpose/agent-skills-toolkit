@@ -13,10 +13,8 @@ import { ORIGIN } from "./config.mjs";
 import { resolveFindings } from "./resolve-config.mjs";
 import { compareStandard, parseStandard } from "./standard-version.mjs";
 import { finding, SEVERITY } from "./findings.mjs";
-import { fileExists } from "./fs-utils.mjs";
 import { isAboveDeclaredTier } from "./tier.mjs";
-import { foundNothingToCheck } from "./load-plugin.mjs";
-import path from "node:path";
+import { foundNothingToCheck, onlySkillIsAtTheRoot } from "./load-plugin.mjs";
 
 /** The machine values of `result`. "Pass with warnings" is PASS plus a warning count, never a fourth value. */
 export const RESULT = Object.freeze({ PASS: "pass", FAIL: "fail", COULD_NOT_RUN: "could-not-run" });
@@ -62,14 +60,18 @@ export function tierRetirementNotice(heldBack = 0) {
 }
 
 /**
- * The finding for a folder that holds nothing a rule could look at, or null. It is an OPERATOR finding: it is
+ * The finding for a folder that holds nothing a rule could look at, or whose only skill a plugin check would
+ * not read, or null. It is an OPERATOR finding: it is
  * about the command, not about a plugin, so it stays out of every count and turns the run into "could not
  * run" (exit 2). Without it an empty folder, or the wrong one, would satisfy every core rule and read "Pass".
  */
 export function nothingToCheckFinding(ctx) {
-  if (!foundNothingToCheck(ctx)) return null;
-  const message = fileExists(path.join(ctx.root, "SKILL.md"))
-    ? "this folder is a single skill, not a plugin. Check it with `npx agent-skills-toolkit evaluate <folder>` instead"
+  const singleSkill = onlySkillIsAtTheRoot(ctx);
+  if (!singleSkill && !foundNothingToCheck(ctx)) return null;
+  const message = singleSkill
+    ? "a plugin check reads skills only under skills/<name>/, and there is none there. It does not read the SKILL.md at the root of this folder. " +
+      "Check that skill with `npx agent-skills-toolkit evaluate <folder>`" +
+      (ctx.claudeManifest || ctx.codexManifest ? ", or move it to skills/<name>/SKILL.md to have the whole plugin checked" : "")
     : "found nothing to check: this folder has no library.json, no native plugin manifest, and no skills, agents, commands, workflows, hooks or MCP servers. Is this the right folder?";
   return { ...finding("target", SEVERITY.ERROR, message, { reqId: null }), operator: true };
 }

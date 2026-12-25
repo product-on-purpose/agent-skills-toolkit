@@ -34,7 +34,7 @@ npx agent-skills-toolkit /path/to/your-plugin  # or one somewhere else
 ```bash
 node scripts/check.mjs <target>            # the result, with a real exit code
 node scripts/evaluate.mjs <target> --json  # the same result as JSON for tooling
-node scripts/evaluate.mjs <target> --format=html  # a self-contained HTML report (written to <target>/evaluation-report.html)
+node scripts/evaluate.mjs <target> --format=html --out report.html  # a self-contained HTML report
 ```
 
 A sound plugin reports:
@@ -66,11 +66,11 @@ Then add your first skill with `askit-build-skill` and run the check again to co
 
 **Bring an existing skills repo up to the bar.** Adopt an ad-hoc or foreign skills repo into a conformant plugin. Invoke `askit-migrate`, or ask your agent to "migrate this repo to the Standard." It runs in three modes:
 
-- `assess` - survey the repo, map each piece to a Standard component type, and report the gap (Bronze blockers first, then Silver).
+- `assess` - survey the repo, map each piece to a Standard component type, and report the gap (core rules first, then the house rules you may want).
 - `plan` - order the gaps into a staged roadmap and name the `askit-build-*` skill or check that closes each one.
 - `adopt` - write the minimal canonical `library.json` and a root `AGENTS.md` if absent, so the repo becomes gradeable and the rest of the plan can run through `askit-evaluate` and the builders.
 
-From there, the `askit-build-*` family adds each component to the Standard, and the grade tells you when you have cleared the next rung.
+From there, the `askit-build-*` family adds each component to the Standard, and the check tells you when each one passes.
 
 ## Where to go next
 

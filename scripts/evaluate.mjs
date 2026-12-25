@@ -600,12 +600,14 @@ async function runCli() {
   const normArg = (v) => (v === undefined ? v : normalizeArgPath(v));
   const rawTarget = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && valueFlags.has(argv[i - 1])));
   const target = normArg(rawTarget) ?? process.cwd();
-  const mode = getFlag("--mode");
+  // These two choose the rules, so one at the end of the command, without a value, is refused and not ignored.
+  const chosen = (name) => getFlag(name) ?? (argv.includes(name) ? "" : undefined);
+  const mode = chosen("--mode");
   const out = normArg(getFlag("--out"));
   const report = getFlag("--report") ?? "conformance";
   const targetTier = getFlag("--target-tier");
   const advisory = normArg(getFlag("--advisory"));
-  const profile = getFlag("--profile");
+  const profile = chosen("--profile");
   // ADR 0063 sec 1: this file's OWN flag for the deterministic ADV1-ADV4 layer - see helpText() above
   // for why it is unrelated to --advisory <file.json>.
   const noAdvisory = argv.includes("--no-advisory");

@@ -93,6 +93,16 @@ export function foundNothingToCheck(ctx) {
     !fileExists(path.join(root, ".claude-plugin", "marketplace.json"));
 }
 
+/**
+ * Is a SKILL.md at the root the only skill here, with no library.json beside it? The loader reads skills
+ * under skills/ only, so nothing in a plugin check would look at that file, and an agent, a hook or a native
+ * manifest beside it would be enough to print "Pass". With a skills/ folder the root file is not a skill the
+ * runtime loads, so that shape is an ordinary plugin.
+ */
+export function onlySkillIsAtTheRoot(ctx) {
+  return ctx.skills.length === 0 && fileExists(path.join(ctx.root, "SKILL.md")) && !fileExists(path.join(ctx.root, "library.json"));
+}
+
 /** @returns {PluginContext} */
 export function loadPlugin(root) {
   const library = readLibrary(path.join(root, "library.json"));
@@ -118,7 +128,9 @@ export function loadPlugin(root) {
   // A present-but-invalid manifest yields data:null plus a parseError. Both are exposed: dropping the
   // parseError made an unloadable plugin.json indistinguishable from an absent one, so U8 skipped it
   // and the gate graded a plugin Claude Code cannot load as passing.
-  const claude = readJsonSafe(path.join(root, ".claude-plugin", "plugin.json"));
+  // Claude Code accepts a byte order mark in its manifest (`claude plugin validate`, 2.1.329), so it is not
+  // an unloadable file. Nothing is known about Codex there, so its manifest is read as strictly as before.
+  const claude = readJsonSafe(path.join(root, ".claude-plugin", "plugin.json"), { allowBom: true });
   const codex = readJsonSafe(path.join(root, ".codex-plugin", "plugin.json"));
 
   // One portable .mcp.json at the plugin root holds ALL servers (Standard sec 3.9).

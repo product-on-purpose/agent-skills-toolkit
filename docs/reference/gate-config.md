@@ -86,6 +86,8 @@ A suppression durably waives a known finding so a team accepts it once instead o
 { "reqId": "U11", "file": ".mcp.json", "message": "bearer_token", "reason": "false positive on an allowlisted field" }
 ```
 
+For a plugin without a tier, a suppression that names an unknown rule stops the run, and so does a key that is written twice anywhere in the file. JSON keeps only the last of two equal keys, so a rule you switched on in the first one would be lost.
+
 A suppressed finding is removed from gating and the counts and is listed separately in the report (with its reason), never silently dropped. A suppression with no recorded reason is a config warning.
 
 ## Published-verdict mode

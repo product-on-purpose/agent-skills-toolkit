@@ -520,9 +520,11 @@ export function parseArgs(argv) {
     // `--advisory <file.json>` (a model's scored review, merged by applyAdvisory()) - the two can both
     // appear in one evaluate.mjs run; this flag is check.mjs's own, and check.mjs has no `--advisory`.
     else if (a === "--no-advisory") noAdvisory = true;
-    else if (a === "--mode") mode = argv[++i];
+    // A flag at the end has no value. "" is refused like any other wrong name; undefined would mean "not given",
+    // and the run would then choose the rules itself.
+    else if (a === "--mode") mode = argv[++i] ?? "";
     else if (a.startsWith("--mode=")) mode = a.slice("--mode=".length);
-    else if (a === "--profile") profile = argv[++i];
+    else if (a === "--profile") profile = argv[++i] ?? "";
     else if (a.startsWith("--profile=")) profile = a.slice("--profile=".length);
     else if (a.startsWith("--")) unknown.push(a);
     else if (root === undefined) root = normalizeArgPath(a);

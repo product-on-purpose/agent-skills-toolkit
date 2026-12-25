@@ -10,7 +10,8 @@
 import { loadPlugin } from "./lib/load-plugin.mjs";
 import { runAllChecks, provenanceByReq } from "./lib/registry.mjs";
 import { SINCE_BY_REQ } from "./lib/standard-gate.mjs";
-import { declaresNoTier, resolveRunConfig } from "./lib/config.mjs";
+import { declaresNoTier, MODES, resolveRunConfig } from "./lib/config.mjs";
+import { isProfileName, profileNames } from "./lib/profiles.mjs";
 import { resolveFindings } from "./lib/resolve-config.mjs";
 import { isAboveDeclaredTier, TIER_ORDER, tierForReq } from "./lib/tier.mjs";
 import { isOperatorFinding } from "./lib/findings.mjs";
@@ -20,8 +21,8 @@ import { describeRules, errorsTheTierHoldsBack, nothingToCheckFinding, RESULT, r
 // F1 + F3: when no findings are passed, default to the fully resolved set (the standard-aware downgrade,
 // then config/profile/suppression resolution), so the burndown agrees with the gate. check.mjs and
 // evaluate.mjs pass their already-resolved findings in.
-function defaultResolved(root, ctx) {
-  const { config, findings: configFindings } = resolveRunConfig(root, ctx.library);
+function defaultResolved(root, ctx, options = {}) {
+  const { config, findings: configFindings } = resolveRunConfig(root, ctx.library, options);
   return resolveFindings([...configFindings, ...runAllChecks(ctx)], config, provenanceByReq(), {
     pinned: ctx.library?.data?.standard,
     sinceByReq: SINCE_BY_REQ,
@@ -115,12 +116,39 @@ if (process.argv[1]?.endsWith("tier-report.mjs")) {
   // Normalized through normalizeArgPath so a Windows backslash root is not silently misread (the
   // historical defect: docs/how-to/troubleshoot-the-gate.md). Only the argv-sourced value is
   // normalized; the process.cwd() default is left as the OS gave it.
-  const rawRoot = process.argv.find((a, i) => i >= 2 && !a.startsWith("--"));
+  // Only a word that starts with "--" is a flag, and an unknown one is ignored, as it always was. Anything else
+  // is the path, "-x" included: a mistyped path must not end up as a check of the current folder. For the same
+  // reason, a word after --mode or --profile that cannot be its value stays in the list, where it is the path.
+  const accepts = { mode: (v) => MODES.has(v), profile: isProfileName };
+  const given = {};
+  let rawRoot;
+  for (const args = process.argv.slice(2); args.length > 0;) {
+    const arg = args.shift();
+    const flag = /^--(mode|profile)(?:=(.*))?$/.exec(arg);
+    if (flag) given[flag[1]] = flag[2] ?? (accepts[flag[1]](args[0]) ? args.shift() : args[0] ?? "");
+    else if (!arg.startsWith("--")) rawRoot ??= arg;
+  }
+  if (rawRoot === "") {
+    console.error("root '' is not a directory");
+    process.exit(2);
+  }
   const root = rawRoot !== undefined ? normalizeArgPath(rawRoot) : process.cwd();
   const ctx = loadPlugin(root);
-  const findings = defaultResolved(root, ctx);
+  // --mode and --profile were ignored too, so this command could print Pass where check.mjs, given the same
+  // flags, failed. It follows them for a plugin without a tier. For one that declares a tier nothing changes
+  // before release B, and there they stay ignored.
+  const options = declaresNoTier(ctx.library) ? given : {};
+  if (options.profile !== undefined && !isProfileName(options.profile)) {
+    console.error(`invalid --profile '${options.profile}'; expected one of ${profileNames().join(", ")}`);
+    process.exit(2);
+  }
+  if (options.mode !== undefined && !MODES.has(options.mode)) {
+    console.error(`invalid --mode '${options.mode}'; expected one of ${[...MODES].join(", ")}`);
+    process.exit(2);
+  }
+  const findings = defaultResolved(root, ctx, options);
   const r = computeTierReport(root, ctx, findings);
-  const { config } = resolveRunConfig(root, ctx.library);
+  const { config } = resolveRunConfig(root, ctx.library, options);
   const live = findings.filter((f) => !f.suppressed);
   const errors = live.filter((f) => !isOperatorFinding(f) && f.effectiveSeverity === "error" && !isAboveDeclaredTier(f.reqId, ctx.library?.data?.tier)).length;
   const warns = live.filter((f) => !isOperatorFinding(f) && f.effectiveSeverity === "warn").length;

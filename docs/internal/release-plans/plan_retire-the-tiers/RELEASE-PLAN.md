@@ -150,6 +150,11 @@ The review of the decision record added four criteria and one clarification to t
 - **AC-1.18:** For a plugin without a tier, an unknown profile, rule ID or severity in `askit.config.json` exits 2 and names the setting. A plugin that declares a tier keeps the warning it gets today.
 - **AC-1.7, clarified:** the command runs from an empty folder and is given the path of a plugin. With no path, it would check the empty folder and exit 2 (AC-1.17).
 
+An independent check of this phase, before the release, clarified two more:
+
+- **AC-1.9, clarified:** the six counts are shown in the JSON report of every plugin, and in the Markdown and HTML reports of a plugin without a tier. The older report for a plugin that declares a tier has four statuses and is removed in release B. It says of a switched-off rule that it did not run, and it never counts one as passed.
+- **AC-1.13, clarified:** a third difference is expected for a plugin that declares a tier. Its report counts one more Standard edition when it says how far the pin is behind, because release A ships edition 0.18. No verdict, count of findings or exit code depends on that number.
+
 ### Phase 2: the seven plugins
 
 Each package does the same five things:
