@@ -33,14 +33,14 @@ test("E88: the root-level-SKILL.md shape does not even register as plugin-shaped
   assert.equal(looksLikePlugin(ROOT), false);
 });
 
-test("E88: the full gate grades this fixture as if it had zero skills and no library.json", () => {
+test("E88: with the house rules on, the gate grades this fixture as if it had zero skills and no library.json", () => {
   const ctx = loadPlugin(ROOT);
-  const gate = runGate(ROOT, ctx);
+  const gate = runGate(ROOT, ctx, { profile: "house" });
   const tier = computeTierReport(ROOT, ctx, gate.findings).tier;
   // Without library.json (this fixture deliberately has none - E88's shape is root SKILL.md + a
-  // native manifest only) the gate falls back to grading it as an askit library against the full
-  // Universal ladder, which is why U1 (library.json missing) and U2 (AGENTS.md missing) both fire
-  // as errors here. That is the CURRENT behaviour being pinned, not the recommended one.
+  // native manifest only) U1 (library.json missing) and U2 (AGENTS.md missing) both fire as errors
+  // here. That is the CURRENT behaviour being pinned, not the recommended one. Since ADR 0067 nobody
+  // gets these two by default: they are house rules.
   assert.equal(tier, "none");
   assert.ok(gate.errorCount >= 2, `expected at least 2 errors (U1, U2), got ${gate.errorCount}`);
   const reqIds = gate.findings.filter((f) => f.severity === "error").map((f) => f.reqId);

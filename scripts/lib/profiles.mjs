@@ -29,9 +29,33 @@ const HOUSE_REQIDS = [
 
 const offMap = (reqIds) => Object.freeze(Object.fromEntries(reqIds.map((r) => [r, "off"])));
 
+/**
+ * The names people use for the two profiles that matter (ADR 0067): `core` runs the 13 rules that check a
+ * documented runtime limit or a plain defect, and `house` adds every convention rule of this toolkit.
+ * They are aliases and not new entries in PROFILES, so there is one definition of each rule set. Every
+ * profile name that enters the tool (askit.config.json, --profile, a programmatic config) goes through
+ * canonicalProfile() first; a lookup of a raw alias in PROFILES would silently miss.
+ */
+export const PROFILE_ALIASES = Object.freeze({ core: "plain-plugin", house: "askit-library" });
+
+/** The PROFILES key a profile name stands for, or the name unchanged when it is not an alias. */
+export function canonicalProfile(name) {
+  return Object.hasOwn(PROFILE_ALIASES, name) ? PROFILE_ALIASES[name] : name;
+}
+
+/** Is this a name a caller may write, alias or not? */
+export function isProfileName(name) {
+  return typeof name === "string" && Object.hasOwn(PROFILES, canonicalProfile(name));
+}
+
+/** Every accepted name, for messages and help. The short names come first because they are the ones to use. */
+export const profileNames = () => [...Object.keys(PROFILE_ALIASES), ...Object.keys(PROFILES)];
+
 export const PROFILES = Object.freeze({
-  // The identity profile (default): every rule keeps the severity its module declares. A no-op, so
-  // selecting it (or omitting `profile`) reproduces the pre-F3 gate result byte for byte.
+  // The identity profile: every rule keeps the severity its module declares. A no-op, so
+  // selecting it reproduces the pre-F3 gate result byte for byte. It is the default only for a plugin that
+  // still declares a tier; a plugin that declares none runs plain-plugin (ADR 0067, withDefaultProfile()
+  // in config.mjs).
   // Every profile also carries `advisoryOff`, ADR 0063 sec 1's per-profile advisory off-set: the ADV ids
   // scripts/check.mjs drops from advisoryFindings under this profile, parallel to `rules`' per-reqId
   // off-map but for the separate advisory layer. Identity for the two full-ladder profiles (nothing is

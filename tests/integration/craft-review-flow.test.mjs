@@ -99,7 +99,7 @@ test("phase 2 end to end: offered on a clean gate, SAFE apply fixes only the lin
     const md = readFileSync(mdPath, "utf8");
     assert.match(md, /\[SAFE\]/);
     assert.match(md, /\[JUDGMENT\].*names no phrase a user would actually type/);
-    assert.match(md, /never moves the grade or the gate exit code/, "the report labels the layer advisory");
+    assert.match(md, /never changes the result or the exit code/, "the report labels the layer advisory");
 
     // 5. The gate re-runs clean after the apply.
     const after = gateResult(dir);

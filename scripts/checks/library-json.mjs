@@ -22,7 +22,8 @@ const SELF_VALIDATION_MIGRATION = Object.freeze({
 
 const SEMVER = /^\d+\.\d+\.\d+(?:[-+].+)?$/;
 const TIERS = ["universal", "convergent", "advanced"];
-const REQUIRED = ["name", "version", "description", "standard", "tier"];
+// `tier` is optional since Standard 0.18 (ADR 0067). One that is present must still be readable, below.
+const REQUIRED = ["name", "version", "description", "standard"];
 
 export function check(ctx) {
   const out = [];
@@ -32,7 +33,7 @@ export function check(ctx) {
   }
   const data = ctx.library.data;
   if (!data) {
-    return [finding(meta.id, SEVERITY.ERROR, "library.json is missing; a plugin MUST carry one (Standard sec 5). Add name, version, description, standard, tier.", { file: rel, reqId: meta.reqId })];
+    return [finding(meta.id, SEVERITY.ERROR, "library.json is missing; a plugin MUST carry one (Standard sec 5). Add name, version, description, standard.", { file: rel, reqId: meta.reqId })];
   }
   for (const key of REQUIRED) {
     if (!(key in data)) out.push(finding(meta.id, SEVERITY.ERROR, `library.json is missing required field "${key}" (Standard sec 5.1).`, { file: rel, reqId: meta.reqId }));

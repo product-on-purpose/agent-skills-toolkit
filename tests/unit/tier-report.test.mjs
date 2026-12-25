@@ -21,10 +21,11 @@ test("golden reports universal satisfied, convergent blocked by S1+S2+S3 (minima
   assert.ok(conv.some((s) => s.startsWith("S3")), "S3 (components-index) expected");
 });
 
-test("missing library.json blocks universal (U1)", () => {
-  const r = computeTierReport(missing);
-  assert.equal(r.tier, "none");
-  assert.ok(r.blocked.universal.some((s) => s.startsWith("U1")));
+test("a target that declares no tier has no level and no ladder, whatever its findings (ADR 0067)", () => {
+  const u1 = [{ check: "library-json", reqId: "U1", severity: "error", effectiveSeverity: "error", message: "x" }];
+  for (const findings of [[], u1]) {
+    assert.deepEqual(computeTierReport(missing, undefined, findings), { tier: "none", satisfies: [], blocked: {}, declaredTier: null, declaredTierValid: true });
+  }
 });
 
 test("declared advanced but failing universal: reports none, blocked at universal", () => {
@@ -39,10 +40,12 @@ test("computeTierReport exposes declaredTier (null when no library.json declares
   assert.equal(computeTierReport(golden).declaredTier, "universal");
 });
 
-test("humanLine: no declared tier with a non-none tier reads as objective-pass, not an earned tier", () => {
-  const line = humanLine({ tier: "advanced", satisfies: ["universal", "convergent", "advanced"], blocked: {}, declaredTier: null });
-  assert.doesNotMatch(line, /Tier: Advanced/);
-  assert.match(line, /objective/i);
+test("humanLine: with no declared tier it names no level, even if a caller hands it one", () => {
+  // The function is on the published ./tier-report export, so a caller outside this repo may still use it.
+  for (const tier of ["advanced", "none"]) {
+    const line = humanLine({ tier, satisfies: [], blocked: {}, declaredTier: null, declaredTierValid: true });
+    assert.equal(line, "No tier declared.");
+  }
 });
 
 test("humanLine: a declared tier that is satisfied still reads as that tier", () => {
@@ -82,7 +85,7 @@ test("a tier declaration the tool cannot read earns NO grade, in the line and in
 
   // The two states it must NOT change.
   const missing = computeTierReport(".", mk(ABSENT), []);
-  assert.match(humanLine(missing), /not graded against the tier ladder/, "a MISSING tier is unchanged");
+  assert.equal(humanLine(missing), "No tier declared.", "a MISSING tier is a choice, not an error");
   const valid = computeTierReport(".", mk("universal"), []);
   assert.equal(valid.tier, "universal", "a valid declaration still grades");
   assert.equal(valid.declaredTierValid, true, "and is marked valid in the data");

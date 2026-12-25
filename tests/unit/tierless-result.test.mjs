@@ -1,0 +1,216 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { evaluate } from "../../scripts/evaluate.mjs";
+import { runGate } from "../../scripts/check.mjs";
+import { evaluateMarketplace } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
+import { CHECKS, provenanceByReq } from "../../scripts/lib/registry.mjs";
+import { describeRules, errorsTheTierHoldsBack, tierRetirementNotice } from "../../scripts/lib/run-result.mjs";
+import { configFrom } from "../../scripts/lib/config.mjs";
+import { renderMarkdown } from "../../scripts/lib/report-render.mjs";
+import { buildConditional } from "../../scripts/evaluate.mjs";
+import { edited, libraryWith, pluginFiles, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
+
+// ADR 0067: what a plugin gets when it declares no tier. The criteria named here are in
+// docs/internal/release-plans/plan_retire-the-tiers/RELEASE-PLAN.md.
+
+const SKILL = "skills/nb-tidy/SKILL.md";
+const BROKEN_LINK = edited(SKILL, "references/headings.md", "references/gone.md");
+const cli = (script, ...args) => {
+  try { return { code: 0, out: execFileSync(process.execPath, [path.join(ROOT, "scripts", script), ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) }; }
+  catch (e) { return { code: e.status, out: String(e.stdout) }; }
+};
+const ran = (report) => report.checks.filter((c) => c.outcome !== "not-run").map((c) => c.reqId).sort();
+const CORE = CHECKS.map((m) => m.meta.reqId).filter((id) => provenanceByReq().get(id) !== "house").sort();
+
+test("AC-1.1: with no tier and no config, only the core rules run and a sound plugin passes", () => {
+  assert.equal(CORE.length, 13, "ADR 0067 names 13 core rules");
+  withPlugin({}, (dir) => {
+    const r = evaluate(dir);
+    assert.deepEqual(ran(r), CORE);
+    assert.equal(r.verdict, "Pass: 13 core rules. 22 house rules not run.");
+    assert.equal(cli("check.mjs", dir).code, 0);
+  });
+});
+
+test("AC-1.1: the same plugin with a broken link fails, and U6 is named", () => {
+  withPlugin({ change: BROKEN_LINK }, (dir) => {
+    const { code, out } = cli("check.mjs", dir);
+    assert.equal(code, 1);
+    assert.match(out, /\(U6\)/);
+    assert.match(out, /^Fail: 13 core rules\. 22 house rules not run\.$/m);
+  });
+});
+
+/** The verdict of every entry point that can check one plugin, by name. */
+function verdicts(dir) {
+  const parse = (script, ...args) => JSON.parse(cli(script, dir, "--json", ...args).out);
+  const check = parse("check.mjs");
+  const report = evaluate(dir);
+  const tier = parse("tier-report.mjs");
+  const member = withFiles({ ".claude-plugin/marketplace.json": JSON.stringify({ name: "c", plugins: [{ name: "notebook-tools", version: "1.2.0", source: "./m" }] }), "askit.marketplace.json": JSON.stringify({ members: { "notebook-tools": dir } }) },
+    (root) => evaluateMarketplace(root).members[0]);
+  return {
+    "check (which the GitHub Action runs)": [check.result, check.verdict],
+    evaluate: [report.result, report.verdict],
+    "tier-report": [tier.result, tier.verdict],
+    // The marketplace report states a member's result and its rules in two columns instead of one sentence.
+    marketplace: [member.result, check.verdict.includes(member.rules) ? check.verdict : `rules: ${member.rules}`],
+  };
+}
+
+for (const [name, options] of Object.entries({
+  "no configuration": {},
+  "three house rules by name": { config: { rules: { G4: "error", S3: "warn", U5: "warn" } } },
+  "the house profile": { config: { profile: "house" } },
+  "the older profile name": { config: { profile: "plain-plugin" } },
+  "published-verdict mode with a core rule switched off": { config: { mode: "published-verdict", rules: { U6: "off" } } },
+  "a core rule switched off": { config: { rules: { U7: "off" } } },
+  "a failing plugin": { change: BROKEN_LINK },
+})) {
+  test(`AC-1.3: every entry point picks the same rules - ${name}`, () => {
+    withPlugin(options, (dir) => {
+      const all = verdicts(dir);
+      const [first] = Object.values(all);
+      for (const [entry, got] of Object.entries(all)) assert.deepEqual(got, first, entry);
+    });
+  });
+}
+
+test("AC-1.9: every rule has exactly one outcome, and the counts a report shows add up to 35", () => {
+  // Three inputs that between them produce five of the six outcomes; the sixth needs a pinned edition.
+  const pinned = { change: { "library.json": libraryWith((d) => { d.standard = "0.9"; }), ...edited(SKILL, "name: nb-tidy\n", "name: nb-tidy\nversion: 1.0.0\n") }, config: { profile: "house" } };
+  const seen = new Set();
+  for (const options of [{}, { change: BROKEN_LINK, config: { rules: { U5: "warn" } } }, pinned]) {
+    withPlugin(options, (dir) => {
+      const r = evaluate(dir);
+      assert.equal(r.checks.length, 35);
+      assert.equal(new Set(r.checks.map((c) => c.reqId)).size, 35);
+      const counts = {};
+      for (const c of r.checks) { counts[c.outcome] = (counts[c.outcome] ?? 0) + 1; seen.add(c.outcome); }
+      const md = renderMarkdown(r, { library: null, conditional: buildConditional(dir), date: "2026-12-25", exitCode: 0 });
+      const stated = /^Of 35 rules: (.*)\.$/m.exec(md)[1].split(", ").map((part) => Number(part.split(" ")[0]));
+      assert.equal(stated.reduce((a, b) => a + b, 0), 35);
+      assert.deepEqual(stated.sort(), Object.values(counts).sort(), "each outcome that occurs is shown, and no other");
+    });
+  }
+  assert.deepEqual([...seen].sort(), ["fail", "not-applicable", "not-run", "pass", "waived-by-pin", "warn"].filter((o) => seen.has(o)).sort());
+  for (const outcome of ["fail", "not-applicable", "not-run", "pass", "waived-by-pin"]) assert.ok(seen.has(outcome), `no input produced ${outcome}`);
+});
+
+test("AC-1.11: in published-verdict mode a plugin cannot switch off, waive or lower a core rule that blocks", () => {
+  for (const [how, config] of Object.entries({
+    "switched off": { rules: { U6: "off" } },
+    waived: { suppressions: [{ reqId: "U6", reason: "we like this link" }] },
+    lowered: { rules: { U6: "warn" } },
+  })) {
+    withPlugin({ change: BROKEN_LINK, config }, (dir) => {
+      assert.equal(runGate(dir).exitCode, 0, `${how}: the control - in local mode the plugin's own setting holds`);
+      const published = runGate(dir, undefined, { mode: "published-verdict" });
+      assert.equal(published.exitCode, 1, `${how}: published mode`);
+      assert.ok(published.findings.some((f) => f.reqId === "U6" && f.effectiveSeverity === "error" && !f.suppressed), how);
+    });
+  }
+});
+
+test("AC-1.15: a name that differs from its folder only warns, in local and in published-verdict mode", () => {
+  withPlugin({ change: edited(SKILL, "name: nb-tidy\n", "name: nb-other\n") }, (dir) => {
+    for (const mode of ["local", "published-verdict"]) {
+      const r = runGate(dir, undefined, { mode });
+      assert.deepEqual(r.findings.filter((f) => f.reqId === "U4").map((f) => f.effectiveSeverity), ["warn"], mode);
+      assert.equal(r.exitCode, 0, mode);
+    }
+  });
+  // Writing down the profile it would get anyway changes nothing. The published verdict compares a plugin's own
+  // profile with the default for THAT plugin, so it must not restore a severity from the full rule set.
+  withPlugin({ change: edited(SKILL, "name: nb-tidy\n", "name: nb-other\n"), config: { profile: "core" } }, (dir) => {
+    const r = runGate(dir, undefined, { mode: "published-verdict" });
+    assert.deepEqual(r.findings.filter((f) => f.reqId === "U4").map((f) => f.effectiveSeverity), ["warn"]);
+    assert.equal(r.exitCode, 0);
+  });
+  // The control: a plugin can still ask for the error it had, which is what the seven family plugins do.
+  withPlugin({ change: edited(SKILL, "name: nb-tidy\n", "name: nb-other\n"), config: { rules: { U4: "error" } } }, (dir) => assert.equal(runGate(dir).exitCode, 1));
+});
+
+test("AC-1.14: without a library.json, or without a readable edition in it, no Standard edition is claimed", () => {
+  const says = (dir) => [cli("check.mjs", dir).out, evaluate(dir).verdict];
+  withPlugin({ change: { "library.json": null } }, (dir) => { for (const text of says(dir)) assert.match(text, /No Standard edition claimed\./); });
+  for (const standard of [undefined, "0.x", "banana"]) {
+    withPlugin({ change: { "library.json": libraryWith((d) => { if (standard === undefined) delete d.standard; else d.standard = standard; }) } }, (dir) => {
+      for (const text of says(dir)) assert.match(text, /No Standard edition claimed\./, String(standard));
+    });
+  }
+  withPlugin({}, (dir) => { for (const text of says(dir)) assert.doesNotMatch(text, /No Standard edition claimed/, "the control: this one pins 0.17"); });
+});
+
+test("AC-1.16: a library.json nobody can read fails U8 under the core rules, whatever is wrong with it", () => {
+  for (const content of ["{ \"name\": ", "null", "[]", "\"text\""]) {
+    withPlugin({ change: { "library.json": content }, config: { profile: "core" } }, (dir) => {
+      const { code, out } = cli("check.mjs", dir);
+      assert.equal(code, 1, content);
+      assert.match(out, /\(U8\)/, content);
+    });
+  }
+});
+
+test("AC-1.17: a folder with nothing to check could not be run, and is never a pass", () => {
+  for (const [files, says] of [
+    [{}, /found nothing to check/],
+    [{ "AGENTS.md": "# Notes\n" }, /found nothing to check/],
+    [{ "SKILL.md": pluginFiles()[SKILL] }, /agent-skills-toolkit evaluate/],
+  ]) {
+    withFiles(files, (dir) => {
+      const { code, out } = cli("check.mjs", dir);
+      assert.equal(code, 2);
+      assert.match(out, says);
+      assert.doesNotMatch(out, /\bPass\b/);
+    });
+  }
+});
+
+test("AC-1.18: a setting the tool cannot honour stops the run of a plugin without a tier, and names the setting", () => {
+  const bad = { "an unknown profile": [{ profile: "hosue" }, /hosue/], "an unknown rule": [{ rules: { Z9: "error" } }, /Z9/], "an unknown severity": [{ rules: { G4: "eror" } }, /eror/], "broken JSON": ["{ \"rules\": ", /askit\.config\.json/] };
+  const tiered = { "library.json": libraryWith((d) => { d.tier = "universal"; }) };
+  for (const [what, [config, says]] of Object.entries(bad)) {
+    withPlugin({ config }, (dir) => {
+      const { code, out } = cli("check.mjs", dir);
+      assert.equal(code, 2, what);
+      assert.match(out, says, what);
+      assert.doesNotMatch(out, /\bPass\b/, what);
+      assert.equal(evaluate(dir).result, "could-not-run", what);
+    });
+    if (what === "broken JSON") continue; // this one stopped a run before ADR 0067 too, tier or not
+    withPlugin({ change: tiered, config }, (dir) => assert.notEqual(cli("check.mjs", dir).code, 2, `${what}: a plugin that declares a tier keeps its warning`));
+  }
+});
+
+test("a plugin that still declares a tier gets one line about it, with the errors that line holds back", () => {
+  const library = libraryWith((d) => { d.tier = "universal"; });
+  const change = { "library.json": library, "RELEASE-NOTES.md": null };
+  withPlugin({ change }, (dir) => {
+    const { code, out } = cli("check.mjs", dir);
+    assert.equal(code, 0);
+    assert.match(out, /^Tiers are retired \(ADR 0067\)\..*drop-the-tier\/$/m);
+    assert.doesNotMatch(out, /will start to count/, "nobody asked for G5, so dropping the tier switches it off");
+  });
+  withPlugin({ change, config: { rules: { G5: "error" } } }, (dir) => {
+    assert.match(cli("check.mjs", dir).out, /and 1 error from them will start to count/);
+    assert.equal(runGate(dir).exitCode, 0, "the line changes no exit code");
+  });
+  assert.equal(errorsTheTierHoldsBack([], configFrom({}), { data: {} }), 0);
+  assert.match(tierRetirementNotice(2), /2 errors from them/);
+});
+
+test("a tierless plugin gets no line about tiers at all", () => {
+  withPlugin({}, (dir) => {
+    assert.doesNotMatch(cli("check.mjs", dir).out, /retired/i);
+    assert.equal(Object.hasOwn(JSON.parse(cli("check.mjs", dir, "--json").out), "tierRetirementNotice"), false);
+  });
+});
+
+test("describeRules says who switched a house rule on", () => {
+  assert.equal(describeRules(configFrom({ profile: "core" })).houseChosenBy, null);
+  assert.equal(describeRules(configFrom({ profile: "core", rules: { G4: "error" } }, "subject")).houseChosenBy, "plugin");
+  assert.equal(describeRules(configFrom({ profile: "house" }, "grader")).houseChosenBy, "run");
+});

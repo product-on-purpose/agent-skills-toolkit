@@ -28,6 +28,7 @@ import { fileURLToPath } from "node:url";
 import { resolveGradedSha } from "./gen-tier-badge.mjs";
 import { readJsonSafe } from "./lib/fs-utils.mjs";
 import { TIER_SCOPE_SENTENCE, LIMITATIONS_URL } from "./lib/tier-scope.mjs";
+import { RESULT_SCOPE_SENTENCE, RULES_URL } from "./lib/run-result.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -62,11 +63,14 @@ function runReport(argv, cwd) {
  * artifact alongside the Astro site but is not an Astro page, so it cannot inherit the site's CSS, and a
  * page whose fallback rendering is unreadable is worse than a page with no design at all.
  */
-export function renderIndex({ tier, sha, gradedAt, standard, registryAvailable }) {
+export function renderIndex({ tier, verdict, sha, gradedAt, standard, registryAvailable }) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const rows = [
     ["report.html", "The full evaluation report", "Every check, its status, and the findings behind the verdict."],
-    ["tier-report.json", "The machine-readable tier report", "What the gate computed: the tier, what it satisfies, and what blocks the next one."],
+    // A plugin without a tier (ADR 0067) has a `verdict`, and the same file then holds its result.
+    verdict
+      ? ["tier-report.json", "The machine-readable result", "What the gate computed: the result and the rules behind it."]
+      : ["tier-report.json", "The machine-readable tier report", "What the gate computed: the tier, what it satisfies, and what blocks the next one."],
     ["../badges/tier.json", "The badge endpoint", "The 8-field shields.io payload, same sha and date as this page."],
   ];
   if (registryAvailable) {
@@ -97,8 +101,8 @@ export function renderIndex({ tier, sha, gradedAt, standard, registryAvailable }
 </head>
 <body><main>
 <h1>Published verdict</h1>
-<p class="meta">Tier <strong>${esc(tier)}</strong> &middot; graded at <code>${esc(sha)}</code> &middot; ${esc(gradedAt)}${standard ? ` &middot; Standard ${esc(standard)}` : ""}</p>
-<p class="scope">${esc(TIER_SCOPE_SENTENCE)} <a href="${LIMITATIONS_URL}">What a tier does not certify</a>.</p>
+<p class="meta">${verdict ? `<strong>${esc(verdict)}</strong>` : `Tier <strong>${esc(tier)}</strong>`} &middot; graded at <code>${esc(sha)}</code> &middot; ${esc(gradedAt)}${standard ? ` &middot; Standard ${esc(standard)}` : ""}</p>
+<p class="scope">${verdict ? `${esc(RESULT_SCOPE_SENTENCE)} <a href="${RULES_URL}">What each rule checks</a>.` : `${esc(TIER_SCOPE_SENTENCE)} <a href="${LIMITATIONS_URL}">What a tier does not certify</a>.`}</p>
 <ul>
 ${rows.map(([href, title, desc]) => `  <li><a href="${esc(href)}">${esc(title)}</a><div class="d">${esc(desc)}</div></li>`).join("\n")}
 </ul>
@@ -168,10 +172,10 @@ export function main(argv = process.argv.slice(2)) {
   writeFileSync(path.join(outDir, "report.html"), html.text);
   writeFileSync(
     path.join(outDir, "index.html"),
-    renderIndex({ tier: report.tier, sha, gradedAt, standard, registryAvailable: opts.withRegistry }),
+    renderIndex({ tier: report.tier, verdict: report.verdict, sha, gradedAt, standard, registryAvailable: opts.withRegistry }),
   );
 
-  console.log(`gen-site-reports: wrote tier-report.json, report.html and index.html to ${opts.outDir} (tier ${report.tier} @ ${sha})`);
+  console.log(`gen-site-reports: wrote tier-report.json, report.html and index.html to ${opts.outDir} (${report.verdict ?? `tier ${report.tier}`} @ ${sha})`);
   return 0;
 }
 

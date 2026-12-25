@@ -23,6 +23,7 @@ import { sectionFindings } from "./check.mjs";
 import { isOperatorFinding } from "./lib/findings.mjs";
 import { tierForReq } from "./lib/tier.mjs";
 import { TIER_SCOPE_SENTENCE, LIMITATIONS_URL } from "./lib/tier-scope.mjs";
+import { RESULT_SCOPE_SENTENCE, RULES_URL } from "./lib/run-result.mjs";
 
 /** How many requirement groups the "top findings" section shows before it states an omission count. */
 export const DEFAULT_MAX_FINDINGS = 20;
@@ -93,20 +94,34 @@ export function renderStepSummary(report, { maxFindings = DEFAULT_MAX_FINDINGS }
   // requirement as [error] with nothing marking it as outside this plugin's declared tier.
   const { grading, aboveTier } = sectionFindings(findings, tierReport.declaredTier);
 
+  // `verdict` is present exactly when the plugin declares no tier (ADR 0067). Its summary states a result and
+  // the rules behind it, and it has no headline tier, no "next tier" and no scope note about tiers.
+  const noTier = typeof report.verdict === "string";
   const lines = [];
-  lines.push("## Agent Skills Toolkit Grader");
+  lines.push(noTier ? "## Agent Skills Toolkit" : "## Agent Skills Toolkit Grader");
   lines.push("");
-  lines.push(
-    `**Tier: ${cap(tierReport.tier)}** - ${errorCount} error(s), ${warnCount} warning(s), ${operatorErrorCount} operator error(s)`
-  );
-  lines.push("");
-  // Imported verbatim, never paraphrased - the same reason RS-E3 centralized this sentence into one
-  // constant every tier-presenting surface inherits (scripts/lib/tier-scope.mjs's own header).
-  lines.push(`> ${TIER_SCOPE_SENTENCE} [What a tier does not certify](${LIMITATIONS_URL})`);
+  if (noTier) {
+    lines.push(`**${report.verdict}**`);
+    lines.push("");
+    lines.push(`${errorCount} error(s), ${warnCount} warning(s), ${operatorErrorCount} operator error(s)`);
+    lines.push("");
+    lines.push(`> ${RESULT_SCOPE_SENTENCE} [What each rule checks](${RULES_URL})`);
+  } else {
+    lines.push(
+      `**Tier: ${cap(tierReport.tier)}** - ${errorCount} error(s), ${warnCount} warning(s), ${operatorErrorCount} operator error(s)`
+    );
+    lines.push("");
+    // Imported verbatim, never paraphrased - the same reason RS-E3 centralized this sentence into one
+    // constant every tier-presenting surface inherits (scripts/lib/tier-scope.mjs's own header).
+    lines.push(`> ${TIER_SCOPE_SENTENCE} [What a tier does not certify](${LIMITATIONS_URL})`);
+  }
   lines.push("");
 
   const blockedEntries = Object.entries(tierReport.blocked ?? {});
-  if (blockedEntries.length === 0) {
+  if (noTier) {
+    // A run that could not happen has no findings to list, so the reason has to be said here.
+    for (const f of findings) if (isOperatorFinding(f) && !f.suppressed) lines.push(`- ${f.message}`);
+  } else if (blockedEntries.length === 0) {
     lines.push("No blockers reported for the next tier.");
   } else {
     const [nextTier, blockers] = blockedEntries[0];
@@ -154,6 +169,11 @@ export function renderStepSummary(report, { maxFindings = DEFAULT_MAX_FINDINGS }
         `- **${g.reqId}** [above: ${tierForReq(g.reqId)}] (${g.count} finding${g.count === 1 ? "" : "s"}) - ${g.sample}`
       );
     }
+    lines.push("");
+  }
+
+  if (typeof report.tierRetirementNotice === "string") {
+    lines.push(`_${report.tierRetirementNotice}_`);
     lines.push("");
   }
 

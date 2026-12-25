@@ -13,7 +13,8 @@ export function renderManifest(ctx) {
   const obj = {
     name: lib.name ?? null,
     version: lib.version ?? null,
-    tier: lib.tier ?? null,
+    // Left out when none is declared. It used to be written as null, which reads as a claim nobody can parse.
+    ...(Object.hasOwn(lib, "tier") ? { tier: lib.tier ?? null } : {}),
     standard: lib.standard ?? null,
     skills: ctx.skills.map((s) => ({
       name: s.name,

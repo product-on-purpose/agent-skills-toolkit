@@ -217,12 +217,17 @@ export function resolveFindings(findings, config, provenanceByReq, { pinned, sin
     const oldClampWouldHaveFired = published && provenance !== "house" && (subjectResolved === "off" || !!sup);
     let trust = null;
     if (published && provenance !== "house") {
-      const graderProfileRules = config.profile.origin === ORIGIN.GRADER
-        ? (PROFILES[config.profile.value] ?? PROFILES["askit-library"]).rules
-        : {};
+      // The profile that would be in force had the SUBJECT chosen nothing: the one in force when the
+      // grader or the default supplied it, and otherwise this target's default. ADR 0044 defined the
+      // trusted resolution that way from the start; reading only grader-owned profiles was equivalent
+      // while the default profile was always the identity one. Since ADR 0067 a target without a tier
+      // defaults to the core rules, where U4 is a warning, and overruling that as if the subject had
+      // lowered it would fail a published verdict over a setting nobody made.
+      const trustedProfile = config.profile.origin === ORIGIN.SUBJECT ? config.defaultProfile : config.profile.value;
+      const trustedProfileRules = (PROFILES[trustedProfile] ?? PROFILES["askit-library"]).rules;
       const graderRule = config.rules[f.reqId]?.origin === ORIGIN.GRADER ? config.rules[f.reqId].value : undefined;
       // A grader rule beats a grader profile, the same precedence as steps 1-2.
-      const trusted = graderRule ?? graderProfileRules[f.reqId] ?? declared;
+      const trusted = graderRule ?? trustedProfileRules[f.reqId] ?? declared;
 
       // RAISE-ONLY, by rank. An equal or stricter subject result survives untouched.
       const raised = SEVERITY_RANK[subjectResolved] < SEVERITY_RANK[trusted];

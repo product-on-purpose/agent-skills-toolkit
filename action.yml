@@ -38,7 +38,7 @@
 #       sarif_file: ${{ steps.gate.outputs.sarif-path }}
 #
 #   - run: |
-#       echo "Earned tier: ${{ steps.gate.outputs.tier }}"
+#       echo "Result: ${{ steps.gate.outputs.result }}"
 #       echo "${{ steps.gate.outputs.errors }} error(s), ${{ steps.gate.outputs.warnings }} warning(s)"
 
 name: "Agent Skills Toolkit Grader"
@@ -67,7 +67,7 @@ inputs:
     required: false
     default: "false"
   fail-on-error:
-    description: "Fail this step when the gate reports a gate-failing error at the plugin's declared tier."
+    description: "Fail this step when the result is not a pass: the check found an error, or it could not run."
     required: false
     default: "true"
   annotations:
@@ -87,16 +87,19 @@ inputs:
     required: false
     default: "24"
   summary:
-    description: "Write a job summary (tier, counts, blockers, top findings) to GITHUB_STEP_SUMMARY."
+    description: "Write a job summary (the result, the counts and the top findings) to GITHUB_STEP_SUMMARY."
     required: false
     default: "true"
 
 outputs:
+  result:
+    description: 'The result of the check ("pass" | "fail" | "could-not-run"). Use this instead of tier.'
+    value: ${{ steps.gate.outputs.result }}
   tier:
-    description: 'The tier the plugin currently earns ("universal" | "convergent" | "advanced" | "none").'
+    description: 'Retiring: the next major version removes this output. The tier the plugin currently earns ("universal" | "convergent" | "advanced"), or "none" when it earns none or declares no tier.'
     value: ${{ steps.gate.outputs.tier }}
   errors:
-    description: "Gate-failing error count at the plugin's declared tier."
+    description: "How many errors count against the result. For a plugin that still declares a tier, errors above it are left out."
     value: ${{ steps.gate.outputs.errors }}
   warnings:
     description: "Warning count."
@@ -209,7 +212,7 @@ runs:
         # The single final decision point: every output above (tier, errors, warnings, operator-errors,
         # sarif-path) is already set no matter what this decides.
         if [ "$ASKIT_FAIL_ON_ERROR" = "true" ] && [ "$GATE_EXIT" -ne 0 ]; then
-          echo "::error::agent-skills-toolkit gate did not pass (exit $GATE_EXIT: 1 = the plugin failed its declared tier, 2 = the run itself was misconfigured, e.g. an askit.config.json that does not load); set fail-on-error: false to report without failing the build."
+          echo "::error::agent-skills-toolkit gate did not pass (exit $GATE_EXIT: 1 = the check found an error, 2 = the run itself was misconfigured, e.g. an askit.config.json that does not load); set fail-on-error: false to report without failing the build."
           exit 1
         fi
         exit 0

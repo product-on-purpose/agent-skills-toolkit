@@ -2,6 +2,7 @@
 // what-it-does: imports every check module and exposes the ordered CHECKS array plus runAllChecks(ctx)
 // why:          one ordered registry is the single place a check is turned on, keeping the spine explicit and tier-grouped
 // used-by:      imported by scripts/check.mjs, tier-report.mjs, and the registry-sync test
+import { declaresNoTier, withoutLevelNames } from "./tier.mjs";
 import * as libraryJson from "../checks/library-json.mjs";
 import * as anatomy from "../checks/anatomy.mjs";
 import * as frontmatterValid from "../checks/frontmatter-valid.mjs";
@@ -50,7 +51,8 @@ export const CHECKS = [
 ];
 
 export function runAllChecks(ctx) {
-  return CHECKS.flatMap((m) => m.check(ctx));
+  const findings = CHECKS.flatMap((m) => m.check(ctx));
+  return declaresNoTier(ctx.library) ? findings.map((f) => ({ ...f, message: withoutLevelNames(f.message) })) : findings;
 }
 
 /** The set of every registered reqId, so the config loader (F3) validates rule keys against the real spine. */

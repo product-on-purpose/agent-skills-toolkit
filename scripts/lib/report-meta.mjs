@@ -1,7 +1,7 @@
 // what-it-is:   the per-requirement explanation table for the evaluation report renderer
 // what-it-does: maps each reqId to its "why it matters", a copy-paste fix prompt, and an effort estimate
 // why:          keeps human-facing remediation prose out of the deterministic check modules (the gate stays a thin linter, ADR 0028); one table the MD and HTML renderers share so they never diverge
-// used-by:      scripts/lib/report-render.mjs
+// used-by:      scripts/lib/report-render.mjs, scripts/lib/result-render.mjs and scripts/lib/sarif-render.mjs
 //
 // One entry per reqId currently in the spine (U1-U9, U11-U18, S1-S8, G1-G10). The registry-coverage
 // test in tests/unit/report-render.test.mjs fails CI if a future spine addition forgets its row, so a
@@ -183,7 +183,17 @@ export const REPORT_META = Object.freeze({
   },
 });
 
+// The same rows for a target that declares no tier (ADR 0067). Only the fields that name a level, or that tell
+// the reader to add one, are replaced. Release B folds these into the table above.
+const WITHOUT_TIERS = Object.freeze({
+  U1: { fixPrompt: "Use askit-build-settings to add or repair library.json with name, version, description and standard. Then run node scripts/check.mjs and confirm U1 passes." },
+  U16: { why: "The Standard places version, status and the other governance keys under `metadata`; declared at the top level they are read by nothing, so an author who wrote a version has not recorded one and receives no signal either way." },
+  S1: { why: "Without a declared agent-targets list the library does not say which agents it supports, so the rules about matching manifests and one manifest per agent have nothing to check against." },
+  G2: { why: "Without CI running the check, a passing result is a claim about one commit. Any later change can break a rule without a signal, and a consumer cannot see that the latest commit still passes." },
+});
+
 /** Safe lookup: a reqId with no entry falls back to a generic shape so the renderer never throws. */
-export function metaFor(reqId) {
+export function metaFor(reqId, { noTier = false } = {}) {
+  if (noTier && WITHOUT_TIERS[reqId]) return { ...REPORT_META[reqId], ...WITHOUT_TIERS[reqId] };
   return REPORT_META[reqId] ?? { why: "See STANDARD.md for the requirement this check enforces.", fixPrompt: "", effort: "" };
 }

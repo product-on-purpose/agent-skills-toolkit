@@ -35,6 +35,9 @@ The shared library the checks, generators, and gate import: findings, frontmatte
 - `release-ready.mjs` - the deterministic half of release-ready: the gate list, which exit codes block, and the one override (unreachability only, never a gone-or-stale claim and never a disagreeing pin label). Pure, so the decision table is testable without a tag or a network.
 - `release-report.mjs` - releaseReport(): the release-readiness report object, a deterministic go / no-go verdict.
 - `report-meta.mjs` - the per-reqId explanation table (why-it-matters, fix prompt, effort) the evaluation report renderer joins at render time.
+- `report-shared.mjs` - the escaping, page style, section shell and shared blocks that both report renderers use.
+- `result-render.mjs` - the report renderer for a target that declares no tier: a result, the rules behind it, and the rules that did not run (ADR 0067).
+- `run-result.mjs` - the result of a run in words and in one machine value, and which core and house rules were in force. Every surface that states a result takes it from here.
 - `report-render.mjs` - renderMarkdown() and renderHtml(): the pure designed-report renderer over the evaluate() report object.
 - `resolve-config.mjs` - resolveFindings(): profile + per-rule override + suppressions + published-verdict clamp, then the Standard ceiling last (ADR 0044).
 - `sarif-render.mjs` - renderSarif(): a pure SARIF 2.1.0 serialization of runGate()'s findings, one reportingDescriptor per check (carrying its provenance) and one result per non-off finding.

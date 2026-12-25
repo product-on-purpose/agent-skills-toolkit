@@ -1,0 +1,158 @@
+// what-it-is:   the result of a run, in words and in one machine value (ADR 0067)
+// what-it-does: says which core and house rules a configuration puts in force, turns the counts into one of
+//               the four results (Pass, Pass with warnings, Fail, Could not run), and writes the one-line
+//               verdict that names both kinds of rule and the ones that did not run
+// why:          a plugin that declares no tier used to be told it had earned one, and a rule that was
+//               switched off was counted as passed. Every surface that states a result takes it from here,
+//               so none of them can claim more than the rules that ran
+// used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/tier-report.mjs, scripts/gen-tier-badge.mjs,
+//               scripts/gen-site-reports.mjs, scripts/gha-step-summary.mjs, scripts/lib/result-render.mjs,
+//               scripts/lib/sarif-render.mjs and scripts/lib/marketplace/evaluate-marketplace.mjs
+import { CHECKS, provenanceByReq } from "./registry.mjs";
+import { ORIGIN } from "./config.mjs";
+import { resolveFindings } from "./resolve-config.mjs";
+import { compareStandard, parseStandard } from "./standard-version.mjs";
+import { finding, SEVERITY } from "./findings.mjs";
+import { fileExists } from "./fs-utils.mjs";
+import { isAboveDeclaredTier } from "./tier.mjs";
+import { foundNothingToCheck } from "./load-plugin.mjs";
+import path from "node:path";
+
+/** The machine values of `result`. "Pass with warnings" is PASS plus a warning count, never a fourth value. */
+export const RESULT = Object.freeze({ PASS: "pass", FAIL: "fail", COULD_NOT_RUN: "could-not-run" });
+
+/** Said wherever a result is stated for a target that pins no Standard edition (ADR 0067 section 3, rule 5). */
+export const NO_EDITION_CLAIMED = "No Standard edition claimed.";
+
+/** Where a reader finds what each rule checks. Absolute, because reports are read outside this repository. */
+export const RULES_URL = "https://product-on-purpose.github.io/agent-skills-toolkit/reference/rules/";
+
+/** What a result does and does not say. The counterpart of TIER_SCOPE_SENTENCE for a target without a tier. */
+export const RESULT_SCOPE_SENTENCE =
+  "A result covers the rules that ran and nothing else. It is deterministic and reproducible. " +
+  "It is not a content review, a safety audit, or a statement that the skills work.";
+
+const DROP_THE_TIER_URL = "https://product-on-purpose.github.io/agent-skills-toolkit/how-to/drop-the-tier/";
+
+/**
+ * How many errors a declared tier is holding back that the next major version will count: the errors above
+ * the declared level, from rules the configuration asked for by name or by profile. Errors above the level
+ * that nobody asked for are not in this number, because the next major version runs only the core rules by
+ * default and those rules will be off.
+ */
+export function errorsTheTierHoldsBack(resolved, config, library) {
+  const tier = library?.data?.tier;
+  if (tier == null) return 0;
+  const askedFor = (reqId) => config.rules[reqId] !== undefined || config.profile.origin !== ORIGIN.DEFAULT;
+  return resolved.filter((f) =>
+    !f.operator && !f.suppressed && f.effectiveSeverity === SEVERITY.ERROR && isAboveDeclaredTier(f.reqId, tier) && askedFor(f.reqId)
+  ).length;
+}
+
+/**
+ * The one informational line for a plugin that still declares a tier. It is not a finding: it changes no
+ * count, no severity and no exit code.
+ */
+export function tierRetirementNotice(heldBack = 0) {
+  return "Tiers are retired (ADR 0067). The declared tier still works in this version, and the next major version ignores it. " +
+    (heldBack > 0
+      ? `This configuration also asks for house rules above that tier, and ${heldBack} error${heldBack === 1 ? "" : "s"} from them will start to count. `
+      : "") +
+    `To drop it now: ${DROP_THE_TIER_URL}`;
+}
+
+/**
+ * The finding for a folder that holds nothing a rule could look at, or null. It is an OPERATOR finding: it is
+ * about the command, not about a plugin, so it stays out of every count and turns the run into "could not
+ * run" (exit 2). Without it an empty folder, or the wrong one, would satisfy every core rule and read "Pass".
+ */
+export function nothingToCheckFinding(ctx) {
+  if (!foundNothingToCheck(ctx)) return null;
+  const message = fileExists(path.join(ctx.root, "SKILL.md"))
+    ? "this folder is a single skill, not a plugin. Check it with `npx agent-skills-toolkit evaluate <folder>` instead"
+    : "found nothing to check: this folder has no library.json, no native plugin manifest, and no skills, agents, commands, workflows, hooks or MCP servers. Is this the right folder?";
+  return { ...finding("target", SEVERITY.ERROR, message, { reqId: null }), operator: true };
+}
+
+/**
+ * The rule IDs this configuration switches off, out of `reqIds`.
+ *
+ * Asked of resolveFindings() itself, with a stand-in error per rule and no suppressions, instead of reading
+ * the profile and the overrides a second time here. The answer therefore includes the published-verdict
+ * trust step: a core rule that a plugin tried to switch off is in force there, and is reported as such.
+ * @returns {Set<string>}
+ */
+export function switchedOffRules(config, reqIds = CHECKS.map((m) => m.meta.reqId)) {
+  const probes = reqIds.map((reqId) => ({ check: "probe", severity: SEVERITY.ERROR, message: "", reqId }));
+  return new Set(
+    resolveFindings(probes, { ...config, suppressions: [] }, provenanceByReq())
+      .filter((f) => f.effectiveSeverity === "off")
+      .map((f) => f.reqId)
+  );
+}
+
+/**
+ * Which rules a run applies, split into the two kinds ADR 0067 defines. House rules are the ones with
+ * provenance "house"; tests/unit/house-provenance.test.mjs already proves that this set and the one
+ * plain-plugin switches off are the same.
+ *
+ * `houseChosenBy` answers "who switched these on": "plugin" for the plugin's own askit.config.json, "run" for
+ * whoever started this run, "both" when each chose some, null when none is in force.
+ */
+export function describeRules(config, reqIds = CHECKS.map((m) => m.meta.reqId)) {
+  const provenance = provenanceByReq();
+  const off = switchedOffRules(config, reqIds);
+  const split = (house) => {
+    const all = reqIds.filter((r) => (provenance.get(r) === "house") === house);
+    return { total: all.length, on: all.filter((r) => !off.has(r)), off: all.filter((r) => off.has(r)) };
+  };
+  const core = split(false);
+  const house = split(true);
+  const owners = new Set(house.on.map((r) => (config.rules[r] ?? config.profile).origin === ORIGIN.GRADER ? "run" : "plugin"));
+  return { core, house, houseChosenBy: owners.size === 0 ? null : owners.size === 2 ? "both" : [...owners][0], notRun: off };
+}
+
+/** The machine value for a run. A run that could not happen outranks whatever it would have found. */
+export function resultOf({ errors = 0, couldNotRun = false } = {}) {
+  if (couldNotRun) return RESULT.COULD_NOT_RUN;
+  return errors > 0 ? RESULT.FAIL : RESULT.PASS;
+}
+
+/** The word a person reads for a result. */
+export function resultWord(result, warns = 0) {
+  if (result === RESULT.COULD_NOT_RUN) return "Could not run";
+  if (result === RESULT.FAIL) return "Fail";
+  return warns > 0 ? "Pass with warnings" : "Pass";
+}
+
+const rules = (n, kind) => `${n} ${kind} rule${n === 1 ? "" : "s"}`;
+
+/** "13 core rules, and 3 house rules this plugin chose. 19 house rules not run." */
+export function rulesSentence(described, { scope = "plugin" } = {}) {
+  const { core, house, houseChosenBy } = described;
+  const where = scope === "component" ? " for a single skill" : "";
+  const coreText = core.off.length === 0
+    ? `${rules(core.total, "core")}${where}`
+    : `${core.on.length} of ${rules(core.total, "core")}${where} (this plugin switched off ${core.off.join(", ")})`;
+  const chooser = { plugin: "this plugin chose", run: "this run chose", both: "this plugin and this run chose" }[houseChosenBy];
+  const all = house.off.length === 0 && house.total > 1 ? "all " : "";
+  const houseText = house.on.length === 0 ? "" : `, and ${all}${rules(house.on.length, "house")} ${chooser}`;
+  const notRun = house.off.length === 0 ? "" : ` ${rules(house.off.length, "house")} not run.`;
+  return `${coreText}${houseText}.${notRun}`;
+}
+
+/** Does this target pin a Standard edition the tool can read? "0.x" and "banana" are not editions. */
+export function claimsEdition(library) {
+  const pinned = library?.data?.standard;
+  return parseStandard(pinned) !== null && compareStandard(pinned, "0.0") >= 0;
+}
+
+/**
+ * The verdict line for a target that declares no tier. It names no level, because none was asked for.
+ * @param {{result: string, warns?: number, described: object, library?: object, scope?: string}} run
+ */
+export function verdictLine({ result, warns = 0, described, library, scope = "plugin" }) {
+  if (result === RESULT.COULD_NOT_RUN) return "Could not run: the command or the configuration has to be corrected first.";
+  const edition = claimsEdition(library) ? "" : ` ${NO_EDITION_CLAIMED}`;
+  return `${resultWord(result, warns)}: ${rulesSentence(described, { scope })}${edition}`;
+}

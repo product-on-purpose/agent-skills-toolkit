@@ -19,7 +19,7 @@ import { resolveBash } from "./_resolve-bash.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const ROOT_POSIX = ROOT.replace(/\\/g, "/");
-const FAILING_FIXTURE = path.join(ROOT, "tests/fixtures/anti/missing-library-json").replace(/\\/g, "/");
+const FAILING_FIXTURE = path.join(ROOT, "tests/fixtures/anti/bad-plugin-json").replace(/\\/g, "/");
 const PASSING_FIXTURE = path.join(ROOT, "tests/fixtures/golden/minimal-skill").replace(/\\/g, "/");
 // Declares tier "convergent" but carries real G2/G4/G5 (advanced-tier) error-severity findings ABOVE its
 // declared ceiling: gated errorCount is 0 (exitCode 0), while the SARIF document legitimately contains
@@ -149,7 +149,8 @@ for (const failOnError of ["true", "false"]) {
 
         // tier/errors/warnings must always be set, regardless of fail-on-error or sarif - the bridge
         // ran and the fixture really does fail the gate.
-        assert.equal(outputs.tier, "none", "the missing-library-json fixture earns no tier");
+        assert.equal(outputs.result, "fail", "the output a workflow should branch on");
+        assert.equal(outputs.tier, "none", "the bad-plugin-json fixture earns no tier");
         assert.ok(Number(outputs.errors) >= 1, "errors output must reflect the real gate failure");
 
         if (failOnError === "true") {
@@ -278,6 +279,7 @@ if (argv.includes("--json")) {
     // validation instead of exercising the SARIF ambiguity this test is about.
     operatorErrorCount: 0,
     exitCode: 1,
+    result: "fail",
     config: {},
     tierReport: { tier: "none", satisfies: [], blocked: {}, declaredTier: null },
     // ADR 0063: the outputs bridge also fail-closes on a missing/mismatched advisoryLayer. The stub

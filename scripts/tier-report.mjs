@@ -10,17 +10,18 @@
 import { loadPlugin } from "./lib/load-plugin.mjs";
 import { runAllChecks, provenanceByReq } from "./lib/registry.mjs";
 import { SINCE_BY_REQ } from "./lib/standard-gate.mjs";
-import { loadConfig } from "./lib/config.mjs";
+import { declaresNoTier, resolveRunConfig } from "./lib/config.mjs";
 import { resolveFindings } from "./lib/resolve-config.mjs";
-import { TIER_ORDER, tierForReq } from "./lib/tier.mjs";
+import { isAboveDeclaredTier, TIER_ORDER, tierForReq } from "./lib/tier.mjs";
 import { isOperatorFinding } from "./lib/findings.mjs";
 import { normalizeArgPath } from "./lib/fs-utils.mjs";
+import { describeRules, errorsTheTierHoldsBack, nothingToCheckFinding, resultOf, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
 
 // F1 + F3: when no findings are passed, default to the fully resolved set (the standard-aware downgrade,
 // then config/profile/suppression resolution), so the burndown agrees with the gate. check.mjs and
 // evaluate.mjs pass their already-resolved findings in.
 function defaultResolved(root, ctx) {
-  const { config, findings: configFindings } = loadConfig(root);
+  const { config, findings: configFindings } = resolveRunConfig(root, ctx.library);
   return resolveFindings([...configFindings, ...runAllChecks(ctx)], config, provenanceByReq(), {
     pinned: ctx.library?.data?.standard,
     sinceByReq: SINCE_BY_REQ,
@@ -28,6 +29,13 @@ function defaultResolved(root, ctx) {
 }
 
 export function computeTierReport(root, ctx = loadPlugin(root), findings = defaultResolved(root, ctx)) {
+  // ADR 0067: a plugin that declares no tier has no level, on any surface and under any profile. This used to
+  // fall through to the loop below, which checks every tier when none is declared, so a plugin that asked for
+  // nothing was told in six outputs that it had earned Gold. "none" is a TEMPORARY value for readers that
+  // require a string here; release B removes the field.
+  if (declaresNoTier(ctx.library)) {
+    return { tier: "none", satisfies: [], blocked: {}, declaredTier: null, declaredTierValid: true };
+  }
   // PRESENCE, not nullishness. `?? null` cannot tell an ABSENT field from an explicit `"tier": null`,
   // so a library.json that declares the field as null was read as "never declared a tier" and fell
   // through to the check-every-tier path - earning Advanced under the plain-plugin profile, which is
@@ -86,20 +94,18 @@ export function computeTierReport(root, ctx = loadPlugin(root), findings = defau
 }
 
 export function humanLine(r) {
-  // A plugin that never declared an askit tier (no library.json tier) is not graded against the tier
-  // ladder; under plain-plugin (where U1/library.json is off) it would otherwise read as the top tier
-  // just for passing the objective checks. Report it honestly instead of asserting an earned tier.
+  // Only for a plugin that DECLARES a tier. A plugin without one gets verdictLine() (lib/run-result.mjs)
+  // from every caller, which names the rules that ran and no level (ADR 0067).
   // An UNREADABLE declaration is reported as the author error it is, never as a grade. This branch is
   // first because the value is non-null, so the null guard below cannot see it - which is how a plugin
   // declaring `tier: "banana"` printed "Tier: Advanced".
   if (r.declaredTierValid === false) {
     return `Tier: not graded - library.json declares tier ${JSON.stringify(r.declaredTier)}, which is not one of ${TIER_ORDER.join(", ")}. Fix the declaration; the tool will not guess which tier you meant.`;
   }
-  if (r.declaredTier == null && r.tier !== "none") {
-    return `Objective checks pass (no askit tier declared; not graded against the tier ladder).`;
-  }
   const next = Object.keys(r.blocked)[0];
   const blockers = next ? r.blocked[next] : [];
+  // With blockers and no readable declaration, library.json itself could not be read, and that has to show.
+  if (r.declaredTier == null && r.declaredTierValid === true && blockers.length === 0) return "No tier declared.";
   if (!next || blockers.length === 0) return `Tier: ${cap(r.tier)} (no blockers detected)`;
   return `Tier: ${cap(r.tier)} (${cap(next)} blocked: ${blockers.length} issue${blockers.length === 1 ? "" : "s"})`;
 }
@@ -111,7 +117,18 @@ if (process.argv[1]?.endsWith("tier-report.mjs")) {
   // normalized; the process.cwd() default is left as the OS gave it.
   const rawRoot = process.argv.find((a, i) => i >= 2 && !a.startsWith("--"));
   const root = rawRoot !== undefined ? normalizeArgPath(rawRoot) : process.cwd();
-  const r = computeTierReport(root);
-  if (process.argv.includes("--json")) console.log(JSON.stringify(r, null, 2));
-  else console.log(humanLine(r));
+  const ctx = loadPlugin(root);
+  const findings = defaultResolved(root, ctx);
+  const r = computeTierReport(root, ctx, findings);
+  const { config } = resolveRunConfig(root, ctx.library);
+  const live = findings.filter((f) => !f.suppressed);
+  const errors = live.filter((f) => !isOperatorFinding(f) && f.effectiveSeverity === "error" && !isAboveDeclaredTier(f.reqId, ctx.library?.data?.tier)).length;
+  const warns = live.filter((f) => !isOperatorFinding(f) && f.effectiveSeverity === "warn").length;
+  const nothing = nothingToCheckFinding(ctx);
+  const result = resultOf({ errors, couldNotRun: nothing !== null || live.some((f) => isOperatorFinding(f) && f.effectiveSeverity === "error") });
+  const verdict = declaresNoTier(ctx.library) ? verdictLine({ result, warns, described: describeRules(config), library: ctx.library }) : undefined;
+  if (process.argv.includes("--json")) console.log(JSON.stringify({ ...r, result, ...(verdict ? { verdict } : {}) }, null, 2));
+  else if (nothing) console.log(`Could not run: ${nothing.message}`);
+  else if (verdict) console.log(verdict);
+  else console.log(`${humanLine(r)}\n${tierRetirementNotice(errorsTheTierHoldsBack(findings, config, ctx.library))}`);
 }

@@ -66,10 +66,36 @@ export function loadCommand(file) {
   return { name: path.basename(file, ".md"), file, raw, frontmatter, body, parseError };
 }
 
+/**
+ * library.json must hold a JSON OBJECT. `null`, a list or a bare string parses without an error and carries
+ * no field at all, so it used to read as "no library.json here" (null) or to crash U1 (a string). Under the
+ * core rules, where U1 does not run, it would pass in silence. It is reported as the unreadable file it is.
+ */
+function readLibrary(libPath) {
+  const { data, parseError } = readJsonSafe(libPath);
+  const isObject = data !== null && typeof data === "object" && !Array.isArray(data);
+  if (parseError || isObject || !fileExists(libPath)) return { path: libPath, data, parseError };
+  return { path: libPath, data: null, parseError: "the top level must be a JSON object" };
+}
+
+/**
+ * Did the loader find ANYTHING a rule could look at? An empty folder, or the wrong folder, satisfies every
+ * core rule because there is nothing to break, and "Pass" would then be a verdict about nothing (ADR 0067
+ * section 4). An AGENTS.md alone does not count: no core rule reads it.
+ */
+export function foundNothingToCheck(ctx) {
+  const { root } = ctx;
+  return !ctx.library?.data && !ctx.library?.parseError &&
+    !ctx.claudeManifest && !ctx.codexManifest && !ctx.claudeManifestParseError && !ctx.codexManifestParseError &&
+    [ctx.skills, ctx.agentDocs, ctx.commands, ctx.workflows].every((list) => (list ?? []).length === 0) &&
+    !ctx.mcpPath &&
+    !fileExists(path.join(root, "hooks", "hooks.json")) &&
+    !fileExists(path.join(root, ".claude-plugin", "marketplace.json"));
+}
+
 /** @returns {PluginContext} */
 export function loadPlugin(root) {
-  const libPath = path.join(root, "library.json");
-  const library = { path: libPath, ...readJsonSafe(libPath) };
+  const library = readLibrary(path.join(root, "library.json"));
 
   const agentsMd = path.join(root, "AGENTS.md");
   const agentsMdPath = fileExists(agentsMd) ? agentsMd : null;

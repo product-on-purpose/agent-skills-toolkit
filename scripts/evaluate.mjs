@@ -9,8 +9,9 @@ import { loadPlugin, loadSkill, looksLikePlugin } from "./lib/load-plugin.mjs";
 import { detectMarketplaceScope, evaluateMarketplace, formatMarketplaceReport, marketplaceExitCode } from "./lib/marketplace/evaluate-marketplace.mjs";
 import { runAllChecks, provenanceByReq, CHECKS } from "./lib/registry.mjs";
 import { SINCE_BY_REQ } from "./lib/standard-gate.mjs";
-import { loadConfig, withGraderOptions } from "./lib/config.mjs";
-import { PROFILES } from "./lib/profiles.mjs";
+import { declaresNoTier, resolveRunConfig } from "./lib/config.mjs";
+import { isProfileName, profileNames } from "./lib/profiles.mjs";
+import { describeRules, errorsTheTierHoldsBack, nothingToCheckFinding, resultOf, RESULT, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
 import { resolveFindings } from "./lib/resolve-config.mjs";
 import { computeTierReport } from "./tier-report.mjs";
 import { tierForReq } from "./lib/tier.mjs";
@@ -52,7 +53,12 @@ function buildRunMeta(startedAtMs, target, opts) {
 // executed - plugin scope runs the whole spine (CHECKS), component scope runs only checkAgentskills'
 // five (U3, U4, U5, U6, U7) - so a reqId outside that set reports "not-run" rather than a misleading
 // "pass" for a check that never looked at this subject at all.
-function buildChecksArray(resolved, conditional, ranReqIds) {
+//
+// `switchedOff` is the set of reqIds the configuration turned off. The check module still executes, because
+// severity is resolved afterwards, but its answer was thrown away, so "pass" was a claim about a rule nobody
+// asked for: a run of 13 rules reported 35 passes. It is "not-run" for every plugin, whether or not it
+// declares a tier (ADR 0067; the release note calls this a correction).
+function buildChecksArray(resolved, conditional, ranReqIds, switchedOff) {
   const byReq = {};
   for (const f of resolved) {
     if (isOperatorFinding(f) || f.reqId == null) continue;
@@ -60,7 +66,7 @@ function buildChecksArray(resolved, conditional, ranReqIds) {
   }
   return CHECKS.map((m) => {
     const reqId = m.meta.reqId;
-    if (!ranReqIds.has(reqId)) return { reqId, id: m.meta.id, tier: m.meta.tier, outcome: "not-run" };
+    if (!ranReqIds.has(reqId) || switchedOff.has(reqId)) return { reqId, id: m.meta.id, tier: m.meta.tier, outcome: "not-run" };
     const live = (byReq[reqId] ?? []).filter((f) => !f.suppressed);
     let outcome;
     if (live.length === 0) {
@@ -230,8 +236,8 @@ function evaluateComponent(target, opts = {}) {
   // ADR 0034: component scope runs the same config resolution as plugin scope, so --profile / --mode
   // are honored instead of silently dropped (a third-party single skill graded under plain-plugin
   // must not be held to the house checks). Same precedence: file config, then CLI overrides.
-  const { config, findings: configFindings } = loadConfig(target);
-  const cfg = withGraderOptions(config, opts);
+  // A skill folder has no library.json, so it declares no tier and defaults to the core rules (ADR 0067).
+  const { config: cfg, findings: configFindings } = resolveRunConfig(target, undefined, { mode: opts.mode, profile: opts.profile });
   // Component scope has no library.json and therefore no pin: `pinned` stays undefined, so every version
   // constraint is inert and a single skill grades at full strength, exactly as it does today.
   const resolved = resolveFindings([...configFindings, ...checkAgentskills(ctx)], cfg, provenanceByReq(), { sinceByReq: SINCE_BY_REQ });
@@ -244,13 +250,36 @@ function evaluateComponent(target, opts = {}) {
   // same fail-closed reading evaluate()'s plugin branch gives a plugin with no `standard` field.
   const health = computeHealth(ctx, { advisoryLayer: advisory.advisoryLayer, profile: cfg.profile.value, pinned: undefined, shipped: shippedStandardEdition(), resolved, advisoryFindings: advisory.advisoryFindings, adv4Measurement: advisory.adv4Measurement });
   const conditional = buildConditional(target);
+  const described = describeRules(cfg, [...COMPONENT_SCOPE_REQ_IDS]);
   const meta = {
     run: buildRunMeta(startedAt, target, { profile: cfg.profile.value, mode: cfg.mode.value, noAdvisory: opts.noAdvisory }),
-    checks: buildChecksArray(resolved, conditional, COMPONENT_SCOPE_REQ_IDS),
+    checks: buildChecksArray(resolved, conditional, COMPONENT_SCOPE_REQ_IDS, described.notRun),
     components: buildComponentsArray(ctx),
     blockedFindings: [], // component scope has no tier ladder, so there is no "next tier" burndown to carry
   };
-  return { ...baseReport("component", target, resolved, { ...advisory, health }, meta), profile: cfg.profile.value, mode: cfg.mode.value };
+  return {
+    ...baseReport("component", target, resolved, { ...advisory, health }, meta),
+    profile: cfg.profile.value, mode: cfg.mode.value,
+    ...outcomeFields(resolved, { config: cfg, described, library: undefined, scope: "component" }),
+  };
+}
+
+/**
+ * The fields that state the result (ADR 0067). `result` is on every report. A target that declares no tier
+ * also gets `verdict`, the sentence every human surface prints for it. A plugin that still declares one gets
+ * the retirement notice, and nothing else about its report changes.
+ *
+ * Errors are counted under the declared-tier ceiling, exactly as the exit code is, so `result` and the exit
+ * code cannot disagree about one report.
+ */
+function outcomeFields(resolved, { config, described, library, scope = "plugin" }) {
+  const forGate = resolved.filter((f) => !isOperatorFinding(f) && !f.suppressed).map((f) => ({ ...f, severity: effSev(f) }));
+  const { errorCount } = gateExitFromFindings(forGate, library?.data?.tier);
+  const couldNotRun = resolved.some((f) => isOperatorFinding(f) && effSev(f) === "error" && !f.suppressed);
+  const result = resultOf({ errors: errorCount, couldNotRun });
+  if (!declaresNoTier(library)) return { result, tierRetirementNotice: tierRetirementNotice(errorsTheTierHoldsBack(resolved, config, library)) };
+  const warns = forGate.filter((f) => f.severity === "warn").length;
+  return { result, verdict: verdictLine({ result, warns, described, library, scope }) };
 }
 
 export function evaluate(target, opts = {}) {
@@ -277,11 +306,12 @@ export function evaluate(target, opts = {}) {
     const raw = runAllChecks(ctx);
     // F3: resolve config (profile + per-rule override + suppressions + published-verdict clamp), so the
     // report object, summary, dispositions split, and --json all reflect the consumer's grading config.
-    const { config, findings: configFindings } = loadConfig(target);
     // CLI --mode / --profile override the file (so a third-party plugin can be graded under a chosen
     // profile without writing askit.config.json into its tree); an explicit per-rule override still wins.
-    const cfg = withGraderOptions(config, opts);
-    const resolved = resolveFindings([...configFindings, ...raw], cfg, provenanceByReq(), { pinned: ctx.library?.data?.standard, sinceByReq: SINCE_BY_REQ });
+    const { config: cfg, findings: configFindings } = resolveRunConfig(target, ctx.library, { mode: opts.mode, profile: opts.profile });
+    const nothing = nothingToCheckFinding(ctx);
+    const described = describeRules(cfg);
+    const resolved = resolveFindings([...configFindings, ...(nothing ? [nothing] : []), ...raw], cfg, provenanceByReq(), { pinned: ctx.library?.data?.standard, sinceByReq: SINCE_BY_REQ });
     const t = computeTierReport(target, ctx, resolved);
     // ADR 0063: the same shared advisory computation runGate() uses (scripts/check.mjs), so
     // --no-advisory and a profile's house-provenance off-set behave IDENTICALLY whether a plugin is
@@ -295,7 +325,7 @@ export function evaluate(target, opts = {}) {
     const conditional = buildConditional(target);
     const meta = {
       run: buildRunMeta(startedAt, target, { profile: cfg.profile.value, mode: cfg.mode.value, noAdvisory: opts.noAdvisory }),
-      checks: buildChecksArray(resolved, conditional, PLUGIN_SCOPE_REQ_IDS),
+      checks: buildChecksArray(resolved, conditional, PLUGIN_SCOPE_REQ_IDS, described.notRun),
       components: buildComponentsArray(ctx),
       blockedFindings: buildBlockedFindings(resolved, t.blocked),
     };
@@ -308,6 +338,7 @@ export function evaluate(target, opts = {}) {
       // the DECLARED pin (never the ceiling-only `pinned` resolveFindings used above) against this
       // toolkit's own shipped STANDARD.md edition. null when it does not apply - see newerStandardNotice.
       standardEditionNotice: newerStandardNotice(ctx.library?.data?.standard, shippedStandardEdition()) || null,
+      ...outcomeFields(resolved, { config: cfg, described, library: ctx.library }),
     };
   }
   const f = finding("scope-detection", SEVERITY.ERROR, "not a plugin or skill: expected a library.json (plugin) or a SKILL.md (component) at " + target);
@@ -316,12 +347,19 @@ export function evaluate(target, opts = {}) {
   // unknown-scope report with `run: null` gives a reader no way to tell "advisory off by request"
   // (--no-advisory) from "advisory off because the target could not be graded at all" - both read
   // as off either way (baseReport()'s own fail-closed default), but only one of them was CHOSEN.
-  return baseReport("unknown", target, [f], undefined, {
-    run: { invocation: { target, profile: opts.profile ?? null, mode: opts.mode ?? null, noAdvisory: !!opts.noAdvisory } },
-  });
+  return {
+    ...baseReport("unknown", target, [f], undefined, {
+      run: { invocation: { target, profile: opts.profile ?? null, mode: opts.mode ?? null, noAdvisory: !!opts.noAdvisory } },
+    }),
+    // Nothing was checked, so this is not a failure of a plugin (ADR 0067 section 3).
+    result: RESULT.COULD_NOT_RUN,
+    verdict: verdictLine({ result: RESULT.COULD_NOT_RUN }),
+  };
 }
 
 export function formatReport(r) {
+  // A report with a `verdict` is about a target that declares no tier, and names none (ADR 0067).
+  const noTier = r.verdict !== undefined;
   const lines = [];
   lines.push(`Evaluating (${r.scope}): ${r.target}`);
   for (const f of r.findings) {
@@ -330,23 +368,33 @@ export function formatReport(r) {
     // here for the same reason check.mjs gives it its own block: printed as `[error] config: ...` in the
     // same stream as U1 and G4, it reads as a conformance defect of the plugin, which it is not.
     if (isOperatorFinding(f)) {
-      lines.push(`  [operator/${effSev(f)}] ${f.message} (your grader configuration, not the plugin; it does not affect the tier)${f.file ? "  -> " + f.file : ""}`);
+      const about = f.check === "target" ? "the command, not the plugin" : `your grader configuration, not the plugin${noTier ? "" : "; it does not affect the tier"}`;
+      lines.push(`  [operator/${effSev(f)}] ${f.message} (${about})${f.file ? "  -> " + f.file : ""}`);
       continue;
     }
     lines.push(`  [${effSev(f)}] ${f.reqId ?? f.check}: ${f.message}${f.clampNotice && !f.trustNotice ? " [clamped to warn: published-verdict]" : ""}${f.trustNotice ? ` [${f.trustNotice}]` : ""}${f.migrationNotice ? ` [${f.migrationNotice}]` : ""}${f.file ? "  -> " + f.file : ""}`);
   }
-  if (r.tier !== undefined) lines.push(`Tier: ${r.tier}`);
+  if (noTier) lines.push(r.verdict);
+  else if (r.tier !== undefined) lines.push(`Tier: ${r.tier}`);
   lines.push(`${r.summary.errors} error(s), ${r.summary.warns} warning(s).`);
+  if (r.tierRetirementNotice) lines.push(r.tierRetirementNotice);
   // ADR 0063 sec 1: the same "section of its own, after the conformance findings" check.mjs's text
   // output already gives the advisory layer (formatAdvisorySection, scripts/check.mjs) - reused here
   // rather than re-implemented, so the two CLIs render one advisory finding identically. "" (nothing
   // printed) when the layer is off (advisoryFindings null) or on with nothing found (empty array).
-  const advisorySection = formatAdvisorySection(r.advisoryFindings);
+  const advisorySection = formatAdvisorySection(r.advisoryFindings, { noTier });
   if (advisorySection) lines.push(advisorySection);
   if (r.dispositions) {
     const d = r.dispositions;
-    lines.push(`Real issues (objective + vendor-cited errors): ${d.realIssues}`);
-    lines.push(`Profile conformance (house conventions, profile downgrades): ${d.profileConformance}   suppressed: ${d.suppressed}`);
+    if (noTier) {
+      // The two kinds of rule, counted from the rules that ran. The older line below folds the findings of
+      // switched-off rules into "profile conformance", which here would report rules nobody asked for.
+      const errorsOf = (house) => r.findings.filter((f) => !isOperatorFinding(f) && !f.suppressed && effSev(f) === "error" && (f.provenance === "house") === house).length;
+      lines.push(`Errors from core rules: ${errorsOf(false)}. Errors from house rules: ${errorsOf(true)}. Waived findings: ${d.suppressed}.`);
+    } else {
+      lines.push(`Real issues (objective + vendor-cited errors): ${d.realIssues}`);
+      lines.push(`Profile conformance (house conventions, profile downgrades): ${d.profileConformance}   suppressed: ${d.suppressed}`);
+    }
     // Only the findings the DEPRECATED mechanism is the sole explanation for. A finding carrying both
     // clampNotice and trustNotice is ONE event, and printing "Clamped: 1" beside "Trust actions: 1
     // severity restored" describes it twice and makes the retired mechanism look current.
@@ -456,6 +504,12 @@ export function buildConditional(target) {
   if (!targetHasMermaidBlocks(target)) conditional.add("U12");
   // U13 (skill-registration): no enumerating manifest, so there is nothing to reconcile against disk.
   if (!targetHasEnumeratingManifest(target)) conditional.add("U13");
+  // U18 (command-size-cap): it measures a Codex limit, and it returns early unless library.json names codex in
+  // agent-targets. Only for a target without a tier, whose report is new in ADR 0067: without this, a plugin
+  // that has no library.json would read "PASS" for a limit nobody measured. Release B drops the condition.
+  const library = readJsonSafe(path.join(target, "library.json"));
+  const targets = library.data?.["agent-targets"];
+  if (declaresNoTier(library) && !(Array.isArray(targets) && targets.includes("codex"))) conditional.add("U18");
   // G1 (hook-documentation): `if (!isFile(hooksPath)) return []` - checks/hook-documentation.mjs.
   if (!existsSync(path.join(target, "hooks", "hooks.json"))) conditional.add("G1");
   // G6 (deprecation): library.json declares no component entry, so there is no entry to read a `status` from.
@@ -509,7 +563,7 @@ Usage:
 
 Flags:
   --mode <local|published-verdict>   verdict mode (ADR 0044); default local
-  --profile <name>                   named severity profile (askit-library, plain-plugin, house-style)
+  --profile <name>                   which rules run: core (13 rules) or house (all 35); also askit-library, plain-plugin, house-style
   --report <conformance|migration|release|review|behavioral>   which report object to build; default conformance
   --target-tier <universal|convergent|advanced>   for --report=migration; default advanced
   --format <text|json|md|html>       output format (--json is an alias for --format=json); default text
@@ -577,8 +631,8 @@ async function runCli() {
     console.error(`invalid --target-tier '${targetTier}'; expected 'universal', 'convergent', or 'advanced'`);
     process.exit(2);
   }
-  if (profile !== undefined && !Object.prototype.hasOwnProperty.call(PROFILES, profile)) {
-    console.error(`invalid --profile '${profile}'; expected one of ${Object.keys(PROFILES).join(", ")}`);
+  if (profile !== undefined && !isProfileName(profile)) {
+    console.error(`invalid --profile '${profile}'; expected one of ${profileNames().join(", ")}`);
     process.exit(2);
   }
   // Build the chosen report object. migration/release decorate the conformance object deterministically; load
@@ -592,6 +646,10 @@ async function runCli() {
   // catalogue root as an empty plugin and print a confident, meaningless answer.
   if (report !== "conformance" && detectMarketplaceScope(target)) {
     console.error(`--report=${report} is not defined for a marketplace target; a catalogue has only the collection (conformance) report. Point --report=${report} at a member plugin instead.`);
+    process.exit(2);
+  }
+  if (report === "migration" && targetTier === undefined && declaresNoTier(readJsonSafe(path.join(target, "library.json")))) {
+    console.error("--report=migration plans the climb between tiers, and this target declares none. To see which house rules it would have to fix, run the check with --profile house. To plan for one of the old levels anyway, pass --target-tier.");
     process.exit(2);
   }
   let r;
@@ -636,6 +694,9 @@ async function runCli() {
     // Exit 2, not 0: excluding the finding from the GRADE must not make a broken rubric read green,
     // which would be a clean verdict computed against a rubric nobody selected.
     if (r.findings.some((f) => isOperatorFinding(f) && effSev(f) === "error" && !f.suppressed)) exitCode = 2;
+    // A target that is neither a plugin nor a skill was never checked, so it is a wrong command and not a
+    // failing plugin (ADR 0067 section 3). It exited 1 before.
+    if (r.result === RESULT.COULD_NOT_RUN) exitCode = 2;
   }
 
   let output;

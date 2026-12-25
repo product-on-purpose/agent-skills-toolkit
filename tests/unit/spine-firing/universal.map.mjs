@@ -12,16 +12,16 @@ import path from "node:path";
 
 /** @type {import("./spine-firing.test.mjs").FiringCase[]} */
 export const cases = [
-  // U1 (library-json): library.json missing a required field (tier) fires a U1 error naming it.
+  // U1 (library-json): library.json missing a required field (standard) fires a U1 error naming it.
   {
     reqId: "U1",
     fixture: () => ({
       root: ".",
-      library: { path: "library.json", data: { name: "x", version: "0.1.0", description: "d".repeat(40), standard: "0.7" }, parseError: null },
+      library: { path: "library.json", data: { name: "x", version: "0.1.0", description: "d".repeat(40), tier: "universal" }, parseError: null },
       agentsMdPath: null,
       skills: [],
     }),
-    expect: { severity: "error", message: /missing required field "tier"/ },
+    expect: { severity: "error", message: /missing required field "standard"/ },
   },
 
   // U2 (anatomy): a plugin with no AGENTS.md at the root fires a U2 error.

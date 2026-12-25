@@ -16,7 +16,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const SCRIPT = path.join(ROOT, "scripts", "gha-step-summary.mjs");
 const CHECK_SCRIPT = path.join(ROOT, "scripts", "check.mjs");
 const PASSING_FIXTURE = path.join(ROOT, "tests", "fixtures", "golden", "minimal-skill");
-const FAILING_FIXTURE = path.join(ROOT, "tests", "fixtures", "anti", "missing-library-json");
+const FAILING_FIXTURE = path.join(ROOT, "tests", "fixtures", "anti", "bad-plugin-json");
 const WARNING_FIXTURE = path.join(ROOT, "tests", "fixtures", "golden", "silver-fixture");
 
 // check.mjs exits non-zero on a real failing or operator-error grade by design - that is how the gate
@@ -48,7 +48,7 @@ test("renderStepSummary on a FAILING report names the tier none and reports at l
   assert.match(md, /\*\*Tier: None\*\*/);
   assert.match(md, /\d+ error\(s\)/);
   const errorCountInHeadline = Number(report.errorCount);
-  assert.ok(errorCountInHeadline >= 1, "fixture assumption: missing-library-json must carry a real gate-failing error");
+  assert.ok(errorCountInHeadline >= 1, "fixture assumption: bad-plugin-json must carry a real gate-failing error");
 });
 
 test("renderStepSummary on a report with findings above the declared tier states what blocks the next tier", () => {
@@ -101,6 +101,7 @@ test("renderStepSummary reports an operator error in the headline without affect
     warnCount: 0,
     operatorErrorCount: 1,
     exitCode: 2,
+    result: "could-not-run",
     findings: [],
     advisoryLayer: "on",
     advisoryFindings: [],
@@ -138,6 +139,7 @@ test("renderStepSummary caps the top-findings list and states how many requireme
     warnCount: 5,
     operatorErrorCount: 0,
     exitCode: 0,
+    result: "pass",
     findings,
     advisoryLayer: "on",
     advisoryFindings: [],
@@ -159,7 +161,7 @@ function findingsOf(n) {
   return findings;
 }
 function reportWith(findings) {
-  return { tierReport: { tier: "convergent", blocked: {} }, errorCount: 0, warnCount: findings.length, operatorErrorCount: 0, exitCode: 0, findings, advisoryLayer: "on", advisoryFindings: [] };
+  return { tierReport: { tier: "convergent", blocked: {} }, errorCount: 0, warnCount: findings.length, operatorErrorCount: 0, exitCode: 0, result: "pass", findings, advisoryLayer: "on", advisoryFindings: [] };
 }
 
 test("renderStepSummary at cap-1 (4 groups, maxFindings 5) shows everything with no omission line", () => {
@@ -192,6 +194,7 @@ test("renderStepSummary with no findings says so explicitly rather than printing
     warnCount: 0,
     operatorErrorCount: 0,
     exitCode: 0,
+    result: "pass",
     findings: [],
     advisoryLayer: "on",
     advisoryFindings: [],
@@ -204,13 +207,13 @@ test("renderStepSummary with no findings says so explicitly rather than printing
 
 test("validateReport accepts a fully valid report", () => {
   assert.deepEqual(
-    validateReport({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0, findings: [], advisoryLayer: "on", advisoryFindings: [] }),
+    validateReport({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0, findings: [], advisoryLayer: "on", advisoryFindings: [] }),
     []
   );
 });
 
 test("validateReport rejects a report with no findings array, naming the field", () => {
-  const problems = validateReport({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, operatorErrorCount: 0 });
+  const problems = validateReport({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0 });
   assert.ok(problems.some((p) => p.includes("findings")), "must name the missing findings field");
 });
 
@@ -290,6 +293,7 @@ test("CLI gha-step-summary.mjs renders an operator-error report (exit 2 from che
       warnCount: 0,
       operatorErrorCount: 1,
       exitCode: 2,
+      result: "could-not-run",
       findings: [],
       advisoryLayer: "on",
       advisoryFindings: [],

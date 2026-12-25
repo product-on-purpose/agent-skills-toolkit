@@ -56,25 +56,30 @@ function readVersion() {
 }
 
 function helpText() {
-  return `agent-skills-toolkit ${readVersion()} - the Advanced Skill Library Standard gate
+  return `agent-skills-toolkit ${readVersion()} - checks agent plugins and skills
 
 Usage:
-  agent-skills-toolkit [path] [flags]              grade a plugin against the Standard (the gate; default)
+  agent-skills-toolkit [path] [flags]              check a plugin (the default)
   agent-skills-toolkit check [path] [flags]         same as above, explicit subcommand
   agent-skills-toolkit evaluate [path] [flags]      the structured evaluator (--format, --report, --mode, --profile, ...)
-  agent-skills-toolkit tier-report [path] [--json]  the tier-earned-plus-burndown report
+  agent-skills-toolkit tier-report [path] [--json]  the result in one line; retiring, use check instead
   agent-skills-toolkit gen-index [path] [--write]   regenerate INDEX.md from library.json + frontmatter
   agent-skills-toolkit gen-manifest [path] [--write] [--target=<resolved|claude|codex|all>] [--allow-field-loss]  regenerate the native manifests from library.json
   agent-skills-toolkit --help, -h                   show this help
   agent-skills-toolkit --version, -v                print the installed version
 
+Which rules run: the 13 core rules, which cover plain defects and documented limits of the runtimes. Add
+"--profile house" to run this toolkit's 22 house rules as well, or list single ones under "rules" in
+askit.config.json. A plugin whose library.json still declares a "tier" is checked against that tier, as before.
+Tiers are retired, and the next major version ignores them.
+
 [path] defaults to the current directory. Every flag after the subcommand (or after a bare path) is
 passed through unchanged to the underlying script - see STANDARD.md and the "Install and run via npm"
 how-to page on the published docs site for --strict, --mode, --profile, --format, and --report.
 
-Exit code, PER SUBCOMMAND. For the default, check and evaluate it is the gate's: 0 means no
-gate-failing error at the plugin's declared tier, 1 means at least one. **gen-index and tier-report
-NEVER GRADE.** gen-index exits 0 when generation succeeded; tier-report PRINTS its result and exits 0
+Exit code, PER SUBCOMMAND. For the default, check and evaluate: 0 means Pass, with or without warnings,
+1 means Fail, and 2 means the check could not run, because the command, the folder or askit.config.json has
+to be corrected first. **gen-index and tier-report NEVER GRADE.** gen-index exits 0 when generation succeeded; tier-report PRINTS its result and exits 0
 even when the report it just printed names blockers. A CI step that runs either one and trusts the exit
 code has checked nothing about conformance, whatever the output says. Run the gate separately. A subcommand name always wins over a directory of the same name, so if your plugin
 directory is literally named ${Object.keys(SUBCOMMANDS).map((s) => JSON.stringify(s)).join(", ")},

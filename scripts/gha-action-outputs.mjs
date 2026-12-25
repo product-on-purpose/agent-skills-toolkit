@@ -2,7 +2,7 @@
 // what-it-does: reads the --json report scripts/check.mjs already produced (buildJsonReport's shape:
 //               tierReport.tier, errorCount, warnCount, exitCode, advisoryLayer, advisoryFindings, plus
 //               the full findings/config check.mjs already computes), VALIDATES that shape, and prints
-//               GITHUB_OUTPUT-format "name=value" lines for the five outputs action.yml exposes: tier,
+//               GITHUB_OUTPUT-format "name=value" lines for the outputs action.yml exposes: result, tier,
 //               errors, warnings, operator-errors, advisory-count
 // why:          Standard sec 4.1/4.4 (CI-agnostic runner, local/CI parity) requires CI configuration
 //               to hold no validation logic of its own, only invoke a portable script; action.yml
@@ -18,6 +18,7 @@
 import { readFileSync } from "node:fs";
 
 const VALID_TIERS = ["universal", "convergent", "advanced", "none"];
+const VALID_RESULTS = ["pass", "fail", "could-not-run"];
 
 /**
  * Schema check for the ALREADY-COMPUTED buildJsonReport() object (scripts/check.mjs's --json shape).
@@ -34,6 +35,11 @@ export function validateReport(report) {
   const tier = report.tierReport?.tier;
   if (typeof tier !== "string" || !VALID_TIERS.includes(tier)) {
     problems.push(`tierReport.tier: expected one of ${VALID_TIERS.join(", ")}, got ${JSON.stringify(tier)}`);
+  }
+  // ADR 0067: the output that replaces `tier`. Validated like every other field, because a workflow that
+  // branches on an empty `result` would read "not fail" as a pass.
+  if (!VALID_RESULTS.includes(report.result)) {
+    problems.push(`result: expected one of ${VALID_RESULTS.join(", ")}, got ${JSON.stringify(report.result)}`);
   }
   if (!Number.isInteger(report.errorCount) || report.errorCount < 0) {
     problems.push(`errorCount: expected a non-negative integer, got ${JSON.stringify(report.errorCount)}`);
@@ -76,7 +82,7 @@ export function validateReport(report) {
 }
 
 /**
- * Pure: takes the ALREADY-COMPUTED buildJsonReport() object and returns the four GITHUB_OUTPUT lines
+ * Pure: takes the ALREADY-COMPUTED buildJsonReport() object and returns the GITHUB_OUTPUT lines
  * the Action exposes as outputs. Throws when validateReport() finds any problem, naming every field
  * involved, rather than defaulting - see the file header for why a default here is not an option.
  */
@@ -96,6 +102,8 @@ export function toGithubOutputLines(report) {
   // is most likely to read without opening the JSON report at all.
   const advisoryCount = report.advisoryLayer === "on" ? String(report.advisoryFindings.length) : "";
   return [
+    `result=${report.result}`,
+    // "none" for a plugin that declares no tier. TEMPORARY: release B removes this output (ADR 0067).
     `tier=${report.tierReport.tier}`,
     `errors=${report.errorCount}`,
     `warnings=${report.warnCount}`,

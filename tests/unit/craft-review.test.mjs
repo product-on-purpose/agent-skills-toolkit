@@ -416,8 +416,8 @@ test("the craft advisory renders BESIDE the verdict: both dispositions appear, t
   });
   assert.match(md, /\[SAFE\]/, "the SAFE findings are labeled in the durable report");
   assert.match(md, /\[JUDGMENT\]/, "the JUDGMENT findings are reported, not hidden");
-  assert.match(md, /never moves the grade or the gate exit code/, "the advisory block carries the invariant statement");
-  assert.match(md, /Gate exit code \| 0/, "the rendered verdict is the gate's");
+  assert.match(md, /never changes the result or the exit code/, "the advisory block carries the invariant statement");
+  assert.match(md, /Exit code \| 0/, "the rendered verdict is the gate's");
 });
 
 test("toReviewAdvisory shapes the evaluate.mjs --report=review advisory block", () => {

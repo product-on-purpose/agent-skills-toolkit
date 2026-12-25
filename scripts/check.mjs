@@ -16,11 +16,12 @@ import { runAllChecks, provenanceByReq } from "./lib/registry.mjs";
 import { runAdvisoryModules, ADVISORY_MODULES } from "./lib/advisory-registry.mjs";
 import { measure as adv4Measure, meta as adv4Meta } from "./advisory/adv4-substance.mjs";
 import { SINCE_BY_REQ } from "./lib/standard-gate.mjs";
-import { loadConfig, publicConfig, withGraderOptions, ORIGIN } from "./lib/config.mjs";
+import { declaresNoTier, publicConfig, resolveRunConfig, ORIGIN } from "./lib/config.mjs";
 import { isOperatorFinding } from "./lib/findings.mjs";
-import { PROFILES } from "./lib/profiles.mjs";
+import { isProfileName, PROFILES, profileNames } from "./lib/profiles.mjs";
 import { resolveFindings, gatingFindings } from "./lib/resolve-config.mjs";
 import { computeTierReport, humanLine } from "./tier-report.mjs";
+import { describeRules, errorsTheTierHoldsBack, nothingToCheckFinding, resultOf, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
 import { tierForReq, isAboveDeclaredTier } from "./lib/tier.mjs";
 import { parseStandard, compareStandard } from "./lib/standard-version.mjs";
 import { shippedStandardEdition } from "./lib/shipped-standard.mjs";
@@ -91,12 +92,13 @@ export function runGate(root, ctx = loadPlugin(root), { strict = false, mode, pr
   // F3: load askit.config.json and resolve severities (profile + per-rule override + suppressions +
   // published-verdict clamp). With no config this is a no-op: effectiveSeverity === severity, nothing
   // suppressed, configFindings empty, so the gate exit equals the pre-F3 behavior (test G-BC).
-  const { config, findings: configFindings } = loadConfig(root);
   // CLI --mode / --profile override the file AND are stamped grader-owned (ADR 0044). The marketplace
   // scope reaches this same path through gradeMember(), so a catalogue's caller options are grader-owned
-  // for every member without that scope needing a merge of its own.
-  const effectiveConfig = withGraderOptions(config, { mode, profile });
-  const resolved = resolveFindings([...configFindings, ...raw], effectiveConfig, provenanceByReq(), { pinned, sinceByReq: SINCE_BY_REQ });
+  // for every member without that scope needing a merge of its own. A plugin that declares no tier, and for
+  // which nobody chose a profile, runs the core rules (ADR 0067).
+  const { config: effectiveConfig, findings: configFindings } = resolveRunConfig(root, ctx?.library, { mode, profile });
+  const nothing = nothingToCheckFinding(ctx);
+  const resolved = resolveFindings([...configFindings, ...(nothing ? [nothing] : []), ...raw], effectiveConfig, provenanceByReq(), { pinned, sinceByReq: SINCE_BY_REQ });
   // F-011: PARTITION, not a filter. Operator findings stay in `findings` - every --json and SARIF
   // consumer keeps seeing them - but they are removed from the grade, because askit.config.json is the
   // grader's rubric file and a defect in it is not a conformance defect of the plugin.
@@ -128,9 +130,14 @@ export function runGate(root, ctx = loadPlugin(root), { strict = false, mode, pr
     noAdvisory, advisoryModules, profile: effectiveConfig.profile.value,
   });
   // `config` is published origin-free: provenance is a resolution input, not a new external contract.
+  // `described` (which core and house rules were in force) is internal too: buildJsonReport() drops it, and
+  // publishes the sentence made from it instead.
   return {
     findings: resolved, errorCount, warnCount, operatorErrorCount, exitCode,
-    config: publicConfig(effectiveConfig), hints: hintsFor(ctx, effectiveConfig),
+    result: resultOf({ errors: errorCount, couldNotRun: operatorErrorCount > 0 }),
+    described: describeRules(effectiveConfig),
+    heldBackByTier: errorsTheTierHoldsBack(resolved, effectiveConfig, ctx?.library),
+    config: publicConfig(effectiveConfig), hints: hintsFor(ctx, effectiveConfig, resolved),
     advisoryLayer, advisoryFindings, adv4Measurement,
   };
 }
@@ -138,31 +145,24 @@ export function runGate(root, ctx = loadPlugin(root), { strict = false, mode, pr
 /**
  * The pre-verdict hints: things a reader needs BEFORE the findings in order to read them correctly.
  *
- * F-037 / B-07: pointing the gate at a folder of loose skills - no library.json - grades it against the
- * full askit library ladder, so the author gets a wall of house and Gold requirements for a library they
- * never claimed to be building, and nothing in the output mentions that `plain-plugin` is the profile
- * built for exactly this case. The profile is documented in docs/reference/gate-config.md; a reader who
- * has not read that page has no way to discover it from a failing run.
+ * F-037 / B-07 found that pointing the gate at a folder of loose skills held it to every house rule, and that
+ * nothing in the output said so. Since ADR 0067 such a folder runs the core rules, so the thing a reader can
+ * no longer discover from the output is the opposite: that more rules exist, and how to switch them on.
  *
- * Emitted only when NOBODY CHOSE a profile (origin `default`). A grader who passed --profile and a
+ * Emitted only when NOBODY CHOSE a profile (origin `default`) or a rule. A grader who passed --profile and a
  * subject whose own askit.config.json names one have both already answered the question this hint asks,
- * and repeating it at them would be noise. When a malformed config falls back to defaults the origin IS
- * `default`, so the hint correctly reappears alongside the operator error.
- *
- * `parseError` is checked as well as `data`: a library.json that is PRESENT but malformed is not a plain
- * plugin, and telling its author "no library.json here" would be false. U1 already reports that case.
- * Exported for unit testing.
+ * and repeating it at them would be noise. A target that still declares a tier runs the full ladder and gets
+ * no hint. Exported for unit testing.
  */
-export function hintsFor(ctx, config) {
-  const hints = [];
-  const noLibrary = !ctx?.library?.data && !ctx?.library?.parseError;
-  if (noLibrary && config?.profile?.origin === ORIGIN.DEFAULT) {
-    hints.push(
-      "No library.json here, so this is being graded as an askit library against the full ladder - which is why house and Gold requirements appear below. " +
-      "If this is a plain plugin (a folder of skills), grade it as one: add `--profile plain-plugin`, or put `\"profile\": \"plain-plugin\"` in askit.config.json."
-    );
-  }
-  return hints;
+export function hintsFor(ctx, config, findings = []) {
+  // A rejected setting is a choice somebody made, even though the config in force no longer shows it.
+  if (findings.some((f) => isOperatorFinding(f))) return [];
+  const nobodyChose = config?.profile?.origin === ORIGIN.DEFAULT && Object.keys(config?.rules ?? {}).length === 0;
+  if (!nobodyChose || !declaresNoTier(ctx?.library) || nothingToCheckFinding(ctx)) return [];
+  return [
+    "Running the core rules, because nobody chose any others. " +
+    "To run every house rule too, add `--profile house`. To keep some of them on, list each one under `rules` in askit.config.json.",
+  ];
 }
 
 /**
@@ -175,20 +175,27 @@ export function hintsFor(ctx, config) {
  * operator findings are partitioned out of errorCount, warnCount and the tier - not a reassurance.
  * Exported for unit testing.
  */
-export function formatOperatorBlock(findings) {
-  const ops = findings.filter(
+export function formatOperatorBlock(findings, { noTier = false } = {}) {
+  const all = findings.filter(
     (f) => isOperatorFinding(f) && !f.suppressed && (f.effectiveSeverity ?? f.severity) !== "off"
   );
-  if (ops.length === 0) return "";
+  // The other kind of operator problem is about the TARGET the command was given, not about the rubric
+  // (nothingToCheckFinding() in lib/run-result.mjs), so the paragraph below would misdescribe it.
+  const wrongTarget = all.filter((f) => f.check === "target").map((f) => `Operator problem - ${f.message}`);
+  const ops = all.filter((f) => f.check !== "target");
+  if (ops.length === 0) return wrongTarget.join("\n");
   const lines = ops.map(
     (f) => `  [operator/${f.effectiveSeverity ?? f.severity}] ${f.message}${f.file ? "  -> " + f.file : ""}`
   );
-  const fatal = ops.some((f) => (f.effectiveSeverity ?? f.severity) === "error");
+  // For a target without a tier an error here can also be ONE setting the tool rejected, with the rest of the
+  // file applied, so "computed with DEFAULT configuration" would be false. The message itself says what to do.
+  const fatal = !noTier && ops.some((f) => (f.effectiveSeverity ?? f.severity) === "error");
   return (
     "Operator problem - this is YOUR GRADER CONFIGURATION (askit.config.json), not the plugin's content.\n" +
-    "It does not affect the tier, the error count, or the plugin's conformance:\n" +
+    `It does not affect ${noTier ? "the error count" : "the tier, the error count,"} or the plugin's conformance:\n` +
     lines.join("\n") +
-    (fatal ? "\n  The rubric did not load: the grade below was computed with DEFAULT configuration." : "")
+    (fatal ? "\n  The rubric did not load: the grade below was computed with DEFAULT configuration." : "") +
+    wrongTarget.map((l) => "\n" + l).join("")
   );
 }
 
@@ -208,7 +215,8 @@ export function buildJsonReport(root, ctx, r) {
   // public contract and, on a large enough plugin, balloon the document by orders of magnitude - the
   // exact failure `tests/unit/cli-stdout-drain.test.mjs` caught (400 identically-described skills
   // produce ~79800 duplicate pairs, each carrying two full skill objects, past a 64MB piped stdout).
-  const { adv4Measurement, ...publicGateFields } = r;
+  const { adv4Measurement, described, heldBackByTier, ...publicGateFields } = r;
+  const noTier = declaresNoTier(ctx?.library);
   // `descriptionsNotScored` is PRESENTATION, computed here rather than in runGate() and therefore
   // provably outside the verdict path - the same layering as sectionFindings() below. U5 declines to
   // score a description whose language its lexicons cannot read (ADR 0049), which withdraws a finding
@@ -222,6 +230,12 @@ export function buildJsonReport(root, ctx, r) {
     // truthiness without special-casing "" - the same treatment debt-style text would get if it were
     // machine-readable at all. See newerStandardNotice's own docblock for the four cases that stay null.
     standardEditionNotice: newerStandardNotice(ctx?.library?.data?.standard, shippedStandardEdition()) || null,
+    // ADR 0067. `verdict` is the sentence the text output prints for a target without a tier: consumers that
+    // only have this document (the Action's job summary) print it instead of a level. A plugin that still
+    // declares a tier gets the retirement notice instead, and nothing else about its document changes.
+    ...(noTier && r.result !== undefined
+      ? { verdict: verdictLine({ result: r.result, warns: r.warnCount, described, library: ctx?.library }) }
+      : { tierRetirementNotice: tierRetirementNotice(heldBackByTier) }),
   };
 }
 
@@ -404,13 +418,13 @@ export function format(findings, declaredTier) {
  * expects the ADV id or require findingLine to special-case a shape it should never see.
  * Exported for unit testing.
  */
-export function formatAdvisorySection(advisoryFindings) {
+export function formatAdvisorySection(advisoryFindings, { noTier = false } = {}) {
   if (!advisoryFindings || advisoryFindings.length === 0) return "";
   const lines = advisoryFindings.map(
     (f) => `  [advisory/${f.provenance ?? "house"}] ${f.advisoryId}: ${f.message}${f.file ? "  -> " + f.file : ""}`
   );
   return (
-    "\nAdvisory (informational; never affects the tier, the error count, or the exit code):\n" +
+    `\nAdvisory (informational; never affects ${noTier ? "" : "the tier, "}the error count${noTier ? "" : ","} or the exit code):\n` +
     lines.join("\n")
   );
 }
@@ -451,7 +465,7 @@ export function formatGithubAnnotations(findings, declaredTier, advisoryFindings
     .map((f) => {
       const cmd = (f.effectiveSeverity ?? f.severity) === "error" ? "error" : "warning";
       const loc = f.file ? ` file=${ghaEscapeProperty(f.file)}` : "";
-      const label = "operator problem (your grader configuration, not the plugin): ";
+      const label = f.check === "target" ? "operator problem: " : "operator problem (your grader configuration, not the plugin): ";
       return `::${cmd}${loc}::${ghaEscapeData(label + f.message)}`;
     });
   const findingLines = [...grading, ...aboveTier]
@@ -528,8 +542,8 @@ if (process.argv[1]?.endsWith("check.mjs")) {
     console.error(`invalid --mode '${mode}'; expected 'local' or 'published-verdict'`);
     process.exit(2);
   }
-  if (profile !== undefined && !Object.prototype.hasOwnProperty.call(PROFILES, profile)) {
-    console.error(`invalid --profile '${profile}'; expected one of ${Object.keys(PROFILES).join(", ")}`);
+  if (profile !== undefined && !isProfileName(profile)) {
+    console.error(`invalid --profile '${profile}'; expected one of ${profileNames().join(", ")}`);
     process.exit(2);
   }
   // At most one machine-readable output mode: each emits ONLY its own format on stdout (no human
@@ -548,12 +562,13 @@ if (process.argv[1]?.endsWith("check.mjs")) {
   }
   const ctx = loadPlugin(root);
   const r = runGate(root, ctx, { strict, mode, profile, noAdvisory });
+  const noTier = declaresNoTier(ctx.library);
 
   // In a machine-readable mode stdout must stay ONE document, so the operator block goes to stderr.
   // The findings themselves are still in the document (runGate partitions, it does not drop), and
   // --gha carries its own annotations, so nothing is lost on any surface.
   if (json || sarif) {
-    const opBlock = formatOperatorBlock(r.findings);
+    const opBlock = formatOperatorBlock(r.findings, { noTier });
     if (opBlock) console.error(opBlock);
   }
   if (json) {
@@ -568,17 +583,20 @@ if (process.argv[1]?.endsWith("check.mjs")) {
     // line and the counts. Both leading blocks are the reader's frame for the findings under them, and
     // both used to be absent entirely - one of them printing after the wall of errors it explains would
     // be the same defect with extra steps.
-    const opBlock = formatOperatorBlock(r.findings);
+    const opBlock = formatOperatorBlock(r.findings, { noTier });
     if (opBlock) console.log(opBlock + "\n");
     for (const h of r.hints ?? []) console.log(h + "\n");
     if (r.findings.length) {
       const out = format(r.findings, ctx?.library?.data?.tier);
       if (out) console.log(out);
     }
-    const advisoryOut = formatAdvisorySection(r.advisoryFindings);
+    const advisoryOut = formatAdvisorySection(r.advisoryFindings, { noTier });
     if (advisoryOut) console.log(advisoryOut);
-    console.log(`\n${humanLine(computeTierReport(root, ctx, r.findings))}`);
+    console.log(`\n${noTier
+      ? verdictLine({ result: r.result, warns: r.warnCount, described: r.described, library: ctx.library })
+      : humanLine(computeTierReport(root, ctx, r.findings))}`);
     console.log(`\n${r.errorCount} error(s), ${r.warnCount} warning(s).`);
+    if (!noTier) console.log(tierRetirementNotice(r.heldBackByTier));
     // A decline is not a pass, and it must not read like one (ADR 0049).
     const notScored = notScoredCount(ctx);
     if (notScored > 0) {

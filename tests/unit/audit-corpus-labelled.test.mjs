@@ -106,7 +106,8 @@ test("substance: the one materialized positive (03-description-gaming) is correc
 });
 
 test("substance: 02-excellent-orphan (deserves: true) is a correctly-unflagged negative", () => {
-  const r = evaluate(path.join(LABELLED_DIR, "02-excellent-orphan"));
+  // It has no library.json, so by default it runs the core rules and substance is not measured (ADR 0067).
+  const r = evaluate(path.join(LABELLED_DIR, "02-excellent-orphan"), { profile: "house" });
   assert.equal(r.health.categories.substance.measurement.flaggedCount, 0, "a true negative: real skills must not be flagged");
 });
 
@@ -158,7 +159,7 @@ test("currency: the one materialized positive (the tracked pin-abuse hold-out) s
   assert.ok(abused.health.categories.currency.measurement.minorsBehind > 0, "a true positive: the 0.9 pin must show debt");
   // 02-excellent-orphan has no library.json at all (the manifest's own note), so currency is
   // not-applicable - never a clean "0 minors behind" true negative, because there is no pin to measure.
-  const orphan = evaluate(path.join(LABELLED_DIR, "02-excellent-orphan"));
+  const orphan = evaluate(path.join(LABELLED_DIR, "02-excellent-orphan"), { profile: "house" });
   assert.equal(orphan.health.categories.currency.state, "not-applicable");
   assert.equal(orphan.health.categories.currency.reason, "unpinned");
 });
