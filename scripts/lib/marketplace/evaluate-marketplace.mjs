@@ -393,7 +393,7 @@ export function formatMarketplaceReport(r) {
       lines.push(`  [${m.status}] ${label} (${m.sourceKind ?? "unknown source"}): ${m.reason}`);
       continue;
     }
-    const claim = m.noTier ? `${resultWord(m.result, m.warns)}: ${(m.couldNotRunBecause ?? m.rules).replace(/\.$/, "")}` : m.declaredTier ? `declares ${m.declaredTier}, earns ${m.earnedTier}` : `undeclared, earns ${m.earnedTier}`;
+    const claim = m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause.replace(/\.$/, "")}` : m.noTier ? `${resultWord(m.result, m.warns)}: ${m.rules.replace(/\.$/, "")}` : m.declaredTier ? `declares ${m.declaredTier}, earns ${m.earnedTier}` : `undeclared, earns ${m.earnedTier}`;
     lines.push(
       `  [${m.failsOwnClaim ? (m.noTier ? "FAILS" : "FAILS OWN CLAIM") : "ok"}] ${label}: ${claim}; ${m.errors} error(s), ${m.warns} warning(s), Standard debt ${m.standardDebt}` +
       ` | pin ${short(m.pinSha)} entry ${m.entryVersion ?? "-"} graded ${short(m.gradedSha)}${m.diverged ? " DIVERGED" : ""}`

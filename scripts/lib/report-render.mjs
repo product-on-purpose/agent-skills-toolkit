@@ -893,7 +893,7 @@ function deriveCollectionModel(report, opts = {}) {
     label: m.name ?? `plugins[${m.index}]`,
     // A member without a tier has no level to declare or to earn, so its cells carry its result instead.
     declaredName: m.noTier ? "no tier" : m.declaredTier ? (TIER_SUB[m.declaredTier] ?? m.declaredTier) : "none declared",
-    earnedName: m.noTier ? resultWord(m.result, m.warns) + (m.couldNotRunBecause ? `: ${m.couldNotRunBecause}` : "") : m.earnedTier ? (TIER_SUB[m.earnedTier] ?? m.earnedTier) : "-",
+    earnedName: m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause}` : m.noTier ? resultWord(m.result, m.warns) : m.earnedTier ? (TIER_SUB[m.earnedTier] ?? m.earnedTier) : "-",
     statusLabel: m.status === "resolved" ? (m.failsOwnClaim ? "FAILS OWN CLAIM" : "OK") : m.status === "not-graded" ? "NOT GRADED" : "UNRESOLVABLE",
   }));
   // True when at least one graded member still declares a tier. Without one, the two tier columns and the

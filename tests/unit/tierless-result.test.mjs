@@ -194,6 +194,7 @@ test("AC-1.17: a single skill is not a pass because an agent, a hook or a manife
       const { code, out } = cli("check.mjs", dir);
       assert.equal(code, 2, Object.keys(beside)[0]);
       assert.match(out, /agent-skills-toolkit evaluate/);
+      assert.equal(/move it to skills\/<name>\/SKILL\.md/.test(out), ".claude-plugin/plugin.json" in beside, "a plugin is told how to have all of it checked");
       assert.doesNotMatch(out, /\bPass\b/);
       assert.equal(cli("evaluate.mjs", dir).code, 1, "the command it names does read the skill");
     });
@@ -230,6 +231,31 @@ test("tier-report runs the rules its --mode and --profile name, and refuses a na
   });
 });
 
+test("tier-report never checks the current folder in place of a path it was given", () => {
+  withPlugin({}, (dir) => {
+    const here = (...args) => {
+      try { return { code: 0, out: execFileSync(process.execPath, [path.join(ROOT, "scripts/tier-report.mjs"), ...args], { cwd: dir, encoding: "utf8" }) }; }
+      catch (e) { return { code: e.status, out: String(e.stdout) }; }
+    };
+    assert.equal(here().code, 0, "the control: this folder passes");
+    for (const args of [["-x"], ["--profile", "core", "-x"], ["-x", "--json"]]) {
+      const got = here(...args);
+      assert.equal(got.code, 2, args.join(" "));
+      assert.doesNotMatch(got.out, /\bPass\b/);
+    }
+    assert.match(here("--profile", "house").out, /all 22 house rules/, "a value is not taken for the path");
+  });
+});
+
+test("tier-report gives a plugin that declares a tier the grade it always gave, whatever the flags", () => {
+  const change = { "library.json": libraryWith((d) => { d.tier = "universal"; }), "AGENTS.md": null };
+  withPlugin({ change }, (dir) => {
+    const plain = cli("tier-report.mjs", dir);
+    assert.match(plain.out, /^Tier: None \(Universal blocked/m, "AGENTS.md is missing, and that blocks the first tier");
+    for (const flags of [["--profile", "core"], ["--mode", "published-verdict"], ["--profile", "hosue"]]) assert.deepEqual(cli("tier-report.mjs", dir, ...flags), plain, flags.join(" "));
+  });
+});
+
 test("a marketplace report names the setting that stopped a member, in every format", () => {
   const member = Object.fromEntries(Object.entries({ ...pluginFiles(), "askit.config.json": "{ \"profile\": \"hosue\" }" }).map(([file, content]) => ["plugins/one/" + file, content]));
   const catalogue = { ".claude-plugin/marketplace.json": JSON.stringify({ name: "shop", owner: { name: "o" }, plugins: [{ name: "one", source: "./plugins/one" }] }) };
@@ -239,6 +265,11 @@ test("a marketplace report names the setting that stopped a member, in every for
       assert.equal(code, 1, format);
       assert.match(out, /unknown profile (?:'|&#39;)hosue/, format);
     }
+  });
+  // A member that declares a tier is stopped by a file nobody can parse, and its reader needs the reason too.
+  const tiered = { ...member, "plugins/one/library.json": libraryWith((d) => { d.tier = "universal"; }), "plugins/one/askit.config.json": "{ \"rules\": " };
+  withFiles({ ...catalogue, ...tiered }, (dir) => {
+    for (const format of ["text", "json", "md", "html"]) assert.match(cli("evaluate.mjs", dir, "--format", format).out, /askit\.config\.json is present but not valid JSON/, format);
   });
 });
 

@@ -7,7 +7,6 @@
 // (scripts/evaluate.mjs's buildBlockedFindings()) are both recomputed independently from the same
 // resolved findings this module already took as an argument - they read computeTierReport()'s output
 // (the `blocked` tier name) but never widen or alter what this function returns.
-import { parseArgs } from "node:util";
 import { loadPlugin } from "./lib/load-plugin.mjs";
 import { runAllChecks, provenanceByReq } from "./lib/registry.mjs";
 import { SINCE_BY_REQ } from "./lib/standard-gate.mjs";
@@ -117,26 +116,33 @@ if (process.argv[1]?.endsWith("tier-report.mjs")) {
   // Normalized through normalizeArgPath so a Windows backslash root is not silently misread (the
   // historical defect: docs/how-to/troubleshoot-the-gate.md). Only the argv-sourced value is
   // normalized; the process.cwd() default is left as the OS gave it.
-  const { values: { json, mode, profile }, positionals: [rawRoot] } = parseArgs({
-    options: { json: { type: "boolean" }, mode: { type: "string" }, profile: { type: "string" } },
-    allowPositionals: true,
-    strict: false, // an unknown flag was always ignored here
-  });
-  // --mode and --profile were ignored too, so this command could print Pass where check.mjs, given the same
-  // flags, failed. A value it cannot use stops it, as it stops check.mjs.
-  if (profile !== undefined && !isProfileName(profile)) {
-    console.error(`invalid --profile '${profile}'; expected one of ${profileNames().join(", ")}`);
-    process.exit(2);
-  }
-  if (mode !== undefined && !MODES.has(mode)) {
-    console.error(`invalid --mode '${mode}'; expected one of ${[...MODES].join(", ")}`);
-    process.exit(2);
+  // Only a word that starts with "--" is a flag, and an unknown one is ignored, as it always was. Anything else
+  // is the path, "-x" included: a mistyped path must not end up as a check of the current folder.
+  const given = {};
+  let rawRoot;
+  for (const args = process.argv.slice(2); args.length > 0;) {
+    const arg = args.shift();
+    const flag = /^--(mode|profile)(?:=(.*))?$/.exec(arg);
+    if (flag) given[flag[1]] = flag[2] ?? args.shift() ?? "";
+    else if (!arg.startsWith("--")) rawRoot ??= arg;
   }
   const root = rawRoot !== undefined ? normalizeArgPath(rawRoot) : process.cwd();
   const ctx = loadPlugin(root);
-  const findings = defaultResolved(root, ctx, { mode, profile });
+  // --mode and --profile were ignored too, so this command could print Pass where check.mjs, given the same
+  // flags, failed. It follows them for a plugin without a tier. For one that declares a tier nothing changes
+  // before release B, and there they stay ignored.
+  const options = declaresNoTier(ctx.library) ? given : {};
+  if (options.profile !== undefined && !isProfileName(options.profile)) {
+    console.error(`invalid --profile '${options.profile}'; expected one of ${profileNames().join(", ")}`);
+    process.exit(2);
+  }
+  if (options.mode !== undefined && !MODES.has(options.mode)) {
+    console.error(`invalid --mode '${options.mode}'; expected one of ${[...MODES].join(", ")}`);
+    process.exit(2);
+  }
+  const findings = defaultResolved(root, ctx, options);
   const r = computeTierReport(root, ctx, findings);
-  const { config } = resolveRunConfig(root, ctx.library, { mode, profile });
+  const { config } = resolveRunConfig(root, ctx.library, options);
   const live = findings.filter((f) => !f.suppressed);
   const errors = live.filter((f) => !isOperatorFinding(f) && f.effectiveSeverity === "error" && !isAboveDeclaredTier(f.reqId, ctx.library?.data?.tier)).length;
   const warns = live.filter((f) => !isOperatorFinding(f) && f.effectiveSeverity === "warn").length;
@@ -146,7 +152,7 @@ if (process.argv[1]?.endsWith("tier-report.mjs")) {
   // a declared tier it has always been a report that exits 0, whatever it says, and that stays.
   if (declaresNoTier(ctx.library)) process.exitCode = { [RESULT.PASS]: 0, [RESULT.FAIL]: 1, [RESULT.COULD_NOT_RUN]: 2 }[result];
   const verdict = declaresNoTier(ctx.library) ? verdictLine({ result, warns, described: describeRules(config), library: ctx.library }) : undefined;
-  if (json) console.log(JSON.stringify({ ...r, result, ...(verdict ? { verdict } : {}) }, null, 2));
+  if (process.argv.includes("--json")) console.log(JSON.stringify({ ...r, result, ...(verdict ? { verdict } : {}) }, null, 2));
   else if (nothing) console.log(`Could not run: ${nothing.message}`);
   else if (verdict) console.log(verdict);
   else console.log(`${humanLine(r)}\n${tierRetirementNotice(errorsTheTierHoldsBack(findings, config, ctx.library))}`);
