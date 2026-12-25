@@ -17,10 +17,11 @@ import { edited, libraryWith, pluginFiles, ROOT, withFiles, withPlugin } from ".
 
 const SKILL = "skills/nb-tidy/SKILL.md";
 const BROKEN_LINK = edited(SKILL, "references/headings.md", "references/gone.md");
-const cli = (script, ...args) => {
-  try { return { code: 0, out: execFileSync(process.execPath, [path.join(ROOT, "scripts", script), ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) }; }
+const cliIn = (cwd, script, ...args) => {
+  try { return { code: 0, out: execFileSync(process.execPath, [path.join(ROOT, "scripts", script), ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) }; }
   catch (e) { return { code: e.status, out: String(e.stdout) }; }
 };
+const cli = (...args) => cliIn(undefined, ...args);
 const ran = (report) => report.checks.filter((c) => c.outcome !== "not-run").map((c) => c.reqId).sort();
 const CORE = CHECKS.map((m) => m.meta.reqId).filter((id) => provenanceByReq().get(id) !== "house").sort();
 
@@ -233,12 +234,9 @@ test("tier-report runs the rules its --mode and --profile name, and refuses a na
 
 test("tier-report never checks the current folder in place of a path it was given", () => {
   withPlugin({}, (dir) => {
-    const here = (...args) => {
-      try { return { code: 0, out: execFileSync(process.execPath, [path.join(ROOT, "scripts/tier-report.mjs"), ...args], { cwd: dir, encoding: "utf8" }) }; }
-      catch (e) { return { code: e.status, out: String(e.stdout) }; }
-    };
+    const here = (...args) => cliIn(dir, "tier-report.mjs", ...args);
     assert.equal(here().code, 0, "the control: this folder passes");
-    for (const args of [["-x"], ["--profile", "core", "-x"], ["-x", "--json"]]) {
+    for (const args of [["-x"], ["--profile", "core", "-x"], ["-x", "--json"], [""]]) {
       const got = here(...args);
       assert.equal(got.code, 2, args.join(" "));
       assert.doesNotMatch(got.out, /\bPass\b/);
@@ -256,6 +254,47 @@ test("tier-report gives a plugin that declares a tier the grade it always gave, 
   });
 });
 
+test("tier-report started in a folder with a tier still grades the path it was given, whatever stands before it", () => {
+  const tiered = libraryWith((d) => { d.tier = "universal"; });
+  withPlugin({ change: { "library.json": tiered } }, (here) => {
+    const run = (...args) => cliIn(here, "tier-report.mjs", ...args);
+    assert.match(run().out, /^Tier: Universal/m, "the control: the current folder has another grade");
+    withPlugin({ change: { "library.json": tiered, "AGENTS.md": null } }, (there) => {
+      for (const args of [["--profile", there], ["--mode", there], ["--profile", "core", there], [there, "--profile"], [there, "--profile", "hosue"]]) {
+        const got = run(...args);
+        assert.match(got.out, /^Tier: None \(Universal blocked/m, args.join(" "));
+        assert.equal(got.code, 0, args.join(" "));
+      }
+      assert.equal(run("--profile", "hosue", there).code, 2, "a misspelled profile is not a reason to grade the current folder");
+      assert.equal(run("").code, 2, "nor is an empty path");
+    });
+    withPlugin({}, (there) => assert.equal(run("--profile", there).code, 2, "a plugin without a tier: the missing value stops the run, as in check"));
+  });
+});
+
+test("--profile or --mode without a value stops a run instead of choosing the rules itself", () => {
+  withPlugin({}, (dir) => {
+    for (const script of ["check.mjs", "evaluate.mjs", "tier-report.mjs"]) {
+      for (const flag of ["--profile", "--mode"]) {
+        const { code, out } = cli(script, dir, flag);
+        assert.equal(code, 2, `${script} ${flag}`);
+        assert.doesNotMatch(out, /\bPass\b/, `${script} ${flag}`);
+      }
+    }
+  });
+});
+
+test("a report about a plugin that declares a tier does not say that a switched-off rule had nothing to validate", () => {
+  const change = { "library.json": libraryWith((d) => { d.tier = "universal"; }), "AGENTS.md": null };
+  withPlugin({ change, config: { profile: "core" } }, (dir) => {
+    for (const [format, sentence] of [["md", /Vacuous passes here: ([^.]*)\./], ["html", /Vacuous passes \(([^)]*)\)/]]) {
+      const listed = sentence.exec(cli("evaluate.mjs", dir, "--format", format).out)?.[1].split(", ");
+      assert.deepEqual(listed?.filter((id) => !CORE.includes(id)), [], format);
+      assert.ok(listed.includes("U11"), `${format}: the control, a rule that ran and found no MCP file`);
+    }
+  });
+});
+
 test("a marketplace report names the setting that stopped a member, in every format", () => {
   const member = Object.fromEntries(Object.entries({ ...pluginFiles(), "askit.config.json": "{ \"profile\": \"hosue\" }" }).map(([file, content]) => ["plugins/one/" + file, content]));
   const catalogue = { ".claude-plugin/marketplace.json": JSON.stringify({ name: "shop", owner: { name: "o" }, plugins: [{ name: "one", source: "./plugins/one" }] }) };
@@ -265,6 +304,14 @@ test("a marketplace report names the setting that stopped a member, in every for
       assert.equal(code, 1, format);
       assert.match(out, /unknown profile (?:'|&#39;)hosue/, format);
     }
+  });
+  // The reason quotes the member's own file, so it must not be able to add a line that reads like a verdict.
+  const forged = JSON.stringify({ profile: "x\n  [ok] two: Pass: all\r\u0085\u001b[2K  [ok] three: Pass" });
+  withFiles({ ...catalogue, ...member, "plugins/one/askit.config.json": forged }, (dir) => {
+    const { out } = cli("evaluate.mjs", dir, "--format", "text");
+    assert.match(out, /\[ok\] two: Pass: all/, "the control: the setting is quoted");
+    assert.doesNotMatch(out, /^\s*\[ok\] (?:two|three)/m);
+    assert.doesNotMatch(out, /[\u0085\u001b]/);
   });
   // A member that declares a tier is stopped by a file nobody can parse, and its reader needs the reason too.
   const tiered = { ...member, "plugins/one/library.json": libraryWith((d) => { d.tier = "universal"; }), "plugins/one/askit.config.json": "{ \"rules\": " };
@@ -284,6 +331,8 @@ test("AC-1.18: a setting the tool cannot honour stops the run of a plugin withou
     "a list of rules written twice": ["{ \"rules\": { \"G5\": \"error\" }, \"rules\": {} }", /'rules' is written twice/],
     "one rule written twice": ["{ \"rules\": { \"G5\": \"error\", \"\\u0047\\u0035\": \"off\" } }", /'G5' is written twice/] };
   const tiered = { "library.json": libraryWith((d) => { d.tier = "universal"; }) };
+  // The control: two waivers have the same keys, and that is not a key written twice.
+  withPlugin({ config: { suppressions: ["U6", "U7"].map((reqId) => ({ reqId, reason: "r" })) } }, (dir) => assert.equal(cli("check.mjs", dir).code, 0, "two waivers"));
   for (const [what, [config, says]] of Object.entries(bad)) {
     withPlugin({ config }, (dir) => {
       const { code, out } = cli("check.mjs", dir);

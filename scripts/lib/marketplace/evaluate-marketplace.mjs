@@ -161,7 +161,7 @@ function gradeMember(resolution, opts) {
       rules: rulesSentence(gate.described),
       // Without the reason, a reader of the collection report learns that a member stopped and not what to correct.
       ...(gate.result === RESULT.COULD_NOT_RUN
-        ? { couldNotRunBecause: live.filter((f) => isOperatorFinding(f) && f.effectiveSeverity === "error").map((f) => f.message).join("; ") }
+        ? { couldNotRunBecause: live.filter((f) => isOperatorFinding(f) && f.effectiveSeverity === "error").map((f) => f.message).join("; ").replace(/[\s\p{Cc}]+/gu, " ") } // it quotes the member's file: keep it on one line
         : {}),
       standardPin: ctx.library?.data?.standard ?? null,
       errors: gate.errorCount,

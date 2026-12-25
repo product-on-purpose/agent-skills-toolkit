@@ -117,14 +117,20 @@ if (process.argv[1]?.endsWith("tier-report.mjs")) {
   // historical defect: docs/how-to/troubleshoot-the-gate.md). Only the argv-sourced value is
   // normalized; the process.cwd() default is left as the OS gave it.
   // Only a word that starts with "--" is a flag, and an unknown one is ignored, as it always was. Anything else
-  // is the path, "-x" included: a mistyped path must not end up as a check of the current folder.
+  // is the path, "-x" included: a mistyped path must not end up as a check of the current folder. For the same
+  // reason, a word after --mode or --profile that cannot be its value stays in the list, where it is the path.
+  const accepts = { mode: (v) => MODES.has(v), profile: isProfileName };
   const given = {};
   let rawRoot;
   for (const args = process.argv.slice(2); args.length > 0;) {
     const arg = args.shift();
     const flag = /^--(mode|profile)(?:=(.*))?$/.exec(arg);
-    if (flag) given[flag[1]] = flag[2] ?? args.shift() ?? "";
+    if (flag) given[flag[1]] = flag[2] ?? (accepts[flag[1]](args[0]) ? args.shift() : args[0] ?? "");
     else if (!arg.startsWith("--")) rawRoot ??= arg;
+  }
+  if (rawRoot === "") {
+    console.error("root '' is not a directory");
+    process.exit(2);
   }
   const root = rawRoot !== undefined ? normalizeArgPath(rawRoot) : process.cwd();
   const ctx = loadPlugin(root);

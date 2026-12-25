@@ -175,6 +175,7 @@ The actionable output of the verified competitive comparison (`docs/internal/res
 - **Change:** resolve the path arrays a Claude plugin manifest declares (`agents`, `commands`, `skills`, `hooks`) against the tree, and report a declaration that points at nothing.
 - **Why:** sensor reading 29 (2026-08-04), verified: `ctx.claudeManifest` is consumed by exactly two modules, `manifest-drift` (U8, which early-returns without a `library.json`) and `per-target-presence` (S6, house provenance, dropped under `plain-plugin`). U13 covers the catalogued-but-undeliverable case for skills only, and only via `library.json` or `marketplace.json`. Demonstrated on the fixture: `agents: ["./agents/notice-reviewer.md"]` resolves to nothing on disk and the gate reports 0E / 0W. A manifest that names a file which does not exist is the same portable defect U13 exists to catch, in a component type nothing covers.
 - **Status:** OPEN. Raised by E13.
+- **Update 2026-12-25.** The other half was measured on Claude Code 2.1.329. A manifest with `"skills": ["./custom/"]` makes Claude Code load `custom/foo/SKILL.md`, and the check never reads that folder. A broken header there passes with "Pass: 13 core rules" and exit code 0. The same holds for `agents`, `commands` and `mcpServers` paths, and for a Codex `skills` path. Version 1.23.0 does the same with `--profile plain-plugin`. A fix has to choose between reading those folders, which can change results for graded plugins, and naming them in the output as not read. No plugin of this family names such a folder.
 
 ### E20 - the seeded-defect scoring key is readable from inside the fixture tree  [fix, effort S]
 
@@ -1185,3 +1186,35 @@ below are the findings that needed a decision or build rather than a fact correc
 - **Options.** First, track the six trees as fixtures and add their measurements to `audit-corpus-labelled.test.mjs`. Second, leave the observation as the record.
 - **Recommendation: the first, with its own review.** Two trees need a decision before they are stored. `h05-crlf` is defined by its CRLF line endings, and a Windows checkout with `core.autocrlf` rewrites line endings, so a static copy may not hold the bytes under test. `h07-latin1` is defined by bytes that are not valid UTF-8. For either one, the review may choose the `17-secret-in-skill-and-hook` precedent instead: a tmpdir builder that writes the tree at test time. Tracking these trees must not change any label, cut point or threshold, per ADR 0063 sec 4.
 - **Status:** OPEN, filed 2026-11-01 at the v1.23.0 cut.
+
+### E92 - no core rule reads `hooks/hooks.json`  [correctness, effort S, ruling needed, OPEN]
+
+- **Target:** `scripts/lib/load-plugin.mjs` (`foundNothingToCheck()`) and a candidate new core rule beside `U11`.
+- **What happened.** Found 2026-12-25 while attacking release A. A plugin whose `hooks/hooks.json` holds `{ nope` gets "Pass: 13 core rules" and exit code 0. `claude plugin validate` (2.1.329) reports invalid JSON and says that this breaks the whole plugin load. Only the house rule `G1` and `G3`'s library regression check read the file. A folder that holds nothing but that file passes too, because it counts as something to check.
+- **Why it matters.** It is a plain defect that stops a plugin from loading, which is what a core rule is for. In 1.23.0 the default run failed both folders, because it also ran the house rules.
+- **Options.** First, a new core rule that parses the file, with a warn-first window under ADR 0027 (versioning and compatibility policy). Second, extend `U8`, which already fails a native manifest that does not parse. **Recommendation: the second, if a ruling accepts `hooks.json` as part of what a manifest declares**, because it adds no rule.
+- **Status:** OPEN. Stated in `docs/explanation/limitations.md` section 3.
+
+### E93 - `U11` fails MCP files that Claude Code loads  [correctness, effort S, OPEN]
+
+- **Target:** `scripts/checks/mcp-valid.mjs` and `mcpMalformed` in `scripts/lib/load-plugin.mjs`.
+- **What happened.** Measured 2026-12-25 on Claude Code 2.1.329. An `.mcp.json` that lists its servers without the `mcpServers` wrapper fails `U11`, and so does a server of type `ws` with a `wss://` address. `claude plugin validate` lists both servers and reports no error. Version 1.23.0 gives the same result.
+- **Why it matters.** `U11` is a core rule, so it now fails a working plugin that asked for nothing but the defaults.
+- **Options.** Accept both shapes, with a vendor claim that pins the sentence on the manifest reference page. Check what Codex does with each shape first.
+- **Status:** OPEN. Stated in `docs/explanation/limitations.md` section 3.
+
+### E94 - `evaluate` says that a plugin with only a native manifest is not a plugin  [correctness, effort S, OPEN]
+
+- **Target:** `looksLikePlugin()` in `scripts/lib/load-plugin.mjs`.
+- **What happened.** Found 2026-12-25. For a folder with a valid `.claude-plugin/plugin.json` and only hooks, commands, agents or MCP servers, `evaluate` answers "not a plugin or skill: expected a library.json" and exits 2. `check` reads the same folder. The function looks for `library.json`, `AGENTS.md` or `skills/`, and never for a native manifest.
+- **Why it matters.** ADR 0067 (retire the tiers) lets a plugin run the check without a `library.json`, so the advice is out of date.
+- **Options.** Count a native manifest as evidence of a plugin. Marketplace scope asks the same function, so members it skips today would be graded: compare the family and the fixtures before and after. Fix it together with E88 (a root-level SKILL.md plugin shape), which names the same function.
+- **Status:** OPEN.
+
+### E95 - a dangling link under `skills/` ends every command with a stack trace  [robustness, effort S, OPEN]
+
+- **Target:** `listSkillDirs()` in `scripts/lib/fs-utils.mjs`.
+- **What happened.** Found 2026-12-25. A link in `skills/` whose target is gone makes `check`, `tier-report` and `evaluate` stop with `ENOENT` and exit code 1, although no rule ran. Version 1.23.0 does the same. `claude plugin validate` warns that the entry was not read.
+- **Why it matters.** Exit code 1 means "at least one error in the plugin", and the reader gets no reason.
+- **Options.** Skip the entry and say so, or report "Could not run". `walkAgentDocs()` already guards the same call.
+- **Status:** OPEN.

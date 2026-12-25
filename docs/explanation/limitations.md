@@ -76,6 +76,12 @@ These are current, tracked, and stated here rather than discovered by you.
 
 **Nothing resolves `.claude-plugin/plugin.json` component paths.** A Claude plugin manifest can declare `agents: ["./agents/does-not-exist.md"]` and the gate will pass. `U13` (skill-registration) covers the catalogued-but-undeliverable case for **skills only**, and only via `library.json` or `marketplace.json`. Tracked as [E19, nothing resolves the component paths declared in .claude-plugin/plugin.json](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
 
+**A pass covers only the files the check reads.** Three gaps matter more since the core rules became the default:
+
+- A skill, an agent, a command or an MCP file in a folder that only the manifest names is not read. The check says nothing about it. This is the other half of E19 above.
+- No core rule reads `hooks/hooks.json`. Claude Code refuses to load a plugin when that file is not valid JSON, and the check passes. Run `claude plugin validate` to catch it. Tracked as [E92, no core rule reads hooks.json](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
+- `U11` (MCP config is valid) goes too far the other way. It fails an `.mcp.json` without the `mcpServers` wrapper and a `ws` server, and Claude Code loads both. Tracked as [E93, U11 fails MCP files that Claude Code loads](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
+
 ## 4. Marketplace scope grades the collection, but not everything about it
 
 **Corrected 2026-09-09.** This section previously said there was no marketplace scope at all. There is: the gate has three scopes - **plugin**, **component** and **marketplace** - and pointing `evaluate.mjs` at a catalogue reports `"scope": "marketplace"` and grades every member it can resolve. The section had been false since marketplace scope shipped, on the page whose whole purpose is to be accurate about limits. That is worse than an ordinary stale page and is recorded rather than quietly overwritten.

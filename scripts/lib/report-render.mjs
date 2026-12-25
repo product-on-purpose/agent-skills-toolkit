@@ -17,6 +17,9 @@ const TIER_CLASS = { universal: "bronze", convergent: "silver", advanced: "gold"
 
 
 const wasNotRun = (reqId, report) => report.checks?.some((c) => c.reqId === reqId && c.outcome === "not-run") === true;
+const NOT_RUN = "Not run: this configuration switches the rule off.";
+/** The rules that ran and found nothing to validate. A switched-off rule is N/A too, and is not one of them. */
+const vacuousPasses = (m) => m.rows.filter((r) => r.status === "N/A" && r.evidence !== NOT_RUN).map((r) => r.reqId);
 
 /** The single status decision, shared by MD and HTML so they never disagree. */
 function statusFor(reqId, report, conditional) {
@@ -47,7 +50,7 @@ function deriveModel(report, opts = {}) {
     const module = "checks/" + (lead?.check ?? id) + ".mjs";
     let evidence;
     if (status === "PASS") evidence = "Requirement satisfied; no finding raised.";
-    else if (status === "N/A") evidence = wasNotRun(reqId, report) ? "Not run: this configuration switches the rule off." : "Nothing to validate for this subject (vacuous pass).";
+    else if (status === "N/A") evidence = wasNotRun(reqId, report) ? NOT_RUN : "Nothing to validate for this subject (vacuous pass).";
     else evidence = lead?.message ?? "Finding raised.";
     // migrationNotice (round-3 finding, "designed reports discard the migration-cap explanation"):
     // resolveFindings attaches it when a finding's severity was pulled back down to a warn-first
@@ -329,7 +332,7 @@ function renderMarkdown(report, opts = {}) {
     ["N/A", "Vacuous pass; the thing being checked does not exist in this subject."],
   ]));
   out.push("");
-  const naRows = m.rows.filter((r) => r.status === "N/A").map((r) => r.reqId);
+  const naRows = vacuousPasses(m);
   if (naRows.length) {
     out.push(`Vacuous passes here: ${naRows.join(", ")}. A vacuous pass means there was nothing to validate, not that a feature was exercised.`);
     out.push("");
@@ -765,7 +768,7 @@ function renderHtml(report, opts = {}) {
     <div class="gtile gold"><div class="gt">Layer 3 - Review</div><p><b>Advisory only.</b> A qualitative pass over scoping and design; it informs the insights, it does not move the badge.</p></div></div>
     <h3>Status legend</h3>
     <div class="legend"><span><span class="badge b-pass"><span class="dot pass"></span>Pass</span> requirement met</span><span><span class="badge b-fail"><span class="dot fail"></span>Fail</span> blocks the tier</span><span><span class="badge b-warn"><span class="dot warn"></span>Warn</span> advisory</span><span><span class="badge b-na"><span class="dot na"></span>N/A</span> vacuous pass</span></div>
-    <div class="aside" style="margin-top:18px"><h4>Confidence and limitations</h4><p>Conformance findings are exact and reproducible: the same gate on the same commit yields the same result. ${m.rows.filter((r) => r.status === "N/A").length ? `Vacuous passes (${m.rows.filter((r) => r.status === "N/A").map((r) => escapeHtml(r.reqId)).join(", ")}) mean there was nothing to validate, not that a feature was exercised.` : ""}</p></div>${methodStamp}`;
+    <div class="aside" style="margin-top:18px"><h4>Confidence and limitations</h4><p>Conformance findings are exact and reproducible: the same gate on the same commit yields the same result. ${vacuousPasses(m).length ? `Vacuous passes (${vacuousPasses(m).map(escapeHtml).join(", ")}) mean there was nothing to validate, not that a feature was exercised.` : ""}</p></div>${methodStamp}`;
 
   // 05 ledger + 06 climb (plugin only)
   const ledgerSection = m.isPlugin
