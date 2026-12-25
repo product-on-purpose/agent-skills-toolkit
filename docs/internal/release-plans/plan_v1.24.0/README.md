@@ -13,7 +13,7 @@ which rules run by default for a plugin without a tier. It adds and removes no r
 
 | | |
 | --- | --- |
-| Suite | **2124 tests, 2120 pass, 0 failures, 4 skipped** with `CODEX_REQUIRED=1` (1984 at `v1.23.0`) |
+| Suite | **2125 tests, 2121 pass, 0 failures, 4 skipped** with `CODEX_REQUIRED=1` (1984 at `v1.23.0`) |
 | Gate | Advanced, 0 errors, 0 warnings |
 | `release-ready` | seven gates green, with a GitHub token |
 | Codex round-trip | `CODEX_REQUIRED=1` suite passed with `codex-cli 0.169.1` |
@@ -31,6 +31,7 @@ which rules run by default for a plugin without a tier. It adds and removes no r
 | [#413](https://github.com/product-on-purpose/agent-skills-toolkit/pull/413) | Standard 0.18, the rules page, the guide for dropping a tier, and scaffolds without a tier |
 | [#412](https://github.com/product-on-purpose/agent-skills-toolkit/pull/412) | Vendor claims read again, both probes run again, five action pin labels corrected |
 | [#414](https://github.com/product-on-purpose/agent-skills-toolkit/pull/414) | Gaps that an independent check and two reviews found in the three above, and the known limits written down |
+| [#415](https://github.com/product-on-purpose/agent-skills-toolkit/pull/415) | The release pull request. It also holds what its own review found: `evaluate` refuses an unknown flag, `tier-report` keeps the folder the command names, a 13th vendor claim, and corrected guides |
 | [#406](https://github.com/product-on-purpose/agent-skills-toolkit/pull/406) | `codex.interface` in `library.json` |
 | [#410](https://github.com/product-on-purpose/agent-skills-toolkit/pull/410), [#403](https://github.com/product-on-purpose/agent-skills-toolkit/pull/403), [#405](https://github.com/product-on-purpose/agent-skills-toolkit/pull/405) | Records only |
 

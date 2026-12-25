@@ -174,7 +174,7 @@ baseline, except two that gain one capped warning each from the `G4` migration. 
 ## Where we are now
 - Version **1.24.0, cut 2026-12-25** in [#415](https://github.com/product-on-purpose/agent-skills-toolkit/pull/415);
   the tag, the GitHub release and the npm publish follow its merge. Standard **0.18**, **35-check spine**, **3 scopes** (plugin, component, marketplace), **27
-  skills**, suite **2124 tests, 2120 pass, 0 failures, 4 skipped**, gate **Advanced 0/0**,
+  skills**, suite **2125 tests, 2121 pass, 0 failures, 4 skipped**, gate **Advanced 0/0**,
   `release-ready` all seven gates green with a GitHub token. Full detail in [`STATUS.md`](STATUS.md),
   which is the live state this file's own convention points readers to. **This line read `1.17.0` from
   2026-08-28 until 2026-10-23**, unrefreshed through v1.17.1, v1.18.0, v1.19.0, and v1.20.0 - the same
@@ -455,4 +455,5 @@ a run into a result. A setting that cannot be honoured stops the run of a plugin
 code 2. 81 plugins that declare a tier were compared with v1.23.0 over four commands: 0 verdict differences in
 324 comparisons. Three rounds of adversarial review on the engine found seven issues, and two rounds on the
 fixes found nine more. Two were ways a malformed setting could widen a waiver or switch a rule off without
-a word, and one made `tier-report` grade the wrong folder.
+a word, and one made `tier-report` grade the wrong folder. The review of the release pull request found three
+more, among them an `evaluate` that ignored a misspelled `--profile`.

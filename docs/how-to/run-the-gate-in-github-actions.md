@@ -9,7 +9,8 @@ tags: [ci, github-actions, gate, sarif]
 # How to run the gate in GitHub Actions
 
 This toolkit publishes a **GitHub Action**. Add it to a workflow and every push checks your skill
-library, reports the result, and puts each finding on the line that caused it.
+library, reports the result, and marks each finding on the file that caused it, with the line when the check
+knows it.
 
 *This tier reports structural conformance to a written Standard - deterministic and reproducible; it is
 not a content review, a safety audit, or a statement that the skills work. The full evaluation

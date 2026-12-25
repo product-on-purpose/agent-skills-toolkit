@@ -168,7 +168,7 @@ flowchart LR
 ## Grade it in CI
 
 The gate ships as a **GitHub Action**. Add it to a workflow and every push checks your library,
-reports the result, and puts each finding on the line that caused it.
+reports the result, and marks each finding on the file that caused it.
 
 ```yaml
 - uses: actions/checkout@v7

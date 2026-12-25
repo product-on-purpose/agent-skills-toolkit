@@ -24,7 +24,7 @@ None of those folders had one of these:
 - **A manifest that cannot be read**, such as a `.claude-plugin/plugin.json` with a trailing comma. That now fails. Before, the check missed it. A `library.json` that cannot be read now fails under `--profile plain-plugin` too.
 - **A Claude manifest that starts with a byte order mark.** Claude Code reads it, so the check now reads it too, and its name, version and MCP pointer count.
 - **A `profile` in `askit.config.json` that is not text**, such as a list with one name. The check now warns and runs the default profile.
-- **A `check` or `evaluate` command that ends in `--profile` or `--mode` without a value.** It now stops with exit code 2.
+- **A `check` or `evaluate` command that ends in `--profile` or `--mode` without a value.** It now stops with exit code 2. So does an `evaluate` command with a flag it does not know, such as `--proflie`.
 
 **If you check your skills one by one, read this.** `evaluate skills/<name>` now runs the core rules, even when the plugin declares a tier, because a skill folder cannot name one. A name that differs from its folder now warns where it failed before, and the description score does not run. Add `--profile house` to keep the stricter check.
 
