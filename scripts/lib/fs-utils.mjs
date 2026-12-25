@@ -105,11 +105,15 @@ export function fileExists(p) {
   return existsSync(p) && statSync(p).isFile();
 }
 
-/** Read + parse JSON. Missing file => {data:null,parseError:null}; bad JSON => {data:null,parseError:string}. */
-export function readJsonSafe(p) {
+/**
+ * Read + parse JSON. Missing file => {data:null,parseError:null}; bad JSON => {data:null,parseError:string}.
+ * `allowBom` is for a file whose own reader accepts a leading byte order mark; JSON.parse does not.
+ */
+export function readJsonSafe(p, { allowBom = false } = {}) {
   if (!existsSync(p)) return { data: null, parseError: null };
   try {
-    return { data: JSON.parse(readFileSync(p, "utf8")), parseError: null };
+    const text = readFileSync(p, "utf8");
+    return { data: JSON.parse(allowBom ? text.replace(/^\uFEFF/, "") : text), parseError: null };
   } catch (e) {
     return { data: null, parseError: e.message };
   }

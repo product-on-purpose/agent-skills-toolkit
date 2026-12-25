@@ -6,7 +6,7 @@
 //               deterministic gate a framework for a team's own house rules (linter-vs-judge note); reading
 //               once and freezing keeps the gate model-free and the no-config path byte-identical to before
 // used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/tier-report.mjs (via resolve-config.mjs)
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { readJsonSafe } from "./fs-utils.mjs";
 import { finding, SEVERITY } from "./findings.mjs";
@@ -16,7 +16,7 @@ import { declaresNoTier } from "./tier.mjs";
 
 export const CONFIG_FILENAME = "askit.config.json";
 const SEVERITIES = new Set(["error", "warn", "off"]);
-const MODES = new Set(["local", "published-verdict"]);
+export const MODES = new Set(["local", "published-verdict"]);
 
 /**
  * Every finding this module emits is an OPERATOR finding: it is about `askit.config.json`, the
@@ -125,6 +125,8 @@ function normalize(data, findings, rejected) {
         reject(`suppression #${i}: a string reqId is required`, "ignored");
         return;
       }
+      // A waiver for a rule that does not exist waives nothing, and its author believes that it does.
+      if (!REQ_IDS.has(s.reqId)) rejected.push(`suppression #${i} names an unknown rule id '${s.reqId}'`);
       // The matcher reads an empty or missing limit as "no limit", so a limit it cannot read would waive MORE
       // than the author wrote. Only in `rejected`, for the reason given at the unknown keys below.
       for (const key of ["file", "message"]) {
@@ -155,6 +157,25 @@ function normalize(data, findings, rejected) {
 }
 
 /**
+ * The keys written twice in one object of a JSON text that has already parsed. JSON.parse keeps the last one
+ * and says nothing, so a second `"rules": {}` left behind by a merge would switch off every rule in the first.
+ */
+function repeatedKeys(text) {
+  const open = [];
+  const repeated = [];
+  for (const [token, colon] of text.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|[{}[\]]/g)) {
+    if (token === "{" || token === "[") open.push(new Set());
+    else if (token === "}" || token === "]") open.pop();
+    else if (colon) {
+      const key = JSON.parse(token.slice(0, -colon.length));
+      if (open.at(-1).has(key)) repeated.push(key);
+      open.at(-1).add(key);
+    }
+  }
+  return repeated;
+}
+
+/**
  * Load and validate the optional askit.config.json. Always returns a usable, frozen config (defaults when
  * absent or fatally malformed) plus the validation findings, and `rejected`: one phrase for each setting that
  * was written and could not be honoured. Never throws.
@@ -174,7 +195,7 @@ export function loadConfig(root) {
     findings.push(operatorFinding(SEVERITY.ERROR, `${CONFIG_FILENAME} must be a JSON object. Falling back to defaults.`));
     return { config: DEFAULT_CONFIG, findings, rejected: [] };
   }
-  const rejected = [];
+  const rejected = repeatedKeys(readFileSync(p, "utf8")).map((key) => `'${key}' is written twice, and only the last one would count`);
   return { config: normalize(data, findings, rejected), findings, rejected };
 }
 

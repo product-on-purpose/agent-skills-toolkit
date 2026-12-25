@@ -16,12 +16,16 @@ import { TIER_NAME, TIER_SUB, TIER_ORDER } from "./tier.mjs";
 const TIER_CLASS = { universal: "bronze", convergent: "silver", advanced: "gold" };
 
 
+const wasNotRun = (reqId, report) => report.checks?.some((c) => c.reqId === reqId && c.outcome === "not-run") === true;
+
 /** The single status decision, shared by MD and HTML so they never disagree. */
 function statusFor(reqId, report, conditional) {
   const live = (report.byRule?.[reqId] ?? []).filter((f) => !f.suppressed && effSev(f) !== "off");
   if (live.some((f) => effSev(f) === "error")) return "FAIL";
   if (live.some((f) => effSev(f) === "warn")) return "WARN";
-  return conditional?.has(reqId) ? "N/A" : "PASS";
+  // A rule that did not run is not a pass. This report has four statuses and is retired with the tiers, so
+  // it borrows the nearest one, and the row says why.
+  return conditional?.has(reqId) || wasNotRun(reqId, report) ? "N/A" : "PASS";
 }
 
 
@@ -43,7 +47,7 @@ function deriveModel(report, opts = {}) {
     const module = "checks/" + (lead?.check ?? id) + ".mjs";
     let evidence;
     if (status === "PASS") evidence = "Requirement satisfied; no finding raised.";
-    else if (status === "N/A") evidence = "Nothing to validate for this subject (vacuous pass).";
+    else if (status === "N/A") evidence = wasNotRun(reqId, report) ? "Not run: this configuration switches the rule off." : "Nothing to validate for this subject (vacuous pass).";
     else evidence = lead?.message ?? "Finding raised.";
     // migrationNotice (round-3 finding, "designed reports discard the migration-cap explanation"):
     // resolveFindings attaches it when a finding's severity was pulled back down to a warn-first
@@ -889,7 +893,7 @@ function deriveCollectionModel(report, opts = {}) {
     label: m.name ?? `plugins[${m.index}]`,
     // A member without a tier has no level to declare or to earn, so its cells carry its result instead.
     declaredName: m.noTier ? "no tier" : m.declaredTier ? (TIER_SUB[m.declaredTier] ?? m.declaredTier) : "none declared",
-    earnedName: m.noTier ? resultWord(m.result, m.warns) : m.earnedTier ? (TIER_SUB[m.earnedTier] ?? m.earnedTier) : "-",
+    earnedName: m.noTier ? resultWord(m.result, m.warns) + (m.couldNotRunBecause ? `: ${m.couldNotRunBecause}` : "") : m.earnedTier ? (TIER_SUB[m.earnedTier] ?? m.earnedTier) : "-",
     statusLabel: m.status === "resolved" ? (m.failsOwnClaim ? "FAILS OWN CLAIM" : "OK") : m.status === "not-graded" ? "NOT GRADED" : "UNRESOLVABLE",
   }));
   // True when at least one graded member still declares a tier. Without one, the two tier columns and the

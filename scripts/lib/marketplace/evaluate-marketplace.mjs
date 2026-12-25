@@ -19,9 +19,9 @@ import { computeTierReport } from "../../tier-report.mjs";
 // member's own runGate() result (gate.advisoryFindings / gate.adv4Measurement), never recomputed.
 import { computeHealth } from "../health-score.mjs";
 import { declaresNoTier } from "../config.mjs";
-import { resultWord, rulesSentence } from "../run-result.mjs";
+import { RESULT, resultWord, rulesSentence } from "../run-result.mjs";
 import { shippedStandardEdition } from "../shipped-standard.mjs";
-import { finding, SEVERITY } from "../findings.mjs";
+import { finding, isOperatorFinding, SEVERITY } from "../findings.mjs";
 import { readMarketplaceManifest, looksLikeMarketplaceOfSkills, MANIFEST_REL } from "./manifest.mjs";
 import { resolveMembers, loadMemberMap, MEMBER_MAP_FILENAME } from "./resolve.mjs";
 import {
@@ -159,6 +159,10 @@ function gradeMember(resolution, opts) {
       noTier: declaresNoTier(ctx.library),
       result: gate.result,
       rules: rulesSentence(gate.described),
+      // Without the reason, a reader of the collection report learns that a member stopped and not what to correct.
+      ...(gate.result === RESULT.COULD_NOT_RUN
+        ? { couldNotRunBecause: live.filter((f) => isOperatorFinding(f) && f.effectiveSeverity === "error").map((f) => f.message).join("; ") }
+        : {}),
       standardPin: ctx.library?.data?.standard ?? null,
       errors: gate.errorCount,
       warns: gate.warnCount,
@@ -389,7 +393,7 @@ export function formatMarketplaceReport(r) {
       lines.push(`  [${m.status}] ${label} (${m.sourceKind ?? "unknown source"}): ${m.reason}`);
       continue;
     }
-    const claim = m.noTier ? `${resultWord(m.result, m.warns)}: ${m.rules.replace(/\.$/, "")}` : m.declaredTier ? `declares ${m.declaredTier}, earns ${m.earnedTier}` : `undeclared, earns ${m.earnedTier}`;
+    const claim = m.noTier ? `${resultWord(m.result, m.warns)}: ${(m.couldNotRunBecause ?? m.rules).replace(/\.$/, "")}` : m.declaredTier ? `declares ${m.declaredTier}, earns ${m.earnedTier}` : `undeclared, earns ${m.earnedTier}`;
     lines.push(
       `  [${m.failsOwnClaim ? (m.noTier ? "FAILS" : "FAILS OWN CLAIM") : "ok"}] ${label}: ${claim}; ${m.errors} error(s), ${m.warns} warning(s), Standard debt ${m.standardDebt}` +
       ` | pin ${short(m.pinSha)} entry ${m.entryVersion ?? "-"} graded ${short(m.gradedSha)}${m.diverged ? " DIVERGED" : ""}`

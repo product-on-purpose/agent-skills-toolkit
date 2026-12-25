@@ -99,6 +99,17 @@ test("AC-1.9: every rule has exactly one outcome, and the counts a report shows 
   for (const outcome of ["fail", "not-applicable", "not-run", "pass", "waived-by-pin"]) assert.ok(seen.has(outcome), `no input produced ${outcome}`);
 });
 
+test("AC-1.9: a report about a plugin that declares a tier does not call a switched-off rule a pass", () => {
+  const declaring = { "library.json": libraryWith((d) => { d.tier = "universal"; }) };
+  withPlugin({ change: { ...BROKEN_LINK, ...declaring }, config: { rules: { U6: "off" } } }, (dir) => {
+    for (const format of ["md", "html"]) {
+      const { out } = cli("evaluate.mjs", dir, "--format", format);
+      assert.equal(out.match(/Not run: this configuration switches the rule off\./g)?.length, 1, format);
+    }
+    assert.match(cli("evaluate.mjs", dir, "--format", "md").out, /^\| U6 .*\| N\/A \|/m);
+  });
+});
+
 test("AC-1.11: in published-verdict mode a plugin cannot switch off, waive or lower a core rule that blocks", () => {
   for (const [how, config] of Object.entries({
     "switched off": { rules: { U6: "off" } },
@@ -169,13 +180,78 @@ test("AC-1.17: a folder with nothing to check could not be run, and is never a p
   }
 });
 
+test("AC-1.17: a single skill is not a pass because an agent, a hook or a manifest sits beside it", () => {
+  // The root SKILL.md has a broken link, so a "Pass" here would be about everything except the skill.
+  const skill = { "SKILL.md": Object.values(BROKEN_LINK)[0] };
+  for (const beside of [
+    { "agents/grader.md": "---\nname: grader\ndescription: Grades one answer. Use when an answer needs a score.\n---\n\nGrade it.\n" },
+    { "commands/go.md": "---\ndescription: Go\n---\n\nGo.\n" },
+    { "hooks/hooks.json": "{ \"hooks\": {} }" },
+    { ".mcp.json": "{ \"mcpServers\": {} }" },
+    { ".claude-plugin/plugin.json": "{ \"name\": \"one-skill\" }" },
+  ]) {
+    withFiles({ ...skill, ...beside }, (dir) => {
+      const { code, out } = cli("check.mjs", dir);
+      assert.equal(code, 2, Object.keys(beside)[0]);
+      assert.match(out, /agent-skills-toolkit evaluate/);
+      assert.doesNotMatch(out, /\bPass\b/);
+      assert.equal(cli("evaluate.mjs", dir).code, 1, "the command it names does read the skill");
+    });
+  }
+  // The control: with a skills/ folder the runtime does not load the root file, so this is an ordinary plugin.
+  withPlugin({ change: { ...skill, "library.json": null } }, (dir) => assert.equal(cli("check.mjs", dir).code, 0));
+});
+
+test("a Claude manifest with a byte order mark is read, as Claude Code reads it, and is still compared", () => {
+  const manifest = (version) => ({ ".claude-plugin/plugin.json": `\uFEFF${JSON.stringify({ name: JSON.parse(pluginFiles()["library.json"]).name, version })}` });
+  const { version } = JSON.parse(pluginFiles()["library.json"]);
+  withPlugin({ change: manifest(version) }, (dir) => assert.equal(cli("check.mjs", dir).code, 0));
+  withPlugin({ change: manifest("9.9.9") }, (dir) => {
+    const { code, out } = cli("check.mjs", dir);
+    assert.equal(code, 1);
+    assert.match(out, /version "9\.9\.9" differs/);
+  });
+});
+
+test("tier-report runs the rules its --mode and --profile name, and refuses a name it does not know", () => {
+  withPlugin({ change: { "AGENTS.md": null } }, (dir) => {
+    assert.equal(cli("tier-report.mjs", dir).code, 0, "the control: AGENTS.md is a house rule");
+    for (const flags of [["--profile", "house"], ["--profile=house"]]) {
+      const got = cli("tier-report.mjs", dir, ...flags);
+      assert.equal(got.code, 1, flags.join(" "));
+      assert.match(got.out, /all 22 house rules this run chose/);
+      assert.equal(cli("check.mjs", dir, ...flags).code, 1);
+    }
+    for (const flags of [["--profile", "hosue"], ["--mode", "publshed"]]) assert.equal(cli("tier-report.mjs", dir, ...flags).code, 2, flags.join(" "));
+  });
+  withPlugin({ change: BROKEN_LINK, config: { rules: { U6: "off" } } }, (dir) => {
+    assert.equal(cli("tier-report.mjs", dir).code, 0);
+    assert.equal(cli("tier-report.mjs", dir, "--mode", "published-verdict").code, 1);
+  });
+});
+
+test("a marketplace report names the setting that stopped a member, in every format", () => {
+  const member = Object.fromEntries(Object.entries({ ...pluginFiles(), "askit.config.json": "{ \"profile\": \"hosue\" }" }).map(([file, content]) => ["plugins/one/" + file, content]));
+  const catalogue = { ".claude-plugin/marketplace.json": JSON.stringify({ name: "shop", owner: { name: "o" }, plugins: [{ name: "one", source: "./plugins/one" }] }) };
+  withFiles({ ...catalogue, ...member }, (dir) => {
+    for (const format of ["text", "json", "md", "html"]) {
+      const { code, out } = cli("evaluate.mjs", dir, "--format", format);
+      assert.equal(code, 1, format);
+      assert.match(out, /unknown profile (?:'|&#39;)hosue/, format);
+    }
+  });
+});
+
 test("AC-1.18: a setting the tool cannot honour stops the run of a plugin without a tier, and names the setting", () => {
   const bad = { "an unknown profile": [{ profile: "hosue" }, /hosue/], "an unknown rule": [{ rules: { Z9: "error" } }, /Z9/], "an unknown severity": [{ rules: { G4: "eror" } }, /eror/], "broken JSON": ["{ \"rules\": ", /askit\.config\.json/],
     "a file that holds null": ["null", /contains null/], "rules as a list": [{ rules: [] }, /config\.rules is a list/],
     "a rule with a limit it cannot have": [{ rules: { U6: { severity: "off", file: "docs/**" } } }, /rule 'U6' has a key it cannot use: 'file'/],
     // Each of these waivers has a limit the matcher would skip, and would then waive every U6 finding.
     "a waiver's file as a number": [{ suppressions: [{ reqId: "U6", file: 0, reason: "r" }] }, /'file' that is not text/], "a waiver's empty message": [{ suppressions: [{ reqId: "U6", message: "", reason: "r" }] }, /'message' that is not text/],
-    "a waiver's misspelled key": [{ suppressions: [{ reqId: "U6", files: "docs/**", reason: "r" }] }, /unknown key 'files'/], "a waiver without a rule": [{ suppressions: [{ reason: "r" }] }, /a string reqId is required/] };
+    "a waiver's misspelled key": [{ suppressions: [{ reqId: "U6", files: "docs/**", reason: "r" }] }, /unknown key 'files'/], "a waiver without a rule": [{ suppressions: [{ reason: "r" }] }, /a string reqId is required/],
+    "a waiver for an unknown rule": [{ suppressions: [{ reqId: "u6", reason: "r" }] }, /unknown rule id 'u6'/],
+    "a list of rules written twice": ["{ \"rules\": { \"G5\": \"error\" }, \"rules\": {} }", /'rules' is written twice/],
+    "one rule written twice": ["{ \"rules\": { \"G5\": \"error\", \"\\u0047\\u0035\": \"off\" } }", /'G5' is written twice/] };
   const tiered = { "library.json": libraryWith((d) => { d.tier = "universal"; }) };
   for (const [what, [config, says]] of Object.entries(bad)) {
     withPlugin({ config }, (dir) => {
