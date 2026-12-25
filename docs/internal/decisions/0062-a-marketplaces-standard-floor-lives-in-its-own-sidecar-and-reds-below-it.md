@@ -57,8 +57,8 @@ week, is common standards across the plugins in one marketplace. Nothing in the 
 catalogue owner express that goal.
 
 The "own plugins first" migration this ADR was ruled to wait for is now complete. Every member of
-the family marketplace pins Standard 0.17 and earns its own declared tier with zero errors at that
-tier, measured against toolkit v1.22.0. That removes the reason to design the floor against a
+the family marketplace pins Standard 0.17 and passes its own checks with zero errors, measured
+against toolkit v1.22.0. That removes the reason to design the floor against a
 heterogeneous, moving target; every member the floor would first apply to already clears it.
 
 E75 asks three questions, and this ADR answers all three with evidence rather than assertion.
@@ -102,12 +102,12 @@ toolkit-owned and already loaded at the catalogue root.
    owner writes about their own catalogue, and the vendor's loader never reads it, so it carries no
    validator warning and no risk of a future vendor schema rejecting an unrecognised key outright.
 
-**Whether a member below it reds the collection or warns.** ADR 0039 rejected a uniform
-collection-level *tier* demand (option A of its question 2) because it would grade
-`writing-style-catalog` against a Gold expectation it never claimed. A Standard-edition floor is a
-different axis: it says nothing about tier, and a Bronze member at edition 0.17 satisfies a 0.17
-floor exactly as well as a Gold member does. The rejected option and this decision are not the same
-shape. What this decision IS the same shape as: ADR 0039's `marketplace-version-agreement` finding,
+**Whether a member below it reds the collection or warns.** ADR 0039 rejected one collection-level
+expectation for every member (option A of its question 2) because it would hold
+`writing-style-catalog` to rules it never claimed to follow. A Standard-edition floor is a different
+axis: it says nothing about which house rules a member chose, and a member that runs only the core
+rules at edition 0.17 satisfies a 0.17 floor exactly as well as a member that runs every house rule.
+The rejected option and this decision are not the same shape. What this decision IS the same shape as: ADR 0039's `marketplace-version-agreement` finding,
 which already reds the collection when the catalogue's own entry disagrees with a member's own
 manifest. A declared floor is the catalogue stating a fact about its members; a member below it is
 that stated fact disagreeing with what is on disk, which is exactly the class `version-agreement`
@@ -170,7 +170,7 @@ re-deriving which end is safe.
 - **A. Warn only, never affecting the exit code.** Rejected: E75's own status line says the floor's
   job is "to keep them there" once the migration lands. A regression that never fails a run is not
   kept anywhere; it is merely noted.
-- **B. Uniform collection-level expectation, as ADR 0039's rejected tier option.** Rejected on the
+- **B. Uniform collection-level expectation, as ADR 0039's rejected option A.** Rejected on the
   same grounds ADR 0039 already established: inventing a collection-level demand nobody declared.
   This does not apply here because the floor is never invented by the toolkit; it exists only when
   the catalogue owner writes one.
@@ -243,7 +243,7 @@ established pattern already answers the question.
 pin floor's deprecation window) exists to protect a badge owner who did not consent to a floor
 imposed on every plugin everywhere; a catalogue floor is chosen by the one party it binds, is
 reversible by that same party at will, and touches no plugin's own verdict when that plugin is
-graded alone. There is nothing to protect anyone from. D-01 (a health number beside the tier) is
+graded alone. There is nothing to protect anyone from. D-01 (a health number beside the result) is
 about scoring a continuous measurement; this decision is pass/fail against a claim the catalogue
 itself made, carrying no score, and sits entirely beside the currency category ADR 0063 already
 ships, which keeps reporting how far behind a pin is and enforcing nothing. The two mechanisms
@@ -307,9 +307,9 @@ from a spurious downgrade, a different question with the opposite safe answer. R
 for a floor would let the least legible claim - no claim at all - pass a bar the member never agreed
 to, and E75's own motivating list already treats "declares none" the same way it treats a stale pin.
 
-**A uniform collection-level tier demand, reapplying ADR 0039's rejected option A.** Refused, and
-distinguished rather than merely cited: tier and Standard edition are different axes, and a floor on
-one invents nothing about the other.
+**One set of house rules demanded of every member, reapplying ADR 0039's rejected option A.** Refused,
+and distinguished rather than merely cited: which house rules a member runs and which Standard edition
+it pins are different axes, and a floor on one invents nothing about the other.
 
 **Failing a malformed `standardFloor` value as an error, matching `U17`'s severity.** Considered,
 because `U17`'s own justification is "the author declared it and no tool reads it." Refused because

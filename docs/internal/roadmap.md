@@ -406,6 +406,12 @@ runs the pre-registered experiments that test the goal's leading claim, and
 [`plan_lead-with-the-gate/`](release-plans/plan_lead-with-the-gate/RELEASE-PLAN.md) retires the medal names
 and leads every public surface with the library gate.
 
+**Update, 2026-12-25: the tiers are being retired.** [ADR 0067 (retire the tiers: core rules for everyone, and
+house rules by choice)](decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md)
+supersedes the second of those two plans. The approved work is in
+[`plan_retire-the-tiers/`](release-plans/plan_retire-the-tiers/RELEASE-PLAN.md), and it comes ahead of the rest of
+the sequence above.
+
 **Cut 6, closed.** It shipped as v1.20.0, tagged 2026-10-05, on npm 2026-10-14. The content MERGED on
 2026-09-21 ([PR #339](https://github.com/product-on-purpose/agent-skills-toolkit/pull/339)), and the
 pre-cut audit of the CHANGELOG merged on 2026-09-28
@@ -437,6 +443,11 @@ and `G8` (folder README).
 deletes `U18`'s as inert - the check emits `warn` natively, so a `warn` cap over it never moved a
 severity at any pin, proven with `G2` as a positive control in the same run. **Cut 6 therefore closes
 THREE windows: `G1`, `G2` and `G8`.**
+
+**Update, 2026-12-25: this set no longer owns the number 0.18.** [ADR 0067 (retire the tiers)](decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md)
+section 5 gives 0.18 to the edition that makes the declared tier optional. The strengthening set and the
+rule changes listed below keep their contents and still travel together. They take the first free edition when
+they are scheduled. The two paragraphs below are the record as it stood before that.
 
 **Standard 0.18 is NAMED, not scheduled.** It is the revision the 2026-09-04 audit's five-item
 strengthening set lands on. Naming it is what makes those backlog entries executable instead of

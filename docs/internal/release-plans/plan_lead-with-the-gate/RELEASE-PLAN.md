@@ -1,13 +1,13 @@
 ---
 title: "Plan: retire the medal names, and lead with the gate"
 description: "A proposed plan to stop presenting the tiers as Bronze, Silver and Gold, and to lead every public surface with the library gate, its health number and its evidence"
-status: proposed
+status: superseded
 last-updated: "2026-10-30"
 ---
 
 # Plan: retire the medal names, and lead with the gate
 
-**Status: PROPOSED 2026-10-30. Nothing here executes until the maintainer rules on it.** The ruling is
+**Status: SUPERSEDED 2026-12-25 by [ADR 0067 (retire the tiers: core rules for everyone, and house rules by choice)](../../decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md). Nothing here was executed.** The original status line follows. PROPOSED 2026-10-30. Nothing here executes until the maintainer rules on it. The ruling is
 recorded in a new ADR (step 1), not in this file, because reasoning lives in ADRs and this plan only
 sequences work.
 
