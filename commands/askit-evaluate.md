@@ -1,5 +1,5 @@
 ---
-description: Evaluate a skill or plugin against the Advanced Skill Library Standard and report per-rule findings, the tier, and remediation. Use to audit conformance or see what blocks the next tier.
+description: Evaluate a skill or plugin against the Advanced Skill Library Standard and report the result, per-rule findings, and remediation. Use to check a plugin, audit conformance, or see what to fix next.
 argument-hint: "[path]"
 maps-to: askit-evaluate
 metadata:

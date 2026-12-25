@@ -37,7 +37,7 @@ export default defineConfig({
     starlight({
       title: 'agent-skills-toolkit',
       description:
-        'Toolkit and Standard for authoring, validating, governing, and scaling cross-agent skill libraries (Claude Code and Codex) to a tiered Bronze/Silver/Gold quality bar.',
+        'Toolkit and Standard for authoring, validating, governing, and scaling cross-agent skill libraries (Claude Code and Codex) with core rules for everyone and house rules you choose.',
       editLink: {
         baseUrl: 'https://github.com/product-on-purpose/agent-skills-toolkit/edit/main/site/',
       },

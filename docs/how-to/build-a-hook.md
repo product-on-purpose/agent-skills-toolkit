@@ -19,11 +19,11 @@ Event, trigger, scope, and failure behavior (Standard sec 3.5). A blocking hook 
 
 ## 3. Register
 
-Add the hook to `library.json` `components.hooks` as `{ name, version, tier, status }`. For Codex, verify current plugin-hook ingestion at build time and set `agent-targets` to match.
+Add the hook to `library.json` `components.hooks` as `{ name, version, status }`. For Codex, verify current plugin-hook ingestion at build time and set `agent-targets` to match.
 
 ## 4. Validate
 
-    npx agent-skills-toolkit evaluate . --json
+    npx agent-skills-toolkit evaluate . --json --profile house
 
 Hook documentation and idempotency are graded at the Advanced tier; the deterministic hook check arrives with Gold self-hosting (Phase 5).
 

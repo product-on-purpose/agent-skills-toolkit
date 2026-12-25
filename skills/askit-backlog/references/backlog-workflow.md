@@ -4,7 +4,7 @@ The two backlogs and the why-gate (Standard sec 7.1).
 
 ## Two backlogs
 
-- `new-components.md` - proposals to ADD a component. Each item: proposed `name`, component type, target `tier`, `agent-targets`, rationale, status.
+- `new-components.md` - proposals to ADD a component. Each item: proposed `name`, component type, `agent-targets`, rationale, status.
 - `enhancements.md` - changes to EXISTING components. Each item: the target component, the change, a `Why`, a `How to apply`, and status.
 
 Both are local-first and version-controlled. RECOMMENDED at Bronze, REQUIRED at Silver+.

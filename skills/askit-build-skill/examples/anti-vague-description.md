@@ -65,7 +65,6 @@ name: runbook-to-checklist
 description: Converts an on-call runbook into a numbered checklist an agent can execute, flagging every step that needs a human decision or a credential. Use when the user asks to turn a runbook into steps, automate a runbook, or find the manual gates in an on-call procedure.
 metadata:
   version: 0.1.0
-  tier: universal
   audience: intermediate
 ---
 

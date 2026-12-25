@@ -2,19 +2,19 @@
 
 Adopt an existing repository into a Standard-conformant plugin. The three modes (`assess`, `plan`, `adopt`) form one arc: see what is there, decide the order, make it gradeable.
 
-## The conformance gap, by tier
+## The conformance gap, in two parts
 
-The Standard grades a plugin Bronze (Universal), Silver (Convergent), then Gold. Migration closes the gap bottom-up, because each tier assumes the one below it.
+The check runs the core rules for every plugin that declares no tier. The house rules are this toolkit's own conventions, and each one runs only when the plugin switches it on. Close the first part before the second.
 
-### Bronze (make it parse and self-describe)
-- A parseable `library.json` at the root (U1).
-- A root `AGENTS.md` (U2, every tier).
+### First: what every plugin needs
+- A parseable `library.json` at the root. It gives the plugin its name and version.
 - Every skill has valid frontmatter: a `name` (1-64 chars, lowercase kebab) and a `description` (1-1024 chars) (U3).
-- Each skill's `name` equals its directory (U4).
-- Each skill description scores at the quality bar (U5, a warning): a recognized action verb plus a "use when" clause.
+- Each skill's `name` equals its directory (U4, a warning).
 - Reference links in a `SKILL.md` body resolve (U6).
 
-### Silver (cross-agent shape)
+### Then: the house rules worth a look
+- The four fields of `library.json` (U1), and a root `AGENTS.md` (U2).
+- Each skill description scores at the quality bar (U5, a warning): a recognized action verb plus a "use when" clause.
 - `agent-targets` declared in `library.json` (S1): `claude`, `codex`, or both.
 - A plugin `prefix` (kebab-case ending in a hyphen) carried by every component name (S2).
 - A `components` index in `library.json` that matches disk in both directions (S3).
@@ -39,10 +39,10 @@ If a `library.json` exists, run `node scripts/evaluate.mjs <repo> --json` and re
 
 ## plan
 
-Stage the work so the repo is shippable at each tier boundary:
+Stage the work so the repo is shippable after each stage:
 
-1. **To Bronze:** write `library.json` + `AGENTS.md` (`adopt`), then fix frontmatter, directory names, and broken links. Re-run `askit-evaluate` until Bronze is clean.
-2. **To Silver:** declare `agent-targets`; choose and apply the prefix (a deliberate rename, slice by slice); build the `components` index; copy any hand-written `homepage`, `repository`, `license`, `author`, `keywords`, and Codex display fields from the existing native manifests into `library.json` before regenerating (E72, adopting a plugin can wipe its hand-written manifest fields); emit native manifests (`gen-manifest`); add a chain contract only if chaining is used.
+1. **The core rules:** write `library.json` + `AGENTS.md` (`adopt`), then fix frontmatter, directory names, and broken links. Re-run `askit-evaluate` until it passes.
+2. **The shape for several agents, and the house rules you chose:** declare `agent-targets`; choose and apply the prefix (a deliberate rename, slice by slice); build the `components` index; copy any hand-written `homepage`, `repository`, `license`, `author`, `keywords`, and Codex display fields from the existing native manifests into `library.json` before regenerating (E72, adopting a plugin can wipe its hand-written manifest fields); emit native manifests (`gen-manifest`); add a chain contract only if chaining is used.
 3. **Optional tail:** hooks, workflows, a docs site, samples.
 
 For each gap, name the resolver: the `askit-build-<type>` skill authors a missing component; the failing check's message states the fix; `askit-evaluate` re-confirms. Record the plan in the repo (a backlog or a migration note) so it is resumable.
@@ -51,11 +51,11 @@ For each gap, name the resolver: the `askit-build-<type>` skill authors a missin
 
 The smallest change that makes the repo gradeable:
 
-- A Bronze-minimal `library.json` with exactly the fields U1 requires at every tier (sec 5.1): `name`, `version` 0.1.0, `description`, `standard` (the Standard version targeted), and `tier` `universal`. The Convergent-only fields (`prefix`, `agent-targets`, a `components` index) are added later, in the Silver step, where S1/S2/S3 require them; writing them now does not help Bronze and a manifest missing `description`/`standard`/`tier` fails U1.
+- A minimal `library.json` with exactly the fields U1 requires (sec 5.1): `name`, `version` 0.1.0, `description`, and `standard` (the Standard version targeted). It carries no `tier`, because the tiers are retired (ADR 0067). The multi-agent fields (`prefix`, `agent-targets`, a `components` index) are added later, where S1/S2/S3 ask for them; writing them now does not help.
 - A root `AGENTS.md` if absent.
-- Run `askit-evaluate` to confirm Bronze is clean; the native manifests (`gen-manifest --write --target=all`) come with the Silver step, once `agent-targets` is declared.
+- Run `askit-evaluate` to confirm that it passes. The default check runs the core rules, which do not look for those four fields or for `AGENTS.md`. The house rules U1 and U2 do, so run it once more with `--profile house` and confirm that no finding names U1 or U2. The native manifests (`gen-manifest --write --target=all`) come with stage 2, once `agent-targets` is declared.
 
-The repo being adopted may already have hand-written native manifests, carrying `homepage`, `repository`, `license`, `author`, `keywords`, or a Codex display name and category. Copy those fields into `library.json` before the Silver step's `gen-manifest --write`. The Codex display name and category go into `library.json`'s top-level `displayName` and `category` keys, not into a nested `interface` object; `gen-manifest` reads them from there. An adopt-mode `library.json` is thin by design (see the adopt section above). `gen-manifest` refuses to overwrite a native manifest when the regeneration would drop, empty, or replace a field that `library.json` does not supply. This is E72, adopting a plugin can wipe its hand-written manifest fields. The refusal names each field and its target file, and the `library.json` key to set when that key differs from the field's own name. Add the field and rerun. A hand-set Codex interface field with no `library.json` home at all, such as `shortDescription` or `brandColor`, says so in the same refusal. `--allow-field-loss` is the only way through for it, and for any other loss that is deliberate.
+The repo being adopted may already have hand-written native manifests, carrying `homepage`, `repository`, `license`, `author`, `keywords`, or a Codex display name and category. Copy those fields into `library.json` before stage 2's `gen-manifest --write`. The Codex display name and category go into `library.json`'s top-level `displayName` and `category` keys, not into a nested `interface` object; `gen-manifest` reads them from there. An adopt-mode `library.json` is thin by design (see the adopt section above). `gen-manifest` refuses to overwrite a native manifest when the regeneration would drop, empty, or replace a field that `library.json` does not supply. This is E72, adopting a plugin can wipe its hand-written manifest fields. The refusal names each field and its target file, and the `library.json` key to set when that key differs from the field's own name. Add the field and rerun. Copy every other hand-set Codex interface field, such as `shortDescription` or `brandColor`, into `library.json`'s `codex.interface` object; `gen-manifest` passes that object through as written, and the refusal names that key. Use `--allow-field-loss` only for a loss that is deliberate, or for a field with no home in `library.json` at all, such as an inline `mcpServers` object.
 
 Then hand off: `askit-evaluate` drives the findings to zero and the `askit-build-*` skills author what is missing. `adopt` deliberately does not rename components wholesale or rewrite skill bodies; those are slice-by-slice steps in the plan, each separately verifiable.
 

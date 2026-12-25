@@ -29,6 +29,7 @@ Task-oriented guides for building each component type and climbing from one tier
 - `climb-from-bronze-to-silver.md` - the "climb from bronze to silver" page.
 - `cut-a-release.md` - the "cut a release" page.
 - `deprecate-a-component.md` - the "deprecate a component" page.
+- `drop-the-tier.md` - moving a plugin from a tier to the core rules plus the house rules it needs.
 - `emit-for-multiple-agents.md` - the "emit for multiple agents" page.
 - `install-and-run-via-npm.md` - the "install and run via npm" page.
 - `manage-templates.md` - the "manage templates" page.

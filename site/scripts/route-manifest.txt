@@ -30,6 +30,7 @@
 /how-to/climb-from-bronze-to-silver/index.html
 /how-to/cut-a-release/index.html
 /how-to/deprecate-a-component/index.html
+/how-to/drop-the-tier/index.html
 /how-to/emit-for-multiple-agents/index.html
 /how-to/install-and-run-via-npm/index.html
 /how-to/manage-multiple-plugins/index.html
@@ -78,6 +79,7 @@
 /reference/gate-config/index.html
 /reference/gold-checks/index.html
 /reference/marketplace-scope/index.html
+/reference/rules/index.html
 /reference/silver-checks/index.html
 /reference/subagents/index.html
 /reference/token-usage-estimates/index.html

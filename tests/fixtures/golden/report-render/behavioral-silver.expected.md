@@ -292,4 +292,4 @@ The conformance layer is deterministic and reproducible: re-run `node scripts/ch
 | budget | scored | 1 | score 100/100 (0 of 1 flagged) | uncalibrated |
 | portability | scored | 1 | score 100/100 (0 of 1 flagged) | uncalibrated |
 | security | scored | 1 | score 100/100 (0 of 1 flagged) | uncalibrated |
-| currency | scored | 1 | 9 minor(s) behind; 1 finding(s) waived by the pin |  |
+| currency | scored | 1 | 10 minor(s) behind; 1 finding(s) waived by the pin |  |

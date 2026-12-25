@@ -15,7 +15,7 @@ Invoke `askit-build-mcp` (create mode). It asks for the server name, transport (
 
 ## 2. Register
 
-Add the server to `library.json` `components.mcpServers` as `{ name, version, tier, status }`.
+Add the server to `library.json` `components.mcpServers` as `{ name, version, status }`.
 
 ## 3. Wire the pointer
 
@@ -25,9 +25,9 @@ Each native manifest gains `"mcpServers": "./.mcp.json"`.
 
 ## 4. Validate
 
-    npx agent-skills-toolkit evaluate . --json
+    npx agent-skills-toolkit evaluate . --json --profile house
 
-Fix any mcp-valid (malformed server / committed secret), S3 (undeclared server), or S6 (missing pointer) findings, and iterate to `0 error(s)`.
+Fix any mcp-valid (malformed server / committed secret), S3 (undeclared server), or S6 (missing pointer) findings, and iterate until none names your server.
 
 ## Secrets
 

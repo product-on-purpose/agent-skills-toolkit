@@ -126,7 +126,7 @@ Learning, in order, from nothing:
 | Step | Go to |
 |---|---|
 | Install it and grade something | [Quick start](../../QUICKSTART.md) |
-| Scaffold a plugin and earn Bronze | [Start a plugin and reach Bronze](../tutorials/start-a-plugin-and-reach-bronze.md) |
+| Scaffold a plugin and pass the check | [Start a plugin and pass the check](../tutorials/start-a-plugin-and-reach-bronze.md) |
 | Turn an idea into a conformant skill | [Build your first skill](../tutorials/build-your-first-skill.md) |
 | Walk all three tiers end to end | [Climb a plugin from Bronze to Gold](../tutorials/climb-to-gold.md) |
 

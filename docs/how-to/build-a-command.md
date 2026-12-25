@@ -65,7 +65,7 @@ Add the command to `library.json` under `components.commands`:
 
 ```json
 "commands": [
-  { "name": "<name>", "path": "commands/<name>.md", "version": "0.1.0", "tier": "convergent", "status": "active" }
+  { "name": "<name>", "path": "commands/<name>.md", "version": "0.1.0", "status": "active" }
 ]
 ```
 
@@ -75,7 +75,7 @@ fail S3.
 
 ## 3. Validate
 
-    npx agent-skills-toolkit evaluate . --json
+    npx agent-skills-toolkit evaluate . --json --profile house
 
 Look at the findings array. An S3 error means `components.commands` is out of sync
 with disk - check the declared name and path match exactly. An S7 error has three
@@ -89,7 +89,7 @@ forms:
 S7 is conditional: it fires only when at least one command exists. It does not fire on
 a plugin with no `commands/` content.
 
-Iterate until the report shows `0 error(s)`.
+Iterate until no finding names your command. The rest of the list is house rules for other parts of the plugin.
 
 ## 4. Codex parity note
 

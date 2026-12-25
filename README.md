@@ -87,7 +87,7 @@ npx agent-skills-toolkit /path/to/your-plugin   # one-shot, grades the given pat
 npm install --save-dev agent-skills-toolkit     # or add it to your own toolchain / CI
 ```
 
-`npx agent-skills-toolkit` (or `agent-skills-toolkit` once installed) runs `check` by default, so a bare path is enough to get a tier back. `evaluate` and `tier-report` are also available as subcommands.
+`npx agent-skills-toolkit` (or `agent-skills-toolkit` once installed) runs `check` by default, so a bare path is enough to get a result back. `evaluate` and `tier-report` are also available as subcommands.
 
 There is no `askit` bin alias. That name belongs to an unrelated package already on the npm registry.
 
@@ -178,7 +178,7 @@ reports the tier it earns, and puts each finding on the line that caused it.
     path: .
 ```
 
-That is the whole thing. The job fails if the library does not meet the tier it declares, and passes
+That is the whole thing. The job fails if the check finds an error, and passes
 if it does. Set `fail-on-error: false` to report without blocking while you climb, and `sarif: true`
 to publish findings to your repository's **Security tab** - every rule links what the tier does and
 does not certify.
@@ -244,6 +244,8 @@ No single dimension is uniquely ours; the unoccupied position is the **combinati
 
 ## The tier model
 
+> **The tiers are retired.** A plugin no longer needs one. By default the check runs the 13 core rules and answers Pass or Fail, and you choose any house rules on top: [the rules](docs/reference/rules.md). This section describes plugins that still declare a tier. They work as before until the next major version, and [Drop the tier](docs/how-to/drop-the-tier.md) shows how to move.
+
 A bare folder of agentskills.io skills is just **loose components**: the skills work a la carte, but the collection is not yet a plugin. The three tiers are the ladder that turns it into a best-in-class library, one rung at a time. They are **monotonic** - each tier includes everything below it - so a Bronze plugin grows into Silver and Gold without rework. The bar rises, and the earlier work still counts.
 
 A tier is reported only when its checks actually pass, and the tooling flags any claim above what is met.
@@ -268,7 +270,7 @@ Three rungs, monotonic - each includes everything below it (per-tier detail foll
 
 - **For:** beginners and first-time authors. The smallest commitment that makes a pile of skills a real plugin.
 - **Requires (`U1-U9`, `U11-U18`):**
-  - `U1` - a minimal `library.json` carrying at least `name`, `version`, and `tier`
+  - `U1` - a minimal `library.json` carrying `name`, `version`, `description` and `standard`
   - `U2-U4` - valid agentskills.io skill anatomy and frontmatter, with each skill's name equal to its directory; a root `AGENTS.md` entrypoint is part of the required anatomy
   - `U5` - a description that clears the what-plus-when-plus-trigger quality bar
   - `U6-U7` - reference links that resolve, and an instruction-budget warning so context stays scarce
@@ -373,7 +375,7 @@ Starting new plugins and marketplaces, migrating existing repos, advising on tar
 - **askit-init-plugin** - scaffold a new Bronze-anatomy plugin from scratch and onboard the maintainer via interview, questionnaire, or hybrid mode.
 - **askit-init-marketplace** - stand up or validate a marketplace index that catalogs plugins, checking each entry, plugin reference, and version.
 - **askit-migrate** - assess an existing skills repo against the Standard, write the minimal manifest, and produce a staged bring-to-conformance plan.
-- **askit-capability-advisor** - report which component types a target agent can run and recommend a conformance tier before a plugin is built.
+- **askit-capability-advisor** - report which component types a target agent can run and recommend what to build first before a plugin is built.
 - **askit-onboard** - assess where an adopter stands, plan a personalized roadmap through a short interview, and name the next step on a return visit; routes into the skills and docs pages above and never scaffolds or fixes anything itself.
 
 ### Subagents (7, Claude-only)
@@ -392,7 +394,7 @@ The bounded delegate roles the toolkit's skills invoke; each is Claude-only and 
 
 The Claude slash commands that give the core flows an explicit `/command` entry point.
 
-- **/askit-evaluate** - invoke the `askit-evaluate` skill to report per-rule findings, the tier, and remediation for a path.
+- **/askit-evaluate** - invoke the `askit-evaluate` skill to report the result, per-rule findings, and remediation for a path.
 - **/askit-build-skill** - invoke the `askit-build-skill` skill to scaffold a new `SKILL.md` or raise an existing skill's conformance.
 
 <div align="right">(<a href="#readme-top">back to top</a>)</div>
@@ -431,7 +433,7 @@ Two Gold checks are worth naming. `G1` (hooks) grades the toolkit's own demonstr
 
 Install from the `product-on-purpose` marketplace (see [Install](#install)).
 
-- **Version** - `1.23.0` (Standard `v0.17`).
+- **Version** - `1.23.0` (Standard `v0.18`).
 - **Tier** - Advanced (Gold), self-validated. *This tier reports structural conformance to a written Standard - deterministic and reproducible; it is not a content review, a safety audit, or a statement that the skills work. The full evaluation report also carries a health number beside the tier (ADR 0063); it is informational and never changes this tier.* See [what a tier does not certify](docs/explanation/limitations.md).
 - **Install** - `product-on-purpose` marketplace (`agent-plugins`).
 - **Components** - 27 skills, 7 subagents, 2 commands.

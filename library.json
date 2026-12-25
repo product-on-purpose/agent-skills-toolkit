@@ -1,8 +1,8 @@
 {
   "name": "agent-skills-toolkit",
   "version": "1.23.0",
-  "description": "Toolkit and Standard for authoring, validating, governing, and scaling cross-agent skill libraries (Claude Code and Codex) to a tiered Bronze/Silver/Gold quality bar. Use when building or grading agent skill plugins, when emitting components for multiple agents, or when adopting the Advanced Skill Library Standard.",
-  "standard": "0.17",
+  "description": "Toolkit and Standard for authoring, validating, governing, and scaling cross-agent skill libraries (Claude Code and Codex) with core rules for everyone and house rules you choose. Use when building or grading agent skill plugins, when emitting components for multiple agents, or when adopting the Advanced Skill Library Standard.",
+  "standard": "0.18",
   "selfValidation": "vendored",
   "tier": "advanced",
   "prefix": "askit-",

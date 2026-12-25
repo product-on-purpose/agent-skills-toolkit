@@ -203,7 +203,7 @@ undeliverable and nobody would ever file a bug about it (sensor reading 12, now 
 
 ## The exit test
 
-1. `node scripts/evaluate.mjs skills/<name> --json` until it reports 0 errors. That closes conformance.
+1. `node scripts/evaluate.mjs skills/<name> --json --profile house` until it reports 0 errors. That closes conformance.
 2. Then, and only then, the craft review: the five dimensions in
    [skill-craft-rubric.md](skill-craft-rubric.md), offered as improve-mode phase 2 by
    [the skill itself](../SKILL.md). It is advisory and structurally cannot move the grade.

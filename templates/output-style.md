@@ -3,7 +3,6 @@ name: example-output-style
 description: An example Claude Code output style. Describe WHEN Claude should use this mode (the situations it applies to) with concrete trigger keywords.
 metadata:
   version: 0.1.0
-  tier: advanced
   status: active
   agent-targets:
     - claude

@@ -45,8 +45,8 @@ real server, so this list is not bookkeeping.
 ```json
 "components": {
   "mcpServers": [
-    { "name": "service-status", "version": "0.1.0", "tier": "universal", "status": "active" },
-    { "name": "workspace-mail", "version": "0.1.0", "tier": "universal", "status": "active" }
+    { "name": "service-status", "version": "0.1.0", "status": "active" },
+    { "name": "workspace-mail", "version": "0.1.0", "status": "active" }
   ]
 }
 ```

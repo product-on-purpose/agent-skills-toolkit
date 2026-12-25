@@ -21,7 +21,6 @@ name: assess-and-grade
 description: Assesses an existing repo and grades it automatically.
 metadata:
   version: 0.1.0
-  tier: convergent
   status: active
   agent-targets:
     - claude
@@ -37,11 +36,11 @@ steps:
 
 Step 1: `askit-migrate` (assess mode) surveys the repo. When it finds a parseable `library.json`, it automatically delegates to `askit-evaluate` (step 2) for the per-rule conformance assessment.
 
-Step 2: `askit-evaluate` (conformance mode) receives the plugin root from `askit-migrate` and returns the tier and findings.
+Step 2: `askit-evaluate` (conformance mode) receives the plugin root from `askit-migrate` and returns the result and findings.
 
 ## Exit criteria
 
-`askit-evaluate` reports the tier and 0 errors.
+`askit-evaluate` reports 0 errors.
 ```
 
 This workflow is wrong for the following reasons stated in the next section.
@@ -86,10 +85,9 @@ If `askit-migrate` does not programmatically call `askit-evaluate` - if the runn
 ```markdown
 ---
 name: assess-and-grade
-description: Assesses an existing skills repo and grades it against the Standard. Use when surveying a foreign plugin and wanting a gap report plus the current tier in one session.
+description: Assesses an existing skills repo and grades it against the Standard. Use when surveying a foreign plugin and wanting a gap report plus the current result in one session.
 metadata:
   version: 0.1.0
-  tier: convergent
   status: active
   agent-targets:
     - claude
@@ -107,7 +105,7 @@ steps:
 
 Input: the foreign plugin root path.
 
-Output: a gap report listing which checks fail and why, keyed to Bronze and Silver tiers, including error counts.
+Output: a gap report listing which rules fail and why, the core rules first, including error counts.
 
 Artifact handed on: the plugin root path and the gap report (or a note that `library.json` is absent and `adopt` mode must run first).
 
@@ -119,11 +117,11 @@ Failure: if the directory structure is too non-standard to map, surface the raw 
 
 Input: the plugin root from step 1 (only reachable if step 1 confirmed `library.json` exists).
 
-Output: per-rule conformance report, tier, error count.
+Output: per-rule conformance report, result, error count.
 
-Artifact handed on: `{ tier, errors, warnings }` summary.
+Artifact handed on: `{ result, errors, warnings }` summary.
 
-Exit criterion: report produced with a named tier and a defined error count. The runner decides whether the tier meets the goal.
+Exit criterion: report produced with a result of `pass` or `fail` and an error count. The runner decides what to do about a `fail`.
 
 Failure: if `askit-evaluate` cannot locate `library.json`, re-run step 1 in adopt mode to scaffold it, then re-run both steps.
 
@@ -137,7 +135,7 @@ The runner reads step 1's output and then manually invokes step 2. No component 
 
 ## Exit criteria
 
-`askit-evaluate` (step 2) produces a report naming the tier reached and the count of remaining errors.
+`askit-evaluate` (step 2) produces a report with the result and the count of remaining errors.
 ```
 
 **Resolution B: govern the dispatch properly (the right choice when a real dispatch exists)**
@@ -188,6 +186,6 @@ If this entry is added but `askit-migrate` never actually dispatches `askit-eval
 
 1. **Phantom on rename.** The day `askit-evaluate` is renamed, S4 will emit a phantom error for this contract entry. A phantom is noise; it makes real phantoms harder to see and requires cleanup on every rename.
 
-2. **Gold G3 eval obligation for a call that never fires.** At Gold, the `library-regression` check (G3) requires at least one `evals/*.eval.json` with `"covers": {"chain": ["askit-migrate", "askit-evaluate"]}` for every edge in the contract. A contract entry for an invocation that never happens creates an eval obligation that can never be satisfied by a real run. An eval covering an edge the contract no longer permits is itself a stale-case finding.
+2. **A G3 eval obligation for a call that never fires.** Once it is switched on, the house rule `G3` (`library-regression`) requires at least one `evals/*.eval.json` with `"covers": {"chain": ["askit-migrate", "askit-evaluate"]}` for every edge in the contract. A contract entry for an invocation that never happens creates an eval obligation that can never be satisfied by a real run. An eval covering an edge the contract no longer permits is itself a stale-case finding.
 
 The lesson: declare contract entries per edge, deliberately, after confirming the dispatch is real. The body is where you write down why.

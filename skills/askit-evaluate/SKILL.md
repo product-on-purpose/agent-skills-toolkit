@@ -1,6 +1,6 @@
 ---
 name: askit-evaluate
-description: Evaluates a skill or plugin against the Advanced Skill Library Standard across three modes, producing deterministic conformance findings and a tier, an opt-in behavioral pass, and a qualitative review. Use when you want to audit conformance, judge whether a skill behaves and triggers correctly, get a qualitative review, or see what blocks the next tier.
+description: Evaluates a skill or plugin against the Advanced Skill Library Standard across three modes, producing deterministic conformance findings and a pass-or-fail result, an opt-in behavioral pass, and a qualitative review. Use when you want to audit conformance, judge whether a skill behaves and triggers correctly, get a qualitative review, or see what blocks the next tier.
 metadata:
   version: 0.1.3
   tier: universal
@@ -11,7 +11,7 @@ metadata:
 # askit-evaluate
 
 ## Purpose
-Assess a known, local component or plugin against `STANDARD.md`. Three modes. `conformance` (the default) runs the deterministic portable scripts and returns a per-rule report (pass / warn / error), the satisfied tier, and concrete remediation. `behavioral` runs a skill against its eval-set and judges whether it triggers and behaves as expected, delegating to `askit-quality-grader`. `review` forms a qualitative judgment (correctness, altitude, naming, whether a component is warranted), delegating to `askit-reviewer`. Only `conformance` is deterministic and gate-safe; `behavioral` and `review` are opt-in LLM-judged passes that produce evidence, never a CI gate result (Design Principle 3, ADR 0023).
+Assess a known, local component or plugin against `STANDARD.md`. Three modes. `conformance` (the default) runs the deterministic portable scripts and returns a per-rule report, a result (Pass, Pass with warnings, Fail or Could not run), and concrete remediation. A plugin that declares no tier runs the 13 core rules plus the house rules it chose ([the rules](../../docs/reference/rules.md)). A plugin that still declares a tier also gets the tier it satisfies. `behavioral` runs a skill against its eval-set and judges whether it triggers and behaves as expected, delegating to `askit-quality-grader`. `review` forms a qualitative judgment (correctness, altitude, naming, whether a component is warranted), delegating to `askit-reviewer`. Only `conformance` is deterministic and gate-safe; `behavioral` and `review` are opt-in LLM-judged passes that produce evidence, never a CI gate result (Design Principle 3, ADR 0023).
 
 ## When to use
 When the user asks to evaluate, audit, or check a skill or plugin, asks "what tier is this" or "what is blocking the next tier" (conformance), asks whether a skill actually triggers and behaves correctly (behavioral), or wants a qualitative review (review).
@@ -19,7 +19,7 @@ When the user asks to evaluate, audit, or check a skill or plugin, asks "what ti
 ## conformance mode (default, deterministic)
 1. Determine the target path (a plugin root with `library.json`, or a single skill directory with `SKILL.md`).
 2. Run: `node scripts/evaluate.mjs <path> --json`.
-3. Present the findings grouped by rule, the tier (for a plugin), and the remediation. Lead with errors, then warnings.
+3. Lead with the `verdict` line as written: it says which rules ran and how many did not. Then the findings grouped by rule, errors before warnings, with the remediation. Name a tier only when the plugin declares one, and never call a pass a grade. If the result is `could-not-run`, say what has to be corrected and stop there.
 4. For a shareable, designed report, render the same object: `node scripts/evaluate.mjs <path> --format=html --out report.html` (a self-contained page for a non-engineer) or `--format=md` (the Markdown twin for PR review and agents). It renders the same deterministic object the terminal shows, adds no judgment, and does not change the verdict. See [references/report-format.md](references/report-format.md).
 5. If there are warnings or errors, point the user at `askit-build-skill` in `improve` mode to fix them.
 

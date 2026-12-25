@@ -56,7 +56,6 @@ name: my-workflow
 description: what arc it formalizes + when to run it, with trigger keywords
 metadata:
   version: 0.1.0
-  tier: convergent
   status: active
   agent-targets: [claude, codex]
 steps:
@@ -149,10 +148,11 @@ copying `[claude, codex]` from the template.
 
 ## Validate
 
-    node scripts/evaluate.mjs . --json
+    node scripts/evaluate.mjs . --json --profile house
 
 Resolve `S5` (a step naming a skill not on disk: fix the name or create the skill) and `S4` (an orphan:
-add the `caller: [callee]` line; a phantom: correct or remove the entry). Iterate to 0 errors, then
+add the `caller: [callee]` line; a phantom: correct or remove the entry). Iterate until neither names
+your workflow, then
 re-read the trap section above and confirm by hand that every genuine step-to-step invocation has a
 contract entry, because that is the part the 0 does not cover.
 

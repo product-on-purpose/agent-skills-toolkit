@@ -19,12 +19,12 @@ When the user asks to add, scaffold, author, or improve a hook (a PreToolUse / P
 1. Brief interview: the event (for example PreToolUse), the trigger or matcher, the hook type (`command` / `http` / `mcp_tool` / `prompt` / `agent`), the scope (what it guards or injects), and the failure behavior (fail-safe block vs warn). Skip the interview if these are in context.
 2. Author the hook and its registration. A plugin registers hooks in `hooks/hooks.json` using `${CLAUDE_PLUGIN_ROOT}`; copy `templates/hooks.json` if none exists. Document the event, trigger, scope, and failure behavior (Standard sec 3.5 MUST).
 3. For a blocking hook (for example a PreToolUse deny), write an ACTIONABLE message that states what was blocked and how to proceed. Make the hook idempotent where the event can repeat.
-4. Register the hook in `library.json` `components.hooks` as `{ name, version, tier, status }`.
+4. Register the hook in `library.json` `components.hooks` as `{ name, version, status }`.
 5. Targets: Claude supports 31 events. Codex supports a smaller set (PreToolUse, PostToolUse, Pre/PostCompact, SessionStart, SubagentStart/Stop, UserPromptSubmit, Stop, PermissionRequest). Verify current Codex plugin-hook ingestion at build time (a known caveat) and scope `agent-targets` accordingly.
-6. Assess with `node scripts/evaluate.mjs . --json`. Hook documentation and idempotency are graded at the Advanced tier; the deterministic hook check lands with Gold self-hosting (Phase 5).
+6. Assess with `node scripts/evaluate.mjs . --json --profile house`. The house rule G1 checks that every hook says what it is and what it fires on. Idempotency is yours to verify by hand.
 
 ## improve mode
-1. Run `node scripts/evaluate.mjs . --json` and read the report.
+1. Run `node scripts/evaluate.mjs . --json --profile house` and read the report.
 2. Fix what it flags. For hooks specifically, confirm the event / trigger / scope / failure are documented (sec 3.5), the block message is actionable, and the hook is idempotent.
 3. Re-run to confirm.
 

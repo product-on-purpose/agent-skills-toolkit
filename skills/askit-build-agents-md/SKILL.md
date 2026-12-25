@@ -19,7 +19,7 @@ When the user asks to author, write, sync, or trim `AGENTS.md` (or `CLAUDE.md`),
 1. Brief interview: what the project is, the conventions (runtime, build/test/lint), and the boundaries. Skip if in context.
 2. Author a TIGHT AGENTS.md: what-this-is, current-state (read before assuming capabilities), conventions, build/test/lint, where-to-look. Keep it minimal and essential-only, and prefer positive instructions over long "do not" lists. Verbose, generated-looking context files measurably reduce agent task success and raise cost, so brevity is a feature, not a shortcut.
 3. Keep the component list aligned with `library.json` and the index. `node scripts/generators/sync-agents-md.mjs` renders the component section from the manifest so it does not drift.
-4. Evaluate (`node scripts/evaluate.mjs . --json`); AGENTS.md presence is checked by U2 (anatomy), and the description and instruction-budget rules apply.
+4. Evaluate (`node scripts/evaluate.mjs . --json --profile house`); AGENTS.md presence is checked by U2 (anatomy), and the description and instruction-budget rules apply.
 
 ## improve mode
 1. Run evaluate and read findings; sync the component list to disk.
