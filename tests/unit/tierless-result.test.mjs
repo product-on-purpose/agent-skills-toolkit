@@ -170,7 +170,11 @@ test("AC-1.17: a folder with nothing to check could not be run, and is never a p
 });
 
 test("AC-1.18: a setting the tool cannot honour stops the run of a plugin without a tier, and names the setting", () => {
-  const bad = { "an unknown profile": [{ profile: "hosue" }, /hosue/], "an unknown rule": [{ rules: { Z9: "error" } }, /Z9/], "an unknown severity": [{ rules: { G4: "eror" } }, /eror/], "broken JSON": ["{ \"rules\": ", /askit\.config\.json/] };
+  const bad = { "an unknown profile": [{ profile: "hosue" }, /hosue/], "an unknown rule": [{ rules: { Z9: "error" } }, /Z9/], "an unknown severity": [{ rules: { G4: "eror" } }, /eror/], "broken JSON": ["{ \"rules\": ", /askit\.config\.json/],
+    "a file that holds null": ["null", /contains null/], "rules as a list": [{ rules: [] }, /config\.rules is a list/],
+    // Each of these waivers has a limit the matcher would skip, and would then waive every U6 finding.
+    "a waiver's file as a number": [{ suppressions: [{ reqId: "U6", file: 0, reason: "r" }] }, /'file' that is not text/], "a waiver's empty message": [{ suppressions: [{ reqId: "U6", message: "", reason: "r" }] }, /'message' that is not text/],
+    "a waiver's misspelled key": [{ suppressions: [{ reqId: "U6", files: "docs/**", reason: "r" }] }, /unknown key 'files'/], "a waiver without a rule": [{ suppressions: [{ reason: "r" }] }, /a string reqId is required/] };
   const tiered = { "library.json": libraryWith((d) => { d.tier = "universal"; }) };
   for (const [what, [config, says]] of Object.entries(bad)) {
     withPlugin({ config }, (dir) => {
@@ -178,6 +182,7 @@ test("AC-1.18: a setting the tool cannot honour stops the run of a plugin withou
       assert.equal(code, 2, what);
       assert.match(out, says, what);
       assert.doesNotMatch(out, /\bPass\b/, what);
+      assert.equal(out.split("\n").filter((l) => l.includes("[operator/") && says.test(l)).length, 1, `${what}: one mistake, one line`);
       assert.equal(evaluate(dir).result, "could-not-run", what);
     });
     if (what === "broken JSON") continue; // this one stopped a run before ADR 0067 too, tier or not
@@ -200,6 +205,22 @@ test("a plugin that still declares a tier gets one line about it, with the error
   });
   assert.equal(errorsTheTierHoldsBack([], configFrom({}), { data: {} }), 0);
   assert.match(tierRetirementNotice(2), /2 errors from them/);
+});
+
+test("tier-report exits like check for a plugin without a tier, and still exits 0 for one that declares a tier", () => {
+  const broken = edited("skills/nb-tidy/SKILL.md", "references/headings.md", "references/gone.md");
+  withPlugin({}, (dir) => assert.equal(cli("tier-report.mjs", dir, "--json").code, 0));
+  withPlugin({ change: broken }, (dir) => assert.equal(cli("tier-report.mjs", dir, "--json").code, 1));
+  withPlugin({ config: { profile: "hosue" } }, (dir) => assert.equal(cli("tier-report.mjs", dir).code, 2));
+  withPlugin({ change: { ...broken, "library.json": libraryWith((d) => { d.tier = "universal"; }) } }, (dir) => assert.equal(cli("tier-report.mjs", dir, "--json").code, 0));
+});
+
+test("a description U5 could not read is mentioned only where U5 ran", () => {
+  const terse = { "skills/nb-tidy/SKILL.md": pluginFiles()["skills/nb-tidy/SKILL.md"].replace(/^description: .*$/m, "description: Raeumt Notizbuecher auf und ordnet Ueberschriften. Fuer kleine Forschungsgruppen gedacht.") };
+  withPlugin({ change: terse }, (dir) => {
+    assert.doesNotMatch(cli("check.mjs", dir).out, /NOT SCORED/);
+    assert.match(cli("check.mjs", dir, "--profile=house").out, /1 description\(s\) NOT SCORED/);
+  });
 });
 
 test("a tierless plugin gets no line about tiers at all", () => {

@@ -6,6 +6,7 @@
 //               deterministic gate a framework for a team's own house rules (linter-vs-judge note); reading
 //               once and freezing keeps the gate model-free and the no-config path byte-identical to before
 // used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/tier-report.mjs (via resolve-config.mjs)
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { readJsonSafe } from "./fs-utils.mjs";
 import { finding, SEVERITY } from "./findings.mjs";
@@ -73,6 +74,7 @@ function severityOf(v) {
 
 // The keys askit.config.json may have. "$schema" is an editor convention, and it configures nothing.
 const KNOWN_KEYS = new Set(["mode", "profile", "rules", "suppressions", "$schema"]);
+const SUPPRESSION_KEYS = new Set(["reqId", "file", "message", "reason"]);
 
 function normalize(data, findings, rejected) {
   const push = (msg) => findings.push(operatorFinding(SEVERITY.WARN, msg));
@@ -100,6 +102,8 @@ function normalize(data, findings, rejected) {
   }
 
   const rules = {};
+  // An empty list used to pass as "no rules", without a word.
+  if (Array.isArray(data.rules) && data.rules.length === 0) rejected.push("config.rules is a list, and it must be an object of reqId -> severity");
   if (data.rules && typeof data.rules === "object") {
     for (const [key, raw] of Object.entries(data.rules)) {
       if (!REQ_IDS.has(key)) { reject(`unknown rule id '${key}' in config.rules`, "ignored"); continue; }
@@ -115,9 +119,16 @@ function normalize(data, findings, rejected) {
   if (Array.isArray(data.suppressions)) {
     data.suppressions.forEach((s, i) => {
       if (!s || typeof s !== "object" || typeof s.reqId !== "string") {
-        push(`suppression #${i} ignored: a string reqId is required`);
-        rejected.push(`suppression #${i} has no string reqId`);
+        reject(`suppression #${i}: a string reqId is required`, "ignored");
         return;
+      }
+      // The matcher reads an empty or missing limit as "no limit", so a limit it cannot read would waive MORE
+      // than the author wrote. Only in `rejected`, for the reason given at the unknown keys below.
+      for (const key of ["file", "message"]) {
+        if (s[key] !== undefined && (typeof s[key] !== "string" || s[key] === "")) rejected.push(`suppression #${i} (${s.reqId}) has a '${key}' that is not text`);
+      }
+      for (const key of Object.keys(s)) {
+        if (!SUPPRESSION_KEYS.has(key)) rejected.push(`suppression #${i} (${s.reqId}) has an unknown key '${key}' (one of: ${[...SUPPRESSION_KEYS].join(", ")})`);
       }
       if (typeof s.reason !== "string" || s.reason.trim() === "") {
         push(`suppression #${i} (${s.reqId}) has no reason; record why a finding is waived`);
@@ -154,7 +165,8 @@ export function loadConfig(root) {
     findings.push(operatorFinding(SEVERITY.ERROR, `${CONFIG_FILENAME} is present but not valid JSON: ${parseError}. Falling back to defaults.`));
     return { config: DEFAULT_CONFIG, findings, rejected: [] };
   }
-  if (data === null) return { config: DEFAULT_CONFIG, findings, rejected: [] }; // absent => no-op default
+  // An absent file is the no-op default. A file that CONTAINS null reads the same way from readJsonSafe, and is not.
+  if (data === null) return { config: DEFAULT_CONFIG, findings, rejected: existsSync(p) ? [`${CONFIG_FILENAME} contains null, and it must be a JSON object`] : [] };
   if (typeof data !== "object" || Array.isArray(data)) {
     findings.push(operatorFinding(SEVERITY.ERROR, `${CONFIG_FILENAME} must be a JSON object. Falling back to defaults.`));
     return { config: DEFAULT_CONFIG, findings, rejected: [] };

@@ -35,6 +35,21 @@ test("text written by the plugin under test cannot add markup to the report abou
   });
 });
 
+test("text written by the plugin cannot put a live image or link into the Markdown report", () => {
+  // The second form brings its own backslashes, to undo an escape that does not double them first.
+  for (const payload of ["![x](https://example.invalid/p)", "\\[x\\](https://example.invalid/p)", "``![x](https://example.invalid/p)`", "[x]: https://example.invalid/p"]) {
+    const library = { name: payload, version: payload, description: "d".repeat(30), standard: "0.17", prefix: payload };
+    const config = { rules: { G5: "error" }, suppressions: [{ reqId: "G5", reason: payload }] };
+    withPlugin({ change: { "library.json": JSON.stringify(library), "RELEASE-NOTES.md": null, ...edited(SKILL, "references/headings.md", "references/gone![y](z).md") }, config }, (dir) => {
+      const md = renderMarkdown(evaluate(dir), opts(dir, { library, exitCode: 1 }));
+      const lines = md.split("\n").filter((l) => l.includes("example.invalid") || l.includes("gone"));
+      assert.ok(lines.length >= 4, "the text is still in the report, so there is something to escape");
+      // Active means: a "]" that can close a link, after an EVEN number of backslashes.
+      for (const line of lines) assert.doesNotMatch(line, /(?<!\\)(?:\\\\)*\][([:]/, line);
+    });
+  }
+});
+
 test("a waived finding is listed with its reason, and counts neither as a failure nor as a rule that did not run", () => {
   withPlugin({ change: { "RELEASE-NOTES.md": null }, config: { rules: { G5: "error" }, suppressions: [{ reqId: "G5", reason: "written elsewhere" }] } }, (dir) => {
     const report = evaluate(dir);

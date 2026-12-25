@@ -15,7 +15,7 @@ import { resolveFindings } from "./lib/resolve-config.mjs";
 import { isAboveDeclaredTier, TIER_ORDER, tierForReq } from "./lib/tier.mjs";
 import { isOperatorFinding } from "./lib/findings.mjs";
 import { normalizeArgPath } from "./lib/fs-utils.mjs";
-import { describeRules, errorsTheTierHoldsBack, nothingToCheckFinding, resultOf, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
+import { describeRules, errorsTheTierHoldsBack, nothingToCheckFinding, RESULT, resultOf, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
 
 // F1 + F3: when no findings are passed, default to the fully resolved set (the standard-aware downgrade,
 // then config/profile/suppression resolution), so the burndown agrees with the gate. check.mjs and
@@ -126,6 +126,9 @@ if (process.argv[1]?.endsWith("tier-report.mjs")) {
   const warns = live.filter((f) => !isOperatorFinding(f) && f.effectiveSeverity === "warn").length;
   const nothing = nothingToCheckFinding(ctx);
   const result = resultOf({ errors, couldNotRun: nothing !== null || live.some((f) => isOperatorFinding(f) && f.effectiveSeverity === "error") });
+  // For a plugin without a tier this command answers the same question as check.mjs, so it exits the same way. With
+  // a declared tier it has always been a report that exits 0, whatever it says, and that stays.
+  if (declaresNoTier(ctx.library)) process.exitCode = { [RESULT.PASS]: 0, [RESULT.FAIL]: 1, [RESULT.COULD_NOT_RUN]: 2 }[result];
   const verdict = declaresNoTier(ctx.library) ? verdictLine({ result, warns, described: describeRules(config), library: ctx.library }) : undefined;
   if (process.argv.includes("--json")) console.log(JSON.stringify({ ...r, result, ...(verdict ? { verdict } : {}) }, null, 2));
   else if (nothing) console.log(`Could not run: ${nothing.message}`);

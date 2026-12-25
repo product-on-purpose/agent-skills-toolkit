@@ -598,7 +598,8 @@ if (process.argv[1]?.endsWith("check.mjs")) {
     console.log(`\n${r.errorCount} error(s), ${r.warnCount} warning(s).`);
     if (!noTier) console.log(tierRetirementNotice(r.heldBackByTier));
     // A decline is not a pass, and it must not read like one (ADR 0049).
-    const notScored = notScoredCount(ctx);
+    // Only where U5 ran: a rule that was never asked for has declined nothing.
+    const notScored = noTier && r.described.house.off.includes("U5") ? 0 : notScoredCount(ctx);
     if (notScored > 0) {
       console.log(
         `${notScored} description(s) NOT SCORED: U5 reads English and declines rather than failing what it cannot read (Standard sec 8.1).`
