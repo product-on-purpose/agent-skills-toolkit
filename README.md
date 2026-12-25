@@ -178,10 +178,9 @@ reports the result, and puts each finding on the line that caused it.
     path: .
 ```
 
-That is the whole thing. The job fails if the check finds an error, and passes
-if it does. Set `fail-on-error: false` to report without blocking while you climb, and `sarif: true`
-to publish findings to your repository's **Security tab** - every rule links what the tier does and
-does not certify.
+That is the whole thing. The job fails if the check finds an error or cannot run, and passes
+otherwise. Set `fail-on-error: false` to report without blocking, and `sarif: true`
+to publish findings to your repository's **Security tab** - every rule links to a page that explains it.
 
 The Action does **not** install this package from npm. `uses:` checks out this repository at the ref
 you pinned and runs the scripts committed there, so the version you pin is exactly the version that
@@ -244,7 +243,7 @@ No single dimension is uniquely ours; the unoccupied position is the **combinati
 
 ## The tier model
 
-> **The tiers are retired.** A plugin no longer needs one. By default the check runs the 13 core rules and answers Pass or Fail, and you choose any house rules on top: [the rules](docs/reference/rules.md). This section describes plugins that still declare a tier. They work as before until the next major version, and [Drop the tier](docs/how-to/drop-the-tier.md) shows how to move.
+> **The tiers are retired.** A plugin no longer needs one. By default the check runs the 13 core rules and answers Pass or Fail, and you choose any house rules on top: [the rules](docs/reference/rules.md). This section describes plugins that still declare a tier. The tier works until the next major version, and [Drop the tier](docs/how-to/drop-the-tier.md) shows how to move.
 
 A bare folder of agentskills.io skills is just **loose components**: the skills work a la carte, but the collection is not yet a plugin. The three tiers are the ladder that turns it into a best-in-class library, one rung at a time. They are **monotonic** - each tier includes everything below it - so a Bronze plugin grows into Silver and Gold without rework. The bar rises, and the earlier work still counts.
 

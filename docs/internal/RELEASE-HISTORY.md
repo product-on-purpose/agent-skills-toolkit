@@ -172,8 +172,8 @@ rendering at warn until 0.14 so nobody is gated on our defect.
 baseline, except two that gain one capped warning each from the `G4` migration. Zero verdicts moved.
 
 ## Where we are now
-- Version **1.24.0, cut 2026-12-25**, release pull request open (merge, tag, GitHub release and npm publish
-  follow). Standard **0.18**, **35-check spine**, **3 scopes** (plugin, component, marketplace), **27
+- Version **1.24.0, cut 2026-12-25** in [#415](https://github.com/product-on-purpose/agent-skills-toolkit/pull/415);
+  the tag, the GitHub release and the npm publish follow its merge. Standard **0.18**, **35-check spine**, **3 scopes** (plugin, component, marketplace), **27
   skills**, suite **2124 tests, 2120 pass, 0 failures, 4 skipped**, gate **Advanced 0/0**,
   `release-ready` all seven gates green with a GitHub token. Full detail in [`STATUS.md`](STATUS.md),
   which is the live state this file's own convention points readers to. **This line read `1.17.0` from
