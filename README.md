@@ -114,7 +114,7 @@ The path is a flat pile of skills becoming a coherent, versioned **plugin** that
 What it is, and is not:
 
 - A **lifecycle toolkit** (start, grow, govern, level up a plugin), not a one-shot skill scaffolder.
-- A **deterministic gate** that grades a whole library at once and reports the tier it earns, not a per-skill linter or style guide.
+- A **deterministic gate** that checks a whole library at once and says whether it passes, not a per-skill linter or style guide.
 - **Cross-agent** from one canonical `library.json` emitted per agent (Claude Code and Codex), not a single-agent or Claude-only format.
 - **Self-proving** (the repository validates itself against the Standard in CI), not an aspirational spec with no reference implementation.
 - A **grade** a plugin earns (Bronze / Silver / Gold), not a separate artifact you install.
@@ -147,7 +147,7 @@ Because the tiers are monotonic, the beginner's first Bronze plugin is the exact
 
 No setup. Install the plugin and drive it through skills:
 
-- **Grade a plugin** - invoke **`askit-evaluate`** (or `/askit-evaluate`, or just ask "grade this plugin against the Standard"). You get the tier it earns, the burndown to the next one, and per-rule remediation.
+- **Grade a plugin** - invoke **`askit-evaluate`** (or `/askit-evaluate`, or just ask "grade this plugin against the Standard"). You get a result, the findings behind it, and per-rule remediation.
 - **Start, build, adopt, govern** - `askit-init-plugin` scaffolds a new plugin, the `askit-build-*` family adds any component conformant by construction, `askit-migrate` brings an existing repo up to the bar, and `askit-backlog` / `askit-decision` / `askit-release` / `askit-deprecate` run it over its lifetime.
 
 The grade is trustworthy because it is deterministic: every skill runs the same model-free gate that also runs in CI, so a plugin proves itself instead of taking an agent's word for it (see [What makes it different](#what-makes-it-different)).
@@ -167,8 +167,8 @@ flowchart LR
 
 ## Grade it in CI
 
-The gate ships as a **GitHub Action**. Add it to a workflow and every push grades your library,
-reports the tier it earns, and puts each finding on the line that caused it.
+The gate ships as a **GitHub Action**. Add it to a workflow and every push checks your library,
+reports the result, and puts each finding on the line that caused it.
 
 ```yaml
 - uses: actions/checkout@v7

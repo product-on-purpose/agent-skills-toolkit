@@ -8,8 +8,8 @@ tags: [ci, github-actions, gate, sarif]
 
 # How to run the gate in GitHub Actions
 
-This toolkit publishes a **GitHub Action**. Add it to a workflow and every push grades your skill
-library, reports the tier it earns, and puts each finding on the line that caused it.
+This toolkit publishes a **GitHub Action**. Add it to a workflow and every push checks your skill
+library, reports the result, and puts each finding on the line that caused it.
 
 *This tier reports structural conformance to a written Standard - deterministic and reproducible; it is
 not a content review, a safety audit, or a statement that the skills work. The full evaluation
@@ -89,15 +89,15 @@ Three things in that block are load-bearing:
 - **`category:`.** If another tool already uploads SARIF for the same commits, two uploads sharing a
   category overwrite each other's results.
 
-Every rule in the SARIF carries a `helpUri` pointing at
-[what a tier does not certify](../explanation/limitations.md), so a reader in the Security tab sees
-the scope of the finding without leaving the page.
+Every rule in the SARIF carries a `helpUri` that explains the finding: [the rules](../reference/rules.md) for a
+plugin without a tier, and [what a tier does not certify](../explanation/limitations.md) for one that declares
+a tier.
 
 ## Reading the result without opening a log
 
-The Action writes a **job summary** by default - the tier, the three counts, what blocks the next
-tier, and the top findings grouped by requirement (capped, stating how many requirements the cap left
-out) - to the run's Summary page, the one a reviewer is already looking at on a pull request's Checks
+The Action writes a **job summary** by default - the result, the three counts and the top findings grouped by
+requirement (capped, stating how many requirements the cap left out), plus the tier and what blocks the next
+one for a plugin that declares a tier - to the run's Summary page, the one a reviewer is already looking at on a pull request's Checks
 tab. Findings above your declared tier print separately, labelled informational with the tier they
 belong to, so a clean headline is never followed by an unlabelled `[error]` line for a requirement that
 cannot affect this grade. It writes on a failing run too, because `if:
@@ -120,7 +120,7 @@ additive presentation, never the grade itself.
 | `profile` | *(none)* | A named severity profile to pass through to the gate. |
 | `strict` | `false` | Grade against the full live Standard instead of the version your plugin pins. |
 | `node-version` | `24` | The Node version to set up. |
-| `summary` | `true` | Write a job summary - tier, counts, what blocks the next tier, and the top findings - to the run's **Summary** page. Set `false` to skip it. |
+| `summary` | `true` | Write a job summary - the result, the counts and the top findings - to the run's **Summary** page. Set `false` to skip it. |
 | `advisory` | `true` | Run the deterministic ADV1-ADV4 advisory layer (ADR 0063, an advisory layer beside the tier). `false` passes `--no-advisory`; the layer's findings never affect `errors`, `warnings`, or the gate either way. |
 
 ## Outputs
@@ -135,9 +135,10 @@ additive presentation, never the grade itself.
 | `sarif-path` | `/tmp/...sarif` | Empty unless `sarif: true`. |
 | `advisory-count` | `2` | Count of deterministic advisory findings (ADV1-ADV4); never affects `errors`, `warnings`, or the gate. Empty when the `advisory` input turned the layer off, not `0`. |
 
-The step's own exit status carries the same distinction: **1** means the check found
-an error, **2** means the run was misconfigured. With `fail-on-error: false` neither fails the build, which
-is why `operator-errors` exists as an output rather than only as an exit code.
+The step itself exits with 1 in both cases, and its log names the exit code of the check: **1** means the check
+found an error, **2** means the run was misconfigured. Read the `result` output (`fail` or `could-not-run`) to
+tell them apart in a workflow. With `fail-on-error: false` neither fails the build, which is why
+`operator-errors` exists as an output.
 
 Branch on them like any other step output:
 
@@ -174,8 +175,8 @@ If you would rather run it as a package - locally, or on CI that is not GitHub A
 
 ## Troubleshooting
 
-**The check is red but lists no findings.** The gate did not run. Look at the step that failed rather
-than the grade: something before the grading step errored, usually the Node setup. This exact failure
+**The check is red but lists no findings.** The gate did not run. Look at the log of the step that
+failed: usually an earlier one, such as the Node setup, or the gate step itself when `path` does not exist. A failed Node setup
 shipped to consumers in v1.16.2, so if you are pinned at or below that tag, move up.
 
 **"Resource not accessible by integration" on the SARIF upload.** The job is missing

@@ -45,7 +45,7 @@ Pass: 13 core rules. 22 house rules not run.
 0 error(s), 0 warning(s).
 ```
 
-A plugin whose `library.json` still declares a Bronze, Silver or Gold tier is also told which tier it satisfies. The tiers are retired, and [Drop the tier](docs/how-to/drop-the-tier.md) shows how to move.
+A plugin whose `library.json` still declares a Bronze, Silver or Gold tier is checked against that tier instead, and the output names the tier it satisfies. The tiers are retired, and [Drop the tier](docs/how-to/drop-the-tier.md) shows how to move.
 
 The skill is the door; the script is the engine. Only a deterministic gate with a real exit code can run in CI and let a plugin prove itself.
 

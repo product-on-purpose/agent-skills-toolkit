@@ -17,14 +17,16 @@ Bronze, Silver and Gold mixed two kinds of rules. Some find real defects: a brok
 
 ### If your plugin declares a tier
 
-**Your result stays the same in this version, apart from the four cases below.** We ran 81 plugins through this version and 1.23.0, with four commands each. No verdict, finding or exit code differed. You will see one new line that says tiers are retired.
+**Your result stays the same in this version, apart from the rare cases below.** We ran 81 plugin folders through this version and 1.23.0, with four commands each: this project's test fixtures and its seven own plugins. No verdict, finding or exit code differed. You will see one new line that says tiers are retired.
 
-None of those plugins had one of these:
+None of those folders had one of these:
 
-- **A native manifest that is not valid JSON**, such as a `.claude-plugin/plugin.json` with a trailing comma. That now fails. Before, the check missed it.
+- **A manifest that cannot be read**, such as a `.claude-plugin/plugin.json` with a trailing comma. That now fails. Before, the check missed it. A `library.json` that cannot be read now fails under `--profile plain-plugin` too.
 - **A Claude manifest that starts with a byte order mark.** Claude Code reads it, so the check now reads it too, and its name, version and MCP pointer count.
 - **A `profile` in `askit.config.json` that is not text**, such as a list with one name. The check now warns and runs the default profile.
-- **A command that ends in `--profile` or `--mode` without a value.** It now stops with exit code 2.
+- **A `check` or `evaluate` command that ends in `--profile` or `--mode` without a value.** It now stops with exit code 2.
+
+**If you check your skills one by one, read this.** `evaluate skills/<name>` now runs the core rules, even when the plugin declares a tier, because a skill folder cannot name one. A name that differs from its folder now warns where it failed before, and the description score does not run. Add `--profile house` to keep the stricter check.
 
 **The next major version ignores the tier.** [Drop the tier](docs/how-to/drop-the-tier.md) takes four short steps and lets you keep the house rules you rely on.
 
@@ -33,7 +35,7 @@ None of those plugins had one of these:
 - **It can pass now.** Before, the missing field was an error and the result was "None".
 - **The result says what it covers**, for example "Pass: 13 core rules. 22 house rules not run."
 - **A setting the check cannot use stops the run** with exit code 2 and names the setting: a misspelled rule, an unknown key, a key written twice, a waiver without a rule. Before, it was skipped with a warning at most, and the run could still pass without the rule you asked for.
-- **A folder with nothing to check gets "Could not run"** and exit code 2. So does a folder whose only skill is a `SKILL.md` at its root; check that one with `evaluate`. Before, such a folder failed with exit code 1, and it passed under `--profile plain-plugin`.
+- **A folder with nothing to check gets "Could not run"** and exit code 2. So does a folder without a `library.json` whose only skill is a `SKILL.md` at its root; check that one with `evaluate`. Before, such a folder failed with exit code 1, and it passed under `--profile plain-plugin`.
 - **A pass covers the files the check reads, and no more.** It does not read folders that only a manifest names, and no core rule reads `hooks/hooks.json`. [What this toolkit cannot do](docs/explanation/limitations.md) lists such gaps. Run `claude plugin validate` as well.
 
 ### For CI and scripts

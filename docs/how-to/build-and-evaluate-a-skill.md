@@ -31,9 +31,9 @@ Run the assessment:
 
     npx agent-skills-toolkit evaluate skills/<name>
 
-You get per-rule findings, and - for a whole plugin - the tier and what blocks the
-next one. A single skill directory is assessed at the component level (the
-skill-applicable rules only; no tier, since a lone component has no manifest).
+You get per-rule findings and a result. A single skill directory is assessed at the component level: only
+the core rules that apply to a skill run, because a skill folder has no `library.json` that could ask for
+more. Add `--profile house` for this project's own rules, such as the description score.
 
 ## 3. Improve
 

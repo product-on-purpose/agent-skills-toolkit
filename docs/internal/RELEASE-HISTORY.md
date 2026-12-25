@@ -447,7 +447,7 @@ the tier optional.
 
 **Value, plainly:** the check now separates "this is broken" from "this is not how we do it". A plugin that
 works passes, and the result says what was checked and what was not. Nobody has to adopt this project's
-habits to get a clean answer. A plugin that already declares a tier keeps its result, apart from four rare
+habits to get a clean answer. A plugin that already declares a tier keeps its result, apart from rare
 cases that the release notes list.
 
 **Value, for engineers:** one function chooses the configuration for all entry points, and one module turns
