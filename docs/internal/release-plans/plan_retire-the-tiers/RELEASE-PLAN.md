@@ -116,6 +116,7 @@ Every package also has to meet the shared criteria in section 7.
 |---|---|
 | `scripts/checks/library-json.mjs` | Stop requiring `tier`. Still accept the three old values |
 | `scripts/lib/config.mjs` | When a plugin declares no tier and nobody chose a profile, run the core rules |
+| `scripts/lib/resolve-config.mjs` | In published-verdict mode, measure a plugin's own settings against the default that applies to it, so the default's own U4 warning stays a warning |
 | `scripts/lib/profiles.mjs` | Add `core` as the name for `plain-plugin`, and `house` as the name for `askit-library`. Keep both old names working |
 | `tier-report.mjs`, `evaluate.mjs`, the marketplace check, `report-render.mjs`, `gha-step-summary.mjs`, `sarif-render.mjs`, `gen-tier-badge.mjs`, `gen-site-reports.mjs` | For a plugin with no tier, show "Pass" or "Fail", the core count, the chosen house rules, and the number of rules not run |
 | JSON report | Add `result` (`pass` or `fail`) and mark switched-off rules `not-run`. Keep `tier` as `none` for old readers until release B |
@@ -140,6 +141,14 @@ Every package also has to meet the shared criteria in section 7.
 - **AC-1.11:** In published-verdict mode, a plugin that turns off, suppresses or lowers to a warning a core rule that normally blocks still fails on it. The test covers all three ways.
 - **AC-1.14:** A folder without a `library.json`, and a plugin without a pinned edition, both report "no Standard edition claimed".
 - **AC-1.12:** `tier: none` in the Action and JSON is documented as a temporary value that release B removes.
+
+The review of the decision record added four criteria and one clarification to this phase:
+
+- **AC-1.15:** For a plugin without a tier, U4 (name matches folder) warns both in local mode and in published-verdict mode. A plugin that lowers, waives or switches off any other core rule still fails in published-verdict mode (AC-1.11).
+- **AC-1.16:** Under the core rules, a `library.json` that contains broken JSON, `null`, a list or a string exits 1 and names U8 (manifests agree).
+- **AC-1.17:** `check` on an empty folder, or on a folder that holds a single skill, exits 2 and never says "Pass". The message for a single skill names `evaluate`.
+- **AC-1.18:** For a plugin without a tier, an unknown profile, rule ID or severity in `askit.config.json` exits 2 and names the setting. A plugin that declares a tier keeps the warning it gets today.
+- **AC-1.7, clarified:** the command runs from an empty folder and is given the path of a plugin. With no path, it would check the empty folder and exit 2 (AC-1.17).
 
 ### Phase 2: the seven plugins
 
@@ -214,7 +223,7 @@ This is the largest part. Tier wording appears on about 700 lines in 88 script f
 | 4f. Release | Changelog, release note, migration page, Standard edition, repo and npm descriptions |
 
 - **AC-4.1:** The toolkit passes its own check with all 35 rules on.
-- **AC-4.2:** No plugin that passed under release A fails under release B. Prove it on every fixture and on the seven plugins.
+- **AC-4.2:** No plugin that passed under release A fails under release B. Prove it on every fixture and on the seven plugins. ADR 0067 names two kinds of plugin outside that set for which this cannot hold: one that asks for house rules above the tier it declares, and one with a rejected setting. The release note states both, and release A warns both.
 - **AC-4.12:** Every removed command, flag, output, export and field has a row in a compatibility table, and a test for what an old caller sees. `tier-report` and `--target-tier` exit 2 with a message that names the replacement. `scripts/tier-report.mjs` stays as a small stub that does the same, because some repos run toolkit scripts by path. The npm export `./tier-report` is removed, which the major version allows and the release note states.
 - **AC-4.13:** `standards-watch` still resolves every rule after its source page is replaced. A missing row fails the run.
 - **AC-4.3:** A plugin that still declares `"tier": "advanced"` runs the core rules, exits 0 when they pass, and prints no level. It prints one line saying how to keep the house rules (`"profile": "house"`). This fixes today's fault, where a copy marked "advanced" was reported as Advanced although its house rules never ran.

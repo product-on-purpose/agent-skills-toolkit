@@ -81,10 +81,11 @@ The toolkit has graded plugins as Universal, Convergent or Advanced, shown to pe
 
 ### 4. What the default must not hide
 
-Today one house rule, U1 (library manifest), is the only rule that notices two situations. With core rules as the default, both would pass without a word. Release A closes both.
+Today one house rule, U1 (library manifest), is the only rule that notices the first two situations below. The third is harmless today, because the default is the strictest set. With core rules as the default, all three would pass without a word. Release A closes them.
 
-- **An unreadable `library.json` is an error under the core rules.** A file that does not parse cannot agree with the native manifests, so U8 (manifests agree) reports it. U8 already does this for a native manifest that does not parse. A `library.json` that does not parse is also never read as "declares no tier".
-- **A folder in which the tool finds nothing to check is "could not run", never a pass.** An empty folder, or the wrong folder, is a mistake in the command.
+- **An unreadable `library.json` is an error under the core rules.** Unreadable means that the file does not parse, or that it parses to something other than an object, such as `null`, a list or a string. Such a file cannot agree with the native manifests, so U8 (manifests agree) reports it. U8 already does this for a native manifest that does not parse. An unreadable `library.json` is also never read as "declares no tier".
+- **A folder in which the tool finds nothing to check is "could not run", never a pass.** An empty folder, or the wrong folder, is a mistake in the command. A folder that holds a single skill gets the same result from `check`, with a message that points at `evaluate`, which does check a single skill. A folder that holds only a manifest does have something to check, because a plugin may ship no component this tool knows about.
+- **A setting the tool rejects is "could not run" when no tier is declared.** An unknown profile name, rule ID or severity in `askit.config.json` is a warning today, and the run carries on without it. That was safe while the default was every rule. It is not safe when a plugin switches house rules on by naming them, because a mistyped name would silently drop a check that the plugin asked for. A plugin that still declares a tier keeps today's warning in release A.
 
 "Declares no tier" means that the field is absent. A `tier` field that is present but empty, null or unknown is a declaration the tool cannot read, and release A keeps reporting it as it does today.
 
@@ -113,7 +114,7 @@ Accepted records are not edited. This table says how to read them from now on. "
 **Criteria C2 and C3 of ADR 0066, restated without tiers.** The criteria sentences do not change. Only the method and the baseline do.
 
 - **C2, the placeholder fixture's report shows it is hollow.** With the house rules on, the report on `tests/fixtures/audit-corpus/potemkin-gold/` shows a substance score below the lowest pre-registered cut point. The result itself may still read "Pass". Baseline, 2026-10-30: the fixture passed all 35 rules with 0 errors and 0 warnings, and nothing in its report said otherwise.
-- **C3, a newcomer reaches a first green gate quickly.** A scripted run in an empty directory follows the getting-started tutorial to a gate that exits 0 with 0 errors. It records the commands, the elapsed time and every step that failed. The run then repeats the gate with U1, U2, U5 and U16 switched on and U4 set to an error. Those are the rules the old Bronze gate ran, so retiring the tiers does not make the criterion easier. Baseline: not measured. No target is set before the first measurement.
+- **C3, a newcomer reaches a first green gate quickly.** A scripted run in an empty directory follows the getting-started tutorial to a gate that exits 0 with 0 errors. It records the commands, the elapsed time and every step that failed. The run then repeats the gate with U1, U2, U5 and U16 switched on and U4 set to an error. Those are the rules the old Bronze gate ran. The second gate also has to reach 0 errors, and the run records the time to each gate separately, so retiring the tiers does not make the criterion easier. Baseline: not measured. No target is set before the first measurement.
 
 **Smaller effects on other accepted records.**
 
@@ -146,6 +147,7 @@ Both releases were prototyped on throwaway copies. With the tier optional and co
 - A plugin that drops its tier stops being held to any house rule it does not name. Folder READMEs, source headers, docs headers and the description score are the main ones. The files stay, and CI no longer notices when they go stale.
 - A run on core rules alone does not measure substance, so its report cannot show that a placeholder plugin is hollow. The report says that substance was not measured. C2 therefore needs the house rules on.
 - A plugin can move U4 from an error to a warning by dropping its tier, and a published verdict accepts that. U4 is a warning for every plugin that uses the default, so this gives no plugin a better result than another.
+- Two kinds of plugin can pass release A and fail release B, although neither changed. The first declares a low tier and also asks for house rules above it, by name or by profile. Its tier holds those errors back today, and release B has no tier to do that. The second has a setting in `askit.config.json` that the tool rejects. No plugin in the family and no test fixture was known to be in either group when this was written. Release A tells both: the first in its notice about retired tiers, with the number of errors that will start to count, and the second in the warning it already prints.
 - Release B breaks anyone who reads the tier from the command line, the Action or the JSON report. It is a major version, and it ships a table naming the replacement for everything it removes.
 - Older records name functions that release B deletes, and accepted records are not edited. The test that resolves those names needs a list of the names this record retired.
 
@@ -161,8 +163,8 @@ Both releases were prototyped on throwaway copies. With the tier optional and co
 
 Release A:
 
-- `scripts/lib/config.mjs` - `loadConfig()`: picks the core rules when no tier is declared and nobody chose a profile, and records that this was the default.
-- `scripts/lib/profiles.mjs` - `PROFILES`: gains the names `core` and `house`, and keeps the old names.
+- `scripts/lib/config.mjs`: one function gives every entry point its configuration. It picks the core rules when no tier is declared and nobody chose a profile, records that this was the default, and rejects a setting it cannot honour.
+- `scripts/lib/profiles.mjs` - `PROFILES`: keeps its names, and `core` and `house` are accepted as other names for two of them.
 - `scripts/lib/resolve-config.mjs` - `resolveFindings()`: measures a plugin's own settings against the default, so a published verdict keeps the default and refuses a reduction.
 - `scripts/check.mjs` - `runGate()`: reports a folder with nothing to check as "could not run".
 - `scripts/checks/library-json.mjs` and `scripts/checks/manifest-drift.mjs`: U1 stops requiring a tier, and U8 reports an unreadable `library.json`.

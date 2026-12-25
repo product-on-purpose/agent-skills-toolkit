@@ -21,7 +21,7 @@ These rules ask whether a plugin works. Each one is either a plain defect or a d
 | U4 (name matches folder) | A component's name equals its folder name | Warns under `plain-plugin` |
 | U6 (links resolve) | Every link to a reference file points to a file that exists | Yes |
 | U7 (body length) | A component's body stays under the instruction budget | Warns |
-| U8 (manifests agree) | The Claude and Codex manifests carry the same name and version as `library.json` | Yes |
+| U8 (manifests agree) | The Claude and Codex manifests carry the same name and version as `library.json` | Yes for a version or an unreadable file. A name only warns |
 | U9 (package version) | `package.json` and `library.json` carry the same version | Yes |
 | U11 (MCP servers) | Every MCP server definition is well formed and contains no secret | Yes |
 | U12 (diagrams) | Every Mermaid diagram is structurally valid | Yes |
@@ -29,7 +29,7 @@ These rules ask whether a plugin works. Each one is either a plain defect or a d
 | U14 (refused agent fields) | No agent declares a field that Claude Code refuses for security reasons | Yes |
 | U15 (agents folder) | Every Markdown file under `agents/` is a registered subagent | Yes |
 | U17 (marketplace file) | A marketplace file is readable and does not mix two kinds of source | Yes |
-| U18 (command size) | A command stays under the size at which Codex silently skips it | Yes |
+| U18 (command size) | A command stays under the size at which Codex silently skips it. It runs only when `library.json` names `codex` in `agent-targets` | Warns |
 
 ## House rules (22)
 
