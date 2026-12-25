@@ -278,7 +278,7 @@ const MEANING_REVERSALS = Object.freeze({
   // the claim survives, so a watch that still reported "holds" would be matching vocabulary, not the one
   // word that decides whether plugin agents/ is in scope.
   "plugin-agents-outside-skip-list":
-    "Claude Code skips a file in a project, user, managed, or plugin agents directory, or in one under a directory you add with --add-dir, without reporting it in the session, when the frontmatter has any of these problems:",
+    "Claude Code skips a file in a project, user, managed, or plugin agents directory, or in one under a directory you add with --add-dir, when the frontmatter has any of these problems:",
   // Identical vocabulary, swapped subjects - the strongest reversal shape available here. Every content
   // word of the claim survives (`command`, `mcp_tool`, `prompt`, `agent`, handlers, supported, parsed,
   // skipped); only WHICH pair is which has flipped. A watch that still reported "holds" against this page
@@ -287,13 +287,11 @@ const MEANING_REVERSALS = Object.freeze({
   "cx-hook-handler-support":
     "`prompt` and `agent` handlers are supported. `command` and `mcp_tool` handlers are parsed but skipped.",
   // ADR 0064 (the vendor plugin-eval stance: BESIDE, not versus) stakes its positioning on "single-plugin".
-  // Identical vocabulary, inverted scope: "only the target plugin loaded" in one isolated session becomes
-  // "every installed plugin loaded together" in one shared session, and the no-plugin-baseline clause flips
-  // from "also without the plugin" to "never ... without the plugins". A watch still reporting "holds" here
-  // would be matching the sentence's words rather than the single-plugin fact the ADR depends on.
+  // Identical vocabulary, one word inverted: other installed plugins go from absent to loaded. A watch still
+  // reporting "holds" here would be matching the sentence's words rather than the single-plugin fact the ADR
+  // depends on.
   "plugin-eval-single-plugin-scope":
-    "Claude Code runs it several times in a single shared session with every installed plugin loaded " +
-    "together, and never runs it without the plugins, so the report shows no difference.",
+    "MCP servers, other installed plugins, memory, and skills are loaded.",
   // ADV1 (portability) quotes this sentence directly in every finding. Identical vocabulary, a widened
   // list: the reversal keeps "Allowed properties are" and four of the six field names, but drops two
   // and claims they were removed, which is the exact shape a vendor-side narrowing of the whitelist
