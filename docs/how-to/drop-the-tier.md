@@ -7,7 +7,7 @@ level: beginner
 
 # How to drop the tier
 
-Tiers are retired. A plugin that still declares one works as before in this version, and the next major version ignores the declaration. This page moves a plugin over in four steps. It takes about ten minutes.
+Tiers are retired. A plugin that still declares one keeps its result in this version, apart from rare cases that the [release notes](../../RELEASE-NOTES.md) list, and the next major version ignores the declaration. This page moves a plugin over in four steps. It takes about ten minutes.
 
 After the move, the check runs the 13 core rules, plus the house rules you name. [The rules](../reference/rules.md) lists all of them.
 

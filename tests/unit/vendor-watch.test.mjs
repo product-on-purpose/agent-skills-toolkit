@@ -292,6 +292,10 @@ const MEANING_REVERSALS = Object.freeze({
   // depends on.
   "plugin-eval-single-plugin-scope":
     "MCP servers, other installed plugins, memory, and skills are loaded.",
+  // The comparison page says that a run loads the target plugin, and that a case by default also runs without
+  // it. The same words, with both facts turned around: one arm by default, and the plugin loaded in neither.
+  "plugin-eval-two-arms":
+    "When a plugin is under test, a case normally runs in one arm. The with-arm is its runs without the plugin loaded, and the without-arm is the same number of runs without it, if you ask for them.",
   // ADV1 (portability) quotes this sentence directly in every finding. Identical vocabulary, a widened
   // list: the reversal keeps "Allowed properties are" and four of the six field names, but drops two
   // and claims they were removed, which is the exact shape a vendor-side narrowing of the whitelist
@@ -383,7 +387,9 @@ test("W2: the prose describing the pin counts what the pin actually holds", () =
   for (const rel of ["CHANGELOG.md", "docs/internal/STATUS.md"]) {
     const text = readFileSync(path.join(REPO, rel), "utf8");
     let saw = 0;
-    for (const m of text.matchAll(RE)) {
+    // The changelog's newest count is the current one. An older count sits in the entry of a release that is
+    // out, where it was true and has to stay as it is.
+    for (const m of [...text.matchAll(RE)].slice(0, rel === "CHANGELOG.md" ? 1 : undefined)) {
       saw += 1;
       const num = (w) => (WORD.includes(w) ? WORD.indexOf(w) : Number(w));
       assert.equal(num(m[1]), expected.claims, `${rel}: says "${m[1]}" claims; the pin holds ${expected.claims}`);

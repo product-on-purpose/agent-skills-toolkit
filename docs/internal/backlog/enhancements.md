@@ -1191,7 +1191,7 @@ below are the findings that needed a decision or build rather than a fact correc
 
 - **Target:** `scripts/lib/load-plugin.mjs` (`foundNothingToCheck()`) and a candidate new core rule beside `U11`.
 - **What happened.** Found 2026-12-25 while attacking release A. A plugin whose `hooks/hooks.json` holds `{ nope` gets "Pass: 13 core rules" and exit code 0. `claude plugin validate` (2.1.329) reports invalid JSON and says that this breaks the whole plugin load. Only the house rule `G1` and `G3`'s library regression check read the file. A folder that holds nothing but that file passes too, because it counts as something to check.
-- **Why it matters.** It is a plain defect that stops a plugin from loading, which is what a core rule is for. In 1.23.0 the default run failed both folders, because it also ran the house rules.
+- **Why it matters.** It is a plain defect that Claude Code reports as a failed load, which is what a core rule is for. In 1.23.0 the default run failed both folders, because it also ran the house rules.
 - **Options.** First, a new core rule that parses the file, with a warn-first window under ADR 0027 (versioning and compatibility policy). Second, extend `U8`, which already fails a native manifest that does not parse. **Recommendation: the second, if a ruling accepts `hooks.json` as part of what a manifest declares**, because it adds no rule.
 - **Status:** OPEN. Stated in `docs/explanation/limitations.md` section 3.
 

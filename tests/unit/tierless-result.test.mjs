@@ -265,10 +265,15 @@ test("tier-report started in a folder with a tier still grades the path it was g
         assert.match(got.out, /^Tier: None \(Universal blocked/m, args.join(" "));
         assert.equal(got.code, 0, args.join(" "));
       }
-      assert.equal(run("--profile", "hosue", there).code, 2, "a misspelled profile is not a reason to grade the current folder");
+      // The word after the flag can be a folder that exists. The folder the command names comes after it.
+      for (const wrong of ["hosue", here]) assert.match(run("--profile", wrong, there).out, /^Tier: None \(Universal blocked/m, `--profile ${wrong}`);
+      assert.equal(run("--profile", "hosue").code, 2, "a misspelled profile is not a reason to grade the current folder");
       assert.equal(run("").code, 2, "nor is an empty path");
     });
-    withPlugin({}, (there) => assert.equal(run("--profile", there).code, 2, "a plugin without a tier: the missing value stops the run, as in check"));
+    withPlugin({}, (there) => {
+      assert.equal(run("--profile", there).code, 2, "a plugin without a tier: the missing value stops the run, as in check");
+      assert.equal(run("--profile", "hosue", there).code, 2, "and so does a misspelled one");
+    });
   });
 });
 
@@ -280,6 +285,17 @@ test("--profile or --mode without a value stops a run instead of choosing the ru
         assert.equal(code, 2, `${script} ${flag}`);
         assert.doesNotMatch(out, /\bPass\b/, `${script} ${flag}`);
       }
+    }
+  });
+});
+
+test("evaluate refuses a flag it does not know, as check does, instead of running other rules", () => {
+  withPlugin({}, (dir) => {
+    assert.equal(cli("evaluate.mjs", dir, "--profile=core", "--json", "--no-advisory", "--format", "json").code, 0, "the control: flags it knows");
+    for (const args of [["--proflie", "house"], ["--proflie=house"], ["--json=true"], ["--profile=core", "--profile"]]) {
+      const { code, out } = cli("evaluate.mjs", dir, ...args);
+      assert.equal(code, 2, args.join(" "));
+      assert.doesNotMatch(out, /\bPass\b|"pass"/, args.join(" "));
     }
   });
 });

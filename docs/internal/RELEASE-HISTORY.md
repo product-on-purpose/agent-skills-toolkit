@@ -172,9 +172,9 @@ rendering at warn until 0.14 so nobody is gated on our defect.
 baseline, except two that gain one capped warning each from the `G4` migration. Zero verdicts moved.
 
 ## Where we are now
-- Version **1.23.0, shipped 2026-11-01** (tagged at `eb6bfc3`, on npm, and pinned by the
-  `product-on-purpose` marketplace from registry 1.118.0). Standard **0.17**, **35-check spine**, **3 scopes** (plugin, component, marketplace), **27
-  skills**, suite **1984 tests, 1980 pass, 0 failures, 4 skipped**, gate **Advanced 0/0**,
+- Version **1.24.0, cut 2026-12-25** in [#415](https://github.com/product-on-purpose/agent-skills-toolkit/pull/415);
+  the tag, the GitHub release and the npm publish follow its merge. Standard **0.18**, **35-check spine**, **3 scopes** (plugin, component, marketplace), **27
+  skills**, suite **2125 tests, 2121 pass, 0 failures, 4 skipped**, gate **Advanced 0/0**,
   `release-ready` all seven gates green with a GitHub token. Full detail in [`STATUS.md`](STATUS.md),
   which is the live state this file's own convention points readers to. **This line read `1.17.0` from
   2026-08-28 until 2026-10-23**, unrefreshed through v1.17.1, v1.18.0, v1.19.0, and v1.20.0 - the same
@@ -185,7 +185,11 @@ baseline, except two that gain one capped warning each from the `G4` migration. 
 ## What's next, and why (the roadmap, in priority order)
 **The plan lives in [`roadmap.md`](roadmap.md); this section only says where it points.** Until
 2026-10-30 this section still described the v1.6.0 program and the v1.13.0 and v1.14.0 cuts, all long
-shipped. As of 2026-11-05:
+shipped. As of 2026-12-25:
+
+**First: retire the tiers.** [ADR 0067](decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md) comes ahead of the list below, and it gives the number 0.18 to the
+edition that makes the tier optional. v1.24.0 is release A. The seven plugins of this family drop their tiers
+next, and then a major version removes the tiers from the toolkit.
 
 1. **Own plugins first is done.** Every plugin in the `product-on-purpose` marketplace pins Standard
    0.17 at its latest release, and each earns its declared tier. *Why it came first:* a toolkit that
@@ -200,7 +204,8 @@ shipped. As of 2026-11-05:
    has not started. Cut 3 needs two maintainer rulings and no code. Cut 5 grades plugins
    outside this organisation in public. It waited for W6, which has shipped, and it still needs the
    four non-code items `roadmap.md` lists for it.
-4. **Standard 0.18** collects the rule changes ruled so far. It is named, not scheduled.
+4. **A later Standard edition** collects the stricter rules ruled so far. It is not scheduled. Until
+   2026-12-25 this item called it Standard 0.18.
 
 ### v1.14.0 - four things the gate was telling you were not true (2026-08-16)
 **What:** seven decisions written and MEASURED before any code, three new checks for files the runtime
@@ -433,3 +438,22 @@ them placeholder bodies. The whole release was graded against v1.22.0 over 92 tr
 releases and at `main` plus every fixture tree, and nothing moved. Linux CI caught one defect that two
 Windows-run reviews could not see: component sizes counted CRLF bytes and differed by platform, so they
 now count CRLF as LF.
+
+### v1.24.0 - core rules by default (2026-12-25)
+
+**What:** a minor, release A of the plan that retires the tiers. A plugin without a tier is checked against
+13 core rules and gets a plain result. The 22 house rules run when the plugin names them. Standard 0.18 makes
+the tier optional.
+
+**Value, plainly:** the check now separates "this is broken" from "this is not how we do it". A plugin that
+works passes, and the result says what was checked and what was not. Nobody has to adopt this project's
+habits to get a clean answer. A plugin that already declares a tier keeps its result, apart from rare
+cases that the release notes list.
+
+**Value, for engineers:** one function chooses the configuration for all entry points, and one module turns
+a run into a result. A setting that cannot be honoured stops the run of a plugin without a tier with exit
+code 2. 81 plugins that declare a tier were compared with v1.23.0 over four commands: 0 verdict differences in
+324 comparisons. Three rounds of adversarial review on the engine found seven issues, and two rounds on the
+fixes found nine more. Two were ways a malformed setting could widen a waiver or switch a rule off without
+a word, and one made `tier-report` grade the wrong folder. The review of the release pull request found three
+more, among them an `evaluate` that ignored a misspelled `--profile`.

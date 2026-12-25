@@ -19,7 +19,7 @@ Most skill collections are a flat, single-agent, ungoverned pile. This is the St
 <p>
   <img src="https://img.shields.io/badge/status-active-success?style=flat-square" alt="Status: Active">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="License: Apache-2.0"></a>
-  <img src="https://img.shields.io/badge/version-1.23.0-blue?style=flat-square" alt="Version 1.23.0">
+  <img src="https://img.shields.io/badge/version-1.24.0-blue?style=flat-square" alt="Version 1.24.0">
   <a href="https://product-on-purpose.github.io/agent-skills-toolkit/badges/tier.json"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fproduct-on-purpose.github.io%2Fagent-skills-toolkit%2Fbadges%2Ftier.json&style=flat-square" alt="Tier badge, generated in CI at the graded commit sha - click through for the raw JSON (tier, sha, Standard pin, date)"></a>
   <a href="#the-catalog"><img src="https://img.shields.io/badge/skills-27-brightgreen?style=flat-square" alt="Skills: 27"></a>
   <img src="https://img.shields.io/badge/checks-35-brightgreen?style=flat-square" alt="Validation checks: 35">
@@ -114,7 +114,7 @@ The path is a flat pile of skills becoming a coherent, versioned **plugin** that
 What it is, and is not:
 
 - A **lifecycle toolkit** (start, grow, govern, level up a plugin), not a one-shot skill scaffolder.
-- A **deterministic gate** that grades a whole library at once and reports the tier it earns, not a per-skill linter or style guide.
+- A **deterministic gate** that checks a whole library at once and says whether it passes, not a per-skill linter or style guide.
 - **Cross-agent** from one canonical `library.json` emitted per agent (Claude Code and Codex), not a single-agent or Claude-only format.
 - **Self-proving** (the repository validates itself against the Standard in CI), not an aspirational spec with no reference implementation.
 - A **grade** a plugin earns (Bronze / Silver / Gold), not a separate artifact you install.
@@ -147,7 +147,7 @@ Because the tiers are monotonic, the beginner's first Bronze plugin is the exact
 
 No setup. Install the plugin and drive it through skills:
 
-- **Grade a plugin** - invoke **`askit-evaluate`** (or `/askit-evaluate`, or just ask "grade this plugin against the Standard"). You get the tier it earns, the burndown to the next one, and per-rule remediation.
+- **Grade a plugin** - invoke **`askit-evaluate`** (or `/askit-evaluate`, or just ask "grade this plugin against the Standard"). You get a result, the findings behind it, and per-rule remediation.
 - **Start, build, adopt, govern** - `askit-init-plugin` scaffolds a new plugin, the `askit-build-*` family adds any component conformant by construction, `askit-migrate` brings an existing repo up to the bar, and `askit-backlog` / `askit-decision` / `askit-release` / `askit-deprecate` run it over its lifetime.
 
 The grade is trustworthy because it is deterministic: every skill runs the same model-free gate that also runs in CI, so a plugin proves itself instead of taking an agent's word for it (see [What makes it different](#what-makes-it-different)).
@@ -167,21 +167,20 @@ flowchart LR
 
 ## Grade it in CI
 
-The gate ships as a **GitHub Action**. Add it to a workflow and every push grades your library,
-reports the tier it earns, and puts each finding on the line that caused it.
+The gate ships as a **GitHub Action**. Add it to a workflow and every push checks your library,
+reports the result, and marks each finding on the file that caused it.
 
 ```yaml
 - uses: actions/checkout@v7
 
-- uses: product-on-purpose/agent-skills-toolkit@v1.23.0   # pin a tag or a sha
+- uses: product-on-purpose/agent-skills-toolkit@v1.24.0   # pin a tag or a sha
   with:
     path: .
 ```
 
-That is the whole thing. The job fails if the check finds an error, and passes
-if it does. Set `fail-on-error: false` to report without blocking while you climb, and `sarif: true`
-to publish findings to your repository's **Security tab** - every rule links what the tier does and
-does not certify.
+That is the whole thing. The job fails if the check finds an error or cannot run, and passes
+otherwise. Set `fail-on-error: false` to report without blocking, and `sarif: true`
+to publish findings to your repository's **Security tab** - every rule links to a page that explains it.
 
 The Action does **not** install this package from npm. `uses:` checks out this repository at the ref
 you pinned and runs the scripts committed there, so the version you pin is exactly the version that
@@ -244,7 +243,7 @@ No single dimension is uniquely ours; the unoccupied position is the **combinati
 
 ## The tier model
 
-> **The tiers are retired.** A plugin no longer needs one. By default the check runs the 13 core rules and answers Pass or Fail, and you choose any house rules on top: [the rules](docs/reference/rules.md). This section describes plugins that still declare a tier. They work as before until the next major version, and [Drop the tier](docs/how-to/drop-the-tier.md) shows how to move.
+> **The tiers are retired.** A plugin no longer needs one. By default the check runs the 13 core rules and answers Pass or Fail, and you choose any house rules on top: [the rules](docs/reference/rules.md). This section describes plugins that still declare a tier. The tier works until the next major version, and [Drop the tier](docs/how-to/drop-the-tier.md) shows how to move.
 
 A bare folder of agentskills.io skills is just **loose components**: the skills work a la carte, but the collection is not yet a plugin. The three tiers are the ladder that turns it into a best-in-class library, one rung at a time. They are **monotonic** - each tier includes everything below it - so a Bronze plugin grows into Silver and Gold without rework. The bar rises, and the earlier work still counts.
 
@@ -433,7 +432,7 @@ Two Gold checks are worth naming. `G1` (hooks) grades the toolkit's own demonstr
 
 Install from the `product-on-purpose` marketplace (see [Install](#install)).
 
-- **Version** - `1.23.0` (Standard `v0.18`).
+- **Version** - `1.24.0` (Standard `v0.18`).
 - **Tier** - Advanced (Gold), self-validated. *This tier reports structural conformance to a written Standard - deterministic and reproducible; it is not a content review, a safety audit, or a statement that the skills work. The full evaluation report also carries a health number beside the tier (ADR 0063); it is informational and never changes this tier.* See [what a tier does not certify](docs/explanation/limitations.md).
 - **Install** - `product-on-purpose` marketplace (`agent-plugins`).
 - **Components** - 27 skills, 7 subagents, 2 commands.

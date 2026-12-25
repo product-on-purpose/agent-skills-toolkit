@@ -38,7 +38,7 @@
       "id": "cc-plugin-eval-cli",
       "vendor": "claude-code",
       "url": "https://code.claude.com/docs/en/plugin-evals.md",
-      "note": "The guide to plugin evals, section 'How runs are isolated'. It is the vendor page that says no other installed plugin loads in a run, which is the single-plugin scope ADR 0064 (the vendor plugin-eval stance) depends on. Until 2026-12-25 this source was the plugin CLI reference, which is why the id says cli."
+      "note": "The guide to plugin evals, sections 'How runs are isolated' and 'Score against the no-plugin baseline'. The first is the vendor page that says no other installed plugin loads in a run, which is the single-plugin scope ADR 0064 (the vendor plugin-eval stance) depends on. Until 2026-12-25 this source was the plugin CLI reference, which is why the id says cli."
     }
   ],
   "claims": [
@@ -193,7 +193,20 @@
         "docs/explanation/comparison.md's eval paragraph, which states the scope contrast this sentence grounds"
       ],
       "verifiedOn": "2026-12-25",
-      "onChange": "RED-WARD if other installed plugins ever load in a run, or if a run is no longer isolated: ADR 0064's positioning rests on eval being single-plugin, so that change reopens the ADR. A change that only rewords the list is green-ward: pin the new wording and set the read date. MOVED 2026-12-25 from the CLI reference, which had said 'only the target plugin loaded' and dropped the word 'only'. The fact had not changed: this page states it outright."
+      "onChange": "RED-WARD if other installed plugins ever load in a run, or if a run is no longer isolated: ADR 0064's positioning rests on eval being single-plugin, so that change reopens the ADR. A change that only rewords the list is green-ward: pin the new wording and set the read date. MOVED 2026-12-25 from the CLI reference, which had said 'only the target plugin loaded' and dropped the word 'only'. The fact had not changed: this page states it outright. The older sentence also said that the target plugin loads and that there are runs without it; plugin-eval-two-arms pins those two."
+    },
+    {
+      "id": "plugin-eval-two-arms",
+      "kind": "quote",
+      "source": "cc-plugin-eval-cli",
+      "claim": "When a plugin is under test, a case normally runs in two arms. The with-arm is its runs with the plugin loaded, and the without-arm is the same number of runs without it.",
+      "antecedent": "'its' refers to the case. The section, 'Score against the no-plugin baseline', goes on to list the cases that run the with-arm only. That list is not pinned, because it can change without touching the default.",
+      "dependsOn": [
+        "docs/explanation/comparison.md's eval paragraph, which says that a run loads the target plugin and that a case by default also runs without it",
+        "ADR 0064 (the vendor plugin-eval stance: BESIDE, not versus) - the reading that a plugin eval measures what one plugin adds"
+      ],
+      "verifiedOn": "2026-12-25",
+      "onChange": "RED-WARD if runs stop loading the target plugin, or if the runs without it are no longer the default: the comparison page states both, so correct it before the pin. A change that only rewords the sentence is green-ward: pin the new wording and set the read date."
     }
   ]
 }

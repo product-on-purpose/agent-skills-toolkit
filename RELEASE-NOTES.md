@@ -4,6 +4,56 @@ Curated, user-facing highlights. For the full technical history see [`CHANGELOG.
 
 Every tier named below carries the same scope. *This tier reports structural conformance to a written Standard - deterministic and reproducible; it is not a content review, a safety audit, or a statement that the skills work. The full evaluation report also carries a health number beside the tier (ADR 0063); it is informational and never changes this tier.* See [what a tier does not certify](docs/explanation/limitations.md). This note is deliberately in the STANDING header rather than a footer: a footer would sit inside the oldest release's section and be extracted into that release's body by `check-release-notes-section.mjs`.
 
+## 1.24.0 - 2026-12-25
+
+[![npm](https://img.shields.io/npm/v/agent-skills-toolkit?label=npm&color=cb3837)](https://www.npmjs.com/package/agent-skills-toolkit)
+[![standard](https://img.shields.io/badge/Standard-0.18-6b4fa8)](https://product-on-purpose.github.io/agent-skills-toolkit/reference/rules/)
+
+**Core rules by default.** This is a minor. A plugin no longer needs a tier. The check runs 13 core rules for every plugin that declares none, and it answers in plain words: Pass, Pass with warnings, Fail or Could not run. The other 22 rules are this project's own conventions, and you now switch them on by name. No rule was added or removed.
+
+### Why
+
+Bronze, Silver and Gold mixed two kinds of rules. Some find real defects: a broken link, a header that does not parse, two manifests that disagree. Others are habits of this project, such as a README in every folder. A plugin that worked perfectly could still be graded low for not sharing our habits. [ADR 0067 (retire the tiers)](docs/internal/decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md) separates the two.
+
+### If your plugin declares a tier
+
+**Your result stays the same in this version, apart from the rare cases below.** We ran 81 plugin folders through this version and 1.23.0, with four commands each: this project's test fixtures and its seven own plugins. No verdict, finding or exit code differed. You will see one new line that says tiers are retired.
+
+None of those folders had one of these:
+
+- **A manifest that cannot be read**, such as a `.claude-plugin/plugin.json` with a trailing comma. That now fails. Before, the check missed it. A `library.json` that cannot be read now fails under `--profile plain-plugin` too.
+- **A Claude manifest that starts with a byte order mark.** Claude Code reads it, so the check now reads it too, and its name, version and MCP pointer count.
+- **A `profile` in `askit.config.json` that is not text**, such as a list with one name. The check now warns and runs the default profile.
+- **A `check` or `evaluate` command that ends in `--profile` or `--mode` without a value.** It now stops with exit code 2. So does an `evaluate` command with a flag it does not know, such as `--proflie`.
+
+**If you check your skills one by one, read this.** `evaluate skills/<name>` now runs the core rules, even when the plugin declares a tier, because a skill folder cannot name one. A name that differs from its folder now warns where it failed before, and the description score does not run. Add `--profile house` to keep the stricter check.
+
+**The next major version ignores the tier.** [Drop the tier](docs/how-to/drop-the-tier.md) takes four short steps and lets you keep the house rules you rely on.
+
+### If your plugin declares no tier
+
+- **It can pass now.** Before, the missing field was an error and the result was "None".
+- **The result says what it covers**, for example "Pass: 13 core rules. 22 house rules not run."
+- **A setting the check cannot use stops the run** with exit code 2 and names the setting: a misspelled rule, an unknown key, a key written twice, a waiver without a rule. Before, it was skipped with a warning at most, and the run could still pass without the rule you asked for.
+- **A folder with nothing to check gets "Could not run"** and exit code 2. So does a folder without a `library.json` whose only skill is a `SKILL.md` at its root; check that one with `evaluate`. Before, such a folder failed with exit code 1, and it passed under `--profile plain-plugin`.
+- **A pass covers the files the check reads, and no more.** It does not read folders that only a manifest names, and no core rule reads `hooks/hooks.json`. [What this toolkit cannot do](docs/explanation/limitations.md) lists such gaps. Run `claude plugin validate` as well.
+
+### For CI and scripts
+
+- JSON reports and the GitHub Action have a new `result`: `pass`, `fail` or `could-not-run`.
+- For a plugin without a tier, the older `tier` value reads `none`. **That value is temporary.** The next major version removes it, so read `result` instead.
+- **One correction in JSON reports:** a rule that is switched off now reads `not-run` in `checks`. It used to read `pass` or `not-applicable`, although it had not run.
+- **An empty variable no longer picks the rules for you.** `check . --profile $PROFILE` with an empty `PROFILE` used to run as if no profile was given. It now stops with exit code 2.
+- `core` and `house` are short names for the profiles `plain-plugin` and `askit-library`. Version 1.23.0 and older know only the longer names.
+
+### Also in this version
+
+- [The rules](docs/reference/rules.md): one page with every rule, what it checks and what a result means. The code generates it.
+- Standard edition 0.18, which makes `tier` optional and tightens nothing.
+- New plugins, the templates, and everything the builder skills write have no tier.
+- `library.json` can carry a `codex.interface` block, which `gen-manifest` copies into the Codex manifest.
+- For a plugin without a tier, `tier-report` now follows `--mode` and `--profile`. Before, it ignored them.
+
 ## 1.23.0 - 2026-11-01
 
 [![npm](https://img.shields.io/npm/v/agent-skills-toolkit?label=npm&color=cb3837)](https://www.npmjs.com/package/agent-skills-toolkit)

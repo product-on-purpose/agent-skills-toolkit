@@ -588,6 +588,12 @@ async function runCli() {
     return;
   }
   const valueFlags = new Set(["--mode", "--out", "--format", "--report", "--target-tier", "--advisory", "--profile", "--members"]); // flags that consume the following arg
+  // An ignored flag could have been the one that chooses the rules, so an unknown one is refused, as in check.mjs.
+  const unknown = argv.filter((a) => a.startsWith("--") && a !== "--json" && a !== "--no-advisory" && !valueFlags.has(a.split("=")[0]));
+  if (unknown.length) {
+    for (const a of unknown) console.error(`unknown flag '${a}'`);
+    process.exit(2);
+  }
   const getFlag = (name) => {
     const eq = argv.find((a) => a.startsWith(name + "="));
     if (eq) return eq.slice(name.length + 1);
@@ -601,7 +607,7 @@ async function runCli() {
   const rawTarget = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && valueFlags.has(argv[i - 1])));
   const target = normArg(rawTarget) ?? process.cwd();
   // These two choose the rules, so one at the end of the command, without a value, is refused and not ignored.
-  const chosen = (name) => getFlag(name) ?? (argv.includes(name) ? "" : undefined);
+  const chosen = (name) => (argv.at(-1) === name ? "" : getFlag(name));
   const mode = chosen("--mode");
   const out = normArg(getFlag("--out"));
   const report = getFlag("--report") ?? "conformance";
