@@ -8,6 +8,7 @@
 import path from "node:path";
 import { existsSync, statSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
+import { isOperatorFinding } from "./findings.mjs";
 import { listSkillDirs, readJsonSafe, relPath } from "./fs-utils.mjs";
 
 /** The tracked pinned-sha corpus manifest (R-PIPE-1), relative to the repo root. */
@@ -296,19 +297,21 @@ export function runOne(entry, opts = {}, deps = {}) {
   // The gate seam (`check`) and the render seam (`evaluate`) can disagree on a run's verdict for more
   // than one reason, not only the one originally diagnosed (E15 / RS-B1 reading 20: a --subpath run can
   // hand the gate seam a subject it grades as an empty plugin root while the render seam grades the same
-  // bytes correctly as a component). An unprofiled run against the default askit-library ladder can also
-  // disagree because the gate seam drops above-tier findings from its count while the render seam's summary
-  // counts them, which is a tier-ladder difference rather than a component-scope gap. Either way, a
+  // bytes correctly as a component). A
   // reportable disagreement is a refusal, never a stored-but-unflagged mismatch; the cause is for whoever
   // reads the refusal to establish, not for this message to assert in advance.
-  if (report.summary && (report.summary.errors !== summary.errors || report.summary.warns !== summary.warns)) {
+  //
+  // The gate counts what is wrong with the plugin. The report's summary counts a warning about askit.config.json
+  // as well, so the two are compared on the findings about the plugin.
+  const about = (severity) => report.findings.filter((f) => !isOperatorFinding(f) && !f.suppressed && (f.effectiveSeverity ?? f.severity) === severity).length;
+  const rendered = Array.isArray(report.findings) ? { errors: about("error"), warns: about("warn") } : report.summary;
+  if (rendered && (rendered.errors !== summary.errors || rendered.warns !== summary.warns)) {
     refuse(
       `the gate seam and the render seam disagree on this run's verdict for ${target}: ` +
       `gate (via "npm run check") says ${summary.errors}E / ${summary.warns}W, render (via "npm run evaluate") says ` +
-      `${report.summary.errors}E / ${report.summary.warns}W. Storing a disagreeing verdict without flagging it records ` +
+      `${rendered.errors}E / ${rendered.warns}W. Storing a disagreeing verdict without flagging it records ` +
       `the wrong subject's grade; check whether this target needs a different scope or --subpath (the --subpath ` +
-      `component-scope gap this refusal was first built for), whether an unprofiled run is comparing above-tier ` +
-      `findings the gate excludes and the render includes, or whether the gate seam's own scope handling needs widening.`,
+      `component-scope gap this refusal was first built for), or whether the gate seam's own scope handling needs widening.`,
       "seam-scope-mismatch"
     );
   }

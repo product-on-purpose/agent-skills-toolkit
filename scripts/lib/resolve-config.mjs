@@ -181,7 +181,7 @@ export function resolveFindings(findings, config, provenanceByReq, { pinned, sin
   // trust step can tell a rubric the grader chose from one the subject wrote about itself.
   const profileRules = (PROFILES[config.profile.value] ?? PROFILES["askit-library"]).rules;
   const published = config.mode.value === "published-verdict";
-  return findings.map((f) => {
+  return findings.map(({ formerMessage, ...f }) => {
     const declared = f.severity;
     // Provenance and `since` are LOOKED UP, never read off the finding: a finding carries
     // { check, severity, message, file, reqId, migration, line } and neither `provenance` nor `meta`.
@@ -193,7 +193,7 @@ export function resolveFindings(findings, config, provenanceByReq, { pinned, sin
     const profiled = profileRules[f.reqId];
     const subjectResolved = overridden ?? profiled ?? declared;
     let effectiveSeverity = subjectResolved;
-    let sup = matchSuppression(f, config.suppressions);
+    let sup = matchSuppression(f, config.suppressions, formerMessage);
     const subjectSuppression = sup;
 
     // STEP 3: THE TRUST STEP (E38). Runs only in published-verdict mode and only for objective and

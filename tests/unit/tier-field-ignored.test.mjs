@@ -8,6 +8,7 @@ import { evaluate } from "../../scripts/evaluate.mjs";
 import { evaluateMarketplace, formatMarketplaceReport } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { renderStepSummary } from "../../scripts/gha-step-summary.mjs";
+import { matchSuppression } from "../../scripts/lib/suppressions.mjs";
 import { describeRules } from "../../scripts/lib/run-result.mjs";
 import { resolveRunConfig } from "../../scripts/lib/config.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
@@ -66,13 +67,18 @@ test("an INDEX.md that names the tier stays valid when the tier changes or goes,
       "more words on the same line": index.replace(named, "**Tier:** Gold (advanced), the best. "),
       "a level that does not exist": index.replace(named, "**Tier:** Platinum (advanced). "),
       "the tier twice": index.replace(named, named + "\n" + named),
+      "the same words in another place": index.replace(named, "").replace("## Components", named + "## Components"),
       "another version": index.replace(/Version \d+/, "Version 99"),
       "a component that is not there": index + "\n- a new line\n",
     })) {
       assert.notEqual(text, index, what);
-      writeFileSync(file, text);
-      assert.equal(g4(dir), 1, what);
+      for (const eol of ["\n", "\r\n"]) {
+        writeFileSync(file, text.replace(/\r?\n/g, eol));
+        assert.equal(g4(dir), 1, `${what}, ${JSON.stringify(eol)}`);
+      }
     }
+    writeFileSync(file, index.replace(/\r?\n/g, "\r\n"));
+    assert.equal(g4(dir), 0, "the control: Windows line endings are not drift");
   });
 });
 
@@ -98,10 +104,43 @@ test("a warning about a setting reaches every report, because the result does no
 test("a waiver written for v1.24.0 still matches when the plugin's own words named a level", () => {
   // v1.24.0 took " at Gold" out of the whole message for a plugin without a tier, this link included.
   const change = edited(SKILL, "references/headings.md", "references/Guide at Gold.md");
-  const g = (message) => withPlugin({ change: change, config: { suppressions: [{ reqId: "U6", message, reason: "known" }] } }, (dir) => outcome(dir)[3]);
-  assert.equal(g("references/Guide.md"), 0, "the words v1.24.0 printed");
-  assert.equal(g("references/Guide at Gold.md"), 0, "the words printed now");
-  assert.equal(g("references/Guide at Silver.md"), 1, "and no other words");
+  const run = (message, extra = {}) => withPlugin({ change: { ...change, ...extra }, config: { suppressions: [{ reqId: "U6", message, reason: "known" }] } }, (dir) => runGate(dir));
+  assert.equal(run("references/Guide.md").exitCode, 0, "the words v1.24.0 printed");
+  assert.equal(run("references/Guide at Gold.md").exitCode, 0, "the words printed now");
+  assert.equal(run("references/Guide at Silver.md").exitCode, 1, "and no other words");
+  assert.ok(run("x").findings.every((f) => !("formerMessage" in f)), "the old words are for matching, not for the report");
+  // A plugin with a tier was always shown the full words, so the short form there names another file.
+  assert.equal(run("references/Guide.md", withTier("advanced")).exitCode, 1, "it waives nothing its author did not name");
+  assert.equal(run("references/Guide at Gold.md", withTier("advanced")).exitCode, 0, "the control");
+});
+
+test("the old words of a house rule count for that rule only", () => {
+  const f = (reqId) => ({ reqId, file: null, message: "a.md names b; this rule requires c" });
+  const old = (reqId) => [{ reqId, message: "; Gold requires c", reason: "known" }];
+  assert.ok(matchSuppression(f("G5"), old("G5")), "the control: G5 did say that");
+  assert.equal(matchSuppression(f("U6"), old("U6")), null, "U6 never did");
+});
+
+test("text from a member's settings adds no image, link or heading to a Markdown report about it", () => {
+  const nasty = ["![image](marker.png)", "[x]: https://example.invalid/p", "x\n\n## Example\n\n| a | b |"];
+  for (const text of nasty) for (const [config, tier] of [[{ profile: text }, "advanced"], [{ [text]: 1 }, "advanced"], [{ rules: { [text]: "off" } }, "advanced"]]) {
+    withPlugin({ change: withTier(tier), config }, (dir) => {
+      const catalogue = { ".claude-plugin/marketplace.json": JSON.stringify({ name: "c", plugins: [{ name: "notebook-tools", version: "1.2.0", source: "./m" }] }), "askit.marketplace.json": JSON.stringify({ members: { "notebook-tools": dir } }) };
+      const pages = {
+        "marketplace report": renderMarkdown(withFiles(catalogue, (root) => evaluateMarketplace(root)), { date: "2026-12-25" }),
+        "job summary": renderStepSummary(JSON.parse(cli("check.mjs", dir, "--json").out)),
+        "Markdown report": renderMarkdown(evaluate(dir), { date: "2026-12-25" }),
+      };
+      for (const [name, page] of Object.entries(pages)) {
+        const lines = page.split("\n").filter((l) => /marker\.png|example\.invalid|Example/.test(l));
+        assert.ok(lines.length > 0, `${name}: the text is there, so there is something to escape`);
+        for (const line of lines) {
+          assert.doesNotMatch(line, /(?<!\\)(?:\\\\)*\][([:]/, name);
+          assert.doesNotMatch(line, /^\s*(#|\|\s*a)/, name);
+        }
+      }
+    });
+  }
 });
 
 test("the shareable reports carry the line too, and none of them for a plugin without the field", () => {

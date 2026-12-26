@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, cpSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, cpSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -234,6 +234,21 @@ test("a value that no message can print as text is refused like any other, and d
         assert.ok(rejected[0].includes(JSON.stringify(odd)), `${rejected[0]} shows the value`);
       } finally { rmSync(dir, { recursive: true, force: true }); }
     }
+  }
+});
+
+test("a waiver whose limit cannot be read as text waives nothing and does not crash the check", () => {
+  // The entry has to meet a finding of its rule: without one, nothing ever reads the limit.
+  for (const suppression of [{ message: { toString: 1 } }, { file: { toString: 1 } }]) {
+    withPlugin((dir) => {
+      writeConfig(dir, { suppressions: [{ reqId: "U13", reason: "r", ...suppression }] });
+      mkdirSync(path.join(dir, "skills/unlisted"), { recursive: true });
+    }, (dir) => {
+      const finding = { check: "x", severity: "error", message: "m", file: "a.md", reqId: "U13" };
+      const [out] = resolveFindings([finding], loadConfig(dir).config, PROV);
+      assert.equal(out.suppressed, false, JSON.stringify(suppression));
+      assert.equal(loadConfig(dir).rejected.length, 1, "and the entry is reported");
+    });
   }
 });
 

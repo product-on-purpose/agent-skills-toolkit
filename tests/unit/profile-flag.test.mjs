@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 import { evaluate } from "../../scripts/evaluate.mjs";
 import { evaluateMarketplace } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
@@ -199,5 +199,25 @@ test("CLI tier-report.mjs takes --strict and refuses an unknown flag, exactly as
   for (const [args, code] of [[[held], 0], [[held, "--strict"], 1], [[held, "--stict"], 2], [[SF, "--proflie=house"], 2], [[SF, "--no-advisory"], 0], [[SF, "--json"], 0]]) {
     for (const script of ["scripts/check.mjs", "scripts/tier-report.mjs"]) assert.equal(runCli(script, args).code, code, `${script} ${args.slice(1).join(" ")}`);
   }
+  // Command lines that a second parser read in another way than check's.
+  for (const args of [[held, "--mode", "--strict", "--mode", "local"], ["--profile", held], [held, "--mode"], [path.join(SF, "gone")], [path.join(SF, "library.json")], [""], ["-x"], [held, "--strict", "--profile=core"], [held, SF, "--strict"]]) {
+    const [check, tier] = ["scripts/check.mjs", "scripts/tier-report.mjs"].map((script) => runCli(script, args));
+    assert.equal(tier.code, check.code, args.slice(1).join(" "));
+  }
   assert.match(runCli("scripts/tier-report.mjs", [SF, "--proflie=house"]).stderr, /unknown flag '--proflie=house'/);
+  for (const flag of ["--sarif", "--gha"]) {
+    const { code, stderr } = runCli("scripts/tier-report.mjs", [SF, flag]);
+    assert.equal(code, 2, flag);
+    assert.match(stderr, /For --sarif and --gha, use check/, "it prints no such document, and says who does");
+  }
+});
+
+test("importing tier-report runs nothing, whatever the importing script is called", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "askit-import-"));
+  try {
+    // The guard in check.mjs accepts any file name that ends in "check.mjs", so importing it here would start a check.
+    const script = path.join(dir, "release-check.mjs");
+    writeFileSync(script, `import { computeTierReport } from ${JSON.stringify(pathToFileURL(path.join(ROOT, "scripts/tier-report.mjs")).href)};\nconsole.log(computeTierReport().tier);\n`);
+    assert.equal(execFileSync(process.execPath, [script, "--own-flag"], { encoding: "utf8", cwd: dir }).trim(), "none");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

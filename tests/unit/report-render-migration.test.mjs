@@ -70,8 +70,28 @@ test("migration render: MD and HTML are clean, self-contained, and show the stag
 
 test("a migration plan and its prompts repeat the run that found the errors, house rules included", () => {
   const r = migrateReport(SF, { targetTier: "advanced" });
-  for (const b of r.migration.stages[2].blockers) assert.match(b.fixPrompt, /Then run node scripts\/check\.mjs \. --profile house and confirm/);
-  assert.match(renderMarkdown(r, optsFor(r, SF, "migration")), /`node scripts\/check\.mjs \. --profile house` reproduces it/);
+  for (const b of r.migration.stages[2].blockers) assert.match(b.fixPrompt, /Then, in the folder of this plugin, run npx agent-skills-toolkit check \. --profile house and confirm/);
+  assert.match(renderMarkdown(r, optsFor(r, SF, "migration")), /To repeat it, run `npx agent-skills-toolkit check \. --profile house` in the folder of this plugin\./);
+});
+
+test("a plan by level keeps the rules that the plugin chose for itself, and a caller's choice comes before both", () => {
+  // This fixture chose the core rules and one house rule. Only a plugin that chose nothing gets all of them.
+  const chosen = path.join(FIXTURES, "anti/chain-string-orphan-rules-error");
+  assert.equal(migrateReport(chosen, { targetTier: "universal" }).result, "pass");
+  assert.equal(migrateReport(chosen, { targetTier: "universal", profile: "house" }).result, "fail");
+  assert.equal(migrateReport(SF, { targetTier: "advanced", profile: "core" }).result, "pass");
+  assert.equal(migrateReport(SF, { targetTier: "advanced" }).profile, "askit-library");
+});
+
+test("a run that stopped has no plan, because it knows nothing about any level", () => {
+  const stopped = path.join(FIXTURES, "audit-corpus/malformed-grader-config");
+  const r = migrateReport(stopped, { targetTier: "advanced" });
+  assert.equal(r.result, "could-not-run");
+  assert.deepEqual(r.migration.stages, []);
+  assert.match(renderMarkdown(migrateReport(SF, { targetTier: "advanced" }), {}), /^## \d\d Plan by level$/m, "the control");
+  assert.doesNotMatch(renderMarkdown(r, {}), /^## \d\d Plan by level$|Nothing to fix/m);
+  assert.match(renderHtml(migrateReport(SF, { targetTier: "advanced" }), {}), /id="plan"/, "the control");
+  assert.doesNotMatch(renderHtml(r, {}), /id="plan"|Nothing to fix/);
 });
 
 test("migration render: golden MD snapshot", () => {

@@ -7,21 +7,12 @@
 import { mdCodeSpan } from "./md-escape.mjs";
 import { metaFor } from "./report-meta.mjs";
 import { provenanceByReq } from "./registry.mjs";
-import { claimsEdition, commandOf, NO_EDITION_CLAIMED, RESULT, RESULT_SCOPE_SENTENCE, resultWord, RULES_URL, SHORT_PROFILE_NAMES, withCommandOf } from "./run-result.mjs";
+import { claimsEdition, commandFolder, commandOf, NO_EDITION_CLAIMED, RESULT, RESULT_SCOPE_SENTENCE, resultWord, RULES_URL, SHORT_PROFILE_NAMES, withCommandOf } from "./run-result.mjs";
 import { TIER_NAME } from "./tier.mjs";
 import {
-  basename, componentInventory, effSev, escapeHtml, escapeMd, healthBandText, healthMeasurementText,
-  htmlAdvisoryBand, htmlReleaseReadiness, htmlSection, mdTable, SCRIPT, STYLE,
+  basename, componentInventory, effSev, escapeHtml, healthBandText, healthMeasurementText,
+  htmlAdvisoryBand, htmlReleaseReadiness, htmlSection, inert, inertTable, mdTable, SCRIPT, STYLE,
 } from "./report-shared.mjs";
-
-// For text that the plugin wrote, or a model that read the plugin. escapeMd stops raw HTML and extra table
-// columns, but an image or a link is still live Markdown after it, and a viewer loads an image without asking.
-// Every form of either needs a "]" with "(", "[" or ":" right behind it, so that is what gets escaped, and at the
-// end of the text too, where our own words follow. Other brackets, such as a "[SAFE]" label, stay readable. A
-// bare address may still become a link: it shows where it goes, and it loads nothing. escapeMd doubles the
-// backslashes first, so the text cannot bring its own to undo this.
-const inert = (s) => escapeMd(String(s ?? "").replace(/&/g, "&amp;")).replace(/\](?=[([:]|$)/g, "\\]");
-const inertTable = (head, rows) => [mdTable(head, []), ...rows.map((cells) => `| ${cells.map(inert).join(" | ")} |`)].join("\n");
 
 // One row per possible outcome of a rule, in the order a reader cares about. `css` names the badge and matrix
 // styles the shared page already has. The outcomes themselves are the ones `checks[]` publishes.
@@ -94,16 +85,17 @@ export function deriveResultModel(report, opts = {}) {
   const warns = (report.findings ?? []).filter((f) => !f.operator && !f.suppressed && effSev(f) === "warn").length;
   return {
     isSkill: report.scope === "component",
-    subject: lib?.name ?? basename(report.target),
+    subject: lib?.name ?? (report.scope === "component" ? report.components?.[0]?.name : null) ?? basename(report.target),
     version: lib?.version ?? null,
     verdict: report.verdict,
     result: report.result,
     notice: report.tierRetirementNotice ?? null,
     command: commandOf(report),
+    commandFolder: commandFolder(report),
     nothingWrong: rows.some(ran) ? "Nothing failed or warned." : "No rule ran, so there is nothing to report about the content.",
     // The plan of --report=migration, as table rows. A level whose rules all pass keeps its row, so the reader sees
     // that it was looked at.
-    plan: report.migration ? report.migration.stages.flatMap(({ tier, blockers }) => blockers.length
+    plan: report.migration?.stages.length ? report.migration.stages.flatMap(({ tier, blockers }) => blockers.length
       ? blockers.map((b) => [TIER_NAME[tier], b.reqId, b.message, b.effort ?? ""])
       : [[TIER_NAME[tier], "", "Nothing to fix.", ""]]) : null,
     word: resultWord(report.result, warns),
@@ -234,7 +226,7 @@ export function renderResultMarkdown(report, opts = {}) {
   if (m.insights.length) section("Insights (advisory)", m.insights.map((s, i) => `${i + 1}. ${inert(s)}`).join("\n"));
 
   section("How to read this report",
-    "The rule check is deterministic: no model takes part, and `" + m.command + "` reproduces it. Core rules cover plain defects and documented runtime limits. House rules are conventions that a plugin or whoever runs the check switches on.",
+    "The rule check is deterministic: no model takes part. To repeat it, run `" + m.command + "` in " + m.commandFolder + ". Core rules cover plain defects and documented runtime limits. House rules are conventions that a plugin or whoever runs the check switches on.",
     mdTable(["Outcome", "Meaning"], OUTCOMES.map((o) => [o.label, o.meaning])));
 
   if (m.rows.length) section("Why each rule matters", mdTable(["Rule", "Kind", "Why it matters"], m.rows.map((r) => [`${r.reqId} ${r.id}`, r.house ? "House" : "Core", r.why])));
@@ -336,7 +328,7 @@ export function renderResultHtml(report, opts = {}) {
       m.insights.map((s, i) => `<div class="insight"><div class="ic">${String(i + 1).padStart(2, "0")}</div><div><p>${escapeHtml(s)}</p></div></div>`).join(""));
   }
   section("reading", "How to read this report", "The rule check is deterministic: no model takes part.",
-    `<p>Core rules cover plain defects and documented runtime limits. House rules are conventions that a plugin or whoever runs the check switches on. Re-run <code>${escapeHtml(m.command)}</code> to reproduce every row, and see <a href="${RULES_URL}">what each rule checks</a>.</p>
+    `<p>Core rules cover plain defects and documented runtime limits. House rules are conventions that a plugin or whoever runs the check switches on. To repeat it, run <code>${escapeHtml(m.command)}</code> in ${m.commandFolder}, and see <a href="${RULES_URL}">what each rule checks</a>.</p>
     ${card(["Outcome", "Meaning"], OUTCOMES.map((o) => [badge(o), escapeHtml(o.meaning)]))}`);
   if (m.rows.length) {
     section("why", "Why each rule matters", "One line for each rule.",

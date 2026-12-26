@@ -6,7 +6,7 @@ import { metaFor } from "./report-meta.mjs";
 import { renderResultHtml, renderResultMarkdown } from "./result-render.mjs";
 import { resultWord } from "./run-result.mjs";
 import { mdCodeSpan } from "./md-escape.mjs";
-import { effSev, escapeHtml, escapeMd, basename, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand } from "./report-shared.mjs";
+import { effSev, escapeHtml, escapeMd, inert, inertTable, basename, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand } from "./report-shared.mjs";
 import { TIER_NAME, TIER_SUB, TIER_ORDER } from "./tier.mjs";
 
 // --- tier display vocabulary (universal/convergent/advanced -> Bronze/Silver/Gold) ---
@@ -939,9 +939,9 @@ const COLLECTION_LIMIT_NOTE =
 function renderCollectionMarkdown(report, opts = {}) {
   const m = deriveCollectionModel(report, opts);
   const out = [];
-  out.push(`# ${m.subject} - Collection Evaluation`);
+  out.push(`# ${inert(m.subject)} - Collection Evaluation`);
   out.push("");
-  out.push(`> Marketplace-scope evaluation of the ${m.coverage.total}-member catalogue${m.version ? ` (catalogue v${m.version})` : ""}. ${m.anyTier ? "Each member is graded at ITS OWN declared tier and ITS OWN Standard pin; the collection is red if any member fails its own claim, or if the catalogue itself is broken." : "Each member is checked with the core rules and the house rules IT CHOSE, at ITS OWN Standard pin; the collection is red if any member fails, or if the catalogue itself is broken."}`);
+  out.push(`> Marketplace-scope evaluation of the ${m.coverage.total}-member catalogue${m.version ? ` (catalogue v${inert(m.version)})` : ""}. ${m.anyTier ? "Each member is graded at ITS OWN declared tier and ITS OWN Standard pin; the collection is red if any member fails its own claim, or if the catalogue itself is broken." : "Each member is checked with the core rules and the house rules IT CHOSE, at ITS OWN Standard pin; the collection is red if any member fails, or if the catalogue itself is broken."}`);
   out.push("");
 
   out.push("## 01 Verdict");
@@ -954,8 +954,8 @@ function renderCollectionMarkdown(report, opts = {}) {
   }
   if (m.summary.failingMembers?.length) {
     out.push(m.anyTier
-      ? `Members failing their own declared claim: **${m.summary.failingMembers.map((n) => escapeMd(n)).join(", ")}**. A member fails its own claim when its own gate would fail; no collection-level tier expectation is invented for anybody.`
-      : `Members that fail: **${m.summary.failingMembers.map((n) => escapeMd(n)).join(", ")}**. A member fails here exactly when its own check would fail.`);
+      ? `Members failing their own declared claim: **${m.summary.failingMembers.map((n) => inert(n)).join(", ")}**. A member fails its own claim when its own gate would fail; no collection-level tier expectation is invented for anybody.`
+      : `Members that fail: **${m.summary.failingMembers.map((n) => inert(n)).join(", ")}**. A member fails here exactly when its own check would fail.`);
     out.push("");
   }
   out.push(`> ${COLLECTION_LIMIT_NOTE}`);
@@ -963,7 +963,7 @@ function renderCollectionMarkdown(report, opts = {}) {
 
   out.push("## 02 Member ledger");
   out.push("");
-  out.push(mdTable(
+  out.push(inertTable(
     ["Member", "Status", ...(m.anyTier ? ["Declares", "Earns"] : ["Result"]), "Errors", "Warns", "Standard debt", "Entry version", "Pin", "Graded sha", "Divergence"],
     m.members.map((x) => [
       x.label, x.statusLabel,
@@ -982,7 +982,7 @@ function renderCollectionMarkdown(report, opts = {}) {
   if (retired.length) {
     out.push("### Members that still have a `tier`");
     out.push("");
-    for (const x of retired) out.push(`- **${escapeMd(x.label)}**: ${x.tierRetirementNotice}`);
+    for (const x of retired) out.push(`- **${inert(x.label)}**: ${x.tierRetirementNotice}`);
     out.push("");
   }
   const warned = m.members.filter((x) => x.settingWarnings);
@@ -991,7 +991,7 @@ function renderCollectionMarkdown(report, opts = {}) {
     out.push("");
     out.push("They are about the configuration and not about the plugin, and the result above does not count them.");
     out.push("");
-    for (const x of warned) for (const w of x.settingWarnings) out.push(`- **${escapeMd(x.label)}**: ${mdCodeSpan(w)}`);
+    for (const x of warned) for (const w of x.settingWarnings) out.push(`- **${inert(x.label)}**: ${inert(w)}`);
     out.push("");
   }
   const notResolved = m.members.filter((x) => x.status !== "resolved");
@@ -1000,7 +1000,7 @@ function renderCollectionMarkdown(report, opts = {}) {
     out.push("");
     out.push("An **unresolvable** entry is a defect in the catalogue and reds the collection: an installer following it receives nothing. A member **not graded** is a gap in this machine, not in the artifact, and never reds.");
     out.push("");
-    for (const x of notResolved) out.push(`- **${escapeMd(x.label)}** (${x.statusLabel}, source kind ${escapeMd(x.sourceKind ?? "unrecognized")}): ${escapeMd(x.reason ?? "")}`);
+    for (const x of notResolved) out.push(`- **${inert(x.label)}** (${x.statusLabel}, source kind ${inert(x.sourceKind ?? "unrecognized")}): ${inert(x.reason ?? "")}`);
     out.push("");
   }
 
@@ -1011,7 +1011,7 @@ function renderCollectionMarkdown(report, opts = {}) {
   } else {
     out.push("These are the defects that exist only BETWEEN members. No member's own gate reports any of them.");
     out.push("");
-    out.push(mdTable(["Severity", "Class", "Finding"], m.findings.map((f) => [f.severity, f.check, f.message])));
+    out.push(inertTable(["Severity", "Class", "Finding"], m.findings.map((f) => [f.severity, f.check, f.message])));
   }
   out.push("");
 
@@ -1019,14 +1019,14 @@ function renderCollectionMarkdown(report, opts = {}) {
   out.push("");
   out.push("Deterministic, but not conformance facts. Nothing in this section can move the collection verdict or the exit code.");
   out.push("");
-  out.push(`- **Cross-member trigger-surface overlap:** ${m.advisory.triggerSurface.length ? m.advisory.triggerSurface.map((r) => `${escapeMd(r.a)} / ${escapeMd(r.b)} (${r.similarity})`).join("; ") : "none above threshold"}`);
-  out.push(`- **Command-versus-skill divergence:** ${m.advisory.commandSkillDivergence.length ? m.advisory.commandSkillDivergence.map((r) => `${escapeMd(r.member)}: ${escapeMd(r.name)}`).join("; ") : "none"}`);
-  out.push(`- **Content lineage between members:** ${m.advisory.contentLineage.length ? m.advisory.contentLineage.map((r) => escapeMd(r.copies.join(" = "))).join("; ") : "none"}`);
+  out.push(`- **Cross-member trigger-surface overlap:** ${m.advisory.triggerSurface.length ? m.advisory.triggerSurface.map((r) => `${inert(r.a)} / ${inert(r.b)} (${r.similarity})`).join("; ") : "none above threshold"}`);
+  out.push(`- **Command-versus-skill divergence:** ${m.advisory.commandSkillDivergence.length ? m.advisory.commandSkillDivergence.map((r) => `${inert(r.member)}: ${inert(r.name)}`).join("; ") : "none"}`);
+  out.push(`- **Content lineage between members:** ${m.advisory.contentLineage.length ? m.advisory.contentLineage.map((r) => inert(r.copies.join(" = "))).join("; ") : "none"}`);
   out.push("");
 
   out.push("## 05 Report metadata");
   out.push("");
-  out.push(mdTable(["Field", "Value"], [
+  out.push(inertTable(["Field", "Value"], [
     ["Catalogue", m.subject],
     ["Catalogue version", m.version ?? "(unspecified)"],
     ["Owner", m.owner ?? "(unspecified)"],

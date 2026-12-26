@@ -236,6 +236,19 @@ test("runOne refuses when the gate seam and the render seam disagree on errors/w
   }
 });
 
+test("runOne compares the findings about the plugin, so a warning about its askit.config.json is no disagreement", () => {
+  const warning = { check: "config", severity: "warn", effectiveSeverity: "warn", operator: true, message: "unknown setting 'profil'", reqId: null };
+  const real = { check: "x", severity: "warn", effectiveSeverity: "warn", message: "m", reqId: "U7" };
+  for (const [findings, refused] of [[[warning], false], [[warning, real], true]]) {
+    const clone = makePinnedClone(SILVER), out = tmpOutDir();
+    const { seam } = stubSeam({ json: { scope: "plugin", tier: "none", profile: "plain-plugin", findings, summary: { errors: 0, warns: findings.length } } });
+    const run = () => runOne(entryFor(clone), { repoRoot: ROOT, outDir: out }, { seam, now: () => FIXED_NOW });
+    try {
+      if (refused) assert.throws(run, /disagree/i); else run();
+    } finally { rmSync(clone.dir, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
+  }
+});
+
 test("runOne does NOT refuse when the gate seam and render seam agree", () => {
   const clone = makePinnedClone(SILVER);
   const out = tmpOutDir();

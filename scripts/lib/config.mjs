@@ -65,6 +65,7 @@ export const DEFAULT_CONFIG = Object.freeze({
 
 /** A rejected value for a message. JSON can hold an object that no template string can print: {"toString": 1}. */
 const shown = (v) => (typeof v === "string" ? v : JSON.stringify(v));
+const printable = (v) => { try { return typeof `${v}` === "string"; } catch { return false; } };
 
 /** A rule value may be a bare string ("warn") or an object ({ severity: "warn" }); extract the severity. */
 function severityOf(v) {
@@ -144,6 +145,8 @@ function normalize(data, { findings, rejected, unannounced }) {
       if (typeof s.reason !== "string" || s.reason.trim() === "") {
         push(`suppression #${i} (${s.reqId}) has no reason; record why a finding is waived`);
       }
+      // Such an entry waived nothing before either: it crashed the check.
+      if (!printable(s.message)) return;
       // The origin is stamped ON THE ENTRY, at load time, because matchSuppression returns this very
       // object (suppressions.mjs) and nothing downstream can recover who owned it once matching has
       // happened. There is no second place to look it up from.

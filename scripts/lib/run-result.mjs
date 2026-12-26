@@ -143,19 +143,24 @@ export const SHORT_PROFILE_NAMES = { "plain-plugin": "core", "askit-library": "h
  * The command that repeats a run, as a report prints it. It carries the options of whoever started the run, and no
  * others. What the plugin chose is in its own askit.config.json, where the command finds it again. As a flag it
  * would count as the caller's choice, which published-verdict mode trusts, and the verdict could change.
- * @param {string} scope the scope of the report: check.mjs reads plugins only, so a single skill needs evaluate.mjs
+ *
+ * It is meant for the folder that was checked, which commandFolder() names. A plugin has no copy of this
+ * toolkit's scripts, and a path in a report that gets shared would show how somebody's disk is laid out.
+ * @param {string} scope the scope of the report: `check` reads plugins only, so a single skill needs `evaluate`
  * @param {{profile?: string, mode?: string}} given the options as they were given, not as they were resolved
  */
 export function repeatCommand(scope, { profile, mode } = {}) {
-  const script = scope === "component" ? "evaluate" : "check";
-  return `node scripts/${script}.mjs .${profile ? ` --profile ${SHORT_PROFILE_NAMES[profile] ?? profile}` : ""}${mode ? ` --mode ${mode}` : ""}`;
+  return `npx agent-skills-toolkit ${scope === "component" ? "evaluate" : "check"} .${profile ? ` --profile ${SHORT_PROFILE_NAMES[profile] ?? profile}` : ""}${mode ? ` --mode ${mode}` : ""}`;
 }
 
-/** The command in a report. A report that an older version wrote has none, and its text named the plain command. */
-export const commandOf = (report) => report?.run?.command ?? repeatCommand("plugin");
+/** The command in a report. A report that an older version wrote has none. */
+export const commandOf = (report) => report?.run?.command ?? repeatCommand(report?.scope);
+
+/** Where that command belongs. */
+export const commandFolder = (report) => (report?.scope === "component" ? "the folder of this skill" : "the folder of this plugin");
 
 /** A fix prompt that ends by repeating the run of THIS report, so an agent that follows it checks the rule it fixed. */
-export const withCommandOf = (prompt, report) => prompt.replace(/Then run node scripts\/check\.mjs and/, () => `Then run ${commandOf(report)} and`);
+export const withCommandOf = (prompt, report) => prompt.replace(/Then run node scripts\/check\.mjs and/, () => `Then, in ${commandFolder(report)}, run ${commandOf(report)} and`);
 
 /**
  * The verdict line: the result, the rules behind it, and the ones that did not run.

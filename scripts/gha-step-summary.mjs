@@ -21,6 +21,7 @@ import { readFileSync, appendFileSync } from "node:fs";
 import { validateReport as validateCoreReport } from "./gha-action-outputs.mjs";
 
 import { isOperatorFinding } from "./lib/findings.mjs";
+import { inert } from "./lib/report-shared.mjs";
 import { RESULT_SCOPE_SENTENCE, RULES_URL } from "./lib/run-result.mjs";
 
 /** How many requirement groups the "top findings" section shows before it states an omission count. */
@@ -98,7 +99,7 @@ export function renderStepSummary(report, { maxFindings = DEFAULT_MAX_FINDINGS }
   lines.push("");
   // A run that could not happen has no findings to list, so the reason has to be said here.
   const problems = findings.filter((f) => isOperatorFinding(f) && !f.suppressed);
-  if (problems.length > 0) lines.push(...problems.map((f) => `- ${f.message}`), "");
+  if (problems.length > 0) lines.push(...problems.map((f) => `- ${inert(f.message)}`), "");
 
   const groups = groupFindingsByReqId(findings);
   if (groups.length === 0) {
@@ -108,7 +109,7 @@ export function renderStepSummary(report, { maxFindings = DEFAULT_MAX_FINDINGS }
     lines.push("");
     const shown = groups.slice(0, Math.max(0, maxFindings));
     for (const g of shown) {
-      lines.push(`- **${g.reqId}** [${g.severity}] (${g.count} finding${g.count === 1 ? "" : "s"}) - ${g.sample}`);
+      lines.push(`- **${g.reqId}** [${g.severity}] (${g.count} finding${g.count === 1 ? "" : "s"}) - ${inert(g.sample)}`);
     }
     const omitted = groups.length - shown.length;
     // No silent caps: a cap that drops rows without saying so reads as a complete list when it is not,

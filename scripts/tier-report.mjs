@@ -4,15 +4,13 @@
 // why:          this command used to name the highest tier a plugin satisfied. Tiers are retired (ADR 0067), and a
 //               script that still runs it should get the current answer and not an old one
 // used-by:      scripts/gen-site-reports.mjs, and anyone who still runs `agent-skills-toolkit tier-report`
-import { formatOperatorBlock } from "./check.mjs";
 import { loadPlugin } from "./lib/load-plugin.mjs";
 import { runAllChecks, provenanceByReq } from "./lib/registry.mjs";
 import { SINCE_BY_REQ } from "./lib/standard-gate.mjs";
-import { MODES, resolveRunConfig } from "./lib/config.mjs";
-import { isProfileName, profileNames } from "./lib/profiles.mjs";
+import { resolveRunConfig } from "./lib/config.mjs";
 import { resolveFindings } from "./lib/resolve-config.mjs";
-import { isOperatorFinding } from "./lib/findings.mjs";
-import { normalizeArgPath } from "./lib/fs-utils.mjs";
+import { formatOperatorBlock, isOperatorFinding } from "./lib/findings.mjs";
+import { argsProblems, parseArgs } from "./lib/gate-args.mjs";
 import { describeRules, nothingToCheckFinding, RESULT, resultOf, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
 
 /**
@@ -25,53 +23,16 @@ export function computeTierReport() {
 }
 
 if (process.argv[1]?.endsWith("tier-report.mjs")) {
-  // Normalized through normalizeArgPath so a Windows backslash root is not silently misread (the
-  // historical defect: docs/how-to/troubleshoot-the-gate.md). Only the argv-sourced value is
-  // normalized; the process.cwd() default is left as the OS gave it.
-  // Only a word that starts with "--" is a flag. An unknown one stops the run, as in check.mjs: the exit code is the
-  // result now, and a dropped flag could turn Fail into Pass. Anything else
-  // is the path, "-x" included: a mistyped path must not end up as a check of the current folder. For the same
-  // reason, a word after --mode or --profile that cannot be its value is the path when the command names no other.
-  const accepts = { mode: (v) => MODES.has(v), profile: isProfileName };
-  const given = {}, unknown = [];
-  let rawRoot, stray, strict = false, json = false;
-  for (const args = process.argv.slice(2); args.length > 0;) {
-    const arg = args.shift();
-    const flag = /^--(mode|profile)(?:=(.*))?$/.exec(arg);
-    if (flag) {
-      const word = flag[2] ?? args[0] ?? "";
-      given[flag[1]] = word;
-      if (flag[2] === undefined && args.length > 0 && !word.startsWith("--")) {
-        args.shift();
-        if (!accepts[flag[1]](word)) stray ??= word;
-      }
-    } else if (arg === "--strict") strict = true;
-    else if (arg === "--json") json = true;
-    else if (arg === "--no-advisory") continue; // this command prints no advisories
-    else if (arg.startsWith("--")) unknown.push(arg);
-    else rawRoot ??= arg;
-  }
-  if (unknown.length > 0) {
-    for (const flag of unknown) console.error(`unknown flag '${flag}'`);
+  const args = parseArgs(process.argv.slice(2));
+  const { root, mode, profile, strict, json, sarif, gha } = args;
+  const problems = argsProblems(args);
+  if (problems.length === 0 && (sarif || gha)) problems.push("tier-report prints one line, or JSON with --json. For --sarif and --gha, use check");
+  if (problems.length) {
+    for (const p of problems) console.error(p);
     process.exit(2);
   }
-  rawRoot ??= stray;
-  if (rawRoot === "") {
-    console.error("root '' is not a directory");
-    process.exit(2);
-  }
-  const root = rawRoot !== undefined ? normalizeArgPath(rawRoot) : process.cwd();
   const ctx = loadPlugin(root);
-  const options = given;
-  if (options.profile !== undefined && !isProfileName(options.profile)) {
-    console.error(`invalid --profile '${options.profile}'; expected one of ${profileNames().join(", ")}`);
-    process.exit(2);
-  }
-  if (options.mode !== undefined && !MODES.has(options.mode)) {
-    console.error(`invalid --mode '${options.mode}'; expected one of ${[...MODES].join(", ")}`);
-    process.exit(2);
-  }
-  const { config, findings: configFindings } = resolveRunConfig(root, ctx.library, options);
+  const { config, findings: configFindings } = resolveRunConfig(root, ctx.library, { mode, profile });
   const live = resolveFindings([...configFindings, ...runAllChecks(ctx)], config, provenanceByReq(), {
     pinned: strict ? undefined : ctx.library?.data?.standard,
     sinceByReq: SINCE_BY_REQ,

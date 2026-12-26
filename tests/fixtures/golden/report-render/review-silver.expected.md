@@ -103,7 +103,7 @@ Of 35 rules: 3 failed, 1 held back by the pinned edition, 28 passed, 3 not appli
 - Effort: ~20 min.
 
 ```text
-Use askit-build-settings (CI mode) on this plugin: add .github/workflows/ci.yml that checks out the repo, sets up Node, runs npm ci, then runs node scripts/check.mjs as a required step. Then run node scripts/check.mjs . --profile house and confirm G2 passes.
+Use askit-build-settings (CI mode) on this plugin: add .github/workflows/ci.yml that checks out the repo, sets up Node, runs npm ci, then runs node scripts/check.mjs as a required step. Then, in the folder of this plugin, run npx agent-skills-toolkit check . --profile house and confirm G2 passes.
 ```
 
 ### G5 - release-notes (FAIL)
@@ -113,7 +113,7 @@ Use askit-build-settings (CI mode) on this plugin: add .github/workflows/ci.yml 
 - Effort: ~15 min.
 
 ```text
-Use askit-release (notes mode) to create a curated, user-facing RELEASE-NOTES.md distinct from CHANGELOG.md. Then run node scripts/check.mjs . --profile house and confirm G5 passes.
+Use askit-release (notes mode) to create a curated, user-facing RELEASE-NOTES.md distinct from CHANGELOG.md. Then, in the folder of this plugin, run npx agent-skills-toolkit check . --profile house and confirm G5 passes.
 ```
 
 ### G4 - index-drift (FAIL)
@@ -123,7 +123,7 @@ Use askit-release (notes mode) to create a curated, user-facing RELEASE-NOTES.md
 - Effort: ~5 min.
 
 ```text
-Regenerate INDEX.md: run node scripts/generators/gen-index.mjs . --write. Then run node scripts/check.mjs . --profile house and confirm G4 passes.
+Regenerate INDEX.md: run node scripts/generators/gen-index.mjs . --write. Then, in the folder of this plugin, run npx agent-skills-toolkit check . --profile house and confirm G4 passes.
 ```
 
 ### G8 - folder-readme (HELD BACK)
@@ -133,7 +133,7 @@ Regenerate INDEX.md: run node scripts/generators/gen-index.mjs . --write. Then r
 - Effort: ~15 min.
 
 ```text
-Use askit-build-docs (folder-readme mode) on skills/sf-do-thing/README.md: scaffold a README.md for the meaningful folder. Then run node scripts/check.mjs . --profile house and confirm G8 passes.
+Use askit-build-docs (folder-readme mode) on skills/sf-do-thing/README.md: scaffold a README.md for the meaningful folder. Then, in the folder of this plugin, run npx agent-skills-toolkit check . --profile house and confirm G8 passes.
 ```
 
 ## 05 Insights (advisory)
@@ -143,7 +143,7 @@ Use askit-build-docs (folder-readme mode) on skills/sf-do-thing/README.md: scaff
 
 ## 06 How to read this report
 
-The rule check is deterministic: no model takes part, and `node scripts/check.mjs . --profile house` reproduces it. Core rules cover plain defects and documented runtime limits. House rules are conventions that a plugin or whoever runs the check switches on.
+The rule check is deterministic: no model takes part. To repeat it, run `npx agent-skills-toolkit check . --profile house` in the folder of this plugin. Core rules cover plain defects and documented runtime limits. House rules are conventions that a plugin or whoever runs the check switches on.
 
 | Outcome | Meaning |
 | --- | --- |

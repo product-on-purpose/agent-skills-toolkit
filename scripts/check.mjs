@@ -10,26 +10,28 @@
 //               a script, a SARIF-consuming dashboard (e.g. GitHub code scanning), or a PR diff without
 //               re-parsing human text or re-judging anything the gate already decided
 // used-by:      invoked by contributors and by .github/workflows/ci.yml; the self-hosting (G2) target
-import { statSync } from "node:fs";
 import { loadPlugin } from "./lib/load-plugin.mjs";
 import { runAllChecks, provenanceByReq } from "./lib/registry.mjs";
 import { runAdvisoryModules, ADVISORY_MODULES } from "./lib/advisory-registry.mjs";
 import { measure as adv4Measure, meta as adv4Meta } from "./advisory/adv4-substance.mjs";
 import { SINCE_BY_REQ } from "./lib/standard-gate.mjs";
 import { declaresNoTier, publicConfig, resolveRunConfig, ORIGIN } from "./lib/config.mjs";
-import { isOperatorFinding } from "./lib/findings.mjs";
-import { isProfileName, PROFILES, profileNames } from "./lib/profiles.mjs";
+import { formatOperatorBlock, isOperatorFinding } from "./lib/findings.mjs";
+import { PROFILES } from "./lib/profiles.mjs";
 import { resolveFindings, gatingFindings } from "./lib/resolve-config.mjs";
 import { computeTierReport } from "./tier-report.mjs";
 import { describeRules, nothingToCheckFinding, resultOf, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
 import { parseStandard, compareStandard } from "./lib/standard-version.mjs";
 import { shippedStandardEdition } from "./lib/shipped-standard.mjs";
-import { normalizeArgPath } from "./lib/fs-utils.mjs";
+import { argsProblems, parseArgs } from "./lib/gate-args.mjs";
 import { renderSarif } from "./lib/sarif-render.mjs";
 // The one check-specific import this module makes. U5 is the only check that can DECLINE to judge its
 // subject (ADR 0049), and a decline that prints identically to a pass is the defect the decline was
 // introduced to avoid. If a second check ever declines, generalise this into the registry.
 import { notScoredCount } from "./checks/description-score.mjs";
+
+// They moved to lib/ so that tier-report.mjs can use them without importing this command. Callers of this module keep them.
+export { formatOperatorBlock, parseArgs };
 
 /** The number of errors, and the exit code they lead to. Exported for unit testing. */
 export function gateExitFromFindings(findings) {
@@ -157,38 +159,6 @@ export function hintsFor(ctx, config, findings = []) {
     "Running the core rules, because nobody chose any others. " +
     "To run every house rule too, add `--profile house`. To keep some of them on, list each one under `rules` in askit.config.json.",
   ];
-}
-
-/**
- * The operator block: the findings about the grader's own askit.config.json, printed FIRST and in their
- * own vocabulary rather than as `[severity/provenance]` conformance lines.
- *
- * It leads the output because it is the reader's frame for everything under it: if the rubric did not
- * load, the grade below was computed against a rubric nobody selected, and a reader who learns that at
- * the bottom has already misread the top. The "does not affect" sentence is a claim runGate enforces -
- * operator findings are partitioned out of errorCount and warnCount - not a reassurance.
- * Exported for unit testing.
- */
-export function formatOperatorBlock(findings) {
-  const all = findings.filter(
-    (f) => isOperatorFinding(f) && !f.suppressed && (f.effectiveSeverity ?? f.severity) !== "off"
-  );
-  // The other kind of operator problem is about the TARGET the command was given, not about the rubric
-  // (nothingToCheckFinding() in lib/run-result.mjs), so the paragraph below would misdescribe it.
-  const wrongTarget = all.filter((f) => f.check === "target").map((f) => `Operator problem - ${f.message}`);
-  const ops = all.filter((f) => f.check !== "target");
-  if (ops.length === 0) return wrongTarget.join("\n");
-  const lines = ops.map(
-    (f) => `  [operator/${f.effectiveSeverity ?? f.severity}] ${f.message}${f.file ? "  -> " + f.file : ""}`
-  );
-  // An error here is either a file that could not be read or ONE setting the tool rejected, with the rest of the
-  // file applied. The message itself says which, and what to do.
-  return (
-    "Operator problem - this is YOUR GRADER CONFIGURATION (askit.config.json), not the plugin's content.\n" +
-    "It does not affect the error count or the plugin's conformance:\n" +
-    lines.join("\n") +
-    wrongTarget.map((l) => "\n" + l).join("")
-  );
 }
 
 /**
@@ -427,66 +397,14 @@ export function formatGithubAnnotations(findings, _retired, advisoryFindings = [
   return [...operatorLines, ...findingLines, ...advisoryLines].join("\n");
 }
 
-/**
- * Parse the CLI: the first non-flag token is the root (normalized through normalizeArgPath, so a
- * Windows backslash path is not silently misread - the historical defect); --strict and --mode <val>
- * (or --mode=<val>) are flags. Any other `--flag` is collected in `unknown` so the CLI can refuse it:
- * `--stict` used to be dropped without a word, and the gate ran without the --strict the caller asked
- * for and exited 0. Exported for unit testing (tests/unit/argv-path-normalization.test.mjs).
- */
-export function parseArgs(argv) {
-  let root, mode, profile, strict = false, json = false, sarif = false, gha = false, noAdvisory = false;
-  const unknown = [];
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "--strict") strict = true;
-    else if (a === "--json") json = true;
-    else if (a === "--sarif") sarif = true;
-    else if (a === "--gha") gha = true;
-    // ADR 0063 sec 1: turns off the ADV advisory layer only. Unrelated to evaluate.mjs's
-    // `--advisory <file.json>` (a model's scored review, merged by applyAdvisory()) - the two can both
-    // appear in one evaluate.mjs run; this flag is check.mjs's own, and check.mjs has no `--advisory`.
-    else if (a === "--no-advisory") noAdvisory = true;
-    // A flag at the end has no value. "" is refused like any other wrong name; undefined would mean "not given",
-    // and the run would then choose the rules itself.
-    else if (a === "--mode") mode = argv[++i] ?? "";
-    else if (a.startsWith("--mode=")) mode = a.slice("--mode=".length);
-    else if (a === "--profile") profile = argv[++i] ?? "";
-    else if (a.startsWith("--profile=")) profile = a.slice("--profile=".length);
-    else if (a.startsWith("--")) unknown.push(a);
-    else if (root === undefined) root = normalizeArgPath(a);
-  }
-  return { root: root ?? process.cwd(), mode, profile, strict, json, sarif, gha, noAdvisory, unknown };
-}
-
 if (process.argv[1]?.endsWith("check.mjs")) {
-  const { root, mode, profile, strict, json, sarif, gha, noAdvisory, unknown } = parseArgs(process.argv.slice(2));
-  // The early exits below print one short line to stderr and nothing to stdout, so process.exit() is
-  // safe in them; the drain concern at the end of this block only arises once stdout has been written.
-  if (unknown.length) {
-    for (const f of unknown) console.error(`unknown flag '${f}'`);
-    process.exit(2);
-  }
-  if (mode !== undefined && mode !== "local" && mode !== "published-verdict") {
-    console.error(`invalid --mode '${mode}'; expected 'local' or 'published-verdict'`);
-    process.exit(2);
-  }
-  if (profile !== undefined && !isProfileName(profile)) {
-    console.error(`invalid --profile '${profile}'; expected one of ${profileNames().join(", ")}`);
-    process.exit(2);
-  }
-  // At most one machine-readable output mode: each emits ONLY its own format on stdout (no human
-  // banner), so a consumer piping check.mjs never has to guess which document it is parsing.
-  if ([json, sarif, gha].filter(Boolean).length > 1) {
-    console.error("only one of --json, --sarif, --gha may be given");
-    process.exit(2);
-  }
-  // A root that does not exist was graded as an EMPTY plugin: "library.json is missing", exit 1 - a
-  // confident verdict on a directory that is not there, which is most often a typo in the path.
-  let rootIsDir = false;
-  try { rootIsDir = statSync(root).isDirectory(); } catch { rootIsDir = false; }
-  if (!rootIsDir) {
-    console.error(`root '${root}' is not a directory`);
+  const args = parseArgs(process.argv.slice(2));
+  const { root, mode, profile, strict, json, sarif, gha, noAdvisory } = args;
+  // An early exit prints one short line to stderr and nothing to stdout, so process.exit() is
+  // safe here; the drain concern at the end of this block only arises once stdout has been written.
+  const problems = argsProblems(args);
+  if (problems.length) {
+    for (const p of problems) console.error(p);
     process.exit(2);
   }
   const ctx = loadPlugin(root);

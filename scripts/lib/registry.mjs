@@ -37,6 +37,8 @@ import * as docsFrontmatter from "../checks/docs-frontmatter.mjs";
 import * as folderReadme from "../checks/folder-readme.mjs";
 import * as sourceDoc from "../checks/source-doc.mjs";
 import * as docsPresence from "../checks/docs-presence.mjs";
+import { withoutLevelNames } from "./suppressions.mjs";
+import { declaresNoTier } from "./tier.mjs";
 
 /** Ordered checks. Each exports { meta:{id,tier,reqId}, check(ctx)->Finding[] }. */
 export const CHECKS = [
@@ -50,7 +52,10 @@ export const CHECKS = [
 ];
 
 export function runAllChecks(ctx) {
-  return CHECKS.flatMap((m) => m.check(ctx));
+  const findings = CHECKS.flatMap((m) => m.check(ctx));
+  if (!declaresNoTier(ctx.library)) return findings;
+  // For old waivers only: resolveFindings() reads it and leaves it out of what it returns.
+  return findings.map((f) => { const formerMessage = withoutLevelNames(f.message); return formerMessage === f.message ? f : { ...f, formerMessage }; });
 }
 
 /** The set of every registered reqId, so the config loader (F3) validates rule keys against the real spine. */

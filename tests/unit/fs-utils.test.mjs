@@ -158,9 +158,8 @@ test("normalizeArgPath defaults its separator to the live path.sep", () => {
 // completeness judgments (which argv sites got the call applied is left to code review / the report).
 test("every CLI entry point with an argv path imports the shared normalizeArgPath, with no local redefinition", () => {
   const entryPoints = [
-    "../../scripts/check.mjs",
+    "../../scripts/lib/gate-args.mjs", // the command line of check.mjs and tier-report.mjs
     "../../scripts/evaluate.mjs",
-    "../../scripts/tier-report.mjs",
     "../../scripts/standards-watch.mjs",
     "../../scripts/eval-run.mjs",
     "../../scripts/generators/gen-index.mjs",
@@ -169,7 +168,12 @@ test("every CLI entry point with an argv path imports the shared normalizeArgPat
   ];
   for (const r of entryPoints) {
     const src = readFileSync(new URL(r, import.meta.url), "utf8");
-    assert.match(src, /import \{[^}]*normalizeArgPath[^}]*\} from "\.+\/lib\/fs-utils\.mjs"/, `${r} must import the shared normalizeArgPath`);
+    assert.match(src, /import \{[^}]*normalizeArgPath[^}]*\} from "\.+\/(?:lib\/)?fs-utils\.mjs"/, `${r} must import the shared normalizeArgPath`);
     assert.doesNotMatch(src, /function normalizeArgPath\(/, `${r} must not redefine normalizeArgPath locally`);
+  }
+  for (const r of ["../../scripts/check.mjs", "../../scripts/tier-report.mjs"]) {
+    const src = readFileSync(new URL(r, import.meta.url), "utf8");
+    assert.match(src, /import \{[^}]*\bparseArgs\b[^}]*\} from "\.\/lib\/gate-args\.mjs"/, `${r} must read its command line with the shared parser`);
+    assert.doesNotMatch(src, /function (?:normalizeArgPath|parseArgs)\(/, `${r} must not bring its own`);
   }
 });
