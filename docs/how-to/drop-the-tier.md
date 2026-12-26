@@ -7,6 +7,8 @@ level: beginner
 
 # How to drop the tier
 
+> **The version that ignores the `tier` is not released yet.** The newest release, 1.24.0, still reads it. You can take all four steps now, with 1.24.0.
+
 Tiers are retired. Version 1.24.0 was the last one that read the `tier` in `library.json`. Later versions do not choose rules by it: they run the 13 core rules, and the house rules your plugin asks for. This page moves a plugin over in four steps. It takes about ten minutes.
 
 **If your check changed when you updated,** one of these four things happened:

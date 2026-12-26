@@ -8,6 +8,8 @@ tags: [gate, config, profiles, suppressions, provenance]
 
 # Gate configuration (`askit.config.json`)
 
+> **For a plugin with a `tier`, this page describes the version after 1.24.0, which is not released yet.** In 1.24.0 the `tier` still switches house rules on. For a plugin without one, this page describes 1.24.0 too.
+
 By default the check runs the 13 core rules, and none of the 22 house rules ([the rules](rules.md) lists both). An **optional** `askit.config.json` at the plugin root changes that without editing source: switch a house rule on, turn a rule down or off, or durably waive a known finding. A `tier` in `library.json` switches no rule on or off: tiers are retired, and version 1.24.0 was the last one that chose rules by the field ([Drop the tier](../how-to/drop-the-tier.md)). It has one effect left, on some mistakes in this file, and the next major version removes that too ([Schema](#schema)). The configuration is consumer-side and is NOT part of the plugin contract (STANDARD.md sec 7.7): a plugin is conformant or not independent of how a grader is configured.
 
 ## Schema
