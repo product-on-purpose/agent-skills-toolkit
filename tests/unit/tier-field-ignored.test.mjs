@@ -121,6 +121,14 @@ test("the old words of a house rule count for that rule only", () => {
   assert.equal(matchSuppression(f("U6"), old("U6")), null, "U6 never did");
 });
 
+test("text from a skill adds no image or link to the job summary", () => {
+  withPlugin({ change: edited(SKILL, "name: nb-tidy", "name: \"![image](marker.png) [x](https://example.invalid/p)\"") }, (dir) => {
+    const line = renderStepSummary(JSON.parse(cli("check.mjs", dir, "--json").out)).split("\n").find((l) => l.includes("marker.png"));
+    assert.match(line, /U4/, "the sample of the rule quotes the name");
+    assert.doesNotMatch(line, /(?<!\\)(?:\\\\)*\][([:]/);
+  });
+});
+
 test("text from a member's settings adds no image, link or heading to a Markdown report about it", () => {
   const nasty = ["![image](marker.png)", "[x]: https://example.invalid/p", "x\n\n## Example\n\n| a | b |"];
   for (const text of nasty) for (const [config, tier] of [[{ profile: text }, "advanced"], [{ [text]: 1 }, "advanced"], [{ rules: { [text]: "off" } }, "advanced"]]) {
