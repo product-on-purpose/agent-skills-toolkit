@@ -546,7 +546,7 @@ Flags:
   --mode <local|published-verdict>   verdict mode (ADR 0044); default local
   --profile <name>                   which rules run: core (13 rules) or house (all 35); also askit-library, plain-plugin, house-style
   --report <conformance|migration|release|review|behavioral>   which report object to build; default conformance
-  --target-tier <universal|convergent|advanced>   for --report=migration; default advanced
+  --target-tier <universal|convergent|advanced>   for --report=migration, which needs it
   --format <text|json|md|html>       output format (--json is an alias for --format=json); default text
   --out <file>                       write the rendered output to a file instead of stdout
   --members <dir>                    (repeatable) a local checkout root to search for marketplace members
