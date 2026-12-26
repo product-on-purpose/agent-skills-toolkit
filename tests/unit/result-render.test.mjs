@@ -112,19 +112,22 @@ test("a severity that the Standard still holds back is explained in both reports
 });
 
 test("a report is never titled '.', whatever the plugin leaves out", () => {
-  const folder = path.join(ROOT, "tests/fixtures/golden/hook-documented"), before = process.cwd();
-  process.chdir(folder);
-  try {
-    const report = evaluate(".");
-    assert.deepEqual([report.library?.name, report.target], [undefined, "."], "the control: only the folder has a name");
-    const titled = (when) => {
-      assert.match(renderMarkdown(report, {}), /^# hook-documented - /, when);
-      assert.match(renderHtml(report, {}), /<title>hook-documented - /, when);
-    };
-    titled("in the folder itself");
-    process.chdir(before);
-    titled("and from another folder, for a report that was saved");
-  } finally { process.chdir(before); }
+  // The two kinds of report record their folder in two places.
+  for (const [scope, fixture] of [["unknown", "golden/hook-documented"], ["plugin", "audit-corpus-labelled/02-excellent-orphan"]]) {
+    const folder = path.join(ROOT, "tests/fixtures", fixture), before = process.cwd();
+    process.chdir(folder);
+    try {
+      const report = evaluate(".");
+      assert.deepEqual([report.scope, report.library?.name ?? null, report.target], [scope, null, "."], "the control: only the folder has a name");
+      const titled = (when) => {
+        assert.match(renderMarkdown(report, {}), new RegExp(`^# ${path.basename(folder)} - `), when);
+        assert.match(renderHtml(report, {}), new RegExp(`<title>${path.basename(folder)} - `), when);
+      };
+      titled("in the folder itself");
+      process.chdir(before);
+      titled("and from another folder, for a report that was saved");
+    } finally { process.chdir(before); }
+  }
 });
 
 test("a report about a folder that is neither a plugin nor a skill repeats its own run, not a check", () => {

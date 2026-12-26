@@ -6,7 +6,7 @@
 
 **Collection verdict: RED. Graded 3 of 5 member(s), 1 not graded, 1 unresolvable. 2 collection error(s), 1 collection warning(s). Exit code 1.**
 
-Members that fail: **beta**. A member fails here exactly when its own check would fail.
+Members that fail: **beta**. A member fails here exactly when its own check, run with the same options, would fail.
 
 > This run graded the LOCAL CHECKOUT of each member it could resolve, not the tree at the registry pin. Remote fetch-at-sha is deferred (ADR 0039, question 1). The pin, entry version and graded sha below are shown for every member, including the ones where they agree, so agreement is never inferred from silence.
 

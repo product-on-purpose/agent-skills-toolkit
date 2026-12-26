@@ -91,6 +91,19 @@ test("no page is written when the two commands did not check the same thing", ()
   });
 });
 
+test("a waiver that quotes the other result does not hide that the two commands disagree", () => {
+  const skill = (link) => `---\nname: a-note\ndescription: Files a note. Use when a note has no folder.\n---\n\nText${link}.\n`;
+  const files = { ".claude-plugin/plugin.json": '{ "name": "two-things", "version": "1.0.0" }', "SKILL.md": skill(" [gone](gone.md)"), "skills/a-note/SKILL.md": skill("") };
+  const { verdict } = withFiles(files, (both) => JSON.parse(spawnSync(process.execPath, [path.join(REPO, "scripts/tier-report.mjs"), both, "--json"], { encoding: "utf8" }).stdout));
+  assert.match(verdict, /^Pass: /, "the control: the plugin passes, and the skill at its root does not");
+  withFiles({ ...files, "askit.config.json": JSON.stringify({ suppressions: [{ reqId: "U6", reason: verdict }] }) }, (both) => {
+    const dir = outDir(), { code, out } = run([both, "--out-dir", dir]);
+    assert.equal(code, 1, out);
+    assert.match(out, /did not check the same thing/);
+    assert.equal(existsSync(path.join(dir, "index.html")), false);
+  });
+});
+
 test("a plugin cannot waive a core rule for itself on its public pages, as it cannot on the badge", () => {
   withPlugin({ change: BROKEN_LINK, config: { suppressions: [{ reqId: "U6", reason: "not now" }] } }, (plugin) => {
     assert.equal(runGate(plugin).result, "pass", "the control: in its own check the waiver counts");

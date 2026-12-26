@@ -27,6 +27,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveGradedSha } from "./gen-tier-badge.mjs";
 import { readJsonSafe } from "./lib/fs-utils.mjs";
+import { escapeHtml } from "./lib/report-shared.mjs";
 import { RESULT_SCOPE_SENTENCE, RULES_URL } from "./lib/run-result.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -155,8 +156,9 @@ export function main(argv = process.argv.slice(2)) {
   }
 
   // The two commands choose what they check on their own: a folder with a SKILL.md at its root and no library.json is
-  // a plugin to one and a skill to the other. Two results on one page would be worse than no page.
-  if (!html.text.includes(report.verdict)) {
+  // a plugin to one and a skill to the other. Two results on one page would be worse than no page. The element is
+  // part of the comparison, because the reason of a waiver can quote any sentence.
+  if (!html.text.includes(`<div class="vsub">${escapeHtml(report.verdict)}</div>`)) {
     console.error(`gen-site-reports: the HTML report does not state the result of tier-report.mjs ("${report.verdict}"), so the two did not check the same thing`);
     return 1;
   }

@@ -265,11 +265,14 @@ test("a waiver whose file is a list never crashes the check, and one that waived
     writeFileSync(path.join(dir, "skills/other-name/SKILL.md"), "---\nname: a-name\ndescription: Files a note. Use when a note has no folder.\n---\n\nText.\n");
   }, (dir) => {
     const { findings } = evaluate(dir);
-    assert.equal(findings.filter((f) => f.operator && /has a 'file' that is not text/.test(f.message)).length, typeof file === "string" ? 0 : 1, JSON.stringify(file));
+    const said = findings.filter((f) => f.operator && /has a 'file' that is (?:not text|too long to use as a pattern)/.test(f.message));
+    assert.equal(said.length, file === "skills/**" ? 0 : 1, JSON.stringify(file).slice(0, 40));
     return findings.find((f) => f.reqId === "U4").suppressed;
   });
   assert.equal(run("skills/**"), true, "the control: the text");
-  for (const file of [["skills/**"], ["docs/legacy/**", "skills/**"], ["**"], [{ toString: 1 }], 3, {}]) assert.equal(run(file), false, JSON.stringify(file));
+  // The matcher would read the object as "**", and the long pattern as one that Node cannot compile.
+  const odd = [{ 0: "*", 1: "*", length: 2 }, "a*".repeat(20000)];
+  for (const file of [["skills/**"], ["docs/legacy/**", "skills/**"], ["**"], [{ toString: 1 }], 3, {}, ...odd]) assert.equal(run(file), false, JSON.stringify(file).slice(0, 40));
   assert.equal(matchSuppression({ reqId: "G4", message: "m", file: "INDEX.md" }, loadedWith(["INDEX.md"]))?.reason, "agreed", "it worked in v1.24.0, so it still does");
 });
 
