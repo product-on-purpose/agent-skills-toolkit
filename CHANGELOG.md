@@ -37,7 +37,6 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **An odd value in `askit.config.json`, such as an object where a profile name or the text of a waiver belongs, gets a message.** Some of them crashed the check.
 - **Text from a plugin cannot add an image, a heading, or a link that hides its address** to the marketplace report or the job summary.
 - **`--mode` and `--profile` are refused without a value, also when the same flag follows again.** `--mode --strict --mode local` ran without `--strict`, and `--profile ./my-plugin --profile core` checked the current folder. `evaluate` now uses the last of two values, as `check` does. It used the first.
-
 - **The release report of a folder that is no plugin says that the run exits 2.** It said 1, although the command exited 2.
 
 ### Removed
