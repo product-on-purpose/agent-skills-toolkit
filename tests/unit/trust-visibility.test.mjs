@@ -132,8 +132,11 @@ test("the Markdown and HTML reports render the trust action, escaped", () => {
       writeFileSync(path.join(dir, "askit.config.json"), JSON.stringify({ suppressions: [{ reqId: "U4", reason: HOSTILE }] }, null, 2));
     },
     (dir) => {
-      const r = evaluate(dir, { mode: "published-verdict" });
+      // The house profile, because U4 is an error there. A published verdict that FAILS over a waiver is the case
+      // that a reader most needs explained.
+      const r = evaluate(dir, { mode: "published-verdict", profile: "house" });
       const acted = r.findings.filter((x) => x.trustNotice);
+      assert.deepEqual([r.result, ...acted.map((x) => x.effectiveSeverity)], ["fail", "error"]);
       // ASSERTED, not skipped. An early `return` here would make the whole renderer case silently
       // vacuous the moment the fixture stopped producing a waived finding - the same shape of
       // non-failing test this file was rewritten to remove.

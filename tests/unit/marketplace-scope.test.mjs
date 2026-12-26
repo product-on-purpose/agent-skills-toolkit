@@ -1035,9 +1035,15 @@ test("a member's health is IDENTICAL whether it is graded alone or as part of a 
     const member = writeMember(path.join(siblings, "alpha"), { name: "alpha", version: "0.1.0" });
     writeCatalogue(root, [{ name: "alpha", version: "0.1.0", source: { source: "url", url: "https://x/alpha.git", sha: "p" } }]);
 
+    // Under the core rules two of the categories are switched off, and "off" on both sides compares nothing.
+    writeFileSync(path.join(member, "askit.config.json"), JSON.stringify({ profile: "house" }));
+    // The seed has no skill, and then "substance" has nothing to score.
+    mkdirSync(path.join(member, "skills/alpha-note"), { recursive: true });
+    writeFileSync(path.join(member, "skills/alpha-note/SKILL.md"), "---\nname: alpha-note\ndescription: Files a note. Use when a note has no folder.\n---\n\nPut the note in the folder that its first heading names.\n");
     const alone = evaluate(member);
     const asMember = evaluateMarketplace(root, { searchRoots: [siblings] }).members[0];
 
+    assert.deepEqual([alone.health.categories.currency.state, alone.health.categories.substance.state], ["scored", "scored"]);
     assert.ok(alone.health, "the member graded alone must produce a health number (advisoryLayer defaults to on)");
     assert.deepEqual(
       asMember.health,

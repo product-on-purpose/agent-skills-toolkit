@@ -94,6 +94,23 @@ test("the command a report gives to repeat the run, and every fix prompt, run th
   }
 });
 
+test("a severity that the Standard still holds back is explained in both reports, whichever finding leads, and once", () => {
+  const real = evaluate(path.join(ROOT, "tests/fixtures/anti/chain-string-orphan-rules-error"));
+  const held = real.findings.find((f) => f.migrationNotice);
+  assert.equal(held.reqId, "S4", "the fixture asks for S4 as an error, and the check holds it back");
+  const failing = { ...held, severity: "error", effectiveSeverity: "error", migrationNotice: null, message: "another one" };
+  const also = { ...held, file: "skills/other/SKILL.md" };
+  for (const [what, list] of Object.entries({ alone: [held], "behind an error": [failing, held], twice: [held, also] })) {
+    const report = { ...real, findings: list, byRule: { S4: list } };
+    const md = renderMarkdown(report, {}), html = renderHtml(report, {});
+    assert.equal(md.split("> Severity held back for S4: ").length, 2, `${what}: once in Markdown`);
+    assert.equal(html.split("<b>Severity held back</b>").length, 2, `${what}: once in HTML`);
+    for (const page of [md, html]) assert.match(page, /capped at warn until Standard 0\.\d+/, `${what}: with the reason`);
+  }
+  const none = { ...real, findings: [failing], byRule: { S4: [failing] } };
+  assert.doesNotMatch(renderMarkdown(none, {}) + renderHtml(none, {}), /Severity held back/, "the control");
+});
+
 test("no fix prompt sends its reader to a script that only the toolkit's own repository has", () => {
   for (const { meta } of CHECKS) assert.doesNotMatch(withCommandOf(metaFor(meta.reqId).fixPrompt, {}), /node scripts\//, meta.reqId);
 });

@@ -91,7 +91,10 @@ test("schemas/report.v1.json itself parses and declares the documented shape", (
 });
 
 test("a REAL plugin report (potemkin-gold) validates against report.v1.json", () => {
-  const r = evaluate(path.join(REPO, "tests/fixtures/audit-corpus/potemkin-gold"));
+  // With the house profile, because the core rules switch the house advisory signals and two health categories off.
+  const r = evaluate(path.join(REPO, "tests/fixtures/audit-corpus/potemkin-gold"), { profile: "house" });
+  assert.ok(r.advisoryFindings.length > 0, "there are advisory findings to validate");
+  assert.deepEqual([r.health.categories.currency.state, r.health.categories.substance.state], ["scored", "scored"]);
   assertValid(r, "potemkin-gold plugin report");
 });
 
