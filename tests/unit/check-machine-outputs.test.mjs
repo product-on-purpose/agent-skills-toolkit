@@ -55,7 +55,7 @@ test("parseArgs recognizes --json, --sarif, --gha as independent booleans, defau
 
 // --- buildJsonReport: the pure function behind --json ---
 
-test("buildJsonReport serializes runGate's own return value plus the tier report - nothing more", () => {
+test("buildJsonReport serializes runGate's own return value in report format 2, and no tier", () => {
   const ctx = loadPlugin(SF);
   // ADV4 is a house signal, and the adv4Measurement assertion below needs it to have run.
   const r = runGate(SF, ctx, { profile: "house" });
@@ -65,8 +65,9 @@ test("buildJsonReport serializes runGate's own return value plus the tier report
   assert.equal(j.exitCode, r.exitCode);
   assert.deepEqual(j.findings, r.findings);
   assert.deepEqual(j.config, r.config);
-  assert.ok(j.tierReport, "must carry the tier report the CLI already computes");
-  assert.equal(typeof j.tierReport.tier, "string");
+  assert.equal(j.schemaVersion, 2);
+  assert.equal(j.result, r.result);
+  assert.equal("tierReport" in j, false, "format 1 said here that there is no tier");
   // The gate-only shape, deliberately NOT evaluate.mjs's report: byRule and dispositions are
   // evaluate-specific analysis the gate does not compute (already-settled reasoning, see the effort brief).
   assert.equal(j.byRule, undefined);
@@ -101,7 +102,7 @@ test("CLI check.mjs --json emits ONLY parseable JSON on stdout (no human banner,
   let parsed;
   assert.doesNotThrow(() => { parsed = JSON.parse(stdout); }, `stdout must be nothing but JSON, got:\n${stdout}`);
   assert.ok(Array.isArray(parsed.findings));
-  assert.ok(parsed.tierReport);
+  assert.equal(parsed.schemaVersion, 2);
   assert.equal(code, parsed.exitCode, "the process exit code must equal the JSON's own exitCode");
 });
 

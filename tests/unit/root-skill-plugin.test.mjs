@@ -4,7 +4,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPlugin, looksLikePlugin } from "../../scripts/lib/load-plugin.mjs";
 import { runGate } from "../../scripts/check.mjs";
-import { computeTierReport } from "../../scripts/tier-report.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 // `tests/fixtures/golden/root-skill-plugin/`: a SKILL.md at the plugin root plus `.claude-plugin/
@@ -36,12 +35,11 @@ test("E88: the root-level-SKILL.md shape does not even register as plugin-shaped
 test("E88: with the house rules on, the gate grades this fixture as if it had zero skills and no library.json", () => {
   const ctx = loadPlugin(ROOT);
   const gate = runGate(ROOT, ctx, { profile: "house" });
-  const tier = computeTierReport(ROOT, ctx, gate.findings).tier;
   // Without library.json (this fixture deliberately has none - E88's shape is root SKILL.md + a
   // native manifest only) U1 (library.json missing) and U2 (AGENTS.md missing) both fire as errors
   // here. That is the CURRENT behaviour being pinned, not the recommended one. Since ADR 0067 nobody
   // gets these two by default: they are house rules.
-  assert.equal(tier, "none");
+  assert.equal(gate.result, "could-not-run", "it found no component to check either");
   assert.ok(gate.errorCount >= 2, `expected at least 2 errors (U1, U2), got ${gate.errorCount}`);
   const reqIds = gate.findings.filter((f) => f.severity === "error").map((f) => f.reqId);
   assert.ok(reqIds.includes("U1"), "library-json (U1) should fire: no library.json at the root");

@@ -302,7 +302,7 @@ jobs:
       - name: Echo what the Action returned
         if: ${{ !cancelled() }}
         run: |
-          echo "tier=${{ steps.gate.outputs.tier }} errors=${{ steps.gate.outputs.errors }} warnings=${{ steps.gate.outputs.warnings }}"
+          echo "result=${{ steps.gate.outputs.result }} errors=${{ steps.gate.outputs.errors }} warnings=${{ steps.gate.outputs.warnings }}"
 
   # The consumer-position mirror. See the block above for why this exists alongside `gate-via-action`
   # rather than instead of it.
@@ -335,4 +335,4 @@ jobs:
       - name: Echo what the published Action returned
         if: ${{ !cancelled() }}
         run: |
-          echo "tier=${{ steps.gate.outputs.tier }} errors=${{ steps.gate.outputs.errors }} warnings=${{ steps.gate.outputs.warnings }}"
+          echo "result=${{ steps.gate.outputs.result }} errors=${{ steps.gate.outputs.errors }} warnings=${{ steps.gate.outputs.warnings }}"

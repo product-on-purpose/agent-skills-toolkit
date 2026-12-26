@@ -81,7 +81,8 @@ export function deriveResultModel(report, opts = {}) {
   const countOf = (outcome) => counts.find((c) => c.outcome === outcome)?.count ?? 0;
 
   const order = ["fail", "warn", "waived-by-pin"];
-  // Warnings about the plugin only, as in the verdict. `summary.warns` also counts the ones about askit.config.json.
+  // Warnings about the plugin only, as in the verdict. Counted from the findings and not read from `summary.warns`,
+  // which in a saved report of format 1 also counts the ones about askit.config.json.
   const warns = (report.findings ?? []).filter((f) => !f.operator && !f.suppressed && effSev(f) === "warn").length;
   return {
     isSkill: report.scope === "component",

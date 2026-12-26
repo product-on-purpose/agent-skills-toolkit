@@ -43,6 +43,7 @@ ${RANGE_END}
 ## How to estimate your run
 `;
 
+/** A record as the runner writes it now. Records made before report format 2 also have `gate.tier`. */
 function skeleton(over = {}) {
   return {
     schema: "askit-eval-run-skeleton/1",
@@ -61,7 +62,7 @@ function skeleton(over = {}) {
       subpath: null,
       skillsOnDisk: 49,
     },
-    gate: { errors: 11, warns: 12, exitCode: 1, tier: "none", verdict: "11E / 12W, Tier none (plain-plugin)" },
+    gate: { errors: 11, warns: 12, exitCode: 1, verdict: "11E / 12W (plain-plugin)" },
     // A dispatched-but-not-fully-filled advisory: model and effort are known (so the skeleton is eligible
     // to aggregate - E15/RS-B1 reading 22 forbids appending a skeleton with no advisory.model at all), but
     // tokens/wall-clock/tool-uses/result are still pending, which is what the "pending" cell assertion below
@@ -92,6 +93,22 @@ function makeWorkspace(skeletons) {
 
 const cells = (row) => row.split("|").slice(1, -1).map((c) => c.trim());
 
+test("aggregate reads records from before report format 2, new ones, and a batch that holds both", () => {
+  const old = (runKey) => skeleton({ runKey, gate: { errors: 11, warns: 12, exitCode: 1, tier: "none", verdict: "11E / 12W, Tier none (plain-plugin)" } });
+  const now = (runKey) => skeleton({ runKey });
+  const OLD = "11E / 12W, Tier none (plain-plugin)", NOW = "11E / 12W (plain-plugin)";
+  for (const [name, batch, verdicts] of [["old", [old("a-1"), old("b-2")], [OLD, OLD]], ["new", [now("a-1"), now("b-2")], [NOW, NOW]], ["mixed", [old("a-1"), now("b-2")], [OLD, NOW]]]) {
+    const ws = makeWorkspace(batch);
+    try {
+      const summary = aggregate({ repoRoot: ROOT, date: "2026-07-26", runsDir: ws.runsDir, recordPath: ws.recordPath, dossierPath: ws.dossierPath });
+      const at = cells(ROW_HEADER).indexOf("Gate verdict (deterministic)");
+      assert.deepEqual(summary.runs.map((r) => cells(r.row)[at]), verdicts, `${name}: each verdict is copied as it was recorded`);
+      const text = readFileSync(ws.recordPath, "utf8");
+      for (const r of summary.runs) assert.ok(text.includes(r.row), `${name}: ${r.runId} is in the record`);
+    } finally { rmSync(ws.dir, { recursive: true, force: true }); }
+  }
+});
+
 // --- R-PIPE-4: two skeletons become two correctly-shaped rows in a fixture record ---
 
 test("aggregate appends one correctly-shaped row per skeleton, newest batch first", () => {
@@ -101,7 +118,7 @@ test("aggregate appends one correctly-shaped row per skeleton, newest batch firs
       runKey: "phuryn-pm-pm-toolkit-143000",
       scope: "plugin",
       target: { ...skeleton().target, id: "phuryn-pm", label: "`phuryn/pm-skills` `pm-toolkit` @ `d384f0c`", subpath: "pm-toolkit", skillsOnDisk: 4 },
-      gate: { errors: 0, warns: 0, exitCode: 0, tier: "convergent", verdict: "0E / 0W, Tier convergent (plain-plugin)" },
+      gate: { errors: 0, warns: 0, exitCode: 0, verdict: "0E / 0W (plain-plugin)" },
       advisory: { model: "Sonnet 4.6", effort: "high", tokens: 120400, wallClockSeconds: 240, toolUses: 51, result: "6 findings (1 major)" },
       outputs: { pointer: "_local/audit/eval-runs/2026-07-26/phuryn-pm-pm-toolkit-143000-*" },
       bounds: [],

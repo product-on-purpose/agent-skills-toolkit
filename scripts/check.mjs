@@ -19,8 +19,7 @@ import { declaresNoTier, publicConfig, resolveRunConfig, ORIGIN } from "./lib/co
 import { formatOperatorBlock, isOperatorFinding } from "./lib/findings.mjs";
 import { PROFILES } from "./lib/profiles.mjs";
 import { resolveFindings, gatingFindings } from "./lib/resolve-config.mjs";
-import { computeTierReport } from "./tier-report.mjs";
-import { describeRules, nothingToCheckFinding, resultOf, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
+import { describeRules, nothingToCheckFinding, REPORT_SCHEMA_VERSION, resultOf, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
 import { parseStandard, compareStandard } from "./lib/standard-version.mjs";
 import { shippedStandardEdition } from "./lib/shipped-standard.mjs";
 import { argsProblems, parseArgs } from "./lib/gate-args.mjs";
@@ -171,7 +170,7 @@ export function hintsFor(ctx, config, findings = []) {
 export function buildJsonReport(root, ctx, r) {
   // W6 finding 8/5: `adv4Measurement` travels on runGate()'s return so a caller computing health
   // (gradeMember()) never reruns ADV4's own scan - it is NOT a public report field (it is not in
-  // schemas/report.v1.json, and it carries full skill objects in details.duplicatePairs, O(n^2) in
+  // schemas/report.v2.json, and it carries full skill objects in details.duplicatePairs, O(n^2) in
   // plugin size). Spreading `r` wholesale here would leak that raw internal object into --json's
   // public contract and, on a large enough plugin, balloon the document by orders of magnitude - the
   // exact failure `tests/unit/cli-stdout-drain.test.mjs` caught (400 identically-described skills
@@ -183,9 +182,9 @@ export function buildJsonReport(root, ctx, r) {
   // rather than adding one, so a consumer counting U5 findings to track description quality would see
   // the number fall with no quality change. Emitting the decline count is what makes that legible.
   return {
+    schemaVersion: REPORT_SCHEMA_VERSION,
     ...publicGateFields,
     descriptionsNotScored: notScoredCount(ctx),
-    tierReport: computeTierReport(),
     // E77: "" (no notice) serializes as null rather than an empty string, so a consumer can branch on
     // truthiness without special-casing "" - the same treatment debt-style text would get if it were
     // machine-readable at all. See newerStandardNotice's own docblock for the four cases that stay null.

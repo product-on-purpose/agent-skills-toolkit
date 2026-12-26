@@ -6,14 +6,13 @@ import path from "node:path";
 import { existsSync, statSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { loadPlugin, loadSkill, looksLikePlugin } from "./lib/load-plugin.mjs";
-import { detectMarketplaceScope, evaluateMarketplace, formatMarketplaceReport, marketplaceExitCode } from "./lib/marketplace/evaluate-marketplace.mjs";
-import { runAllChecks, provenanceByReq, CHECKS } from "./lib/registry.mjs";
+import { detectMarketplaceScope, evaluateMarketplace, formatMarketplaceReport } from "./lib/marketplace/evaluate-marketplace.mjs";
+import { runAllChecks, provenanceByReq, ruleKind, CHECKS } from "./lib/registry.mjs";
 import { SINCE_BY_REQ } from "./lib/standard-gate.mjs";
 import { resolveRunConfig } from "./lib/config.mjs";
-import { badMode, badProfile } from "./lib/gate-args.mjs";
-import { describeRules, nothingToCheckFinding, repeatCommand, resultOf, RESULT, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
+import { badMode, badProfile, retiredOptions } from "./lib/gate-args.mjs";
+import { describeRules, exitCodeOf, nothingToCheckFinding, repeatCommand, REPORT_SCHEMA_VERSION, resultOf, RESULT, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
 import { resolveFindings } from "./lib/resolve-config.mjs";
-import { computeTierReport } from "./tier-report.mjs";
 import { checkAgentskills } from "./checks/agentskills.mjs";
 import { MAX_LINES as INSTRUCTION_BUDGET_MAX_LINES } from "./checks/instruction-budget.mjs";
 import { finding, SEVERITY, isOperatorFinding } from "./lib/findings.mjs";
@@ -62,7 +61,9 @@ function buildRunMeta(startedAtMs, target, opts, command) {
 //
 // A run that stopped has no outcomes at all: the rules it looked at may not be the ones the author asked for.
 function buildChecksArray(resolved, conditional, ranReqIds, switchedOff) {
-  if (runStopped(resolved)) return CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.meta.tier, outcome: "not-run" }));
+  const provenance = provenanceByReq();
+  const entry = ({ meta }, outcome) => ({ reqId: meta.reqId, id: meta.id, kind: ruleKind(meta.reqId, provenance), outcome });
+  if (runStopped(resolved)) return CHECKS.map((m) => entry(m, "not-run"));
   const byReq = {};
   for (const f of resolved) {
     if (isOperatorFinding(f) || f.reqId == null) continue;
@@ -70,7 +71,7 @@ function buildChecksArray(resolved, conditional, ranReqIds, switchedOff) {
   }
   return CHECKS.map((m) => {
     const reqId = m.meta.reqId;
-    if (!ranReqIds.has(reqId) || switchedOff.has(reqId)) return { reqId, id: m.meta.id, tier: m.meta.tier, outcome: "not-run" };
+    if (!ranReqIds.has(reqId) || switchedOff.has(reqId)) return entry(m, "not-run");
     const live = (byReq[reqId] ?? []).filter((f) => !f.suppressed);
     let outcome;
     if (live.length === 0) {
@@ -83,7 +84,7 @@ function buildChecksArray(resolved, conditional, ranReqIds, switchedOff) {
       else if (sevs.some((s) => s === "warn")) outcome = "warn";
       else outcome = "pass";
     }
-    return { reqId, id: m.meta.id, tier: m.meta.tier, outcome };
+    return entry(m, outcome);
   });
 }
 
@@ -148,15 +149,18 @@ const runStopped = (resolved) => resolved.some((f) => isOperatorFinding(f) && ef
 // claim this function never made true. evaluate() and evaluateComponent() below compute the REAL
 // advisory result via computeAdvisoryLayer() and pass it in explicitly for plugin and component scope.
 function baseReport(scope, target, findings, advisory = { advisoryLayer: "off", advisoryFindings: null, health: null }, meta = {}) {
+  const count = (severity, operator) => findings.filter((f) => isOperatorFinding(f) === operator && effSev(f) === severity && !f.suppressed).length;
   return {
-    schemaVersion: 1,
+    schemaVersion: REPORT_SCHEMA_VERSION,
     scope,
     target,
     findings,
     byRule: groupByRule(findings),
+    // What is wrong with the plugin, and apart from it what is wrong with the run: the command or
+    // askit.config.json. `check --json` keeps the same two apart, so the numbers of the two reports agree.
     summary: {
-      errors: findings.filter((f) => effSev(f) === "error" && !f.suppressed).length,
-      warns: findings.filter((f) => effSev(f) === "warn" && !f.suppressed).length,
+      errors: count("error", false), warns: count("warn", false),
+      operatorErrors: count("error", true), operatorWarns: count("warn", true),
     },
     // Namespaced and never merged into `findings`/`byRule` above - the identical partition runGate()
     // keeps in scripts/check.mjs, for the identical reason (ADR 0063 sec 1: `reqId: null` does not
@@ -172,9 +176,6 @@ function baseReport(scope, target, findings, advisory = { advisoryLayer: "off", 
     run: meta.run ?? null,
     checks: meta.checks ?? [],
     components: meta.components ?? [],
-    // The errors that blocked the next tier. There is no next tier (ADR 0067), so this is always empty, and it
-    // stays because report format 1 requires the field.
-    blockedFindings: [],
   };
 }
 
@@ -261,9 +262,12 @@ function evaluateComponent(target, opts = {}) {
 }
 
 /**
- * The fields that state the result (ADR 0067): `result`, `verdict` (the sentence every human surface prints), and
- * `tierRetirementNotice` when library.json still has a `tier`. Errors are counted exactly as the exit code
- * counts them, so `result` and the exit code cannot disagree about one report.
+ * The fields that state the result (ADR 0067): `result`, `exitCode` (what the CLI exits with), `verdict` (the
+ * sentence every human surface prints), and `tierRetirementNotice` when library.json still has a `tier`. The exit
+ * code comes from `result`, so the two cannot disagree about one report.
+ *
+ * An operator finding never makes the result a failure. A trailing comma in askit.config.json is not a defect of
+ * the plugin (F-011), but a run whose rules could not be read must not look clean either, so it "could not run".
  */
 function outcomeFields(resolved, { config, described, library, scope = "plugin" }) {
   const forGate = resolved.filter((f) => !isOperatorFinding(f) && !f.suppressed).map((f) => ({ ...f, severity: effSev(f) }));
@@ -271,7 +275,7 @@ function outcomeFields(resolved, { config, described, library, scope = "plugin" 
   const result = resultOf({ errors: errorCount, couldNotRun: runStopped(resolved) });
   const warns = forGate.filter((f) => f.severity === "warn").length;
   const notice = tierRetirementNotice(library, config, result);
-  return { result, verdict: verdictLine({ result, warns, described, library, scope }), ...(notice ? { tierRetirementNotice: notice } : {}) };
+  return { result, exitCode: exitCodeOf(result), verdict: verdictLine({ result, warns, described, library, scope }), ...(notice ? { tierRetirementNotice: notice } : {}) };
 }
 
 export function evaluate(target, opts = {}) {
@@ -304,7 +308,6 @@ export function evaluate(target, opts = {}) {
     const nothing = nothingToCheckFinding(ctx);
     const described = describeRules(cfg);
     const resolved = resolveFindings([...configFindings, ...(nothing ? [nothing] : []), ...raw], cfg, provenanceByReq(), { pinned: ctx.library?.data?.standard, sinceByReq: SINCE_BY_REQ });
-    const t = computeTierReport();
     // ADR 0063: the same shared advisory computation runGate() uses (scripts/check.mjs), so
     // --no-advisory and a profile's house-provenance off-set behave IDENTICALLY whether a plugin is
     // graded through check.mjs or through evaluate.mjs.
@@ -322,7 +325,6 @@ export function evaluate(target, opts = {}) {
     };
     return {
       ...baseReport("plugin", target, resolved, { ...advisory, health }, meta),
-      tier: t.tier, satisfies: t.satisfies, blocked: t.blocked,
       profile: cfg.profile.value, mode: cfg.mode.value,
       dispositions: dispositions(resolved),
       // E77: the same presentation-only notice check.mjs's buildJsonReport carries, read directly from
@@ -332,7 +334,8 @@ export function evaluate(target, opts = {}) {
       ...outcomeFields(resolved, { config: cfg, described, library: ctx.library }),
     };
   }
-  const f = finding("scope-detection", SEVERITY.ERROR, "not a plugin or skill: expected a library.json (plugin) or a SKILL.md (component) at " + target);
+  // An operator finding: the command names the wrong folder, and there is no plugin that could have the defect.
+  const f = { ...finding("scope-detection", SEVERITY.ERROR, "not a plugin or skill: expected a library.json (plugin) or a SKILL.md (component) at " + target), operator: true };
   // W6 finding 12: `health` stays null (this scope is never gradable, so there is nothing to
   // compute advisory findings or health FROM), but `run.invocation` is filled in anyway, because an
   // unknown-scope report with `run: null` gives a reader no way to tell "advisory off by request"
@@ -344,6 +347,7 @@ export function evaluate(target, opts = {}) {
     }),
     // Nothing was checked, so this is not a failure of a plugin (ADR 0067 section 3).
     result: RESULT.COULD_NOT_RUN,
+    exitCode: exitCodeOf(RESULT.COULD_NOT_RUN),
     verdict: verdictLine({ result: RESULT.COULD_NOT_RUN }),
   };
 }
@@ -355,8 +359,9 @@ export function formatReport(r) {
     if (f.suppressed || effSev(f) === "off") continue; // disabled/waived findings are summarized in the split, not listed here
     // F-011: an operator finding is about askit.config.json, the grader's rubric file. It is labelled
     // here for the same reason check.mjs gives it its own block: printed as `[error] config: ...` in the
-    // same stream as U1 and G4, it reads as a conformance defect of the plugin, which it is not.
-    if (isOperatorFinding(f)) {
+    // same stream as U1 and G4, it reads as a conformance defect of the plugin, which it is not. The one finding
+    // of a folder that is neither a plugin nor a skill needs no label: there is no plugin to confuse it with.
+    if (isOperatorFinding(f) && r.scope !== "unknown") {
       const about = f.check === "target" ? "the command, not the plugin" : "your grader configuration, not the plugin";
       lines.push(`  [operator/${effSev(f)}] ${f.message} (${about})${f.file ? "  -> " + f.file : ""}`);
       continue;
@@ -364,7 +369,9 @@ export function formatReport(r) {
     lines.push(`  [${effSev(f)}] ${f.reqId ?? f.check}: ${f.message}${f.clampNotice && !f.trustNotice ? " [clamped to warn: published-verdict]" : ""}${f.trustNotice ? ` [${f.trustNotice}]` : ""}${f.migrationNotice ? ` [${f.migrationNotice}]` : ""}${f.file ? "  -> " + f.file : ""}`);
   }
   lines.push(r.verdict);
-  lines.push(`${r.summary.errors} error(s), ${r.summary.warns} warning(s).`);
+  // Other repositories read this line, and it has always counted every finding listed above it, the ones about the
+  // run included. The report object keeps the two kinds apart.
+  lines.push(`${r.summary.errors + r.summary.operatorErrors} error(s), ${r.summary.warns + r.summary.operatorWarns} warning(s).`);
   if (r.tierRetirementNotice) lines.push(r.tierRetirementNotice);
   // ADR 0063 sec 1: the same "section of its own, after the conformance findings" check.mjs's text
   // output already gives the advisory layer (formatAdvisorySection, scripts/check.mjs) - reused here
@@ -515,17 +522,15 @@ function optsFromTarget(target, exitCode, reportType = "conformance") {
 
 // Merge an advisory block (review / behavioral) onto the deterministic conformance object, allowlisting ONLY
 // the advisory's own namespaced keys. The advisory comes from a non-deterministic LLM layer and is untrusted:
-// spreading the whole object would let a stray top-level tier/findings/byRule key overwrite the gate verdict.
-// This mirrors the migrate/release decorators (base first, then one namespaced key) so the advisory can never
-// move the deterministic grade, the ledger, or the gate exit code.
+// spreading the whole object would let a stray top-level result/findings/exitCode key overwrite the gate verdict.
+// This mirrors the release decorator (base first, then one namespaced key) so the advisory can never
+// move the deterministic result, the ledger, or the gate exit code.
 export function applyAdvisory(base, report, adv = {}) {
   if (report === "review") return { ...base, reportType: "review", review: adv.review, insights: adv.insights };
   if (report === "behavioral") return { ...base, reportType: "behavioral", behavioral: adv.behavioral };
   return base;
 }
 
-// Run the CLI as an async function (not a top-level await), so evaluate.mjs finishes evaluating before the
-// lazily-imported migrate-report / release-report modules import it back (avoids a cyclic top-level-await deadlock).
 // ADR 0063 sec 1 / sec 6: evaluate.mjs had no --help at all before this, so `agent-skills-toolkit
 // evaluate --help` (the bin dispatches "evaluate"'s own flags straight through, bin/agent-skills-
 // toolkit.mjs) silently fell through runCli()'s own argv parsing: "--help" matches no known flag, so
@@ -546,8 +551,7 @@ Usage:
 Flags:
   --mode <local|published-verdict>   verdict mode (ADR 0044); default local
   --profile <name>                   which rules run: core (13 rules) or house (all 35); also askit-library, plain-plugin, house-style
-  --report <conformance|migration|release|review|behavioral>   which report object to build; default conformance
-  --target-tier <universal|convergent|advanced>   for --report=migration, which needs it
+  --report <conformance|release|review|behavioral>   which report object to build; default conformance
   --format <text|json|md|html>       output format (--json is an alias for --format=json); default text
   --out <file>                       write the rendered output to a file instead of stdout
   --members <dir>                    (repeatable) a local checkout root to search for marketplace members
@@ -562,14 +566,21 @@ model); --advisory <file.json> supplies a SEPARATE, model-produced review or beh
 }
 
 // Run the CLI as an async function (not a top-level await), so evaluate.mjs finishes evaluating before the
-// lazily-imported migrate-report / release-report modules import it back (avoids a cyclic top-level-await deadlock).
+// lazily-imported release-report module imports it back (avoids a cyclic top-level-await deadlock).
 async function runCli() {
   const argv = process.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
     console.log(helpText());
     return;
   }
-  const valueFlags = new Set(["--mode", "--out", "--format", "--report", "--target-tier", "--advisory", "--profile", "--members"]); // flags that consume the following arg
+  // Before anything reads the folder: the value of a retired option ("--target-tier advanced") would otherwise be
+  // taken for it, and a folder called "advanced" would be checked.
+  const retired = retiredOptions(argv);
+  if (retired.length) {
+    for (const message of retired) console.error(message);
+    process.exit(2);
+  }
+  const valueFlags = new Set(["--mode", "--out", "--format", "--report", "--advisory", "--profile", "--members"]); // flags that consume the following arg
   // An ignored flag could have been the one that chooses the rules, so an unknown one is refused, as in check.mjs.
   const unknown = argv.filter((a) => a.startsWith("--") && a !== "--json" && a !== "--no-advisory" && !valueFlags.has(a.split("=")[0]));
   if (unknown.length) {
@@ -594,7 +605,6 @@ async function runCli() {
   const modes = chosen("--mode"), mode = modes.at(-1);
   const out = normArg(getFlag("--out"));
   const report = getFlag("--report") ?? "conformance";
-  const targetTier = getFlag("--target-tier");
   const advisory = normArg(getFlag("--advisory"));
   const profiles = chosen("--profile"), profile = profiles.at(-1);
   // ADR 0063 sec 1: this file's OWN flag for the deterministic ADV1-ADV4 layer - see helpText() above
@@ -614,38 +624,28 @@ async function runCli() {
     console.error(`invalid --format '${format}'; expected 'text', 'json', 'md', or 'html'`);
     process.exit(2);
   }
-  if (!["conformance", "migration", "release", "review", "behavioral"].includes(report)) {
-    console.error(`invalid --report '${report}'; expected 'conformance', 'migration', 'release', 'review', or 'behavioral'`);
-    process.exit(2);
-  }
-  if (targetTier !== undefined && !["universal", "convergent", "advanced"].includes(targetTier)) {
-    console.error(`invalid --target-tier '${targetTier}'; expected 'universal', 'convergent', or 'advanced'`);
+  if (!["conformance", "release", "review", "behavioral"].includes(report)) {
+    console.error(`invalid --report '${report}'; expected 'conformance', 'release', 'review', or 'behavioral'`);
     process.exit(2);
   }
   if (badProfile(profiles)) {
     console.error(badProfile(profiles));
     process.exit(2);
   }
-  // Build the chosen report object. migration/release decorate the conformance object deterministically; load
-  // them lazily. review/behavioral merge an advisory block produced by an LLM layer (askit-reviewer /
+  // Build the chosen report object. release decorates the conformance object deterministically; load
+  // it lazily. review/behavioral merge an advisory block produced by an LLM layer (askit-reviewer /
   // askit-quality-grader) supplied via --advisory <file.json>; the renderer projects whatever it is given and
   // never lets the advisory move the gate verdict.
-  // A marketplace target only has a conformance (collection) report. The migration and release reports
-  // decorate a PLUGIN's conformance object with a plugin's own tier ladder and release-readiness state,
+  // A marketplace target only has a conformance (collection) report. The release report decorates a
+  // PLUGIN's conformance object with a plugin's own release-readiness state,
   // and the advisory reports project an LLM block onto one plugin; none of those have a defined meaning
-  // over a catalogue. Refusing here with a clear message beats letting migrateReport() grade the
-  // catalogue root as an empty plugin and print a confident, meaningless answer.
+  // over a catalogue. Refusing here with a clear message beats a confident, meaningless answer.
   if (report !== "conformance" && detectMarketplaceScope(target)) {
     console.error(`--report=${report} is not defined for a marketplace target; a catalogue has only the collection (conformance) report. Point --report=${report} at a member plugin instead.`);
     process.exit(2);
   }
-  if (report === "migration" && targetTier === undefined) {
-    console.error("--report=migration plans the climb between tiers, and tiers are retired. To see which house rules it would have to fix, run the check with --profile house. To plan for one of the old levels anyway, pass --target-tier.");
-    process.exit(2);
-  }
   let r;
-  if (report === "migration") r = (await import("./lib/migrate-report.mjs")).migrateReport(target, { mode, targetTier, profile, noAdvisory });
-  else if (report === "release") r = (await import("./lib/release-report.mjs")).releaseReport(target, { mode, profile, noAdvisory });
+  if (report === "release") r = (await import("./lib/release-report.mjs")).releaseReport(target, { mode, profile, noAdvisory });
   else if (report === "review" || report === "behavioral") {
     if (!advisory) {
       console.error(`--report=${report} requires --advisory <file.json> carrying the advisory ${report} block (it comes from an LLM layer, not the deterministic gate)`);
@@ -653,33 +653,9 @@ async function runCli() {
     }
     r = applyAdvisory(evaluate(target, { mode, profile, searchRoots, noAdvisory }), report, JSON.parse(readFileSync(advisory, "utf8")));
   } else r = evaluate(target, { mode, profile, searchRoots, noAdvisory });
-  // The exit code counts the RESOLVED effective severity, exactly as check.mjs does, so the two CLIs agree on
-  // pass and fail. Computed before rendering so a designed report carries the same exit code the process returns.
-  // A marketplace is different: its verdict is self-consistency worst-member over member verdicts the gate has
-  // already computed (ADR 0039), so it has an exit code of its own.
-  let exitCode;
-  if (r.scope === "marketplace") {
-    exitCode = marketplaceExitCode(r);
-  } else {
-    const forGate = r.findings.filter((f) => !f.suppressed).map((f) => ({ ...f, severity: effSev(f) }));
-    ({ exitCode } = gateExitFromFindings(forGate));
-    // F-011, and the SAME rule check.mjs applies, because two CLIs disagreeing about one directory is
-    // the defect. A trailing comma in askit.config.json counts above as though it were an error of the
-    // plugin, and exit 1 would say that the plugin failed.
-    //
-    // The correction is this ONE line and deliberately not also a filter on `forGate` above. A filter
-    // there would be unreachable: it can only ever remove an error-severity operator finding, and
-    // whenever one of those exists this line overrides the result anyway, so no input reaches the gate
-    // differently because of it. An unreachable guard is a false claim about what is protecting you -
-    // it cannot be shown failing, so it is not written.
-    //
-    // Exit 2, not 0: excluding the finding from the GRADE must not make a broken rubric read green,
-    // which would be a clean verdict computed against a rubric nobody selected.
-    if (r.findings.some((f) => isOperatorFinding(f) && effSev(f) === "error" && !f.suppressed)) exitCode = 2;
-    // A target that is neither a plugin nor a skill was never checked, so it is a wrong command and not a
-    // failing plugin (ADR 0067 section 3). It exited 1 before.
-    if (r.result === RESULT.COULD_NOT_RUN) exitCode = 2;
-  }
+  // The report says what the process exits with, in every scope and for every report type: it was decided together
+  // with the result, and nothing after that can move it.
+  const { exitCode } = r;
 
   let output;
   if (format === "json") {

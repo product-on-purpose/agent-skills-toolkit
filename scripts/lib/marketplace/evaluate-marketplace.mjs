@@ -12,13 +12,12 @@ import { existsSync, statSync } from "node:fs";
 import { loadPlugin } from "../load-plugin.mjs";
 import { listCommandFiles } from "../fs-utils.mjs";
 import { runGate, formatAdvisorySection } from "../../check.mjs";
-import { computeTierReport } from "../../tier-report.mjs";
 // W6 finding 5 (pre-merge adversarial review): ADR 0063 sec 1 says each catalogue member's
 // "advisory findings and health sit in that member's entry" - gradeMember() carried advisoryFindings
 // already but never health. Reuses the SAME computeHealth() every other scope calls, fed from this
 // member's own runGate() result (gate.advisoryFindings / gate.adv4Measurement), never recomputed.
 import { computeHealth } from "../health-score.mjs";
-import { repeatCommand, RESULT, resultWord, rulesSentence } from "../run-result.mjs";
+import { collectionColour, exitCodeOf, repeatCommand, REPORT_SCHEMA_VERSION, RESULT, resultWord, rulesSentence } from "../run-result.mjs";
 import { shippedStandardEdition } from "../shipped-standard.mjs";
 import { finding, isOperatorFinding, SEVERITY } from "../findings.mjs";
 import { readMarketplaceManifest, looksLikeMarketplaceOfSkills, MANIFEST_REL } from "./manifest.mjs";
@@ -153,10 +152,6 @@ function gradeMember(resolution, opts) {
       advisoryLayer: gate.advisoryLayer,
       advisoryFindings: gate.advisoryFindings,
       health,
-      // ADR 0067: no member has a tier. The three fields stay for readers of report format 1.
-      declaredTier: null,
-      earnedTier: computeTierReport().tier,
-      noTier: true,
       ...(gate.tierRetirementNotice ? { tierRetirementNotice: gate.tierRetirementNotice } : {}),
       result: gate.result,
       rules: rulesSentence(gate.described),
@@ -199,7 +194,8 @@ function gradeMember(resolution, opts) {
     };
   } catch (e) {
     return {
-      library: null, declaredTier: null, earnedTier: null, standardPin: null,
+      // No result at all, and not "could not run": that one is the member's own fault, with a reason to correct.
+      library: null, result: null, standardPin: null,
       errors: 0, warns: 0, standardDebt: 0, exitCode: 0, failsOwnClaim: false,
       skills: [], subagents: [], agentDocs: [], skillNames: [], commandNames: [],
       gradingError: e?.message ?? String(e),
@@ -255,7 +251,7 @@ export function evaluateMarketplace(target, opts = {}) {
     if (r.status !== "resolved") {
       // W6 finding 5: health follows advisoryLayer/advisoryFindings here too - nothing graded, so
       // nothing to compute health FROM, same as gradeMember()'s own catch branch below.
-      return { ...base, library: null, declaredTier: null, earnedTier: null, standardPin: null, errors: 0, warns: 0, standardDebt: 0, exitCode: 0, failsOwnClaim: false, skills: [], subagents: [], agentDocs: [], skillNames: [], commandNames: [], gradingError: null, diverged: false, advisoryLayer: null, advisoryFindings: null, health: null };
+      return { ...base, library: null, result: null, standardPin: null, errors: 0, warns: 0, standardDebt: 0, exitCode: 0, failsOwnClaim: false, skills: [], subagents: [], agentDocs: [], skillNames: [], commandNames: [], gradingError: null, diverged: false, advisoryLayer: null, advisoryFindings: null, health: null };
     }
     const graded = { ...base, ...gradeMember(r, opts) };
     return { ...graded, diverged: Boolean(graded.pinSha && graded.gradedSha && graded.pinSha !== graded.gradedSha) };
@@ -311,29 +307,24 @@ export function evaluateMarketplace(target, opts = {}) {
   // its OWN claim. Deliberately not a threshold and deliberately not a uniform tier demand.
   //
   // THIRD state, added after pre-release adversarial review: a catalogue with entries but ZERO graded
-  // members is "unknown", never green. ADR 0039 settled that a member absent from this machine does not
+  // members could not be checked, and that is never a pass. ADR 0039 settled that a member absent from this machine does not
   // red - a maintainer with three of five cloned has a working catalogue and an incomplete workstation.
   // That reasoning is about PARTIAL coverage and does not extend to none: a catalogue whose every entry
-  // points at a repository that no longer exists would otherwise report GREEN at coverage 0 of N, which
+  // points at a repository that no longer exists would otherwise pass at coverage 0 of N, which
   // is a pass asserted from no evidence at all. This is not a reversal of question 2 (an absent member
   // still does not red); it is the observation that a verdict computed over an empty set is not a
   // verdict. Recorded here as a derived decision, in the same spirit as ADR 0039's own derived split
   // between an unresolvable entry and an absent member.
-  // Precedence: RED outranks UNKNOWN. "Unknown" means the absence of evidence, and a collection error
+  // Precedence: a failure outranks "could not run", the other way round than for one plugin. Here "could not
+  // run" means the absence of evidence, and a collection error
   // (a broken entry, a malformed manifest, a name collision) IS evidence - a catalogue with a dead entry
-  // and no local checkouts is definitely broken, not merely unmeasured, and saying "unknown" there would
-  // withhold a diagnosis the run actually made. Both exit 1, so this is about telling the truth in the
-  // label rather than about the gate.
+  // and no local checkouts is definitely broken, not merely unmeasured, and saying "could not run" there would
+  // withhold a diagnosis the run actually made.
   const noEvidence = manifest.entries.length > 0 && graded.length === 0;
-  const verdict = collectionErrors > 0 || failingMembers.length > 0 ? "red" : noEvidence ? "unknown" : "green";
-
-  const tierDistribution = {};
-  for (const m of graded) {
-    const key = m.earnedTier ?? "none";
-    tierDistribution[key] = (tierDistribution[key] ?? 0) + 1;
-  }
+  const result = collectionErrors > 0 || failingMembers.length > 0 ? RESULT.FAIL : noEvidence ? RESULT.COULD_NOT_RUN : RESULT.PASS;
 
   return {
+    schemaVersion: REPORT_SCHEMA_VERSION,
     scope: "marketplace",
     target: root,
     // Where the members were looked for is shown further down in the report, so the command names no folder.
@@ -344,7 +335,9 @@ export function evaluateMarketplace(target, opts = {}) {
       owner: manifest.data?.owner?.name ?? null,
       entryCount: manifest.entries.length,
     },
-    verdict,
+    result,
+    exitCode: exitCodeOf(result),
+    verdict: collectionVerdict({ result, graded: graded.length, total: manifest.entries.length, failing: failingMembers.length, errors: collectionErrors, warns: collectionWarns }),
     // Coverage is UNCONDITIONAL on the verdict line for the same reason the pin columns are: a report
     // that mentions coverage only when it is partial teaches a reader to assume completeness from
     // silence (ADR 0039, question 2's derived decision).
@@ -360,7 +353,6 @@ export function evaluateMarketplace(target, opts = {}) {
       errors: collectionErrors,
       warns: collectionWarns,
       failingMembers: failingMembers.map((m) => m.name),
-      tierDistribution,
     },
     searchRoots,
     profile: opts.profile,
@@ -376,14 +368,29 @@ export function evaluateMarketplace(target, opts = {}) {
 }
 
 /**
- * The collection exit code follows the collection verdict (ADR 0039, question 2). Only "green" exits 0:
- * "unknown" (a catalogue with entries and zero graded members) is not a pass, because a run that saw no
- * evidence has not established anything. Failing there is the conservative direction - the cost is an
+ * The result of a catalogue as one sentence, like the verdict of every other scope. How many members were checked is
+ * always in it, for the reason the coverage is (see above).
+ */
+function collectionVerdict({ result, graded, total, failing, errors, warns }) {
+  const members = `${total} member${total === 1 ? "" : "s"}`;
+  if (result === RESULT.COULD_NOT_RUN) return `Could not run: this catalogue lists ${members}, and none of them could be checked.`;
+  const found = [
+    failing > 0 ? `${failing} of them ${failing === 1 ? "does" : "do"} not pass` : "",
+    errors > 0 ? `${errors} error${errors === 1 ? "" : "s"} in the catalogue itself` : "",
+    warns > 0 ? `${warns} warning${warns === 1 ? "" : "s"} about the catalogue itself` : "",
+  ].filter(Boolean);
+  return `${resultWord(result, warns)}: ${graded} of ${members} checked${found.map((f) => `, ${f}`).join("")}.`;
+}
+
+/**
+ * The collection exit code follows the collection result (ADR 0039, question 2), like every other scope. Only a pass
+ * exits 0: a catalogue with entries and no member that could be checked exits 2, because a run that saw no
+ * evidence has not established anything. That is the conservative direction - the cost is an
  * operator being told to clone something or supply a mapping, against the alternative of a dead
- * catalogue exiting 0 in someone's CI.
+ * catalogue exiting 0 in someone's CI. It exited 1 before report format 2.
  */
 export function marketplaceExitCode(report) {
-  return report.verdict === "green" ? 0 : 1;
+  return report.exitCode;
 }
 
 /** Terminal rendering. The designed Markdown/HTML forms live in scripts/lib/report-render.mjs. */
@@ -420,12 +427,12 @@ export function formatMarketplaceReport(r) {
     for (const f of r.findings) lines.push(`    [${f.severity}] ${f.check}: ${f.message}`);
   }
   lines.push("");
-  if (r.verdict === "unknown") {
+  if (r.result === RESULT.COULD_NOT_RUN) {
     lines.push("Collection verdict: UNKNOWN - this catalogue lists members but NONE of them could be graded, so there is no");
     lines.push("evidence to pass or fail on. This is not a green. Clone the members, pass --members <dir>, or map them in");
     lines.push(`${MEMBER_MAP_FILENAME} at the catalogue root. If every entry is genuinely unreachable, the catalogue is undeliverable.`);
   }
-  lines.push(`Collection verdict: ${r.verdict.toUpperCase()} - graded ${r.coverage.graded} of ${r.coverage.total} member(s)` +
+  lines.push(`Collection verdict: ${collectionColour(r.result).toUpperCase()} - graded ${r.coverage.graded} of ${r.coverage.total} member(s)` +
     `${r.coverage.notGraded ? `, ${r.coverage.notGraded} not graded (absent locally or remote-only source)` : ""}` +
     `${r.coverage.unresolvable ? `, ${r.coverage.unresolvable} unresolvable entr${r.coverage.unresolvable === 1 ? "y" : "ies"}` : ""}.`);
   lines.push(`${r.summary.errors} collection error(s), ${r.summary.warns} collection warning(s).`);

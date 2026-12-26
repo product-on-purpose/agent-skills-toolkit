@@ -7,7 +7,7 @@
 //               temp fixture pinned one minor above the shipped edition
 // why:          a plugin that adopts a rule from an edition newer than this toolkit's own gets a clean
 //               grade that never checked that rule; E77's first option (an informational line, not a
-//               finding, not a warning) says so without changing severity, counts, tier, or exit code
+//               finding, not a warning) says so without changing severity, counts, result, or exit code
 // used-by:      npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -148,7 +148,7 @@ function oneMinorAbove(edition) {
   return `${major}.${minor + 1}`;
 }
 
-test("CLI: a plugin pinned one minor above the shipped edition prints the notice, naming both editions, with no effect on exit code, tier, or counts", () => {
+test("CLI: a plugin pinned one minor above the shipped edition prints the notice, naming both editions, with no effect on exit code, result, or counts", () => {
   const shipped = shippedStandardEdition();
   assert.ok(shipped, "this repo's own STANDARD.md must resolve a shipped edition for the test to mean anything");
   const newerEdition = oneMinorAbove(shipped);
@@ -173,7 +173,7 @@ test("CLI: a plugin pinned one minor above the shipped edition prints the notice
       assert.equal(ja.errorCount, jb.errorCount);
       assert.equal(ja.warnCount, jb.warnCount);
       assert.equal(ja.exitCode, jb.exitCode);
-      assert.equal(ja.tierReport.tier, jb.tierReport.tier);
+      assert.equal(ja.result, jb.result);
       assert.equal(ja.findings.length, jb.findings.length);
 
       // Human mode: the notice appears as its own line, after the verdict and the counts.

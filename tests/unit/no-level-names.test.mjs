@@ -2,13 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { evaluate, formatReport, buildConditional } from "../../scripts/evaluate.mjs";
 import { formatGithubAnnotations } from "../../scripts/check.mjs";
 import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { evaluateMarketplace, formatMarketplaceReport } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { renderStepSummary } from "../../scripts/gha-step-summary.mjs";
 import { renderBanner, withBanner } from "../../scripts/gen-family-registry.mjs";
+import { RETIRED_OPTIONS } from "../../scripts/lib/gate-args.mjs";
 import { buildResultBadgePayload } from "../../scripts/gen-tier-badge.mjs";
 import { renderIndex } from "../../scripts/gen-site-reports.mjs";
 import { edited, libraryWith, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
@@ -108,6 +109,24 @@ test("the guard sees a level when there is one: the line about the retired field
   });
   assert.deepEqual(levelsIn("none of these, in advanced use"), []);
   assert.equal(levelsIn("Tier: None").length, 2);
+});
+
+test("the help of evaluate names no level, and only its two refusals of a retired option say what is retired", () => {
+  const evaluateCli = (...args) => {
+    const r = spawnSync(process.execPath, [path.join(ROOT, "scripts/evaluate.mjs"), ...args], { encoding: "utf8" });
+    return r.stdout + r.stderr;
+  };
+  const help = evaluateCli("--help");
+  assert.match(help, /--report/, "the control: this is the help");
+  assert.deepEqual(levelsIn(help), []);
+  // Exempt by name: exactly these two messages, and nothing else that the command prints beside them.
+  assert.deepEqual(Object.keys(RETIRED_OPTIONS), ["--target-tier", "--report=migration"]);
+  for (const [option, message] of Object.entries(RETIRED_OPTIONS)) {
+    const printed = evaluateCli(option);
+    assert.ok(printed.includes(message), `the control: ${option} prints its own message`);
+    assert.notDeepEqual(levelsIn(printed), [], `the control: the message for ${option} does name what is retired`);
+    assert.deepEqual(levelsIn(printed.split(message).join("")), [], option);
+  }
 });
 
 test("no rule message names a level, for a plugin with a tier or without one", () => {

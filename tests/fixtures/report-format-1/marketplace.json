@@ -1,0 +1,341 @@
+{
+  "scope": "marketplace",
+  "target": "/repos/cat-saved",
+  "run": {
+    "command": "npx agent-skills-toolkit evaluate .",
+    "folder": "cat-saved"
+  },
+  "catalogue": {
+    "name": "cat-saved",
+    "version": "1.0.0",
+    "owner": "o",
+    "entryCount": 3
+  },
+  "verdict": "red",
+  "coverage": {
+    "graded": 2,
+    "total": 3,
+    "notGraded": 1,
+    "unresolvable": 0
+  },
+  "members": [
+    {
+      "name": "bad",
+      "index": 0,
+      "status": "resolved",
+      "dir": "/repos/fx/anti/bad-frontmatter",
+      "relDir": "../fx/anti/bad-frontmatter",
+      "reason": null,
+      "sourceKind": "local-path",
+      "pinSha": null,
+      "entryVersion": "0.1.0",
+      "gradedSha": null,
+      "renames": [],
+      "identityConfirmed": null,
+      "entry": {
+        "index": 0,
+        "name": "bad",
+        "declaredVersion": "0.1.0",
+        "description": null,
+        "renames": [],
+        "source": {
+          "kind": "local-path",
+          "path": "./m",
+          "reason": null
+        },
+        "pinSha": null,
+        "raw": {
+          "name": "bad",
+          "version": "0.1.0",
+          "source": "./m"
+        }
+      },
+      "library": {
+        "name": "bad-frontmatter",
+        "version": "0.1.0",
+        "description": "Anti-fixture: its SKILL.md has unparseable YAML frontmatter. Use only in the validation test suite.",
+        "standard": "0.7",
+        "tier": "universal"
+      },
+      "advisoryLayer": "on",
+      "advisoryFindings": [],
+      "health": {
+        "categories": {
+          "substance": {
+            "state": "off-by-profile",
+            "reason": "house-provenance signal off under this profile",
+            "componentCount": 0
+          },
+          "budget": {
+            "state": "not-applicable",
+            "reason": "no skill or subagent to measure",
+            "componentCount": 0
+          },
+          "portability": {
+            "state": "not-applicable",
+            "reason": "no parseable skill",
+            "componentCount": 0
+          },
+          "security": {
+            "state": "scored",
+            "componentCount": 1,
+            "measurement": {
+              "scannedFileCount": 1,
+              "flaggedFileCount": 0,
+              "score": 100
+            },
+            "calibration": "uncalibrated"
+          },
+          "currency": {
+            "state": "off-by-profile",
+            "reason": "house-provenance signal off under this profile",
+            "componentCount": 1
+          }
+        }
+      },
+      "declaredTier": null,
+      "earnedTier": "none",
+      "noTier": true,
+      "tierRetirementNotice": "Tiers are retired (ADR 0067). The `tier` in library.json no longer switches a rule on or holds an error back. This run used the core rules. To keep every house rule too, put \"profile\": \"house\" in askit.config.json. To drop the line: https://product-on-purpose.github.io/agent-skills-toolkit/how-to/drop-the-tier/",
+      "result": "fail",
+      "rules": "13 core rules. 22 house rules not run.",
+      "standardPin": "0.7",
+      "errors": 1,
+      "warns": 0,
+      "standardDebt": 0,
+      "exitCode": 1,
+      "failsOwnClaim": true,
+      "skills": [
+        {
+          "name": "broken",
+          "dir": "/repos/fx/anti/bad-frontmatter/skills/broken",
+          "skillMdPath": "/repos/fx/anti/bad-frontmatter/skills/broken/SKILL.md",
+          "raw": "---\r\nname: broken\r\ndescription: [unclosed list\r\n---\r\n# broken\r\n",
+          "frontmatter": null,
+          "body": "# broken\r\n",
+          "parseError": "Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 28:\n\ndescription: [unclosed list\n                           ^\n"
+        }
+      ],
+      "subagents": [],
+      "agentDocs": [],
+      "skillNames": [
+        "broken"
+      ],
+      "commandNames": [],
+      "gradingError": null,
+      "diverged": false
+    },
+    {
+      "name": "silver-fixture",
+      "index": 1,
+      "status": "resolved",
+      "dir": "/repos/fx/golden/silver-fixture",
+      "relDir": "../fx/golden/silver-fixture",
+      "reason": null,
+      "sourceKind": "local-path",
+      "pinSha": null,
+      "entryVersion": "0.1.0",
+      "gradedSha": null,
+      "renames": [],
+      "identityConfirmed": null,
+      "entry": {
+        "index": 1,
+        "name": "silver-fixture",
+        "declaredVersion": "0.1.0",
+        "description": null,
+        "renames": [],
+        "source": {
+          "kind": "local-path",
+          "path": "./m",
+          "reason": null
+        },
+        "pinSha": null,
+        "raw": {
+          "name": "silver-fixture",
+          "version": "0.1.0",
+          "source": "./m"
+        }
+      },
+      "library": {
+        "name": "silver-fixture",
+        "version": "0.1.0",
+        "description": "Silver-shaped fixture plugin used to prove the Convergent checks pass. Use it as the golden baseline for S1-S5.",
+        "standard": "0.8",
+        "tier": "convergent",
+        "prefix": "sf-",
+        "agent-targets": [
+          "claude",
+          "codex"
+        ],
+        "components": {
+          "skills": [
+            {
+              "name": "sf-do-thing",
+              "path": "skills/sf-do-thing/SKILL.md",
+              "version": "0.1.0",
+              "tier": "universal",
+              "status": "active"
+            }
+          ]
+        }
+      },
+      "advisoryLayer": "on",
+      "advisoryFindings": [],
+      "health": {
+        "categories": {
+          "substance": {
+            "state": "off-by-profile",
+            "reason": "house-provenance signal off under this profile",
+            "componentCount": 1
+          },
+          "budget": {
+            "state": "scored",
+            "componentCount": 1,
+            "measurement": {
+              "skillsOverBudgetLines": 0,
+              "agentsOverPreloadCap": 0,
+              "flaggedCount": 0,
+              "score": 100
+            },
+            "calibration": "uncalibrated"
+          },
+          "portability": {
+            "state": "scored",
+            "componentCount": 1,
+            "measurement": {
+              "flaggedCount": 0,
+              "score": 100
+            },
+            "calibration": "uncalibrated"
+          },
+          "security": {
+            "state": "scored",
+            "componentCount": 1,
+            "measurement": {
+              "scannedFileCount": 1,
+              "flaggedFileCount": 0,
+              "score": 100
+            },
+            "calibration": "uncalibrated"
+          },
+          "currency": {
+            "state": "off-by-profile",
+            "reason": "house-provenance signal off under this profile",
+            "componentCount": 1
+          }
+        }
+      },
+      "declaredTier": null,
+      "earnedTier": "none",
+      "noTier": true,
+      "tierRetirementNotice": "Tiers are retired (ADR 0067). The `tier` in library.json no longer switches a rule on or holds an error back. This run used the core rules. To keep every house rule too, put \"profile\": \"house\" in askit.config.json. To drop the line: https://product-on-purpose.github.io/agent-skills-toolkit/how-to/drop-the-tier/",
+      "result": "pass",
+      "rules": "13 core rules. 22 house rules not run.",
+      "standardPin": "0.8",
+      "errors": 0,
+      "warns": 0,
+      "standardDebt": 0,
+      "exitCode": 0,
+      "failsOwnClaim": false,
+      "skills": [
+        {
+          "name": "sf-do-thing",
+          "dir": "/repos/fx/golden/silver-fixture/skills/sf-do-thing",
+          "skillMdPath": "/repos/fx/golden/silver-fixture/skills/sf-do-thing/SKILL.md",
+          "raw": "---\r\nname: sf-do-thing\r\ndescription: Converts CSV input into a formatted summary. Use when the user asks to summarize or tabulate spreadsheet data.\r\nmetadata:\r\n  version: 0.1.0\r\n---\r\n# sf-do-thing\r\nSteps.\r\n",
+          "frontmatter": {
+            "name": "sf-do-thing",
+            "description": "Converts CSV input into a formatted summary. Use when the user asks to summarize or tabulate spreadsheet data.",
+            "metadata": {
+              "version": "0.1.0"
+            }
+          },
+          "body": "# sf-do-thing\r\nSteps.\r\n",
+          "parseError": null
+        }
+      ],
+      "subagents": [],
+      "agentDocs": [],
+      "skillNames": [
+        "sf-do-thing"
+      ],
+      "commandNames": [],
+      "gradingError": null,
+      "diverged": false
+    },
+    {
+      "name": "gone",
+      "index": 2,
+      "status": "not-graded",
+      "dir": null,
+      "relDir": null,
+      "reason": "no local checkout found for this member (looked in: gone); the entry is well-formed, so this is a gap in this machine, not in the catalogue.",
+      "sourceKind": "url",
+      "pinSha": null,
+      "entryVersion": "1.0.0",
+      "gradedSha": null,
+      "renames": [],
+      "identityConfirmed": null,
+      "entry": {
+        "index": 2,
+        "name": "gone",
+        "declaredVersion": "1.0.0",
+        "description": null,
+        "renames": [],
+        "source": {
+          "kind": "url",
+          "url": "https://example.com/gone.git",
+          "sha": null,
+          "reason": null
+        },
+        "pinSha": null,
+        "raw": {
+          "name": "gone",
+          "version": "1.0.0",
+          "source": {
+            "source": "url",
+            "url": "https://example.com/gone.git"
+          }
+        }
+      },
+      "library": null,
+      "declaredTier": null,
+      "earnedTier": null,
+      "standardPin": null,
+      "errors": 0,
+      "warns": 0,
+      "standardDebt": 0,
+      "exitCode": 0,
+      "failsOwnClaim": false,
+      "skills": [],
+      "subagents": [],
+      "agentDocs": [],
+      "skillNames": [],
+      "commandNames": [],
+      "gradingError": null,
+      "diverged": false,
+      "advisoryLayer": null,
+      "advisoryFindings": null,
+      "health": null
+    }
+  ],
+  "findings": [],
+  "summary": {
+    "errors": 0,
+    "warns": 0,
+    "failingMembers": [
+      "bad"
+    ],
+    "tierDistribution": {
+      "none": 2
+    }
+  },
+  "searchRoots": [
+    "/repos"
+  ],
+  "advisory": {
+    "triggerSurface": [],
+    "commandSkillDivergence": [],
+    "contentLineage": []
+  }
+}

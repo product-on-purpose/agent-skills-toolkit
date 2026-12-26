@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
 
 // A structural contract test for action.yml (workstream 3 of v1.11.0, "reach": the published GitHub
@@ -55,11 +55,21 @@ test("action.yml declares the minimum required inputs: path, profile, fail-on-er
   assert.equal(action.inputs["fail-on-error"].default, "true");
 });
 
-test("action.yml declares the required outputs: result, the retired tier, and error and warning counts", () => {
+test("no workflow of this repository reads an output that action.yml does not declare", () => {
+  // GitHub does not report one: the expression is just empty, so a retired output would leave a hole in the line.
+  const dir = path.join(ROOT, ".github/workflows");
+  const read = readdirSync(dir).flatMap((file) => [...readFileSync(path.join(dir, file), "utf8").matchAll(/steps\.gate\.outputs\.([\w-]+)/g)].map((m) => m[1]));
+  assert.ok(read.includes("result"), "the control: the workflows read outputs of the Action");
+  const { outputs } = loadAction();
+  assert.deepEqual(read.filter((name) => !outputs[name]), []);
+});
+
+test("action.yml declares the required outputs: result, and error and warning counts, and no tier", () => {
   const action = loadAction();
-  for (const name of ["result", "tier", "errors", "warnings", "operator-errors", "sarif-path"]) {
+  for (const name of ["result", "errors", "warnings", "operator-errors", "sarif-path"]) {
     assert.ok(action.outputs[name], `missing output "${name}"`);
   }
+  assert.equal(action.outputs.tier, undefined, "retired: an old workflow that reads it gets an empty text");
 });
 
 test("action.yml's steps invoke scripts/check.mjs and scripts/gha-action-outputs.mjs from github.action_path, never a bare npm-installed \"agent-skills-toolkit\"", () => {
@@ -103,7 +113,7 @@ test("this repository's own gate run through the Action's exact CLI pipeline (ch
     // A pass under the core rules alone would satisfy every line below, so the rules that ran are checked too.
     assert.match(JSON.parse(gateJson).verdict, /^Pass: 13 core rules, and all 22 house rules/);
     assert.match(out, /^result=pass$/m);
-    assert.match(out, /^tier=none$/m);
+    assert.doesNotMatch(out, /tier/);
     assert.match(out, /^errors=0$/m);
     assert.match(out, /^warnings=0$/m);
   } finally {

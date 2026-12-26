@@ -4,7 +4,7 @@
 
 ## 01 Verdict
 
-**Collection verdict: RED. Graded 3 of 5 member(s), 1 not graded, 1 unresolvable. 2 collection error(s), 1 collection warning(s). Exit code 1.**
+**Collection verdict: RED. Graded 3 of 5 member(s), 1 not graded, 1 unresolvable. 1 collection error(s), 2 collection warning(s). Exit code 1.**
 
 Members that fail: **beta**. A graded member is listed here exactly when its own check, run with the same options, would not pass.
 
@@ -15,7 +15,7 @@ Members that fail: **beta**. A graded member is listed here exactly when its own
 | Member | Status | Result | Errors | Warns | Standard debt | Entry version | Pin | Graded sha | Divergence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | alpha | OK | Pass with warnings | 0 | 2 | 0 | 1.2.0 | 1111111 | 1111111 | in sync |
-| beta | FAILS | Fail | 1 | 128 | 121 | 0.9.0 | 2222222 | 3333333 | DIVERGED |
+| beta | FAILS | Fail | 1 | 1 | 1 | 0.9.0 | 2222222 | 3333333 | DIVERGED |
 | gamma | OK | Pass | 0 | 0 | 0 | 2.0.0 | - | - | not comparable |
 | delta | NOT GRADED | - | - | - | - | 5.1.0 | 4444444 | - | - |
 | epsilon | UNRESOLVABLE | - | - | - | - | 1.0.0 | - | - | - |
@@ -26,7 +26,7 @@ Members that fail: **beta**. A graded member is listed here exactly when its own
 
 An **unresolvable** entry is a defect in the catalogue and reds the collection: an installer following it receives nothing. A member **not graded** is a gap in this machine, not in the artifact, and never reds.
 
-- **delta** (NOT GRADED, source kind url): no local checkout found for this member (looked in: delta); the entry is well-formed, so this is a gap in this machine, not in the catalogue
+- **delta** (NOT GRADED, source kind url): no local checkout found for this member (looked in: delta); the entry is well-formed, so this is a gap in this machine, not in the catalogue.
 - **epsilon** (UNRESOLVABLE, source kind local-path): local source "./members/epsilon" does not exist under /repos/example-catalogue; an installer following this entry gets nothing
 
 ## 03 Collection findings
@@ -35,15 +35,15 @@ These are the defects that exist only BETWEEN members. No member's own gate repo
 
 | Severity | Class | Finding |
 | --- | --- | --- |
-| error | marketplace-entry-resolvability | catalogue entry "epsilon" does not resolve to a member: local source "./members/epsilon" does not exist |
-| error | marketplace-skill-collision | 2 members ship the skill directory "review" (alpha, beta); on any agent that does not namespace components by plugin they occupy one name in a shared pool, and which one wins is undefined |
-| warn | marketplace-agent-restricted-fields | beta: agent "runner" declares `hooks`, which Claude Code does not support on a plugin-shipped agent |
+| error | marketplace-entry-resolvability | catalogue entry "epsilon" does not resolve to a member: local source "./members/epsilon" does not exist under /repos/example-catalogue; an installer following this entry gets nothing |
+| warn | marketplace-skill-collision | 2 members ship the skill directory "review" (alpha, beta); a consumer who installs both cannot use the bare name - Claude Code 2.1.275 refuses it and requires the plugin-qualified name (measured 2026-09-17, ADR 0060). Resolution on Codex is unmeasured |
+| warn | marketplace-agent-restricted-fields | beta: agent "runner" declares `hooks`, which Claude Code does not support on a plugin-shipped agent ("For security reasons, plugin subagents don't support the hooks, mcpServers, or permissionMode frontmatter fields." - https://code.claude.com/docs/en/sub-agents (Choose the subagent scope; read 2026-10-23)). The author has configured something the runtime refuses. Supported fields: name, description, model, effort, maxTurns, autoCompactWindow, tools, disallowedTools, skills, memory, background, omitClaudeMd, isolation, color, experimental.cacheTtl. |
 
 ## 04 Advisory (never affects the verdict)
 
 Deterministic, but not conformance facts. Nothing in this section can move the collection verdict or the exit code.
 
-- **Cross-member trigger-surface overlap:** alpha/review / beta/review (0.812)
+- **Cross-member trigger-surface overlap:** alpha/review / beta/review (1)
 - **Command-versus-skill divergence:** beta: ship
 - **Content lineage between members:** alpha/review = beta/review
 

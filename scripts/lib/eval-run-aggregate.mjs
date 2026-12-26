@@ -49,6 +49,8 @@ export function collectSkeletons(runsDir) {
     .sort((a, b) => String(a.data.runKey ?? a.file).localeCompare(String(b.data.runKey ?? b.file)));
 }
 
+// `gate.tier` is not on this list, and nothing here reads it: records made before report format 2 have it, and their
+// verdict text ends in ", Tier none". That text is copied as it stands, so a batch may hold both kinds.
 const REQUIRED = [
   ["runKey", (d) => d.runKey],
   ["scope", (d) => d.scope],

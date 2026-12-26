@@ -14,7 +14,7 @@
 #
 # Standard sec 4.1/4.4 ("CI configuration MUST contain no validation logic of its own; it MUST only
 # invoke the portable scripts") applies here exactly as it does to every workflow in .github/workflows/:
-# every decision below - the tier, the error/warning counts, what becomes an annotation - is computed
+# every decision below - the result, the error/warning counts, what becomes an annotation - is computed
 # by scripts/check.mjs and serialized by scripts/gha-action-outputs.mjs. The one shell step exists
 # only to sequence those two calls and forward its exit code; it makes no grading decision of its own.
 #
@@ -93,11 +93,8 @@ inputs:
 
 outputs:
   result:
-    description: 'The result of the check ("pass" | "fail" | "could-not-run"). Use this instead of tier.'
+    description: 'The result of the check ("pass" | "fail" | "could-not-run").'
     value: ${{ steps.gate.outputs.result }}
-  tier:
-    description: 'Retired: always "none", because plugins no longer have a tier. Use result instead.'
-    value: ${{ steps.gate.outputs.tier }}
   errors:
     description: "How many errors count against the result."
     value: ${{ steps.gate.outputs.errors }}
@@ -138,7 +135,7 @@ runs:
       run: npm ci --omit=dev
 
     # The only step with any shell logic, and what it does is sequencing plus exit-code forwarding,
-    # not grading: every finding, the tier, and the counts are decided entirely by check.mjs and
+    # not grading: every finding, the result, and the counts are decided entirely by check.mjs and
     # projected to outputs entirely by gha-action-outputs.mjs (Standard sec 4.1/4.4).
     - name: Run the gate
       id: gate
@@ -209,7 +206,7 @@ runs:
           echo "sarif-path=" >> "$GITHUB_OUTPUT"
         fi
 
-        # The single final decision point: every output above (tier, errors, warnings, operator-errors,
+        # The single final decision point: every output above (result, errors, warnings, operator-errors,
         # sarif-path) is already set no matter what this decides.
         if [ "$ASKIT_FAIL_ON_ERROR" = "true" ] && [ "$GATE_EXIT" -ne 0 ]; then
           echo "::error::agent-skills-toolkit gate did not pass (exit $GATE_EXIT: 1 = the check found an error, 2 = the run itself was misconfigured, e.g. an askit.config.json that does not load); set fail-on-error: false to report without failing the build."

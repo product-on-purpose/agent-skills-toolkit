@@ -8,7 +8,7 @@
 // used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/tier-report.mjs, scripts/gen-tier-badge.mjs,
 //               scripts/gen-site-reports.mjs, scripts/gha-step-summary.mjs, scripts/lib/result-render.mjs,
 //               scripts/lib/sarif-render.mjs and scripts/lib/marketplace/evaluate-marketplace.mjs
-import { CHECKS, provenanceByReq } from "./registry.mjs";
+import { CHECKS, provenanceByReq, ruleKind } from "./registry.mjs";
 import { ORIGIN } from "./config.mjs";
 import { resolveFindings } from "./resolve-config.mjs";
 import { compareStandard, parseStandard } from "./standard-version.mjs";
@@ -18,6 +18,12 @@ import { foundNothingToCheck, onlySkillIsAtTheRoot } from "./load-plugin.mjs";
 
 /** The machine values of `result`. "Pass with warnings" is PASS plus a warning count, never a fourth value. */
 export const RESULT = Object.freeze({ PASS: "pass", FAIL: "fail", COULD_NOT_RUN: "could-not-run" });
+
+/** The version of every JSON report, from `check` and from `evaluate`. Format 1 described tiers. */
+export const REPORT_SCHEMA_VERSION = 2;
+
+/** The exit code that goes with a result. A report states both, so they come from one place. */
+export const exitCodeOf = (result) => ({ [RESULT.PASS]: 0, [RESULT.FAIL]: 1 }[result] ?? 2);
 
 /** Said wherever a result is stated for a target that pins no Standard edition (ADR 0067 section 3, rule 5). */
 export const NO_EDITION_CLAIMED = "No Standard edition claimed.";
@@ -91,12 +97,12 @@ export function switchedOffRules(config, reqIds = CHECKS.map((m) => m.meta.reqId
 export function describeRules(config, reqIds = CHECKS.map((m) => m.meta.reqId)) {
   const provenance = provenanceByReq();
   const off = switchedOffRules(config, reqIds);
-  const split = (house) => {
-    const all = reqIds.filter((r) => (provenance.get(r) === "house") === house);
+  const split = (kind) => {
+    const all = reqIds.filter((r) => ruleKind(r, provenance) === kind);
     return { total: all.length, on: all.filter((r) => !off.has(r)), off: all.filter((r) => off.has(r)) };
   };
-  const core = split(false);
-  const house = split(true);
+  const core = split("core");
+  const house = split("house");
   const owners = new Set(house.on.map((r) => (config.rules[r] ?? config.profile).origin === ORIGIN.GRADER ? "run" : "plugin"));
   return { core, house, houseChosenBy: owners.size === 0 ? null : owners.size === 2 ? "both" : [...owners][0], notRun: off };
 }
@@ -113,6 +119,9 @@ export function resultWord(result, warns = 0) {
   if (result === RESULT.FAIL) return "Fail";
   return warns > 0 ? "Pass with warnings" : "Pass";
 }
+
+/** The word the pages about a catalogue use for its result. The report object itself carries only `result`. */
+export const collectionColour = (result) => ({ [RESULT.PASS]: "green", [RESULT.FAIL]: "red" }[result] ?? "unknown");
 
 const rules = (n, kind) => `${n} ${kind} rule${n === 1 ? "" : "s"}`;
 
@@ -136,7 +145,7 @@ export function claimsEdition(library) {
   return parseStandard(pinned) !== null && compareStandard(pinned, "0.0") >= 0;
 }
 
-/** Report format 1 keeps the older profile names, so that a reader of it sees no new value. People read these. */
+/** A JSON report keeps the older profile names, so that a reader of it sees no new value. People read these. */
 export const SHORT_PROFILE_NAMES = { "plain-plugin": "core", "askit-library": "house" };
 
 /**

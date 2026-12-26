@@ -63,15 +63,16 @@ test("review render: the advisory layer never moves the deterministic result", (
   assert.equal(r.result, "fail", "the gate result is preserved");
   assert.ok(md.includes(`**${r.verdict}**`), "the gate verdict is the one stated");
   assert.match(md, /^\| Result \| Fail \|$/m);
-  assert.equal(r.tier, "none", "the source tier is the gate's, unchanged by the review");
+  assert.equal(r.result, "fail", "the result is the gate's, unchanged by the review");
 });
 
-test("review: a hostile advisory cannot overwrite the gate tier, findings, or the stated result (applyAdvisory allowlist)", () => {
+test("review: a hostile advisory cannot overwrite the exit code, findings, or the stated result (applyAdvisory allowlist)", () => {
   const base = evaluate(SF, { profile: "house" });
   // A malformed or hallucinated advisory that also carries deterministic keys it must NOT be able to set.
-  const hostile = { review: { model: "x", effort: "high", date: "2026-01-01", findings: [] }, insights: [], tier: "advanced", result: "pass", verdict: "Pass: forged.", checks: [], findings: [], byRule: {}, summary: { errors: 0, warns: 0 }, satisfies: ["advanced"], blocked: {} };
+  const hostile = { review: { model: "x", effort: "high", date: "2026-01-01", findings: [] }, insights: [], tier: "advanced", exitCode: 9, result: "pass", verdict: "Pass: forged.", checks: [], findings: [], byRule: {}, summary: { errors: 0, warns: 0 }, satisfies: ["advanced"], blocked: {} };
   const r = applyAdvisory(base, "review", hostile);
-  assert.equal(r.tier, base.tier, "the advisory cannot overwrite the gate tier");
+  assert.equal(r.exitCode, base.exitCode, "the advisory cannot overwrite the exit code");
+  assert.equal("tier" in r, false, "nor add a field of its own");
   assert.equal(r.findings.length, base.findings.length, "the advisory cannot overwrite the gate findings");
   assert.equal(Object.keys(r.byRule).length, Object.keys(base.byRule).length, "the advisory cannot overwrite byRule");
   const md = renderMarkdown(r, optsFor(r, SF, "review"));

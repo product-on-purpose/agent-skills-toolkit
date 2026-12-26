@@ -8,7 +8,6 @@
 import path from "node:path";
 import { existsSync, statSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
-import { isOperatorFinding } from "./findings.mjs";
 import { listSkillDirs, readJsonSafe, relPath } from "./fs-utils.mjs";
 
 /** The tracked pinned-sha corpus manifest (R-PIPE-1), relative to the repo root. */
@@ -306,10 +305,9 @@ export function runOne(entry, opts = {}, deps = {}) {
   // reportable disagreement is a refusal, never a stored-but-unflagged mismatch; the cause is for whoever
   // reads the refusal to establish, not for this message to assert in advance.
   //
-  // The gate counts what is wrong with the plugin. The report's summary counts a warning about askit.config.json
-  // as well, so the two are compared on the findings about the plugin.
-  const about = (severity) => report.findings.filter((f) => !isOperatorFinding(f) && !f.suppressed && (f.effectiveSeverity ?? f.severity) === severity).length;
-  const rendered = Array.isArray(report.findings) ? { errors: about("error"), warns: about("warn") } : report.summary;
+  // Both count what is wrong with the plugin. The report counts a warning about askit.config.json apart, as
+  // `summary.operatorWarns`, and the gate leaves it out of its counts as well.
+  const rendered = report.summary;
   if (rendered && (rendered.errors !== summary.errors || rendered.warns !== summary.warns)) {
     refuse(
       `the gate seam and the render seam disagree on this run's verdict for ${target}: ` +
@@ -378,10 +376,9 @@ export function runOne(entry, opts = {}, deps = {}) {
       errors: summary.errors,
       warns: summary.warns,
       exitCode: gate.status,
-      tier: report.tier ?? null,
       reportErrors: report.summary?.errors ?? null,
       reportWarns: report.summary?.warns ?? null,
-      verdict: `${summary.errors}E / ${summary.warns}W${report.tier ? `, Tier ${report.tier}` : ""}${profile ? ` (${profile})` : ""}`,
+      verdict: `${summary.errors}E / ${summary.warns}W${profile ? ` (${profile})` : ""}`,
     },
     advisory: {
       model: null,

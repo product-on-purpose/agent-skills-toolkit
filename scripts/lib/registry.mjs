@@ -70,3 +70,10 @@ export const REQ_IDS = new Set(CHECKS.map((m) => m.meta.reqId).filter((r) => r !
 export function provenanceByReq() {
   return new Map(CHECKS.filter((m) => m.meta.reqId != null).map((m) => [m.meta.reqId, m.meta.provenance ?? "objective"]));
 }
+
+/**
+ * The two kinds of rule of ADR 0067: a rule with provenance "house" is a house rule, and every other rule is a
+ * core rule. Every place that sorts rules into the two kinds asks here, so they cannot disagree about one rule.
+ * @returns {"core"|"house"}
+ */
+export const ruleKind = (reqId, provenance = provenanceByReq()) => (provenance.get(reqId) === "house" ? "house" : "core");

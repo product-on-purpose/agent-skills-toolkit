@@ -1,6 +1,6 @@
 // what-it-is:   the ADR 0063 corpus-parity test
 // what-it-does: grades every tree under tests/fixtures/audit-corpus/ with and without --no-advisory
-//               and asserts the tier and exit code are IDENTICAL either way
+//               and asserts the result and exit code are IDENTICAL either way
 // why:          ADR 0063's Implementation sites, "Required tests": "every audit-corpus fixture graded
 //               with and without --no-advisory gives identical tiers and exit codes." This is the
 //               SAME partition invariant advisory-partition.test.mjs proves with a stub module, proven
@@ -15,7 +15,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { runGate } from "../../scripts/check.mjs";
-import { computeTierReport } from "../../scripts/tier-report.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -71,19 +70,17 @@ for (const target of TARGETS) {
     assert.equal(off.warnCount, on.warnCount, `${name}: warnCount must be identical`);
     assert.deepEqual(off.findings, on.findings, `${name}: findings[] must be identical (advisory never touches it)`);
 
-    const tierOn = computeTierReport(target, ctx, on.findings).tier;
-    const tierOff = computeTierReport(target, ctx, off.findings).tier;
-    assert.equal(tierOff, tierOn, `${name}: the earned tier must be identical`);
+    assert.equal(off.result, on.result, `${name}: result must be identical`);
   });
 
-  test(`corpus parity (spawned CLI): ${name}'s check.mjs --json agrees with --no-advisory on tier and exitCode`, () => {
+  test(`corpus parity (spawned CLI): ${name}'s check.mjs --json agrees with --no-advisory on result and exitCode`, () => {
     const on = JSON.parse(runCheckJson([target, "--json"]));
     const off = JSON.parse(runCheckJson([target, "--no-advisory", "--json"]));
 
     assert.equal(on.advisoryLayer, "on");
     assert.equal(off.advisoryLayer, "off");
     assert.equal(off.exitCode, on.exitCode, `${name}: CLI exitCode must be identical`);
-    assert.equal(off.tierReport.tier, on.tierReport.tier, `${name}: CLI tier must be identical`);
+    assert.equal(off.result, on.result, `${name}: CLI result must be identical`);
     assert.equal(off.errorCount, on.errorCount);
     assert.equal(off.warnCount, on.warnCount);
   });
@@ -92,14 +89,15 @@ for (const target of TARGETS) {
   // `const noAdvisory = false;` left the full suite green, because this file's own CLI coverage only
   // ever spawned check.mjs, never evaluate.mjs. Spawned, not called in-process, so the flag itself -
   // not just the `opts.noAdvisory` runGate()/evaluate() already accept - is proven to reach the CLI.
-  test(`corpus parity (spawned evaluate.mjs CLI): ${name}'s evaluate.mjs --json agrees with --no-advisory on tier and exit code`, () => {
+  test(`corpus parity (spawned evaluate.mjs CLI): ${name}'s evaluate.mjs --json agrees with --no-advisory on result and exit code`, () => {
     const on = JSON.parse(runEvaluateJson(target, []));
     const off = JSON.parse(runEvaluateJson(target, ["--no-advisory"]));
 
     assert.equal(on.advisoryLayer, "on");
     assert.equal(off.advisoryLayer, "off");
     assert.deepEqual(off.advisoryFindings, null);
-    assert.equal(off.tier, on.tier, `${name}: evaluate.mjs CLI tier must be identical`);
+    assert.equal(off.result, on.result, `${name}: evaluate.mjs CLI result must be identical`);
+    assert.equal(off.verdict, on.verdict, `${name}: evaluate.mjs CLI verdict must be identical`);
     assert.deepEqual(off.summary, on.summary, `${name}: evaluate.mjs CLI summary must be identical`);
   });
 }

@@ -1,16 +1,16 @@
 // what-it-is:   the GitHub Action's job-summary writer (F-033)
 // what-it-does: reads the --json report scripts/check.mjs already produced (the same buildJsonReport
-//               shape scripts/gha-action-outputs.mjs validates: tierReport.tier/blocked, errorCount,
+//               shape scripts/gha-action-outputs.mjs validates: schemaVersion, result, errorCount,
 //               warnCount, operatorErrorCount, exitCode, findings), VALIDATES that shape the same way,
 //               and APPENDS a Markdown job summary to the file named by $GITHUB_STEP_SUMMARY: a headline
-//               (tier plus the three counts), what blocks the next tier (tierReport.blocked, verbatim -
-//               no new computation), and the top findings grouped by reqId, capped and naming how many
+//               (the verdict sentence plus the three counts), why the run stopped when it did,
+//               and the top findings grouped by reqId, capped and naming how many
 //               groups were omitted. Never truncates the summary file - other steps in the same job may
 //               already have written to it, and GitHub's own job summary is itself an append-only
 //               concatenation of every step that writes to this path.
 // why:          action.yml's "Run the gate" step already writes $RUNNER_TEMP/askit-gate.json and the
 //               GITHUB_OUTPUT lines, but a reviewer reading a pull request's Checks tab still has to open
-//               a log to learn the tier or what blocks the next one. A job summary puts that on the page
+//               a log to learn the result or what caused it. A job summary puts that on the page
 //               the reviewer is already looking at, including on a FAILING run - action.yml's new
 //               summary step therefore runs under `if: always()`. Standard sec 4.1/4.4 (CI configuration
 //               holds no validation logic; it only invokes a portable script) applies here exactly as it

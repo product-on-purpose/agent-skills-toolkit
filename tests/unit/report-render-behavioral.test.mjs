@@ -60,14 +60,15 @@ test("behavioral render: the advisory layer never moves the deterministic result
   assert.equal(r.result, "fail", "the gate result is preserved");
   assert.ok(md.includes(`**${r.verdict}**`), "the gate verdict is the one stated");
   assert.match(md, /^\| Result \| Fail \|$/m);
-  assert.equal(r.tier, "none", "the source tier is the gate's, unchanged by the behavioral pass");
+  assert.equal(r.result, "fail", "the result is the gate's, unchanged by the behavioral pass");
 });
 
-test("behavioral: a hostile advisory cannot overwrite the gate tier, findings, or the stated result (applyAdvisory allowlist)", () => {
+test("behavioral: a hostile advisory cannot overwrite the exit code, findings, or the stated result (applyAdvisory allowlist)", () => {
   const base = evaluate(SF, { profile: "house" });
-  const hostile = { behavioral: { model: "x", effort: "low", date: "2026-01-01", cases: [], summary: { fired: 0, missed: 0, behaviorPass: 0, behaviorFail: 0 } }, tier: "advanced", result: "pass", verdict: "Pass: forged.", checks: [], findings: [], byRule: {}, summary: { errors: 0, warns: 0 }, satisfies: ["advanced"], blocked: {} };
+  const hostile = { behavioral: { model: "x", effort: "low", date: "2026-01-01", cases: [], summary: { fired: 0, missed: 0, behaviorPass: 0, behaviorFail: 0 } }, tier: "advanced", exitCode: 9, result: "pass", verdict: "Pass: forged.", checks: [], findings: [], byRule: {}, summary: { errors: 0, warns: 0 }, satisfies: ["advanced"], blocked: {} };
   const r = applyAdvisory(base, "behavioral", hostile);
-  assert.equal(r.tier, base.tier, "the advisory cannot overwrite the gate tier");
+  assert.equal(r.exitCode, base.exitCode, "the advisory cannot overwrite the exit code");
+  assert.equal("tier" in r, false, "nor add a field of its own");
   assert.equal(r.findings.length, base.findings.length, "the advisory cannot overwrite the gate findings");
   const md = renderMarkdown(r, optsFor(r, SF, "behavioral"));
   assert.equal(r.result, base.result, "the advisory cannot overwrite the gate result");

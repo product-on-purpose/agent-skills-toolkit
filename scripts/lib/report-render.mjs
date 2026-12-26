@@ -4,7 +4,7 @@
 // used-by:      scripts/evaluate.mjs (--format), the askit-evaluate skill
 import { metaFor } from "./report-meta.mjs";
 import { renderResultHtml, renderResultMarkdown } from "./result-render.mjs";
-import { commandFolder, commandOf, resultWord } from "./run-result.mjs";
+import { collectionColour, commandFolder, commandOf, exitCodeOf, RESULT, resultWord } from "./run-result.mjs";
 import { mdCodeSpan } from "./md-escape.mjs";
 import { effSev, escapeHtml, escapeMd, inert, inertTable, folderOf, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand } from "./report-shared.mjs";
 import { TIER_NAME, TIER_SUB, TIER_ORDER } from "./tier.mjs";
@@ -889,21 +889,26 @@ function renderHtml(report, opts = {}) {
 // the two looking like one product. This factoring is also why the five existing golden snapshots are
 // untouched by this release: the plugin path is not modified, only dispatched around.
 
+/**
+ * The result of a collection report. A saved report of format 1 stated it as a colour, in the field that now holds the
+ * sentence. A report with neither has no result, and must not read as a pass.
+ */
+const collectionResult = (report) =>
+  report.result ?? { green: RESULT.PASS, red: RESULT.FAIL }[report.verdict] ?? RESULT.COULD_NOT_RUN;
+
 /** The one view-model both collection renderers project. Pure. */
 function deriveCollectionModel(report, opts = {}) {
+  const result = collectionResult(report);
   const members = (report.members ?? []).map((m) => ({
     ...m,
     label: m.name ?? `plugins[${m.index}]`,
-    // A member without a tier has no level to declare or to earn, so its cells carry its result instead.
-    declaredName: m.noTier ? "no tier" : m.declaredTier ? (TIER_SUB[m.declaredTier] ?? m.declaredTier) : "none declared",
-    earnedName: m.gradingError ? `No result: ${m.gradingError}` : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause}` : m.noTier ? resultWord(m.result, m.warns) : m.earnedTier ? (TIER_SUB[m.earnedTier] ?? m.earnedTier) : "-",
+    // A member that was not checked has no result, and resultWord() would call that a pass.
+    resultCell: m.gradingError ? `No result: ${m.gradingError}` : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause}` : m.result ? resultWord(m.result, m.warns) : "-",
     statusLabel: m.gradingError ? "NOT CHECKED" : m.status === "resolved" ? (m.failsOwnClaim ? "FAILS" : "OK") : m.status === "not-graded" ? "NOT GRADED" : "UNRESOLVABLE",
     // A member whose check threw has no counts. Three zeros would read as a clean member.
     counts: m.status === "resolved" && !m.gradingError ? [m.errors, m.warns, m.standardDebt].map(String) : ["-", "-", "-"],
   }));
   return {
-    // No member has a tier any more (ADR 0067), so the tier columns and the sentences about levels never print.
-    anyTier: false,
     scope: "marketplace",
     command: commandOf(report),
     commandFolder: commandFolder(report),
@@ -911,17 +916,17 @@ function deriveCollectionModel(report, opts = {}) {
     version: report.catalogue?.version ?? null,
     owner: report.catalogue?.owner ?? null,
     target: report.target,
-    verdict: report.verdict,
+    verdict: collectionColour(result),
     coverage: report.coverage ?? { graded: 0, total: 0, notGraded: 0, unresolvable: 0 },
     members,
     findings: report.findings ?? [],
-    summary: report.summary ?? { errors: 0, warns: 0, failingMembers: [], tierDistribution: {} },
+    summary: report.summary ?? { errors: 0, warns: 0, failingMembers: [] },
     advisory: report.advisory ?? { triggerSurface: [], commandSkillDivergence: [], contentLineage: [] },
     searchRoots: report.searchRoots ?? [],
     profile: report.profile ?? null,
     mode: report.mode ?? null,
     date: opts.date ?? "",
-    exitCode: opts.exitCode ?? (report.verdict === "red" ? 1 : 0),
+    exitCode: opts.exitCode ?? report.exitCode ?? exitCodeOf(result),
     reportType: "marketplace",
   };
 }
@@ -943,7 +948,7 @@ function renderCollectionMarkdown(report, opts = {}) {
   const out = [];
   out.push(`# ${inert(m.subject)} - Collection Evaluation`);
   out.push("");
-  out.push(`> Marketplace-scope evaluation of the ${m.coverage.total}-member catalogue${m.version ? ` (catalogue v${inert(m.version)})` : ""}. ${m.anyTier ? "Each member is graded at ITS OWN declared tier and ITS OWN Standard pin; the collection is red if any member fails its own claim, or if the catalogue itself is broken." : "Each member is checked with the core rules and the house rules IT CHOSE, at ITS OWN Standard pin; the collection is red if any member fails, or if the catalogue itself is broken."}`);
+  out.push(`> Marketplace-scope evaluation of the ${m.coverage.total}-member catalogue${m.version ? ` (catalogue v${inert(m.version)})` : ""}. Each member is checked with the core rules and the house rules IT CHOSE, at ITS OWN Standard pin; the collection is red if any member fails, or if the catalogue itself is broken.`);
   out.push("");
 
   out.push("## 01 Verdict");
@@ -955,9 +960,7 @@ function renderCollectionMarkdown(report, opts = {}) {
     out.push("");
   }
   if (m.summary.failingMembers?.length) {
-    out.push(m.anyTier
-      ? `Members failing their own declared claim: **${m.summary.failingMembers.map((n) => inert(n)).join(", ")}**. A member fails its own claim when its own gate would fail; no collection-level tier expectation is invented for anybody.`
-      : `Members that fail: **${m.summary.failingMembers.map((n) => inert(n)).join(", ")}**. A graded member is listed here exactly when its own check, run with the same options, would not pass.${m.mode === "published-verdict" ? " In the published-verdict mode, a member's own waivers of core rules do not count." : ""}`);
+    out.push(`Members that fail: **${m.summary.failingMembers.map((n) => inert(n)).join(", ")}**. A graded member is listed here exactly when its own check, run with the same options, would not pass.${m.mode === "published-verdict" ? " In the published-verdict mode, a member's own waivers of core rules do not count." : ""}`);
     out.push("");
   }
   out.push(`> ${COLLECTION_LIMIT_NOTE}`);
@@ -966,11 +969,10 @@ function renderCollectionMarkdown(report, opts = {}) {
   out.push("## 02 Member ledger");
   out.push("");
   out.push(inertTable(
-    ["Member", "Status", ...(m.anyTier ? ["Declares", "Earns"] : ["Result"]), "Errors", "Warns", "Standard debt", "Entry version", "Pin", "Graded sha", "Divergence"],
+    ["Member", "Status", "Result", "Errors", "Warns", "Standard debt", "Entry version", "Pin", "Graded sha", "Divergence"],
     m.members.map((x) => [
       x.label, x.statusLabel,
-      ...(m.anyTier ? [x.status === "resolved" ? x.declaredName : "-"] : []),
-      x.status === "resolved" ? x.earnedName : "-",
+      x.status === "resolved" ? x.resultCell : "-",
       ...x.counts,
       x.entryVersion ?? "-",
       shortSha(x.pinSha), shortSha(x.gradedSha),
@@ -1034,7 +1036,6 @@ function renderCollectionMarkdown(report, opts = {}) {
     ["Owner", m.owner ?? "(unspecified)"],
     ["Root", m.target],
     ["Member search roots", m.searchRoots.join(", ") || "(none)"],
-    ...(m.anyTier ? [["Tier distribution (graded members)", Object.entries(m.summary.tierDistribution ?? {}).map(([k, v]) => `${TIER_SUB[k] ?? k}: ${v}`).join(", ") || "(none graded)"]] : []),
     ["Grading profile", m.profile ?? "(default)"],
     ["Verdict mode", m.mode ?? "(default)"],
     ["Aggregation rule", "self-consistency worst-member (ADR 0039)"],
@@ -1077,17 +1078,16 @@ function renderCollectionHtml(report, opts = {}) {
     <div class="mh-top">${chips}</div>
     <div class="mh-grid">
       <div class="mh-id"><h1>${escapeHtml(m.subject)}</h1><div class="vv">${m.version ? "catalogue version " + escapeHtml(m.version) : "catalogue version unspecified"}${m.owner ? " &nbsp;/&nbsp; " + escapeHtml(m.owner) : ""}</div>
-      <p class="desc">${m.anyTier ? "Marketplace-scope evaluation. Every member is graded at its own declared tier and its own Standard pin; the collection is red if any member fails its own claim, or if the catalogue itself is undeliverable." : "Marketplace-scope evaluation. Every member is checked with the core rules and the house rules it chose, at its own Standard pin; the collection is red if any member fails, or if the catalogue itself is undeliverable."}</p>${kpis}</div>
+      <p class="desc">Marketplace-scope evaluation. Every member is checked with the core rules and the house rules it chose, at its own Standard pin; the collection is red if any member fails, or if the catalogue itself is undeliverable.</p>${kpis}</div>
       ${verdictCard}
     </div></div></header>`;
 
   const ledger = `<div class="tablecard"><table>
-    <thead><tr><th>Member</th><th>Status</th>${m.anyTier ? "<th>Declares</th><th>Earns</th>" : "<th>Result</th>"}<th>Err</th><th>Warn</th><th>Debt</th><th>Entry ver</th><th>Pin</th><th>Graded</th><th>Divergence</th></tr></thead>
+    <thead><tr><th>Member</th><th>Status</th><th>Result</th><th>Err</th><th>Warn</th><th>Debt</th><th>Entry ver</th><th>Pin</th><th>Graded</th><th>Divergence</th></tr></thead>
     <tbody>${m.members.map((x) => `<tr>
       <td><span class="cn">${escapeHtml(x.label)}</span></td>
-      <td><span class="badge ${x.statusLabel === "OK" ? "b-pass" : x.statusLabel === "NOT GRADED" ? "b-na" : "b-fail"}">${escapeHtml(x.statusLabel)}</span></td>${m.anyTier ? `
-      <td>${escapeHtml(x.status === "resolved" ? x.declaredName : "-")}</td>` : ""}
-      <td>${escapeHtml(x.status === "resolved" ? x.earnedName : "-")}</td>
+      <td><span class="badge ${x.statusLabel === "OK" ? "b-pass" : x.statusLabel === "NOT GRADED" ? "b-na" : "b-fail"}">${escapeHtml(x.statusLabel)}</span></td>
+      <td>${escapeHtml(x.status === "resolved" ? x.resultCell : "-")}</td>
       ${x.counts.map((c) => `<td>${escapeHtml(c)}</td>`).join("\n      ")}
       <td>${escapeHtml(x.entryVersion ?? "-")}</td>
       <td><code>${escapeHtml(shortSha(x.pinSha))}</code></td>
@@ -1125,7 +1125,6 @@ function renderCollectionHtml(report, opts = {}) {
     ["Catalogue", `${m.subject}${m.version ? " v" + m.version : ""}`],
     ["Root", m.target],
     ["Member search roots", m.searchRoots.join(", ") || "(none)"],
-    ...(m.anyTier ? [["Tier distribution", Object.entries(m.summary.tierDistribution ?? {}).map(([k, v]) => `${TIER_SUB[k] ?? k}: ${v}`).join(", ") || "(none graded)"]] : []),
     ["Aggregation rule", "self-consistency worst-member (ADR 0039)"],
     ["Grading profile", m.profile ?? "(default)"],
     ["Verdict mode", m.mode ?? "(default)"],

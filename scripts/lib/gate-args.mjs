@@ -3,7 +3,7 @@
 // why:          check.mjs and tier-report.mjs state the same result with the same exit code, so they have to read a
 //               command line the same way. Two parsers disagreed as soon as somebody mistyped a flag
 // used-by:      scripts/check.mjs and scripts/tier-report.mjs; scripts/evaluate.mjs has more flags and its own reader,
-//               and shares the two messages
+//               and shares the messages
 import { statSync } from "node:fs";
 import { normalizeArgPath } from "./fs-utils.mjs";
 import { isProfileName, profileNames } from "./profiles.mjs";
@@ -44,6 +44,25 @@ export function parseArgs(argv) {
 /** The message for the first of these values that --mode or --profile cannot take, or undefined. */
 export const badMode = (modes) => modes.filter((m) => m !== "local" && m !== "published-verdict").map((m) => `invalid --mode '${m}'; expected 'local' or 'published-verdict'`)[0];
 export const badProfile = (profiles) => profiles.filter((p) => !isProfileName(p)).map((p) => `invalid --profile '${p}'; expected one of ${profileNames().join(", ")}`)[0];
+
+/**
+ * What `evaluate` says to the two options that planned a climb between tiers (ADR 0067). They are refused by name:
+ * "unknown flag" would also exit 2, and would not say what to run instead.
+ */
+const INSTEAD = "To see which house rules a plugin would have to fix, run: npx agent-skills-toolkit check <folder> --profile house";
+export const RETIRED_OPTIONS = Object.freeze({
+  "--target-tier": `--target-tier is retired, because plugins no longer have a tier (ADR 0067). ${INSTEAD}`,
+  "--report=migration": `--report=migration is retired, because it planned a climb between tiers and there are none any more (ADR 0067). ${INSTEAD}`,
+});
+
+/** The message for each retired option in these arguments, written as `--flag value` or as `--flag=value`. */
+export function retiredOptions(argv) {
+  const has = {
+    "--target-tier": argv.some((a) => a === "--target-tier" || a.startsWith("--target-tier=")),
+    "--report=migration": argv.some((a, i) => a === "--report=migration" || (a === "--report" && argv[i + 1] === "migration")),
+  };
+  return Object.keys(RETIRED_OPTIONS).filter((name) => has[name]).map((name) => RETIRED_OPTIONS[name]);
+}
 
 /** One line for each reason why these arguments cannot start a run. Empty when they can. */
 export function argsProblems({ root, modes, profiles, json, sarif, gha, unknown }) {

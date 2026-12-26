@@ -4,7 +4,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { runGate } from "../../scripts/check.mjs";
-import { computeTierReport } from "../../scripts/tier-report.mjs";
 import { mkdtempSync, writeFileSync, rmSync, cpSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
@@ -45,18 +44,18 @@ test("E2E: string-shaped missing-contract finding, rules.S4 = error: exitCode 0,
   assert.equal(s4.effectiveSeverity, "warn", "capped at warn, not the overridden error");
   assert.ok(s4.migrationNotice, "the cap must be surfaced, not silent");
 
-  // "tier unchanged": the SAME fixture, SAME plain-plugin profile, with the S4 override removed -
-  // must compute to the identical tier as the run above. If the cap ever leaked, the override run
-  // would earn a LOWER tier than this baseline.
+  // "result unchanged": the SAME fixture, SAME plain-plugin profile, with the S4 override removed -
+  // must have the identical result as the run above. If the cap ever leaked, the override run
+  // would fail where this baseline passes.
   const dir = mkdtempSync(path.join(tmpdir(), "askit-migration-cap-baseline-"));
   try {
     writeFileSync(path.join(dir, "askit.config.json"), JSON.stringify({ profile: "plain-plugin" }));
     const noOverride = runGate(dir, ctx);
     assert.equal(noOverride.exitCode, 0);
     assert.equal(
-      computeTierReport(MISSING_CONTRACT_ROOT, ctx, withOverride.findings).tier,
-      computeTierReport(dir, ctx, noOverride.findings).tier,
-      "the tier earned with rules.S4 = error must equal the tier earned with no S4 override at all"
+      withOverride.result,
+      noOverride.result,
+      "the result with rules.S4 = error must equal the result with no S4 override at all"
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

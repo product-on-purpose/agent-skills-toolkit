@@ -1,0 +1,456 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://product-on-purpose.github.io/agent-skills-toolkit/schemas/report.v2.json",
+  "title": "agent-skills-toolkit report, schema version 2",
+  "description": "Every JSON report of this toolkit: what 'evaluate --json' prints for a plugin, a skill, a folder that is neither (definitions/evaluation) and a catalogue (definitions/marketplace), and what 'check --json' prints (definitions/check). A document is exactly one of the three. Format 2 has no field about tiers (ADR 0067). No field is removed or renamed within schemaVersion 2; a later version gets its own file. Additional properties are allowed throughout on purpose: this file guards the fields a reader may rely on, and is not a list of every field.",
+  "oneOf": [{ "$ref": "#/definitions/evaluation" }, { "$ref": "#/definitions/marketplace" }, { "$ref": "#/definitions/check" }],
+  "definitions": {
+    "evaluation": {
+      "description": "'evaluate --json' for one plugin or one skill, with every --report type. 'unknown' is a folder that is neither: nothing was checked, and the result is 'could-not-run'.",
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "scope",
+        "target",
+        "findings",
+        "byRule",
+        "summary",
+        "advisoryLayer",
+        "advisoryFindings",
+        "health",
+        "run",
+        "checks",
+        "components",
+        "result",
+        "exitCode",
+        "verdict"
+      ],
+      "allOf": [{ "$ref": "#/definitions/outcome" }, { "$ref": "#/definitions/advisoryOff" }],
+      "properties": {
+        "schemaVersion": { "const": 2 },
+        "scope": { "type": "string", "enum": ["plugin", "component", "unknown"] },
+        "target": { "type": "string" },
+        "findings": { "type": "array", "items": { "$ref": "#/definitions/finding" } },
+        "byRule": { "type": "object" },
+        "summary": {
+          "description": "The findings that count, waived ones left out. 'errors' and 'warns' are about the plugin and decide the result. 'operatorErrors' and 'operatorWarns' are about the run: the command, the folder or askit.config.json. An operator error stops the run.",
+          "type": "object",
+          "required": ["errors", "warns", "operatorErrors", "operatorWarns"],
+          "properties": {
+            "errors": { "type": "integer", "minimum": 0 },
+            "warns": { "type": "integer", "minimum": 0 },
+            "operatorErrors": { "type": "integer", "minimum": 0 },
+            "operatorWarns": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "advisoryLayer": { "type": "string", "enum": ["on", "off"] },
+        "advisoryFindings": {
+          "description": "ADR 0063 sec 1: an array when advisoryLayer is 'on' (possibly empty), null when it is 'off'.",
+          "type": ["array", "null"],
+          "items": { "$ref": "#/definitions/advisoryFinding" }
+        },
+        "health": {
+          "description": "ADR 0063 sec 3: null exactly when advisoryLayer is 'off'.",
+          "oneOf": [{ "type": "null" }, { "$ref": "#/definitions/health" }]
+        },
+        "run": {
+          "description": "ADR 0063 sec 5: every volatile field - time, toolkit version, Node version, duration, invocation.",
+          "type": "object",
+          "properties": {
+            "startedAt": { "type": "string", "format": "date-time" },
+            "durationMs": { "type": "integer", "minimum": 0 },
+            "toolkitVersion": { "type": "string" },
+            "nodeVersion": { "type": "string" },
+            "command": { "type": "string", "description": "The command that repeats this run, with the options the caller gave." },
+            "folder": {
+              "type": "string",
+              "description": "The name of the folder that was checked, for the title of a report when the target is \".\"."
+            },
+            "invocation": { "type": "object" }
+          },
+          "required": ["command", "folder"]
+        },
+        "checks": { "type": "array", "items": { "$ref": "#/definitions/checkEntry" } },
+        "components": { "type": "array", "items": { "$ref": "#/definitions/componentEntry" } },
+        "profile": {
+          "description": "The profile that was in force, under its older name: 'plain-plugin' is core and 'askit-library' is house. Absent for scope 'unknown'.",
+          "type": "string"
+        },
+        "mode": { "type": "string", "enum": ["local", "published-verdict"] },
+        "dispositions": { "description": "Plugin scope only.", "type": "object" },
+        "standardEditionNotice": {
+          "description": "A sentence when the plugin declares a newer Standard edition than this toolkit ships, and null otherwise.",
+          "type": ["string", "null"]
+        },
+        "result": { "$ref": "#/definitions/result" },
+        "exitCode": { "type": "integer", "enum": [0, 1, 2] },
+        "verdict": { "description": "The result as a sentence, naming what it covers.", "type": "string" },
+        "tierRetirementNotice": {
+          "description": "ADR 0067: one informational line, present only when library.json still has a 'tier'. It changes no count and no exit code.",
+          "type": "string"
+        },
+        "reportType": {
+          "description": "Present for every --report type except the default one, together with the block of the same name.",
+          "type": "string",
+          "enum": ["release", "review", "behavioral"]
+        },
+        "release": {
+          "type": "object",
+          "required": ["goNoGo", "gateExit", "versionConsistency", "notesPresent", "summary"],
+          "properties": {
+            "goNoGo": { "type": "string", "enum": ["go", "no-go"] },
+            "gateExit": { "type": "integer", "enum": [0, 1, 2] },
+            "versionConsistency": {
+              "type": "object",
+              "required": ["ok", "detail"],
+              "properties": { "ok": { "type": "boolean" }, "detail": { "type": "string" } }
+            },
+            "notesPresent": { "type": "boolean" },
+            "summary": { "type": ["string", "null"] }
+          }
+        }
+      }
+    },
+    "marketplace": {
+      "description": "'evaluate --json' for a catalogue of plugins.",
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "scope",
+        "target",
+        "run",
+        "catalogue",
+        "result",
+        "exitCode",
+        "verdict",
+        "coverage",
+        "members",
+        "findings",
+        "summary",
+        "searchRoots",
+        "advisory"
+      ],
+      "allOf": [{ "$ref": "#/definitions/outcome" }],
+      "properties": {
+        "schemaVersion": { "const": 2 },
+        "scope": { "const": "marketplace" },
+        "target": { "type": "string" },
+        "run": {
+          "description": "ADR 0063 sec 5: every volatile field - time, toolkit version, Node version, duration, invocation.",
+          "type": "object",
+          "properties": {
+            "startedAt": { "type": "string", "format": "date-time" },
+            "durationMs": { "type": "integer", "minimum": 0 },
+            "toolkitVersion": { "type": "string" },
+            "nodeVersion": { "type": "string" },
+            "command": { "type": "string", "description": "The command that repeats this run, with the options the caller gave." },
+            "folder": {
+              "type": "string",
+              "description": "The name of the folder that was checked, for the title of a report when the target is \".\"."
+            },
+            "invocation": { "type": "object" }
+          },
+          "required": ["command", "folder"]
+        },
+        "catalogue": {
+          "type": "object",
+          "required": ["name", "version", "owner", "entryCount"],
+          "properties": {
+            "name": { "description": "From marketplace.json. It is copied as written, so its type is whatever that file has." },
+            "version": { "description": "From marketplace.json. It is copied as written, so its type is whatever that file has." },
+            "owner": { "description": "From marketplace.json. It is copied as written, so its type is whatever that file has." },
+            "entryCount": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "result": { "$ref": "#/definitions/result" },
+        "exitCode": { "type": "integer", "enum": [0, 1, 2] },
+        "verdict": { "description": "The result as a sentence, naming what it covers.", "type": "string" },
+        "coverage": {
+          "type": "object",
+          "required": ["graded", "total", "notGraded", "unresolvable"],
+          "properties": {
+            "graded": { "type": "integer", "minimum": 0 },
+            "total": { "type": "integer", "minimum": 0 },
+            "notGraded": { "type": "integer", "minimum": 0 },
+            "unresolvable": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "members": { "type": "array", "items": { "$ref": "#/definitions/member" } },
+        "findings": {
+          "description": "The findings about the catalogue itself. The findings of a member are counted in its own entry.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/finding" }
+        },
+        "summary": {
+          "type": "object",
+          "required": ["errors", "warns", "failingMembers"],
+          "properties": {
+            "errors": { "type": "integer", "minimum": 0 },
+            "warns": { "type": "integer", "minimum": 0 },
+            "failingMembers": { "type": "array", "items": { "type": ["string", "null"] } }
+          }
+        },
+        "searchRoots": { "type": "array", "items": { "type": "string" } },
+        "profile": { "type": "string" },
+        "mode": { "type": "string" },
+        "advisory": {
+          "type": "object",
+          "required": ["triggerSurface", "commandSkillDivergence", "contentLineage"],
+          "properties": {
+            "triggerSurface": { "type": "array" },
+            "commandSkillDivergence": { "type": "array" },
+            "contentLineage": { "type": "array" }
+          }
+        }
+      }
+    },
+    "check": {
+      "description": "'check --json': the result of the rules without the analysis that 'evaluate' adds. The GitHub Action reads this document.",
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "findings",
+        "errorCount",
+        "warnCount",
+        "operatorErrorCount",
+        "exitCode",
+        "result",
+        "config",
+        "hints",
+        "advisoryLayer",
+        "advisoryFindings",
+        "descriptionsNotScored",
+        "standardEditionNotice",
+        "verdict"
+      ],
+      "allOf": [
+        { "$ref": "#/definitions/outcome" },
+        {
+          "if": { "properties": { "advisoryLayer": { "const": "off" } }, "required": ["advisoryLayer"] },
+          "then": { "properties": { "advisoryFindings": { "type": "null" } } }
+        }
+      ],
+      "properties": {
+        "schemaVersion": { "const": 2 },
+        "findings": { "type": "array", "items": { "$ref": "#/definitions/finding" } },
+        "errorCount": { "type": "integer", "minimum": 0 },
+        "warnCount": { "type": "integer", "minimum": 0 },
+        "operatorErrorCount": { "type": "integer", "minimum": 0 },
+        "result": { "$ref": "#/definitions/result" },
+        "exitCode": { "type": "integer", "enum": [0, 1, 2] },
+        "verdict": { "description": "The result as a sentence, naming what it covers.", "type": "string" },
+        "config": {
+          "type": "object",
+          "required": ["mode", "profile", "rules", "suppressions"],
+          "properties": {
+            "mode": { "type": "string" },
+            "profile": { "type": "string" },
+            "rules": { "type": "object" },
+            "suppressions": { "type": "array" }
+          }
+        },
+        "hints": { "type": "array", "items": { "type": "string" } },
+        "advisoryLayer": { "type": "string", "enum": ["on", "off"] },
+        "advisoryFindings": {
+          "description": "ADR 0063 sec 1: an array when advisoryLayer is 'on' (possibly empty), null when it is 'off'.",
+          "type": ["array", "null"],
+          "items": { "$ref": "#/definitions/advisoryFinding" }
+        },
+        "descriptionsNotScored": { "type": "integer", "minimum": 0 },
+        "standardEditionNotice": {
+          "description": "A sentence when the plugin declares a newer Standard edition than this toolkit ships, and null otherwise.",
+          "type": ["string", "null"]
+        },
+        "tierRetirementNotice": {
+          "description": "ADR 0067: one informational line, present only when library.json still has a 'tier'. It changes no count and no exit code.",
+          "type": "string"
+        }
+      }
+    },
+    "result": {
+      "description": "'Pass with warnings' is 'pass' plus a warning count, and never a fourth value.",
+      "type": "string",
+      "enum": ["pass", "fail", "could-not-run"]
+    },
+    "outcome": {
+      "description": "The exit code of the command follows from the result.",
+      "oneOf": [
+        { "properties": { "result": { "const": "pass" }, "exitCode": { "const": 0 } } },
+        { "properties": { "result": { "const": "fail" }, "exitCode": { "const": 1 } } },
+        { "properties": { "result": { "const": "could-not-run" }, "exitCode": { "const": 2 } } }
+      ]
+    },
+    "advisoryOff": {
+      "description": "advisoryLayer 'off' implies that both advisoryFindings and health are null.",
+      "if": { "properties": { "advisoryLayer": { "const": "off" } }, "required": ["advisoryLayer"] },
+      "then": { "properties": { "advisoryFindings": { "type": "null" }, "health": { "type": "null" } } }
+    },
+    "member": {
+      "description": "One entry of the catalogue. 'result' is null when nothing was checked: the member is not on this machine, the entry leads nowhere, or reading the member failed ('gradingError').",
+      "type": "object",
+      "required": [
+        "name",
+        "index",
+        "status",
+        "reason",
+        "sourceKind",
+        "pinSha",
+        "entryVersion",
+        "gradedSha",
+        "diverged",
+        "result",
+        "errors",
+        "warns",
+        "standardDebt",
+        "exitCode",
+        "failsOwnClaim",
+        "gradingError",
+        "advisoryLayer",
+        "advisoryFindings",
+        "health"
+      ],
+      "properties": {
+        "name": { "type": ["string", "null"] },
+        "index": { "type": "integer", "minimum": 0 },
+        "status": { "type": "string", "enum": ["resolved", "not-graded", "unresolvable"] },
+        "reason": { "type": ["string", "null"] },
+        "sourceKind": { "type": ["string", "null"] },
+        "pinSha": { "type": ["string", "null"] },
+        "entryVersion": { "type": ["string", "null"] },
+        "gradedSha": { "type": ["string", "null"] },
+        "diverged": { "type": "boolean" },
+        "library": {
+          "description": "The member's own library.json as it is on disk, retired fields included. null when nothing was checked."
+        },
+        "result": { "oneOf": [{ "type": "null" }, { "$ref": "#/definitions/result" }] },
+        "rules": { "type": "string" },
+        "couldNotRunBecause": { "type": "string" },
+        "settingWarnings": { "type": "array", "items": { "type": "string" } },
+        "tierRetirementNotice": {
+          "description": "ADR 0067: one informational line, present only when library.json still has a 'tier'. It changes no count and no exit code.",
+          "type": "string"
+        },
+        "standardPin": {
+          "description": "The Standard edition that the member's library.json pins, or null. It is copied as written, so its type is whatever that file has."
+        },
+        "errors": { "type": "integer", "minimum": 0 },
+        "warns": { "type": "integer", "minimum": 0 },
+        "standardDebt": { "type": "integer", "minimum": 0 },
+        "exitCode": { "type": "integer", "enum": [0, 1, 2] },
+        "failsOwnClaim": { "type": "boolean" },
+        "gradingError": { "type": ["string", "null"] },
+        "advisoryLayer": { "oneOf": [{ "type": "null" }, { "type": "string", "enum": ["on", "off"] }] },
+        "advisoryFindings": {
+          "description": "ADR 0063 sec 1: an array when advisoryLayer is 'on' (possibly empty), null when it is 'off'.",
+          "type": ["array", "null"],
+          "items": { "$ref": "#/definitions/advisoryFinding" }
+        },
+        "health": {
+          "description": "ADR 0063 sec 3: null exactly when advisoryLayer is 'off'.",
+          "oneOf": [{ "type": "null" }, { "$ref": "#/definitions/health" }]
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": ["check", "severity", "message"],
+      "properties": {
+        "check": { "type": "string" },
+        "severity": { "type": "string", "enum": ["error", "warn"] },
+        "effectiveSeverity": { "type": "string", "enum": ["error", "warn", "off"] },
+        "message": { "type": "string" },
+        "file": { "type": ["string", "null"] },
+        "reqId": { "type": ["string", "null"] },
+        "suppressed": { "type": "boolean" },
+        "ceiling": { "type": ["object", "null"] },
+        "provenance": { "type": "string", "enum": ["objective", "vendor-cited", "house"] },
+        "operator": {
+          "description": "true for a finding about the run (the command, the folder or askit.config.json) and not about the plugin. Absent otherwise.",
+          "type": "boolean"
+        }
+      }
+    },
+    "advisoryFinding": {
+      "type": "object",
+      "required": ["advisoryId", "provenance", "reqId"],
+      "properties": {
+        "advisoryId": { "type": ["string", "null"] },
+        "provenance": { "type": "string", "enum": ["objective", "vendor-cited", "house"] },
+        "reqId": { "type": "null" },
+        "severity": { "type": "string" },
+        "message": { "type": "string" },
+        "file": { "type": ["string", "null"] }
+      }
+    },
+    "checkEntry": {
+      "type": "object",
+      "required": ["reqId", "id", "kind", "outcome"],
+      "properties": {
+        "reqId": { "type": ["string", "null"] },
+        "id": { "type": "string" },
+        "kind": {
+          "description": "ADR 0067: a core rule covers a plain defect or a documented runtime limit. A house rule is a convention that a plugin or the person who runs the check switches on.",
+          "type": "string",
+          "enum": ["core", "house"]
+        },
+        "outcome": { "type": "string", "enum": ["pass", "fail", "warn", "not-applicable", "not-run", "waived-by-pin"] }
+      }
+    },
+    "componentEntry": {
+      "type": "object",
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["skill", "subagent", "command"] },
+        "description": { "description": "From the frontmatter, or null. It is copied as written, so its type is whatever that file has." },
+        "sizeBytes": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "UTF-8 bytes of the component file with every CRLF counted as LF, so the value does not depend on the checkout's line endings."
+        },
+        "instructionBudget": {
+          "type": ["object", "null"],
+          "properties": {
+            "lines": { "type": "integer", "minimum": 0 },
+            "max": { "type": "integer", "minimum": 0 },
+            "overBudget": { "type": "boolean" }
+          }
+        },
+        "emissionTargets": {
+          "description": "The 'agent-targets' of library.json, or null. It is copied as written, so its type is whatever that file has."
+        }
+      }
+    },
+    "health": {
+      "description": "ADR 0063 sec 4 / W6 finding 6: calibration is a PER-CATEGORY state, not one value for all five - see each healthCategory's own `calibration` field. currency is never banded (sec 3) and carries no `calibration` field at all.",
+      "type": "object",
+      "required": ["categories"],
+      "properties": {
+        "categories": {
+          "type": "object",
+          "required": ["substance", "budget", "portability", "security", "currency"],
+          "properties": {
+            "substance": { "$ref": "#/definitions/healthCategory" },
+            "budget": { "$ref": "#/definitions/healthCategory" },
+            "portability": { "$ref": "#/definitions/healthCategory" },
+            "security": { "$ref": "#/definitions/healthCategory" },
+            "currency": { "$ref": "#/definitions/healthCategory" }
+          }
+        }
+      }
+    },
+    "healthCategory": {
+      "description": "componentCount is REQUIRED in every state (W6 finding 11): even not-applicable and off-by-profile report how many components were in scope (zero, or the live count the profile turned signal off for), never silently omitting it.",
+      "type": "object",
+      "required": ["state", "componentCount"],
+      "properties": {
+        "state": { "type": "string", "enum": ["scored", "ahead", "not-applicable", "off-by-profile"] },
+        "reason": { "type": "string" },
+        "componentCount": { "type": "integer", "minimum": 0 },
+        "measurement": { "type": ["object", "null"] },
+        "calibration": { "type": "string", "enum": ["calibrated", "uncalibrated"] },
+        "band": { "type": "string", "enum": ["healthy", "fair", "weak", "lowest"] }
+      }
+    }
+  }
+}

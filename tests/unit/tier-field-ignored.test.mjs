@@ -368,7 +368,9 @@ test("a catalogue member with a tier is checked like any other member, and its l
     }, (root) => {
       const report = evaluateMarketplace(root);
       const [member] = report.members;
-      assert.deepEqual([member.result, member.declaredTier, member.earnedTier, member.noTier], ["pass", null, "none", true]);
+      assert.equal(member.result, "pass");
+      assert.deepEqual(["declaredTier", "earnedTier", "noTier"].filter((key) => key in member), []);
+      assert.equal(member.library.tier, "advanced", "the control: the field is still in the member's own file");
       assert.match(member.tierRetirementNotice, /^Tiers are retired/);
       assert.doesNotMatch(formatMarketplaceReport(report), LEVEL);
       for (const page of [formatMarketplaceReport(report), renderMarkdown(report, {}), renderHtml(report, {})]) assert.equal(page.split("Tiers are retired").length, 2, "once, for its one member");
