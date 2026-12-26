@@ -14,7 +14,6 @@ import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { gatingFindings } from "../../scripts/lib/resolve-config.mjs";
 import { evaluate, dispositions, buildConditional } from "../../scripts/evaluate.mjs";
 import { releaseReport } from "../../scripts/lib/release-report.mjs";
-import { migrateReport } from "../../scripts/lib/migrate-report.mjs";
 import { evaluateMarketplace, marketplaceExitCode } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { renderSarif } from "../../scripts/lib/sarif-render.mjs";
 import { renderMarkdown } from "../../scripts/lib/report-render.mjs";
@@ -56,8 +55,7 @@ import { runAdvisoryModules } from "../../scripts/lib/advisory-registry.mjs";
 //   Mutant 1 - scripts/evaluate.mjs baseReport(): `findings: [...findings, ...(advisory.advisoryFindings
 //   ?? [])]`. Run against this file (18 tests at the time): BEFORE 18/18 pass; AFTER 16/18 pass, 2 fail -
 //   "pipeline: an error-severity stub advisory finding changes NO evaluate()-derived verdict path" and
-//   "pipeline: releaseReport() and migrateReport() inherit evaluate()'s advisory fields and verdict,
-//   unaffected by the stub". The marketplace tests (17, 18) stayed green under THIS mutant, because
+//   "pipeline: releaseReport() inherits evaluate()'s advisory fields and verdict, unaffected by the stub". The marketplace tests (17, 18) stayed green under THIS mutant, because
 //   gradeMember() goes through runGate(), not evaluate() - proving the two pipelines are genuinely
 //   independent seams, not one guard covering both by accident.
 //
@@ -270,13 +268,13 @@ test("scripts/evaluate.mjs --help prints usage naming --no-advisory and --adviso
 
 // =====================================================================================================
 // W5a stage B: the EVALUATE.MJS-side pipelines. ADR 0063's Implementation sites names evaluate(),
-// evaluateComponent(), release-report.mjs's releaseReport(), migrate-report.mjs's migrateReport() and
+// evaluateComponent(), release-report.mjs's releaseReport() and
 // marketplace/evaluate-marketplace.mjs's gradeMember()/evaluateMarketplace() as verdict paths. None of
 // these take a runGate() result as input (Stage A's handoff flagged this as the stage B structural
 // limit) - each builds its own pipeline, so each needs its OWN injection seam. evaluate() and
 // evaluateComponent() both accept `advisoryModules` in their `opts` bag (threaded to the shared
-// computeAdvisoryLayer() in scripts/check.mjs); releaseReport()/migrateReport() forward `opts` straight
-// into evaluate() unchanged, so the same seam reaches them for free; evaluateMarketplace() forwards
+// computeAdvisoryLayer() in scripts/check.mjs); releaseReport() forwards `opts` straight
+// into evaluate() unchanged, so the same seam reaches it for free; evaluateMarketplace() forwards
 // `opts` into gradeMember(), which forwards it into runGate() exactly as a plugin graded alone would.
 // =====================================================================================================
 
@@ -327,15 +325,11 @@ test("pipeline GUARD CAN FAIL: merging evaluate()'s advisoryFindings into findin
   assert.notEqual(after.profileConformance, before.profileConformance);
 });
 
-test("pipeline: releaseReport() and migrateReport() inherit evaluate()'s advisory fields and verdict, unaffected by the stub", () => {
+test("pipeline: releaseReport() inherits evaluate()'s advisory fields and verdict, unaffected by the stub", () => {
   const relWithout = releaseReport(FIXTURE, { advisoryModules: [] });
   const relWith = releaseReport(FIXTURE, { advisoryModules: [PIPELINE_STUB] });
   assert.deepEqual(relWith.release, relWithout.release, "release.goNoGo/gateExit must be unchanged by the stub");
   assert.equal(relWith.advisoryFindings.length, 1, "releaseReport() still carries the advisory field through, inherited from evaluate()");
-
-  const migWithout = migrateReport(FIXTURE, { advisoryModules: [], targetTier: "advanced" });
-  const migWith = migrateReport(FIXTURE, { advisoryModules: [PIPELINE_STUB], targetTier: "advanced" });
-  assert.deepEqual(migWith.migration, migWithout.migration, "migration.stages/blockers must be unchanged by the stub");
 });
 
 // --- marketplace scope: gradeMember() runs the stub through the SAME runGate() a plugin graded alone

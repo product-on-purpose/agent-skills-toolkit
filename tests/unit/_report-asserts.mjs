@@ -1,7 +1,7 @@
 // what-it-is:   shared assertions for the evaluation-report renderer tests
-// what-it-does: the no-dash, self-contained-HTML, and EOL-agnostic golden-snapshot checks the conformance, migration, and release render tests all reuse
-// why:          one assertion set so the three report-type test files cannot drift apart (E1, F2 Phase B)
-// used-by:      tests/unit/report-render.test.mjs and the migration / release variants
+// what-it-does: the no-dash, self-contained-HTML, and EOL-agnostic golden-snapshot checks the conformance and release render tests all reuse
+// why:          one assertion set so the test files of the report types cannot drift apart (E1, F2 Phase B)
+// used-by:      tests/unit/report-render.test.mjs and its variants for the other report types
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";

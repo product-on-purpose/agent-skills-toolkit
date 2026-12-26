@@ -8,7 +8,6 @@ import { mdCodeSpan } from "./md-escape.mjs";
 import { metaFor } from "./report-meta.mjs";
 import { provenanceByReq } from "./registry.mjs";
 import { claimsEdition, commandFolder, commandOf, NO_EDITION_CLAIMED, RESULT, RESULT_SCOPE_SENTENCE, resultWord, RULES_URL, SHORT_PROFILE_NAMES, withCommandOf } from "./run-result.mjs";
-import { TIER_NAME } from "./tier.mjs";
 import {
   folderOf, componentInventory, effSev, escapeHtml, healthBandText, healthMeasurementText,
   htmlAdvisoryBand, htmlReleaseReadiness, htmlSection, inert, inertTable, mdTable, SCRIPT, STYLE,
@@ -26,11 +25,7 @@ const OUTCOMES = [
 ];
 const byOutcome = new Map(OUTCOMES.map((o) => [o.outcome, o]));
 
-const PLAN_HEAD = ["Level", "Rule", "Finding", "Effort"];
-const PLAN_NOTE = "The failing rules, in the order of the old levels up to the one that was asked for. Levels are retired, so no rule needs a level. What to fix, below, has a prompt for each.";
-
 const REPORT_TYPES = {
-  migration: "Plan by level",
   release: "Release-readiness assessment",
   review: "Rule check plus review (advisory)",
   behavioral: "Rule check plus behavioral evidence (advisory)",
@@ -94,11 +89,6 @@ export function deriveResultModel(report, opts = {}) {
     command: commandOf(report),
     commandFolder: commandFolder(report),
     nothingWrong: rows.some(ran) ? "Nothing failed or warned." : "No rule ran, so there is nothing to report about the content.",
-    // The plan of --report=migration, as table rows. A level whose rules all pass keeps its row, so the reader sees
-    // that it was looked at.
-    plan: report.migration?.stages.length ? report.migration.stages.flatMap(({ tier, blockers }) => blockers.length
-      ? blockers.map((b) => [TIER_NAME[tier], b.reqId, b.message, b.effort ?? ""])
-      : [[TIER_NAME[tier], "", "Nothing to fix.", ""]]) : null,
     word: resultWord(report.result, warns),
     edition: claimsEdition({ data: lib }) ? `v${lib.standard}` : null,
     agentTargets: Array.isArray(lib?.["agent-targets"]) ? lib["agent-targets"] : null,
@@ -194,7 +184,6 @@ export function renderResultMarkdown(report, opts = {}) {
 
   section("Summary", countsSentence(m));
   if (m.toFix.length) add(inertTable(["Rule", "Outcome", "Finding"], m.toFix.map((r) => [`${r.reqId} ${r.id}`, r.label, evidence(r)])));
-  if (m.plan) section("Plan by level", PLAN_NOTE, inertTable(PLAN_HEAD, m.plan));
 
   section("What was checked", inertTable(["Property", "Value"], detailRows(m)));
   if (m.inventory.length) {
@@ -305,7 +294,6 @@ export function renderResultHtml(report, opts = {}) {
   section("summary", "Summary", countsSentence(m), m.toFix.length
     ? card(["Rule", "Outcome", "Finding"], m.toFix.map((r) => [`<code>${escapeHtml(r.reqId)}</code> ${escapeHtml(r.id)}`, badge(r), escapeHtml(evidence(r))]))
     : `<p>${m.nothingWrong}</p>`);
-  if (m.plan) section("plan", "Plan by level", PLAN_NOTE, card(PLAN_HEAD, m.plan.map((row) => row.map((c) => escapeHtml(c)))));
 
   const inventory = m.inventory.length
     ? card(["Component", "Type", "Version", "Size", "Budget", "Emission targets"], m.inventory.map((c) => [`<span class="cn">${escapeHtml(c.name)}</span>`, escapeHtml(c.type), escapeHtml(c.version ?? ""), c.sizeBytes != null ? escapeHtml(`${c.sizeBytes} B`) : "", escapeHtml(c.budget), escapeHtml(c.emissionTargets)]))

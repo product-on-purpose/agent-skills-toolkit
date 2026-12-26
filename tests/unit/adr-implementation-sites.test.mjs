@@ -22,6 +22,7 @@ const HEADING = "## Implementation sites";
 const RETIRED_SYMBOLS = new Map([
   ["defaultResolved", "ADR 0067 (retire the tiers): tier-report no longer computes a tier from findings"],
   ["sectionFindings", "ADR 0067 (retire the tiers): printableFindings() replaced it, because no finding is above a tier"],
+  ["migrateReport", "ADR 0067 (retire the tiers): the plan for a climb between tiers went with the option that made it"],
 ]);
 
 /** The `## Implementation sites` section body, or null when the ADR has none. */
