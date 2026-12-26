@@ -24,6 +24,9 @@ commits produces the same numbers.
 > earlier hand-run version of this page carried claims that were wrong. None of that is derivable from a
 > run, so no generator writes it and none can overwrite it.
 >
+> **The generated page does not accept a member's own waivers of core rules.** It runs with
+> `--mode published-verdict`, like the badge. The hand-run table below was made without that mode.
+>
 > **The table further down is the last HAND-RUN measurement**, kept as the record of the regeneration
 > that ended the staleness episode. It is not refreshed automatically, it does not report what installers
 > receive, and it does not certify anything. The reproduction command is given so you never have to take

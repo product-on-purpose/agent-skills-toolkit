@@ -9,6 +9,8 @@ import { parse as parseYaml } from "yaml";
 
 import { renderIndex, parseArgs } from "../../scripts/gen-site-reports.mjs";
 import { renderBanner } from "../../scripts/gen-family-registry.mjs";
+import { runGate } from "../../scripts/check.mjs";
+import { edited, withPlugin } from "./_tierless-plugin.mjs";
 import { TIER_SCOPE_SENTENCE, LIMITATIONS_URL } from "../../scripts/lib/tier-scope.mjs";
 import { RESULT_SCOPE_SENTENCE, RULES_URL } from "../../scripts/lib/run-result.mjs";
 
@@ -18,6 +20,7 @@ const CLI = path.join(REPO, "scripts/gen-site-reports.mjs");
 
 // Passes the core rules and fails the house rules, and still has a `tier`. Fast, unlike grading the
 // repository itself.
+const BROKEN_LINK = edited("skills/nb-tidy/SKILL.md", "references/headings.md", "references/gone.md");
 const FAILING_FIXTURE = path.join(REPO, "tests/fixtures/golden/chain-string-fixture");
 
 function run(args) {
@@ -75,6 +78,19 @@ test("RS-D3: a FAILING grade is still published - that is the grade a reader mos
   const html = readFileSync(path.join(dir, "report.html"), "utf8");
   assert.ok(html.length > 1000, "the rendered report must be a real document, not an empty shell");
   assert.match(html, /<html/i);
+});
+
+test("a plugin cannot waive a core rule for itself on its public pages, as it cannot on the badge", () => {
+  withPlugin({ change: BROKEN_LINK, config: { suppressions: [{ reqId: "U6", reason: "not now" }] } }, (plugin) => {
+    assert.equal(runGate(plugin).result, "pass", "the control: in its own check the waiver counts");
+    const dir = outDir();
+    const { code, out } = run([plugin, "--out-dir", dir]);
+    assert.equal(code, 0, out);
+    const [json, report, index] = ["tier-report.json", "report.html", "index.html"].map((f) => readFileSync(path.join(dir, f), "utf8"));
+    assert.equal(JSON.parse(json).result, "fail");
+    for (const [name, page] of Object.entries({ report, index })) assert.match(page, /<(?:strong|h1|p|div)[^>]*>Fail: /, name);
+    assert.match(report, /suppression was cleared/, "and the report says why");
+  });
 });
 
 test("RS-D3 / RS-E3: the index carries the result-scope sentence and links what each rule checks", () => {

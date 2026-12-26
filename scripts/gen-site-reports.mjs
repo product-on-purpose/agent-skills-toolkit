@@ -93,7 +93,7 @@ export function renderIndex({ verdict, sha, gradedAt, standard, registryAvailabl
 <body><main>
 <h1>Published verdict</h1>
 <p class="meta"><strong>${esc(verdict)}</strong> &middot; graded at <code>${esc(sha)}</code> &middot; ${esc(gradedAt)}${standard ? ` &middot; Standard ${esc(standard)}` : ""}</p>
-<p class="scope">${esc(RESULT_SCOPE_SENTENCE)} <a href="${RULES_URL}">What each rule checks</a>.</p>
+<p class="scope">${esc(RESULT_SCOPE_SENTENCE)} <a href="${RULES_URL}">What each rule checks</a>. The plugin's own waivers of core rules do not count on this page.</p>
 <ul>
 ${rows.map(([href, title, desc]) => `  <li><a href="${esc(href)}">${esc(title)}</a><div class="d">${esc(desc)}</div></li>`).join("\n")}
 </ul>
@@ -136,9 +136,12 @@ export function main(argv = process.argv.slice(2)) {
   const outDir = path.resolve(opts.outDir);
   const repo = path.resolve(HERE, "..");
 
-  const json = runReport([path.join(repo, "scripts/tier-report.mjs"), root, "--json"], repo);
+  // Published-verdict mode, as for the badge (gen-tier-badge.mjs says why): what a plugin waives for itself in
+  // askit.config.json cannot turn a core rule green on a public page.
+  const published = ["--mode", "published-verdict"];
+  const json = runReport([path.join(repo, "scripts/tier-report.mjs"), root, "--json", ...published], repo);
   if (!json.ok) { console.error(`gen-site-reports: ${json.why}`); return 1; }
-  const html = runReport([path.join(repo, "scripts/evaluate.mjs"), root, "--format", "html"], repo);
+  const html = runReport([path.join(repo, "scripts/evaluate.mjs"), root, "--format", "html", ...published], repo);
   if (!html.ok) { console.error(`gen-site-reports: ${html.why}`); return 1; }
 
   let report;

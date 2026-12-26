@@ -19,6 +19,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`tier-report` prints the same result as `check` and exits the same way.** It used to exit 0 whatever it found in a plugin with a tier. It now reads its command line the way `check` does, `--strict` included, and says what is wrong with `askit.config.json`. It has no `--sarif` or `--gha` output, and stops when it is asked for one.
 - **`evaluate --report=migration` needs `--target-tier`.** The plan started at the declared tier, and that field does nothing now. The report covers every house rule, unless you or the plugin chose a profile, so it can exit 1 for a plugin that passes `check`.
 - **A warning about `askit.config.json` appears in the marketplace report too.** It is in the text, Markdown, HTML and JSON output, beside the member it belongs to.
+- **The public report and the family registry on this project's site do not accept a plugin's own waivers of core rules.** The badge beside them already refused those. No result on either page changed.
 - **The messages of nine house rules no longer name a tier.** A waiver that quotes the old words still works. The SARIF fingerprint of such a finding changes for a plugin that declares a tier, so a code-scanning tool may show it once as closed and once as new.
 - **U1 (library.json) does not look at `tier`, and S8 (the manifest mirrors the components) does not compare a component's `tier`.**
 

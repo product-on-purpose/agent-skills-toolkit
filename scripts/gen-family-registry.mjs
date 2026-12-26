@@ -81,7 +81,7 @@ export function renderBanner({ measuredAt, catalogueSha, failures }) {
 <ul>${failures.map((f) => `<li><code>${esc(f.name)}</code> - ${esc(f.why)}</li>`).join("")}</ul></div>`;
   return `<h1>The family registry</h1>
 <p class="meta">Measured <strong>${esc(measuredAt)}</strong>${catalogueSha ? ` &middot; catalogue <code>${esc(catalogueSha)}</code>` : ""} &middot; every member checked at the sha the catalogue pins</p>
-<p class="scope">${esc(RESULT_SCOPE_SENTENCE)} <a href="${RULES_URL}">What each rule checks</a>.</p>
+<p class="scope">${esc(RESULT_SCOPE_SENTENCE)} <a href="${RULES_URL}">What each rule checks</a>. A member's own waivers of core rules do not count on this page.</p>
 <p>This page is the <strong>measurement</strong>, regenerated on every deploy so its date cannot drift from its numbers. What the columns mean, why the collection reads as it does, what would turn it green, and the record of the episode in which an earlier hand-run version of this page carried a false verdict all live on <a href="${NARRATIVE_URL}">the family registry reference page</a>, which no generator overwrites.</p>
 ${notMeasured}`;
 }
@@ -186,7 +186,8 @@ export function main(argv = process.argv.slice(2), deps = {}) {
   const evalOut = path.join(work, "registry-raw.html");
   const r = spawnSync(
     process.execPath,
-    [path.join(REPO, "scripts/evaluate.mjs"), catDir, "--members", memDir, "--format", "html", "--out", evalOut],
+    // Published-verdict mode, as for the badge: no member can waive a core rule for itself on a public page.
+    [path.join(REPO, "scripts/evaluate.mjs"), catDir, "--members", memDir, "--mode", "published-verdict", "--format", "html", "--out", evalOut],
     { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   // A non-zero exit is the COLLECTION VERDICT, not a failure of this generator: the family is red today
