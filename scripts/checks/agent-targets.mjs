@@ -14,7 +14,7 @@ export function check(ctx) {
   const out = [];
   const t = lib["agent-targets"];
   if (t === undefined) {
-    out.push(finding(meta.id, SEVERITY.ERROR, "library.json is missing \"agent-targets\" (REQUIRED at Convergent+; Standard sec 5.1, sec 2.2).", { file: "library.json", reqId: meta.reqId }));
+    out.push(finding(meta.id, SEVERITY.ERROR, "library.json is missing \"agent-targets\" (required; Standard sec 5.1, sec 2.2).", { file: "library.json", reqId: meta.reqId }));
     return out;
   }
   if (!Array.isArray(t) || t.length === 0) {

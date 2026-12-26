@@ -1,5 +1,5 @@
 // what-it-is:   the library-json check (U1)
-// what-it-does: asserts library.json exists at the root with the required fields (name, version, description, standard, tier)
+// what-it-does: asserts library.json exists at the root with the required fields (name, version, description, standard)
 // why:          enforces the Standard requirement U1 deterministically, one module per reqId, so the gate stays model-free
 // used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
@@ -21,8 +21,8 @@ const SELF_VALIDATION_MIGRATION = Object.freeze({
 });
 
 const SEMVER = /^\d+\.\d+\.\d+(?:[-+].+)?$/;
-const TIERS = ["universal", "convergent", "advanced"];
-// `tier` is optional since Standard 0.18 (ADR 0067). One that is present must still be readable, below.
+// A `tier` is not looked at: tiers are retired, and a library.json that still has one is told so once per run
+// (tierRetirementNotice() in lib/run-result.mjs), whatever the field holds.
 const REQUIRED = ["name", "version", "description", "standard"];
 
 export function check(ctx) {
@@ -42,9 +42,6 @@ export function check(ctx) {
     if (typeof data.version !== "string" || !SEMVER.test(data.version)) {
       out.push(finding(meta.id, SEVERITY.ERROR, `library.json "version" must be a semver string (got ${JSON.stringify(data.version)}).`, { file: rel, reqId: meta.reqId }));
     }
-  }
-  if ("tier" in data && !TIERS.includes(data.tier)) {
-    out.push(finding(meta.id, SEVERITY.ERROR, `library.json "tier" must be one of ${TIERS.join(", ")} (got "${data.tier}").`, { file: rel, reqId: meta.reqId }));
   }
   // `selfValidation` (E35): a CLOSED enum selecting which self-validation command gen-index writes into
   // INDEX.md. Absent is not a finding - it means "npx", which is right for every plugin that consumes

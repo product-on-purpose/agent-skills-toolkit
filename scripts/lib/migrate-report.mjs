@@ -2,10 +2,7 @@
 // what-it-does: decorates the evaluate() conformance object with a staged current-to-target bring-to-conformance plan
 // why:          askit-migrate needs a shareable migration assessment; it reuses the one report renderer via reportType "migration" (E1)
 // used-by:      scripts/evaluate.mjs (--report=migration) and the askit-migrate skill
-import path from "node:path";
 import { evaluate } from "../evaluate.mjs";
-import { declaresNoTier } from "./config.mjs";
-import { readJsonSafe } from "./fs-utils.mjs";
 import { TIER_ORDER, tierForReq } from "./tier.mjs";
 import { metaFor } from "./report-meta.mjs";
 
@@ -18,10 +15,9 @@ const effSev = (f) => f.effectiveSeverity ?? f.severity;
  * not enough; it only carries the immediate next tier).
  */
 export function migrateReport(target, opts = {}) {
-  // A target without a tier runs the core rules, so every stage above the first would come back empty and
-  // read "nothing blocks this". Whoever names a level is asking about all of its rules (ADR 0067).
-  const noTier = declaresNoTier(readJsonSafe(path.join(target, "library.json")));
-  const base = evaluate(target, noTier && opts.profile === undefined ? { ...opts, profile: "house" } : opts);
+  // The default is the core rules, so every stage above the first would come back empty and read "nothing
+  // blocks this". Whoever names a level is asking about all of its rules (ADR 0067).
+  const base = evaluate(target, opts.profile === undefined ? { ...opts, profile: "house" } : opts);
   const currentTier = base.tier ?? "none";
   const targetTier = opts.targetTier ?? "advanced";
   if (!TIER_ORDER.includes(targetTier)) {

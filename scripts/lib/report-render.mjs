@@ -897,13 +897,11 @@ function deriveCollectionModel(report, opts = {}) {
     // A member without a tier has no level to declare or to earn, so its cells carry its result instead.
     declaredName: m.noTier ? "no tier" : m.declaredTier ? (TIER_SUB[m.declaredTier] ?? m.declaredTier) : "none declared",
     earnedName: m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause}` : m.noTier ? resultWord(m.result, m.warns) : m.earnedTier ? (TIER_SUB[m.earnedTier] ?? m.earnedTier) : "-",
-    statusLabel: m.status === "resolved" ? (m.failsOwnClaim ? "FAILS OWN CLAIM" : "OK") : m.status === "not-graded" ? "NOT GRADED" : "UNRESOLVABLE",
+    statusLabel: m.status === "resolved" ? (m.failsOwnClaim ? "FAILS" : "OK") : m.status === "not-graded" ? "NOT GRADED" : "UNRESOLVABLE",
   }));
-  // True when at least one graded member still declares a tier. Without one, the two tier columns and the
-  // sentences about levels have nothing to describe.
-  const resolved = members.filter((m) => m.status === "resolved");
   return {
-    anyTier: resolved.length === 0 || resolved.some((m) => !m.noTier),
+    // No member has a tier any more (ADR 0067), so the tier columns and the sentences about levels never print.
+    anyTier: false,
     scope: "marketplace",
     subject: report.catalogue?.name ?? basename(report.target),
     version: report.catalogue?.version ?? null,

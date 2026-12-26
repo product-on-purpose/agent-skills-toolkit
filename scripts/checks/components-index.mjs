@@ -36,7 +36,7 @@ export function check(ctx) {
   const out = [];
   const components = lib.components;
   if (components === undefined) {
-    out.push(finding(meta.id, SEVERITY.ERROR, "library.json is missing \"components\" index (REQUIRED at Convergent+; Standard sec 5.1).", { file: "library.json", reqId: meta.reqId }));
+    out.push(finding(meta.id, SEVERITY.ERROR, "library.json is missing \"components\" index (required; Standard sec 5.1).", { file: "library.json", reqId: meta.reqId }));
     return out;
   }
   if (typeof components !== "object" || components === null || Array.isArray(components)) {

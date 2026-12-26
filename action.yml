@@ -96,10 +96,10 @@ outputs:
     description: 'The result of the check ("pass" | "fail" | "could-not-run"). Use this instead of tier.'
     value: ${{ steps.gate.outputs.result }}
   tier:
-    description: 'Retiring: the next major version removes this output. The tier the plugin currently earns ("universal" | "convergent" | "advanced"), or "none" when it earns none or declares no tier.'
+    description: 'Retired: always "none", because plugins no longer have a tier. Use result instead.'
     value: ${{ steps.gate.outputs.tier }}
   errors:
-    description: "How many errors count against the result. For a plugin that still declares a tier, errors above it are left out."
+    description: "How many errors count against the result."
     value: ${{ steps.gate.outputs.errors }}
   warnings:
     description: "Warning count."

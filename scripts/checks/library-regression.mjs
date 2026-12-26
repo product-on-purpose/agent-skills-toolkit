@@ -156,13 +156,13 @@ export function check(ctx) {
 
   for (const [caller, callee] of edges) {
     if (!coveredChains.has(edgeKey(caller, callee))) {
-      out.push(finding(meta.id, SEVERITY.ERROR, `chain "${renderEdge(caller, callee)}" has no eval/regression case under evals/ (every chained invocation MUST carry at least one eval case at Gold - G3). Add evals/<name>.eval.json with "covers": { "chain": ["${caller}", "${callee}"] }.`, { file: "evals/", reqId: meta.reqId }));
+      out.push(finding(meta.id, SEVERITY.ERROR, `chain "${renderEdge(caller, callee)}" has no eval/regression case under evals/ (every chained invocation MUST carry at least one eval case - G3). Add evals/<name>.eval.json with "covers": { "chain": ["${caller}", "${callee}"] }.`, { file: "evals/", reqId: meta.reqId }));
     }
   }
 
   for (const ev of events) {
     if (!coveredHooks.has(ev)) {
-      out.push(finding(meta.id, SEVERITY.ERROR, `hook event "${ev}" has no eval/regression case under evals/ (every hook MUST carry at least one eval case at Gold - G3). Add evals/<name>.eval.json with "covers": { "hook": "${ev}" }.`, { file: "evals/", reqId: meta.reqId }));
+      out.push(finding(meta.id, SEVERITY.ERROR, `hook event "${ev}" has no eval/regression case under evals/ (every hook MUST carry at least one eval case - G3). Add evals/<name>.eval.json with "covers": { "hook": "${ev}" }.`, { file: "evals/", reqId: meta.reqId }));
     }
   }
 

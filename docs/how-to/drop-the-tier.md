@@ -7,13 +7,19 @@ level: beginner
 
 # How to drop the tier
 
-Tiers are retired. A plugin that still declares one keeps its result in this version, apart from rare cases that the [release notes](../../RELEASE-NOTES.md) list, and the next major version ignores the declaration. This page moves a plugin over in four steps. It takes about ten minutes.
+Tiers are retired. Version 1.24.0 was the last one that read the `tier` in `library.json`. Later versions ignore it: they run the 13 core rules, and the house rules your plugin asks for by name. This page moves a plugin over in four steps. It takes about ten minutes.
+
+**If your check changed when you updated,** one of these three things happened:
+
+- **It runs fewer rules.** Your tier used to switch house rules on. Steps 1 and 2 keep the ones you want.
+- **It fails on a house rule.** Your plugin declared a low tier and also asked for house rules above it. The tier used to turn those errors into notes, and now they count. Fix what the rule found, or set that rule to `"warn"` in `askit.config.json`.
+- **It stops with exit code 2.** A setting in `askit.config.json` is misspelled or has a value the check does not know. The message names it. Before, that was only a warning.
 
 After the move, the check runs the 13 core rules, plus the house rules you name. [The rules](../reference/rules.md) lists all of them.
 
 ## 1. Choose the house rules to keep
 
-Your tier switched on a group of house rules. Most plugins need only a few of them. Keep a rule when all three of these are true:
+Your tier used to switch on a group of house rules. Most plugins need only a few of them. Keep a rule when all three of these are true:
 
 - Your plugin contains the thing the rule protects.
 - Your plugin passes the rule today.
@@ -43,7 +49,7 @@ Put it at the root of the plugin. This example keeps the generated index and the
 }
 ```
 
-`U4` (a component's name equals its folder name) blocks a plugin that declares a tier, and only warns under the core rules. Set it to `error` to keep it blocking.
+`U4` (a skill's name equals its folder name) used to block a plugin with a tier. Under the core rules it only warns. Set it to `error` to keep it blocking.
 
 If a teammate still runs version 1.23.0 or older, write `"profile": "plain-plugin"`. It means the same thing, and older versions do not know the name `core`.
 
@@ -63,6 +69,8 @@ The Claude and Codex manifests contain neither, so they stay as they are.
 
 Then replace the badge or sentence in your README that names a level. One factual sentence is enough: "Checked in CI by agent-skills-toolkit, 0 errors."
 
+Search your other docs as well, for a level name and for sentences that say a rule blocks a pull request. A house rule you did not keep no longer runs, so such a sentence is not true any more.
+
 ## 4. Run the check
 
 ```bash
@@ -81,4 +89,4 @@ Check that the number of house rules is the number you chose. If a rule ID or a 
 
 ## In CI
 
-The GitHub Action has a `result` output (`pass`, `fail` or `could-not-run`). Use it instead of `tier`, which reads `none` for a plugin without a tier and goes away in the next major version. A step that runs `npx agent-skills-toolkit check .` needs no change, because its exit code is still 0 for a pass and 1 for a failure.
+The GitHub Action has a `result` output (`pass`, `fail` or `could-not-run`). Use it instead of `tier`, which now reads `none` for every plugin. A step that runs `npx agent-skills-toolkit check .` needs no change, because its exit code is still 0 for a pass and 1 for a failure.

@@ -19,22 +19,19 @@
 // used-by:      action.yml (this repository's own published GitHub Action)
 import { readFileSync, appendFileSync } from "node:fs";
 import { validateReport as validateCoreReport } from "./gha-action-outputs.mjs";
-import { sectionFindings } from "./check.mjs";
+
 import { isOperatorFinding } from "./lib/findings.mjs";
-import { tierForReq } from "./lib/tier.mjs";
-import { TIER_SCOPE_SENTENCE, LIMITATIONS_URL } from "./lib/tier-scope.mjs";
 import { RESULT_SCOPE_SENTENCE, RULES_URL } from "./lib/run-result.mjs";
 
 /** How many requirement groups the "top findings" section shows before it states an omission count. */
 export const DEFAULT_MAX_FINDINGS = 20;
 
-const cap = (s) => (typeof s === "string" && s.length > 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-
 /**
  * Schema check for the ALREADY-COMPUTED buildJsonReport() object, the same fail-closed contract
  * scripts/gha-action-outputs.mjs applies - reused here rather than re-derived, so the two bridges
- * cannot drift apart on what counts as a trustworthy report - PLUS one field gha-action-outputs.mjs
- * never needed: `findings`, the array this file groups into the "top findings" section. Returns an
+ * cannot drift apart on what counts as a trustworthy report - PLUS two fields gha-action-outputs.mjs
+ * never needed: `verdict`, the headline, and `findings`, the array this file groups into the "top
+ * findings" section. Returns an
  * array of human-readable problem strings; empty means the report is safe to render.
  */
 export function validateReport(report) {
@@ -42,6 +39,9 @@ export function validateReport(report) {
   if (report !== null && typeof report === "object" && !Array.isArray(report)) {
     if (!Array.isArray(report.findings)) {
       problems.push(`findings: expected an array, got ${JSON.stringify(report.findings)}`);
+    }
+    if (typeof report.verdict !== "string" || report.verdict === "") {
+      problems.push(`verdict: expected a sentence, got ${JSON.stringify(report.verdict)}`);
     }
   }
   return problems;
@@ -82,56 +82,25 @@ export function groupFindingsByReqId(findings) {
  * review): a report this file cannot fully read must never render as a quiet, all-clear summary.
  */
 export function renderStepSummary(report, { maxFindings = DEFAULT_MAX_FINDINGS } = {}) {
-  const problems = validateReport(report);
-  if (problems.length > 0) {
-    throw new Error(`gha-step-summary: report failed schema validation:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
+  const invalid = validateReport(report);
+  if (invalid.length > 0) {
+    throw new Error(`gha-step-summary: report failed schema validation:\n${invalid.map((p) => `  - ${p}`).join("\n")}`);
   }
-  const { tierReport, errorCount, warnCount, operatorErrorCount, findings } = report;
-  // The same grading/above-tier split check.mjs's own text output (`format()`) and the SARIF renderer
-  // use, reused rather than re-derived - see scripts/lib/tier.mjs's isAboveDeclaredTier docblock on why
-  // the surfaces disagreeing is exactly the defect this guards against (2026-09-04 audit, F-032): a
-  // Convergent plugin's "0 error(s)" headline must never sit above a list that prints a Gold-only
-  // requirement as [error] with nothing marking it as outside this plugin's declared tier.
-  const { grading, aboveTier } = sectionFindings(findings, tierReport.declaredTier);
-
-  // `verdict` is present exactly when the plugin declares no tier (ADR 0067). Its summary states a result and
-  // the rules behind it, and it has no headline tier, no "next tier" and no scope note about tiers.
-  const noTier = typeof report.verdict === "string";
+  const { errorCount, warnCount, operatorErrorCount, findings } = report;
   const lines = [];
-  lines.push(noTier ? "## Agent Skills Toolkit" : "## Agent Skills Toolkit Grader");
+  lines.push("## Agent Skills Toolkit");
   lines.push("");
-  if (noTier) {
-    lines.push(`**${report.verdict}**`);
-    lines.push("");
-    lines.push(`${errorCount} error(s), ${warnCount} warning(s), ${operatorErrorCount} operator error(s)`);
-    lines.push("");
-    lines.push(`> ${RESULT_SCOPE_SENTENCE} [What each rule checks](${RULES_URL})`);
-  } else {
-    lines.push(
-      `**Tier: ${cap(tierReport.tier)}** - ${errorCount} error(s), ${warnCount} warning(s), ${operatorErrorCount} operator error(s)`
-    );
-    lines.push("");
-    // Imported verbatim, never paraphrased - the same reason RS-E3 centralized this sentence into one
-    // constant every tier-presenting surface inherits (scripts/lib/tier-scope.mjs's own header).
-    lines.push(`> ${TIER_SCOPE_SENTENCE} [What a tier does not certify](${LIMITATIONS_URL})`);
-  }
+  lines.push(`**${report.verdict}**`);
   lines.push("");
+  lines.push(`${errorCount} error(s), ${warnCount} warning(s), ${operatorErrorCount} operator error(s)`);
+  lines.push("");
+  lines.push(`> ${RESULT_SCOPE_SENTENCE} [What each rule checks](${RULES_URL})`);
+  lines.push("");
+  // A run that could not happen has no findings to list, so the reason has to be said here.
+  const problems = findings.filter((f) => isOperatorFinding(f) && !f.suppressed);
+  if (problems.length > 0) lines.push(...problems.map((f) => `- ${f.message}`), "");
 
-  const blockedEntries = Object.entries(tierReport.blocked ?? {});
-  if (noTier) {
-    // A run that could not happen has no findings to list, so the reason has to be said here.
-    for (const f of findings) if (isOperatorFinding(f) && !f.suppressed) lines.push(`- ${f.message}`);
-  } else if (blockedEntries.length === 0) {
-    lines.push("No blockers reported for the next tier.");
-  } else {
-    const [nextTier, blockers] = blockedEntries[0];
-    lines.push(`### Blocking ${cap(nextTier)}`);
-    lines.push("");
-    for (const b of blockers) lines.push(`- ${b}`);
-  }
-  lines.push("");
-
-  const groups = groupFindingsByReqId(grading);
+  const groups = groupFindingsByReqId(findings);
   if (groups.length === 0) {
     lines.push("No gating or warning findings.");
   } else {
@@ -154,23 +123,6 @@ export function renderStepSummary(report, { maxFindings = DEFAULT_MAX_FINDINGS }
     }
   }
   lines.push("");
-
-  // Findings above the plugin's declared tier are real and still worth a reviewer's attention, but they
-  // cannot affect this grade or this exit code - mirroring check.mjs's own "Above your declared tier
-  // (informational...)" section (`format()`) rather than inventing a second wording for the same fact.
-  const aboveGroups = groupFindingsByReqId(aboveTier);
-  if (aboveGroups.length > 0) {
-    lines.push("### Above your declared tier (informational)");
-    lines.push("");
-    lines.push("_These cannot affect the grade or the exit code._");
-    lines.push("");
-    for (const g of aboveGroups) {
-      lines.push(
-        `- **${g.reqId}** [above: ${tierForReq(g.reqId)}] (${g.count} finding${g.count === 1 ? "" : "s"}) - ${g.sample}`
-      );
-    }
-    lines.push("");
-  }
 
   if (typeof report.tierRetirementNotice === "string") {
     lines.push(`_${report.tierRetirementNotice}_`);

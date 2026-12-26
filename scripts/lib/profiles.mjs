@@ -1,7 +1,7 @@
 // what-it-is:   the built-in gate profiles (F3)
 // what-it-does: names maps of reqId -> effective severity ("off" to drop a check) so a plugin can be graded
-//               against a chosen rubric (the full library ladder, or a lighter portable-plugin rubric, or
-//               an opt-in house-style slot) without editing source
+//               against a chosen set of rules (the core rules, every rule, or an opt-in house-style slot)
+//               without editing source
 // why:          grading against the wrong rubric is the largest source of evaluator noise (linter-vs-judge
 //               note sec 1); a profile removes it up front, deterministically, and is the opt-in home ADR
 //               0028 named for house preferences (a toggle, not a universal law)
@@ -38,6 +38,12 @@ const offMap = (reqIds) => Object.freeze(Object.fromEntries(reqIds.map((r) => [r
  */
 export const PROFILE_ALIASES = Object.freeze({ core: "plain-plugin", house: "askit-library" });
 
+/**
+ * The profile a run uses when nobody chose one: the core rules, for every plugin and for a single skill
+ * (ADR 0067). The published-verdict trust step measures a plugin's own settings against it too.
+ */
+export const DEFAULT_PROFILE = "plain-plugin";
+
 /** The PROFILES key a profile name stands for, or the name unchanged when it is not an alias. */
 export function canonicalProfile(name) {
   return Object.hasOwn(PROFILE_ALIASES, name) ? PROFILE_ALIASES[name] : name;
@@ -52,35 +58,33 @@ export function isProfileName(name) {
 export const profileNames = () => [...Object.keys(PROFILE_ALIASES), ...Object.keys(PROFILES)];
 
 export const PROFILES = Object.freeze({
-  // The identity profile: every rule keeps the severity its module declares. A no-op, so
-  // selecting it reproduces the pre-F3 gate result byte for byte. It is the default only for a plugin that
-  // still declares a tier; a plugin that declares none runs plain-plugin (ADR 0067, withDefaultProfile()
-  // in config.mjs).
+  // The identity profile: every rule keeps the severity its module declares. It was the default until the
+  // tiers were retired (ADR 0067). Now it runs only when somebody selects it.
   // Every profile also carries `advisoryOff`, ADR 0063 sec 1's per-profile advisory off-set: the ADV ids
   // scripts/check.mjs drops from advisoryFindings under this profile, parallel to `rules`' per-reqId
-  // off-map but for the separate advisory layer. Identity for the two full-ladder profiles (nothing is
+  // off-map but for the separate advisory layer. Empty for the two profiles that run every rule (nothing is
   // house-provenance-exempt there); plain-plugin's is checked below for an exact match against
   // HOUSE_ADVISORY_IDS by tests/unit/house-provenance.test.mjs, the same invariant ADR 0029 required
   // for the spine's own house-provenance set.
   "askit-library": Object.freeze({
-    description: "The full Bronze/Silver/Gold Advanced Skill Library Standard, as the modules declare it.",
+    description: "Every rule: the 13 core rules and the 22 house rules of this toolkit, each at the severity its module declares.",
     rules: Object.freeze({}),
     advisoryOff: Object.freeze([]),
   }),
-  // A lighter rubric: grade a vanilla plugin on the portable, vendor-grounded universal checks only
-  // (the objective + vendor-cited set), turning the askit library-ladder and house checks off. This is
-  // how a plain Claude Code / Codex plugin is graded as itself, not against the askit library contract.
+  // The default (DEFAULT_PROFILE above): only the rules with objective or vendor-cited provenance, and every
+  // house rule off, so a Claude Code or Codex plugin is checked as itself and not against this toolkit's own
+  // conventions.
   // U4 (name-matches-dir) is downgraded to a warning here, not turned off: real third-party plugins
   // deliberately use the skill name as a display label or namespaced command (gsd ships 83 "gsd:*"
   // commands, hookify uses prose labels), so name-vs-dir divergence should inform a vanilla plugin, not
-  // fail it. It stays a hard error under the default askit-library ladder, which commits to the canonical
-  // name contract (Finding 4 / ADR 0031). Because U4 is "warn" (not "off"), the house-provenance invariant
+  // fail it. It stays an error under askit-library, which commits to the canonical name contract
+  // (Finding 4 / ADR 0031). Because U4 is "warn" (not "off"), the house-provenance invariant
   // - which checks the OFF-set equals the house-provenance set - is unaffected; U4 remains vendor-cited.
   "plain-plugin": Object.freeze({
-    description: "Portable correctness only: the objective and vendor-grounded universal checks; the askit library-ladder (U1, U16, S1-S8) and Gold (G1-G10) checks off, and name-matches-dir (U4) advisory.",
+    description: "The core rules only: plain defects and documented limits of the runtimes. The house rules are off, and name-matches-dir (U4) warns.",
     rules: Object.freeze({ ...offMap(HOUSE_REQIDS), U4: "warn" }),
     // ADR 0063 sec 1: house-provenance advisory signals (ADV4 today) do not run under plain-plugin,
-    // for the same reason ADR 0029 turned off U1/U2/U5/U16 and the whole Convergent/Gold ladder there -
+    // for the same reason ADR 0029 turned off every house rule there -
     // grading a plugin you do not own on this repository's own conventions is illegitimate, and "a warn
     // is still a finding in a published report" applies to an advisory finding too.
     advisoryOff: HOUSE_ADVISORY_IDS,

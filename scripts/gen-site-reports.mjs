@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // what-it-is:   the deploy-time report publisher (RS-D3, cut 2)
 // what-it-does: writes this repository's full verdict into the Pages artifact - tier-report.json, the
-//               rendered HTML report, and an index page that carries the sha, the date and the tier-scope
-//               sentence and links to both
+//               rendered HTML report, and an index page that carries the sha, the date and the sentence on
+//               what a result covers, and links to both
 // why:          the only machine-readable thing this project published was the 8-field badge JSON. A
-//               consumer could learn the tier and nothing else: not which checks ran, not which findings
-//               were behind the verdict, not what the tier does and does not certify. The full reports
+//               consumer could learn the headline and nothing else: not which checks ran, not which findings
+//               were behind the verdict, not what the result does and does not cover. The full reports
 //               existed and were local files. This publishes them, at the same moment and from the same
 //               sha as the badge, so the two can never disagree.
 // used-by:      .github/workflows/deploy-pages.yml; .github/workflows/ci.yml (build-site, so a pull
@@ -27,15 +27,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveGradedSha } from "./gen-tier-badge.mjs";
 import { readJsonSafe } from "./lib/fs-utils.mjs";
-import { TIER_SCOPE_SENTENCE, LIMITATIONS_URL } from "./lib/tier-scope.mjs";
 import { RESULT_SCOPE_SENTENCE, RULES_URL } from "./lib/run-result.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-
-// The tier-scope sentence lives in scripts/lib/tier-scope.mjs, not here: sarif-render.mjs SHIPS in the
-// npm tarball and cannot import a deploy-time generator. Re-exported so this module stays the import
-// site the other generators already use.
-export { TIER_SCOPE_SENTENCE, LIMITATIONS_URL } from "./lib/tier-scope.mjs";
 
 /**
  * Run one report CLI and return its stdout.
@@ -63,14 +57,11 @@ function runReport(argv, cwd) {
  * artifact alongside the Astro site but is not an Astro page, so it cannot inherit the site's CSS, and a
  * page whose fallback rendering is unreadable is worse than a page with no design at all.
  */
-export function renderIndex({ tier, verdict, sha, gradedAt, standard, registryAvailable }) {
+export function renderIndex({ verdict, sha, gradedAt, standard, registryAvailable }) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const rows = [
     ["report.html", "The full evaluation report", "Every check, its status, and the findings behind the verdict."],
-    // A plugin without a tier (ADR 0067) has a `verdict`, and the same file then holds its result.
-    verdict
-      ? ["tier-report.json", "The machine-readable result", "What the gate computed: the result and the rules behind it."]
-      : ["tier-report.json", "The machine-readable tier report", "What the gate computed: the tier, what it satisfies, and what blocks the next one."],
+    ["tier-report.json", "The machine-readable result", "What the gate computed: the result and the rules behind it."],
     ["../badges/tier.json", "The badge endpoint", "The 8-field shields.io payload, same sha and date as this page."],
   ];
   if (registryAvailable) {
@@ -101,8 +92,8 @@ export function renderIndex({ tier, verdict, sha, gradedAt, standard, registryAv
 </head>
 <body><main>
 <h1>Published verdict</h1>
-<p class="meta">${verdict ? `<strong>${esc(verdict)}</strong>` : `Tier <strong>${esc(tier)}</strong>`} &middot; graded at <code>${esc(sha)}</code> &middot; ${esc(gradedAt)}${standard ? ` &middot; Standard ${esc(standard)}` : ""}</p>
-<p class="scope">${verdict ? `${esc(RESULT_SCOPE_SENTENCE)} <a href="${RULES_URL}">What each rule checks</a>.` : `${esc(TIER_SCOPE_SENTENCE)} <a href="${LIMITATIONS_URL}">What a tier does not certify</a>.`}</p>
+<p class="meta"><strong>${esc(verdict)}</strong> &middot; graded at <code>${esc(sha)}</code> &middot; ${esc(gradedAt)}${standard ? ` &middot; Standard ${esc(standard)}` : ""}</p>
+<p class="scope">${esc(RESULT_SCOPE_SENTENCE)} <a href="${RULES_URL}">What each rule checks</a>.</p>
 <ul>
 ${rows.map(([href, title, desc]) => `  <li><a href="${esc(href)}">${esc(title)}</a><div class="d">${esc(desc)}</div></li>`).join("\n")}
 </ul>
@@ -155,7 +146,7 @@ export function main(argv = process.argv.slice(2)) {
     report = JSON.parse(json.text);
   } catch (e) {
     // FAIL CLOSED. Unparseable output means the contract with tier-report.mjs has drifted, and publishing
-    // a page that names a tier this script guessed at would be worse than publishing nothing.
+    // a page that states a result this script guessed at would be worse than publishing nothing.
     console.error(`gen-site-reports: tier-report.mjs --json did not produce parseable JSON: ${e.message}`);
     return 1;
   }
@@ -172,10 +163,10 @@ export function main(argv = process.argv.slice(2)) {
   writeFileSync(path.join(outDir, "report.html"), html.text);
   writeFileSync(
     path.join(outDir, "index.html"),
-    renderIndex({ tier: report.tier, verdict: report.verdict, sha, gradedAt, standard, registryAvailable: opts.withRegistry }),
+    renderIndex({ verdict: report.verdict, sha, gradedAt, standard, registryAvailable: opts.withRegistry }),
   );
 
-  console.log(`gen-site-reports: wrote tier-report.json, report.html and index.html to ${opts.outDir} (${report.verdict ?? `tier ${report.tier}`} @ ${sha})`);
+  console.log(`gen-site-reports: wrote tier-report.json, report.html and index.html to ${opts.outDir} (${report.verdict} @ ${sha})`);
   return 0;
 }
 

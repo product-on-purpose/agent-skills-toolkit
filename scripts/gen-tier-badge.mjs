@@ -14,56 +14,27 @@
 import { spawnSync } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import { computeTierReport } from "./tier-report.mjs";
-import { declaresNoTier, resolveRunConfig } from "./lib/config.mjs";
+import { resolveRunConfig } from "./lib/config.mjs";
 import { describeRules, nothingToCheckFinding, resultOf, resultWord } from "./lib/run-result.mjs";
 import { resolveFindings } from "./lib/resolve-config.mjs";
 import { provenanceByReq, runAllChecks } from "./lib/registry.mjs";
 import { isOperatorFinding } from "./lib/findings.mjs";
 import { SINCE_BY_REQ } from "./lib/standard-gate.mjs";
 import { loadPlugin } from "./lib/load-plugin.mjs";
-import { TIER_NAME, TIER_SUB } from "./lib/tier.mjs";
 import { normalizeArgPath } from "./lib/fs-utils.mjs";
 
-/** Badge color per earned tier, matching the Bronze/Silver/Gold palette already established in
- *  README's tier-ladder mermaid diagram (bronze #a97142, silver #7c8a93, gold #caa12a). "none" (no
- *  tier satisfied, or nothing declared) reads as red - a claim this generator refuses to soften. */
-export const TIER_COLOR = { universal: "a97142", convergent: "7c8a93", advanced: "caa12a", none: "e05d44" };
-
-/**
- * Pure serialization: takes the ALREADY-COMPUTED earned tier plus three facts the caller supplies
- * (sha, Standard pin, date) and returns a shields.io endpoint-badge object. This function does not
- * call computeTierReport itself and makes no grading decision of its own - the governing invariant
- * of v1.11.0 ("every output added in this release is a pure serialization of data the gate already
- * computes") - so a test can pin every input and assert the exact payload.
- *
- * Fields beyond schemaVersion/label/message/color are extraneous to the shields.io contract (safely
- * ignored by its renderer) but let a consumer reading the JSON directly, without going through
- * shields.io, tell what was graded and when without parsing the message string.
- */
-export function buildBadgePayload({ tier, standard, sha, gradedAt }) {
-  const name = TIER_NAME[tier] ?? "None";
-  const sub = TIER_SUB[tier] ?? "none";
-  const standardText = standard ? `Standard ${standard}` : "no Standard pin";
-  return {
-    schemaVersion: 1,
-    label: "tier",
-    message: `${sub} (${name}) @ ${sha} - ${standardText} - ${gradedAt}`,
-    color: TIER_COLOR[tier] ?? TIER_COLOR.none,
-    tier,
-    sha,
-    standard: standard ?? null,
-    gradedAt,
-  };
-}
-
-/** Badge color per result, for a plugin that declares no tier (ADR 0067). */
+/** Badge color per result (ADR 0067). */
 export const RESULT_COLOR = { pass: "3a9a68", fail: "e05d44", "could-not-run": "9f9f9f" };
 
 /**
- * The payload for a plugin without a tier. It states the result and how many rules of each kind ran, so the
- * badge cannot read as an award. `tier` stays, as "none", because readers of this file may require a string;
- * release B removes it. Pure, like buildBadgePayload() above.
+ * Pure serialization: takes the ALREADY-COMPUTED result plus the facts the caller supplies (sha, Standard pin,
+ * date) and returns a shields.io endpoint-badge object. It makes no decision of its own, so a test can pin every
+ * input and assert the exact payload. It states the result and how many rules of each kind ran, so the badge
+ * cannot read as an award. `tier` stays, as "none", because readers of this file may require a string.
+ *
+ * Fields beyond schemaVersion/label/message/color are extraneous to the shields.io contract (safely
+ * ignored by its renderer) but let a consumer reading the JSON directly, without going through
+ * shields.io, tell what was checked and when without parsing the message string.
  */
 export function buildResultBadgePayload({ result, warns = 0, core, house, standard, sha, gradedAt }) {
   const rules = result === "could-not-run" ? "" : ` (${core} core, ${house} house)`;
@@ -112,16 +83,15 @@ if (process.argv[1]?.endsWith("gen-tier-badge.mjs")) {
   const { root, out } = parseArgs(process.argv.slice(2));
   const ctx = loadPlugin(root);
   // PUBLISHED-VERDICT, forced, and grader-owned. This is the single most public artifact this project
-  // produces: a badge on a README asserting a tier to strangers.
+  // produces: a badge on a README stating a result to strangers.
   //
-  // computeTierReport with no findings resolves through the SUBJECT'S OWN config - its profile, its
-  // per-rule reductions, its suppressions. So a plugin could suppress a finding in its own
-  // askit.config.json and publish a Gold badge at a commit whose published-verdict gate fails. That is
-  // exactly the trust boundary ADR 0044 exists to draw, applied everywhere except the one output nobody
-  // reading it can inspect.
+  // Local mode resolves through the SUBJECT'S OWN config - its profile, its per-rule reductions, its
+  // suppressions. So a plugin could suppress a core finding in its own askit.config.json and publish a
+  // passing badge at a commit whose published-verdict gate fails. That is exactly the trust boundary
+  // ADR 0044 exists to draw.
   //
   // The mode is stamped ORIGIN.GRADER via resolveRunConfig, so the trust step treats it as OUR decision
-  // rather than the subject's, and subject-owned reductions are overruled before the tier is computed.
+  // rather than the subject's, and subject-owned reductions are overruled before the result is computed.
   const { config: graderConfig, findings: configFindings } = resolveRunConfig(root, ctx.library, { mode: "published-verdict" });
   const resolved = resolveFindings(
     [...configFindings, ...runAllChecks(ctx)],
@@ -129,21 +99,17 @@ if (process.argv[1]?.endsWith("gen-tier-badge.mjs")) {
     provenanceByReq(),
     { pinned: ctx.library?.data?.standard, sinceByReq: SINCE_BY_REQ },
   );
-  const report = computeTierReport(root, ctx, resolved);
   const sha = resolveGradedSha(root);
   const gradedAt = new Date().toISOString().slice(0, 10);
   const standard = ctx.library?.data?.standard ?? null;
-  let payload = buildBadgePayload({ tier: report.tier, standard, sha, gradedAt });
-  if (declaresNoTier(ctx.library)) {
-    const live = resolved.filter((f) => !f.suppressed);
-    const count = (severity, operator) => live.filter((f) => isOperatorFinding(f) === operator && f.effectiveSeverity === severity).length;
-    const described = describeRules(graderConfig);
-    payload = buildResultBadgePayload({
-      result: resultOf({ errors: count("error", false), couldNotRun: count("error", true) > 0 || nothingToCheckFinding(ctx) !== null }),
-      warns: count("warn", false), core: described.core.on.length, house: described.house.on.length,
-      standard, sha, gradedAt,
-    });
-  }
+  const live = resolved.filter((f) => !f.suppressed);
+  const count = (severity, operator) => live.filter((f) => isOperatorFinding(f) === operator && f.effectiveSeverity === severity).length;
+  const described = describeRules(graderConfig);
+  const payload = buildResultBadgePayload({
+    result: resultOf({ errors: count("error", false), couldNotRun: count("error", true) > 0 || nothingToCheckFinding(ctx) !== null }),
+    warns: count("warn", false), core: described.core.on.length, house: described.house.on.length,
+    standard, sha, gradedAt,
+  });
   const json = JSON.stringify(payload, null, 2);
   if (out) {
     const resolved = path.resolve(out);
@@ -152,7 +118,7 @@ if (process.argv[1]?.endsWith("gen-tier-badge.mjs")) {
     // here the same way this repository's other generators (gen-index.mjs, gen-manifest.mjs) do.
     mkdirSync(path.dirname(resolved), { recursive: true });
     writeFileSync(resolved, json + "\n", "utf8");
-    console.log(`gen-tier-badge: wrote ${out} (tier ${report.tier} @ ${sha})`);
+    console.log(`gen-tier-badge: wrote ${out} (${payload.result} @ ${sha})`);
   } else {
     console.log(json);
   }

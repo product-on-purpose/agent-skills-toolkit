@@ -30,7 +30,7 @@ export function check(ctx) {
         finding(
           meta.id,
           SEVERITY.ERROR,
-          `library.json declares agent-target "${t}" but its native manifest ${rel} is missing on disk (REQUIRED at Convergent+; Standard sec 5.1, sec 10.1). Generate it with: npx agent-skills-toolkit gen-manifest . --write --target=all (or \`node scripts/generators/gen-manifest.mjs . --write --target=all\` if you vendor this toolkit)`,
+          `library.json declares agent-target "${t}" but its native manifest ${rel} is missing on disk (required; Standard sec 5.1, sec 10.1). Generate it with: npx agent-skills-toolkit gen-manifest . --write --target=all (or \`node scripts/generators/gen-manifest.mjs . --write --target=all\` if you vendor this toolkit)`,
           { file: rel, reqId: meta.reqId }
         )
       );

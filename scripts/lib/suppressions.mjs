@@ -26,9 +26,23 @@ export function globToRegExp(glob) {
   return new RegExp("^" + re + "$");
 }
 
+// Nine house-rule messages named the tier that asked for something. Release v1.24.0 still printed those names to
+// a plugin that declared a tier, so a waiver may quote them. Each pair is [the words now, the words then].
+const FORMER_WORDING = [
+  ["(required; ", "(REQUIRED at Convergent+; "],
+  ["at the repository root (Standard sec 3.10", "at the repository root at every tier (Standard sec 3.10"],
+  ["A plugin may be empty", "A Bronze plugin may be empty"],
+  ["INDEX.md is missing; it is generated", "INDEX.md is missing; at Gold it is generated"],
+  ["generated file is an error, Standard", "generated file is an error at Gold, Standard"],
+  ["; this rule requires ", "; Gold requires "],
+  ["at least one eval case - G3", "at least one eval case at Gold - G3"],
+];
+const formerWording = (message) => FORMER_WORDING.reduce((m, [now, then]) => m.replace(now, () => then), message);
+
 /**
  * Return the first suppression entry that matches the finding, or null. A suppression is scoped to one
- * reqId (exact), optionally narrowed by a `file` glob and/or a case-sensitive `message` substring.
+ * reqId (exact), optionally narrowed by a `file` glob and/or a case-sensitive `message` substring, which may
+ * also quote the words the message had while the tiers existed.
  * The default `file` glob `**` matches any finding including a null-file one; any narrower glob requires
  * a non-null file and a path match (so a file-scoped waiver never silently swallows a fileless finding).
  * Pure and synchronous; first match wins.
@@ -38,7 +52,8 @@ export function globToRegExp(glob) {
 export function matchSuppression(finding, suppressions) {
   for (const s of suppressions) {
     if (s.reqId !== finding.reqId) continue;
-    if (s.message && !(finding.message ?? "").includes(s.message)) continue;
+    const message = finding.message ?? "";
+    if (s.message && !message.includes(s.message) && !formerWording(message).includes(s.message)) continue;
     if (s.file && s.file !== "**") {
       if (finding.file == null) continue;
       if (!globToRegExp(s.file).test(finding.file)) continue;

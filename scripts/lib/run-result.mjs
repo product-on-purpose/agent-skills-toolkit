@@ -2,8 +2,8 @@
 // what-it-does: says which core and house rules a configuration puts in force, turns the counts into one of
 //               the four results (Pass, Pass with warnings, Fail, Could not run), and writes the one-line
 //               verdict that names both kinds of rule and the ones that did not run
-// why:          a plugin that declares no tier used to be told it had earned one, and a rule that was
-//               switched off was counted as passed. Every surface that states a result takes it from here,
+// why:          a plugin used to be told it had earned a tier, and a rule that was switched off was counted as
+//               passed. Every surface that states a result takes it from here,
 //               so none of them can claim more than the rules that ran
 // used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/tier-report.mjs, scripts/gen-tier-badge.mjs,
 //               scripts/gen-site-reports.mjs, scripts/gha-step-summary.mjs, scripts/lib/result-render.mjs,
@@ -13,7 +13,7 @@ import { ORIGIN } from "./config.mjs";
 import { resolveFindings } from "./resolve-config.mjs";
 import { compareStandard, parseStandard } from "./standard-version.mjs";
 import { finding, SEVERITY } from "./findings.mjs";
-import { isAboveDeclaredTier } from "./tier.mjs";
+import { declaresNoTier } from "./tier.mjs";
 import { foundNothingToCheck, onlySkillIsAtTheRoot } from "./load-plugin.mjs";
 
 /** The machine values of `result`. "Pass with warnings" is PASS plus a warning count, never a fourth value. */
@@ -25,7 +25,7 @@ export const NO_EDITION_CLAIMED = "No Standard edition claimed.";
 /** Where a reader finds what each rule checks. Absolute, because reports are read outside this repository. */
 export const RULES_URL = "https://product-on-purpose.github.io/agent-skills-toolkit/reference/rules/";
 
-/** What a result does and does not say. The counterpart of TIER_SCOPE_SENTENCE for a target without a tier. */
+/** What a result does and does not say. */
 export const RESULT_SCOPE_SENTENCE =
   "A result covers the rules that ran and nothing else. It is deterministic and reproducible. " +
   "It is not a content review, a safety audit, or a statement that the skills work.";
@@ -33,30 +33,16 @@ export const RESULT_SCOPE_SENTENCE =
 const DROP_THE_TIER_URL = "https://product-on-purpose.github.io/agent-skills-toolkit/how-to/drop-the-tier/";
 
 /**
- * How many errors a declared tier is holding back that the next major version will count: the errors above
- * the declared level, from rules the configuration asked for by name or by profile. Errors above the level
- * that nobody asked for are not in this number, because the next major version runs only the core rules by
- * default and those rules will be off.
+ * The one informational line for a plugin whose library.json still has a `tier`, or "" for any other. It is not
+ * a finding: it changes no count, no severity and no exit code. It says how to keep the house rules only when
+ * nobody chose a profile or a rule, because a plugin that did has already answered that.
  */
-export function errorsTheTierHoldsBack(resolved, config, library) {
-  const tier = library?.data?.tier;
-  if (tier == null) return 0;
-  const askedFor = (reqId) => config.rules[reqId] !== undefined || config.profile.origin !== ORIGIN.DEFAULT;
-  return resolved.filter((f) =>
-    !f.operator && !f.suppressed && f.effectiveSeverity === SEVERITY.ERROR && isAboveDeclaredTier(f.reqId, tier) && askedFor(f.reqId)
-  ).length;
-}
-
-/**
- * The one informational line for a plugin that still declares a tier. It is not a finding: it changes no
- * count, no severity and no exit code.
- */
-export function tierRetirementNotice(heldBack = 0) {
-  return "Tiers are retired (ADR 0067). The declared tier still works in this version, and the next major version ignores it. " +
-    (heldBack > 0
-      ? `This configuration also asks for house rules above that tier, and ${heldBack} error${heldBack === 1 ? "" : "s"} from them will start to count. `
-      : "") +
-    `To drop it now: ${DROP_THE_TIER_URL}`;
+export function tierRetirementNotice(library, config) {
+  if (library?.parseError || declaresNoTier(library)) return "";
+  const nobodyChose = config.profile.origin === ORIGIN.DEFAULT && Object.keys(config.rules).length === 0;
+  return "Tiers are retired (ADR 0067). The `tier` in library.json no longer switches a rule on or holds an error back. " +
+    (nobodyChose ? "This run used the core rules. To keep every house rule too, put \"profile\": \"house\" in askit.config.json. " : "") +
+    `To drop the line: ${DROP_THE_TIER_URL}`;
 }
 
 /**
@@ -150,7 +136,7 @@ export function claimsEdition(library) {
 }
 
 /**
- * The verdict line for a target that declares no tier. It names no level, because none was asked for.
+ * The verdict line: the result, the rules behind it, and the ones that did not run.
  * @param {{result: string, warns?: number, described: object, library?: object, scope?: string}} run
  */
 export function verdictLine({ result, warns = 0, described, library, scope = "plugin" }) {
