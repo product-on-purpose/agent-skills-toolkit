@@ -124,10 +124,11 @@ export function runGate(root, ctx = loadPlugin(root), { strict = false, mode, pr
   // `config` is published origin-free: provenance is a resolution input, not a new external contract.
   // `described` (which core and house rules were in force) is internal too: buildJsonReport() drops it, and
   // publishes the sentence made from it instead.
-  const notice = tierRetirementNotice(ctx?.library, effectiveConfig);
+  const result = resultOf({ errors: errorCount, couldNotRun: operatorErrorCount > 0 });
+  const notice = tierRetirementNotice(ctx?.library, effectiveConfig, result);
   return {
     findings: resolved, errorCount, warnCount, operatorErrorCount, exitCode,
-    result: resultOf({ errors: errorCount, couldNotRun: operatorErrorCount > 0 }),
+    result,
     described: describeRules(effectiveConfig),
     ...(notice ? { tierRetirementNotice: notice } : {}),
     config: publicConfig(effectiveConfig), hints: hintsFor(ctx, effectiveConfig, resolved),

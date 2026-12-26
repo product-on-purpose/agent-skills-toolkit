@@ -1,24 +1,24 @@
 # example-catalogue - Collection Evaluation
 
-> Marketplace-scope evaluation of the 5-member catalogue (catalogue v3.4.0). Each member is graded at ITS OWN declared tier and ITS OWN Standard pin; the collection is red if any member fails its own claim, or if the catalogue itself is broken.
+> Marketplace-scope evaluation of the 5-member catalogue (catalogue v3.4.0). Each member is checked with the core rules and the house rules IT CHOSE, at ITS OWN Standard pin; the collection is red if any member fails, or if the catalogue itself is broken.
 
 ## 01 Verdict
 
 **Collection verdict: RED. Graded 3 of 5 member(s), 1 not graded, 1 unresolvable. 2 collection error(s), 1 collection warning(s). Exit code 1.**
 
-Members failing their own declared claim: **beta**. A member fails its own claim when its own gate would fail; no collection-level tier expectation is invented for anybody.
+Members that fail: **beta**. A member fails here exactly when its own check would fail.
 
 > This run graded the LOCAL CHECKOUT of each member it could resolve, not the tree at the registry pin. Remote fetch-at-sha is deferred (ADR 0039, question 1). The pin, entry version and graded sha below are shown for every member, including the ones where they agree, so agreement is never inferred from silence.
 
 ## 02 Member ledger
 
-| Member | Status | Declares | Earns | Errors | Warns | Standard debt | Entry version | Pin | Graded sha | Divergence |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| alpha | OK | Universal | Universal | 0 | 2 | 0 | 1.2.0 | 1111111 | 1111111 | in sync |
-| beta | FAILS OWN CLAIM | Advanced | Convergent | 1 | 128 | 121 | 0.9.0 | 2222222 | 3333333 | DIVERGED |
-| gamma | OK | Convergent | Convergent | 0 | 0 | 0 | 2.0.0 | - | - | not comparable |
-| delta | NOT GRADED | - | - | - | - | - | 5.1.0 | 4444444 | - | - |
-| epsilon | UNRESOLVABLE | - | - | - | - | - | 1.0.0 | - | - | - |
+| Member | Status | Result | Errors | Warns | Standard debt | Entry version | Pin | Graded sha | Divergence |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| alpha | OK | Pass with warnings | 0 | 2 | 0 | 1.2.0 | 1111111 | 1111111 | in sync |
+| beta | FAILS | Fail | 1 | 128 | 121 | 0.9.0 | 2222222 | 3333333 | DIVERGED |
+| gamma | OK | Pass | 0 | 0 | 0 | 2.0.0 | - | - | not comparable |
+| delta | NOT GRADED | - | - | - | - | 5.1.0 | 4444444 | - | - |
+| epsilon | UNRESOLVABLE | - | - | - | - | 1.0.0 | - | - | - |
 
 **Standard debt** counts the findings held below their severity by that member's own Standard pin - either because the check did not exist at that pin, or because a tightening has not reached it yet. It is what makes green-by-an-old-pin visible rather than flattering.
 
@@ -56,7 +56,6 @@ Deterministic, but not conformance facts. Nothing in this section can move the c
 | Owner | Example Org |
 | Root | /repos/example-catalogue |
 | Member search roots | /repos |
-| Tier distribution (graded members) | Universal: 1, Convergent: 2 |
 | Grading profile | (default) |
 | Verdict mode | (default) |
 | Aggregation rule | self-consistency worst-member (ADR 0039) |

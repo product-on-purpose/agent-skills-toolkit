@@ -178,7 +178,7 @@ test("G4 caps the EXACT legacy rendering at warn until 0.14, and lifts at 0.14",
     assert.equal(f.migration.until, "0.14");
     assert.match(f.message, /selfValidation/, "and says how to keep the vendored form if that is genuinely true");
 
-    const resolve = (pinned) => resolveFindings([f], configFrom({}), PROV, { pinned, sinceByReq: {} })[0];
+    const resolve = (pinned) => resolveFindings([f], configFrom({ profile: "house" }), PROV, { pinned, sinceByReq: {} })[0];
     assert.equal(resolve("0.13").effectiveSeverity, "warn", "held at 0.13, so nobody is gated on our defect");
     assert.equal(resolve("0.14").effectiveSeverity, "error", "and the cap LIFTS at 0.14 - an inert cap would pass every other row");
   });
@@ -192,7 +192,7 @@ test("G4 does NOT cap drift of any other kind: the migration cannot swallow a re
     const [f] = indexDrift(loadPlugin(dir));
     assert.ok(f);
     assert.equal(f.migration, null, "no cap: this drift is the author's, not ours");
-    const held = resolveFindings([f], configFrom({}), PROV, { pinned: "0.13", sinceByReq: {} })[0];
+    const held = resolveFindings([f], configFrom({ profile: "house" }), PROV, { pinned: "0.13", sinceByReq: {} })[0];
     assert.equal(held.effectiveSeverity, "error", "and it gates at any pin");
   });
 });

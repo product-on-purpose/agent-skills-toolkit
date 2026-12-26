@@ -263,7 +263,7 @@ function outcomeFields(resolved, { config, described, library, scope = "plugin" 
   const couldNotRun = resolved.some((f) => isOperatorFinding(f) && effSev(f) === "error" && !f.suppressed);
   const result = resultOf({ errors: errorCount, couldNotRun });
   const warns = forGate.filter((f) => f.severity === "warn").length;
-  const notice = tierRetirementNotice(library, config);
+  const notice = tierRetirementNotice(library, config, result);
   return { result, verdict: verdictLine({ result, warns, described, library, scope }), ...(notice ? { tierRetirementNotice: notice } : {}) };
 }
 

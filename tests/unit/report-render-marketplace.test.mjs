@@ -32,21 +32,21 @@ const REPORT = {
       name: "alpha", index: 0, status: "resolved", dir: "/repos/alpha", relDir: "../alpha", reason: null,
       sourceKind: "url", pinSha: "1111111111111111111111111111111111111111", entryVersion: "1.2.0",
       gradedSha: "1111111111111111111111111111111111111111", renames: [], diverged: false,
-      declaredTier: "universal", earnedTier: "universal", standardPin: "0.12",
+      declaredTier: null, earnedTier: "none", noTier: true, result: "pass", rules: "13 core rules. 22 house rules not run.", standardPin: "0.12",
       errors: 0, warns: 2, standardDebt: 0, exitCode: 0, failsOwnClaim: false, gradingError: null,
     },
     {
       name: "beta", index: 1, status: "resolved", dir: "/repos/beta", relDir: "../beta", reason: null,
       sourceKind: "url", pinSha: "2222222222222222222222222222222222222222", entryVersion: "0.9.0",
       gradedSha: "3333333333333333333333333333333333333333", renames: ["beta-legacy"], diverged: true,
-      declaredTier: "advanced", earnedTier: "convergent", standardPin: "0.8",
+      declaredTier: null, earnedTier: "none", noTier: true, result: "fail", rules: "13 core rules. 22 house rules not run.", standardPin: "0.8",
       errors: 1, warns: 128, standardDebt: 121, exitCode: 1, failsOwnClaim: true, gradingError: null,
     },
     {
       name: "gamma", index: 2, status: "resolved", dir: "/repos/gamma", relDir: "../gamma", reason: null,
       sourceKind: "local-path", pinSha: null, entryVersion: "2.0.0",
       gradedSha: null, renames: [], diverged: false,
-      declaredTier: "convergent", earnedTier: "convergent", standardPin: "0.12",
+      declaredTier: null, earnedTier: "none", noTier: true, result: "pass", rules: "13 core rules. 22 house rules not run.", standardPin: "0.12",
       errors: 0, warns: 0, standardDebt: 0, exitCode: 0, failsOwnClaim: false, gradingError: null,
     },
     {
@@ -71,7 +71,7 @@ const REPORT = {
     { check: "marketplace-skill-collision", severity: "error", reqId: null, file: "skills/review", message: '2 members ship the skill directory "review" (alpha, beta); on any agent that does not namespace components by plugin they occupy one name in a shared pool, and which one wins is undefined' },
     { check: "marketplace-agent-restricted-fields", severity: "warn", reqId: null, file: "agents/runner.md", message: 'beta: agent "runner" declares `hooks`, which Claude Code does not support on a plugin-shipped agent' },
   ],
-  summary: { errors: 2, warns: 1, failingMembers: ["beta"], tierDistribution: { universal: 1, convergent: 2 } },
+  summary: { errors: 2, warns: 1, failingMembers: ["beta"], tierDistribution: { none: 3 } },
   searchRoots: ["/repos"],
   profile: null,
   mode: null,
@@ -89,7 +89,8 @@ test("deriveCollectionModel: projects the verdict, coverage and per-member label
   assert.equal(m.subject, "example-catalogue");
   assert.equal(m.verdict, "red");
   assert.deepEqual(m.coverage, { graded: 3, total: 5, notGraded: 1, unresolvable: 1 });
-  assert.deepEqual(m.members.map((x) => x.statusLabel), ["OK", "FAILS OWN CLAIM", "OK", "NOT GRADED", "UNRESOLVABLE"]);
+  assert.deepEqual(m.members.map((x) => x.statusLabel), ["OK", "FAILS", "OK", "NOT GRADED", "UNRESOLVABLE"]);
+  assert.deepEqual(m.members.map((x) => x.earnedName), ["Pass with warnings", "Fail", "Pass", "-", "-"]);
   // An undeclared or ungraded member must never be given a tier name it did not earn (ADR 0038).
   assert.equal(m.members[3].declaredName, "none declared");
   assert.equal(m.members[3].earnedName, "-");
@@ -109,7 +110,7 @@ test("collection render: the pin columns are present for EVERY member, including
   // because a report that shows them only on disagreement teaches a reader to assume agreement from
   // silence (ADR 0039 question 1, and the ADR 0038 failure it generalizes).
   assert.match(md, /\| alpha \| OK \|.*\| 1111111 \| 1111111 \| in sync \|/);
-  assert.match(md, /\| beta \| FAILS OWN CLAIM \|.*\| 2222222 \| 3333333 \| DIVERGED \|/);
+  assert.match(md, /\| beta \| FAILS \|.*\| 2222222 \| 3333333 \| DIVERGED \|/);
   // gamma has no sha on either side: "not comparable" is stated rather than left blank or called in-sync.
   assert.match(md, /\| gamma \| OK \|.*\| - \| - \| not comparable \|/);
 });

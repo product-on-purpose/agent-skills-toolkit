@@ -52,7 +52,7 @@ test("calibrationState actually compares against HEALTH_CALIBRATION_MINIMUM: cle
 // --- Falsifiable test 1 (ADR 0063 sec 4): potemkin-gold lands in the lowest substance band ---
 
 test("potemkin-gold's substance score falls below the pre-registered 'lowest' band floor", () => {
-  const r = evaluate(POTEMKIN_GOLD);
+  const r = evaluate(POTEMKIN_GOLD, { profile: "house" });
   const substance = r.health.categories.substance;
   assert.equal(substance.state, "scored");
   assert.ok(
@@ -70,7 +70,7 @@ test("potemkin-gold's substance score falls below the pre-registered 'lowest' ba
 // for this fixture (the generic catalogue does not fire on "Do nothing.") while the fixture still fails
 // - i.e. the OTHER two signals alone already carry the result, with the third signal contributing zero.
 test("potemkin-gold fails the substance floor WITHOUT any help from the placeholder-phrase signal", () => {
-  const r = evaluate(POTEMKIN_GOLD);
+  const r = evaluate(POTEMKIN_GOLD, { profile: "house" });
   const substance = r.health.categories.substance;
   const m = substance.measurement;
   assert.equal(m.placeholderCount, 0, "the generic catalogue must not special-case this fixture's exact words");
@@ -81,7 +81,7 @@ test("potemkin-gold fails the substance floor WITHOUT any help from the placehol
 // --- Falsifiable test 2 (ADR 0063 sec 4): pin-abuse shows currency debt ---
 
 test("pin-abuse shows currency debt: minors behind derived from the shipped edition, and findings waived by the pin", () => {
-  const r = evaluate(PIN_ABUSE);
+  const r = evaluate(PIN_ABUSE, { profile: "house" });
   const currency = r.health.categories.currency;
   assert.equal(currency.state, "scored");
   assert.ok(currency.measurement.minorsBehind > 0, "a 0.9 pin must be measured as behind this toolkit's shipped edition");
@@ -91,7 +91,7 @@ test("pin-abuse shows currency debt: minors behind derived from the shipped edit
 });
 
 test("currency never carries a band, in any calibration state (ADR 0063 sec 3: 'Currency has no band in this pass')", () => {
-  const r = evaluate(PIN_ABUSE);
+  const r = evaluate(PIN_ABUSE, { profile: "house" });
   assert.equal(r.health.categories.currency.band, undefined);
 });
 
@@ -139,14 +139,15 @@ test("W6 finding 3: an over-budget skill moves the budget category, and only the
 });
 
 test('W6 finding 3 (ADR 0063 sec 3, "a pin can therefore buy a quieter gate but never a better health score"): the same tree re-pinned to an older edition produces an IDENTICAL health measurement in every category except currency', () => {
-  const old = evaluate(cloneAt("0.9").dir);
+  const old = evaluate(cloneAt("0.9").dir, { profile: "house" });
   // The toolkit's OWN shipped edition, never a literal: a pin AT the shipped edition waives nothing
   // and sits zero minors behind, by definition - the same derivation currencyCategory() itself uses.
-  const current = evaluate(cloneAt(shippedStandardEdition()).dir);
+  const current = evaluate(cloneAt(shippedStandardEdition()).dir, { profile: "house" });
 
   // The gate itself DOES move: 0.9 passes (waived), 0.16 fails outright - that is the "quieter gate"
-  // the ADR names. The tier differs too, proving the two runs are not accidentally identical.
-  assert.notEqual(old.tier, current.tier);
+  // the ADR names, and it proves the two runs are not accidentally identical.
+  assert.equal(old.result, "pass");
+  assert.equal(current.result, "fail");
 
   // But the four non-currency categories must be measured IDENTICALLY either way: same componentCount,
   // same measurement, same state - a pin changes nothing about what ADV1/ADV2/ADV3/ADV4 actually found.
@@ -187,7 +188,7 @@ test("--no-advisory yields advisoryLayer 'off' and health: null", () => {
 // the live count a profile turned the signal off for). Checked against both a plugin with every
 // category scored (potemkin-gold) and one where substance/currency are off-by-profile (plain-plugin).
 test("every category reports a componentCount in every state, not only when scored", () => {
-  for (const r of [evaluate(POTEMKIN_GOLD), evaluate(POTEMKIN_GOLD, { profile: "plain-plugin" })]) {
+  for (const r of [evaluate(POTEMKIN_GOLD, { profile: "house" }), evaluate(POTEMKIN_GOLD, { profile: "plain-plugin" })]) {
     for (const [name, c] of Object.entries(r.health.categories)) {
       assert.ok(Number.isInteger(c.componentCount) && c.componentCount >= 0, `${name} (state ${c.state}) must report an integer componentCount`);
     }
@@ -226,12 +227,12 @@ test("no cross-category average exists anywhere on the health object", () => {
   assert.equal(Object.prototype.hasOwnProperty.call(r.health, "score"), false);
 });
 
-// --- ADR 0063 sec 2's safety net: health is computed BESIDE the tier and never moves it ---
+// --- ADR 0063 sec 2's safety net: health is computed BESIDE the result and never moves it ---
 
-test("the tier, exit-relevant findings, and summary are unchanged by health being computed at all", () => {
-  const withHealth = evaluate(POTEMKIN_GOLD);
-  const withoutHealth = evaluate(POTEMKIN_GOLD, { noAdvisory: true });
-  assert.equal(withHealth.tier, withoutHealth.tier);
+test("the result, exit-relevant findings, and summary are unchanged by health being computed at all", () => {
+  const withHealth = evaluate(POTEMKIN_GOLD, { profile: "house" });
+  const withoutHealth = evaluate(POTEMKIN_GOLD, { profile: "house", noAdvisory: true });
+  assert.deepEqual([withHealth.result, withHealth.verdict], [withoutHealth.result, withoutHealth.verdict]);
   assert.deepEqual(withHealth.summary, withoutHealth.summary);
   assert.deepEqual(withHealth.findings, withoutHealth.findings);
 });

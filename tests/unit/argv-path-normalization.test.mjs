@@ -163,12 +163,11 @@ test(
   "CLI evaluate.mjs: a backslash-spelled path to a real fixture resolves to the same plugin as its forward-slash spelling, and grades it (not a vacuous clean pass)",
   { skip: WINDOWS_ONLY },
   () => {
-    const fwd = runCli("scripts/evaluate.mjs", [SF_FWD, "--format=json"]);
-    const bs = runCli("scripts/evaluate.mjs", [SF_BS, "--format=json"]);
-    // Gate exit is filtered to the declared-tier ceiling (the silver fixture declares convergent, so its
-    // Gold-only G2/G4/G5 errors stay below the exit-code threshold); summary.errors is the un-filtered
-    // count, which is the honest signal that real grading happened - the control this test relies on.
-    assert.equal(fwd.code, 0, "sanity: the forward-slash run's exit code reflects the declared-tier ceiling, not a crash");
+    const fwd = runCli("scripts/evaluate.mjs", [SF_FWD, "--format=json", "--profile", "house"]);
+    const bs = runCli("scripts/evaluate.mjs", [SF_BS, "--format=json", "--profile", "house"]);
+    // The house rules give this fixture real errors to find, which is the control this test relies on.
+    assert.equal(fwd.code, 1, "sanity: the forward-slash run fails on those errors, and did not crash");
+    assert.equal(bs.code, fwd.code);
     const rFwd = JSON.parse(fwd.stdout);
     const rBs = JSON.parse(bs.stdout);
     assert.equal(rBs.target, rFwd.target, "the backslash spelling normalizes to the identical target string as the forward-slash spelling");

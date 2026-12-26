@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 
 import {
   runGate,
-  sectionFindings,
+  printableFindings,
   formatOperatorBlock,
   formatGithubAnnotations,
   hintsFor,
@@ -85,17 +85,13 @@ const BROKEN_JSON = '{ "profile": "plain-plugin",\n';
 test("F-011 (the grader config drags the tier down): a malformed askit.config.json moves NO part of the grade", () => {
   withMinimalPlugin((dir) => {
     const before = runGate(dir);
-    const beforeTier = computeTierReport(dir, loadPlugin(dir), before.findings);
 
     writeFileSync(path.join(dir, CONFIG_FILENAME), BROKEN_JSON);
     const after = runGate(dir);
-    const afterTier = computeTierReport(dir, loadPlugin(dir), after.findings);
 
-    // The whole claim, stated as the four numbers a user reads. Revert the `operator: true` stamp in
-    // config.mjs, or the `isOperatorFinding` filter in runGate or computeTierReport, and every one of
-    // these moves: tier universal -> none, errorCount 0 -> 1.
-    assert.equal(afterTier.tier, beforeTier.tier, "a broken rubric file must not change the tier");
-    assert.deepEqual(afterTier.blocked, beforeTier.blocked, "and must not appear in the burndown");
+    // The whole claim, stated as what a user reads. Revert the `operator: true` stamp in config.mjs, or the
+    // `isOperatorFinding` filter in runGate, and these move: errorCount 0 -> 1.
+    assert.deepEqual(after.findings.filter((f) => !isOperatorFinding(f)), before.findings, "a broken rubric file changes no finding of the plugin");
     assert.equal(after.errorCount, before.errorCount, "a broken rubric file is not a conformance error");
     assert.equal(after.warnCount, before.warnCount);
 
@@ -113,7 +109,7 @@ test("F-011: every finding loadConfig emits is stamped operator, warnings includ
   withMinimalPlugin((dir) => {
     writeFileSync(
       path.join(dir, CONFIG_FILENAME),
-      JSON.stringify({ profile: "nope", rules: { U99: "warn" }, suppressions: [{ file: "x" }] })
+      JSON.stringify({ profile: "nope", rules: { U99: "warn" }, suppressions: [{ file: "x" }], colour: "red" })
     );
     const { findings } = loadConfig(dir);
     assert.ok(findings.length >= 3, "the soft config problems still surface");
@@ -124,8 +120,10 @@ test("F-011: every finding loadConfig emits is stamped operator, warnings includ
     // A soft config problem is an operator WARNING, so it must not inflate the plugin's warn count.
     const r = runGate(dir);
     assert.equal(r.warnCount, runGateWarnCountWithoutConfig(dir), "operator warnings are not plugin warnings");
-    assert.equal(r.operatorErrorCount, 0, "and nothing here is fatal, so the exit code is the gate's");
-    assert.equal(r.exitCode, 0);
+    // A tier in library.json no longer lets a setting the tool cannot honour pass. Only the one v1.24.0 ignored warns.
+    assert.equal(r.operatorErrorCount, 3, "the profile, the rule and the waiver stop the run");
+    assert.equal(r.findings.filter((f) => isOperatorFinding(f) && f.effectiveSeverity === "warn").length, 1);
+    assert.equal(r.exitCode, 2);
   });
 });
 
@@ -134,12 +132,8 @@ function runGateWarnCountWithoutConfig(dir) {
   return withMinimalPlugin((clean) => runGate(clean).warnCount);
 }
 
-test("F-011: an operator finding is not a tier-report error, whatever its severity", () => {
-  const op = { check: "config", severity: "error", effectiveSeverity: "error", message: "bad json", file: CONFIG_FILENAME, reqId: null, operator: true };
-  const real = { check: "library-json", severity: "error", effectiveSeverity: "error", message: "missing", file: "library.json", reqId: "U1" };
-  const ctx = { library: { data: { tier: "universal" } } };
-  assert.equal(computeTierReport("/nowhere", ctx, [op]).tier, "universal", "an operator finding alone leaves the tier standing");
-  assert.equal(computeTierReport("/nowhere", ctx, [op, real]).tier, "none", "a real Universal error still fails it");
+test("F-011: the tier block that report format 1 still carries names no tier and blocks nothing", () => {
+  assert.deepEqual(computeTierReport(), { tier: "none", satisfies: [], blocked: {}, declaredTier: null, declaredTierValid: true });
 });
 
 test("F-011: the operator block prints first, in its own vocabulary, and the finding sections exclude it", () => {
@@ -147,21 +141,21 @@ test("F-011: the operator block prints first, in its own vocabulary, and the fin
     writeFileSync(path.join(dir, CONFIG_FILENAME), BROKEN_JSON);
     const r = runGate(dir);
 
-    const { grading, aboveTier } = sectionFindings(r.findings, "universal");
-    assert.ok(![...grading, ...aboveTier].some(isOperatorFinding), "sectionFindings must not print it as a conformance line");
+    const printed = printableFindings(r.findings);
+    assert.ok(!printed.some(isOperatorFinding), "printableFindings must not print it as a conformance line");
 
     const block = formatOperatorBlock(r.findings);
     assert.match(block, /YOUR GRADER CONFIGURATION/);
     assert.match(block, /\[operator\/error\]/, "labelled operator, not [error/objective]");
-    assert.match(block, /does not affect the tier/);
-    assert.match(block, /computed with DEFAULT configuration/, "a fatal parse means the rubric in force is not the one selected");
+    assert.match(block, /does not affect the error count or the plugin's conformance/);
+    assert.match(block, /Falling back to defaults/, "a fatal parse means the rubric in force is not the one selected");
 
-    const out = runCli([dir]);
+    // The house rules, so that there are findings for the block to be ahead of.
+    const out = runCli([dir, "--profile", "house"]);
     assert.equal(out.code, 2);
     assert.ok(out.stdout.indexOf("YOUR GRADER CONFIGURATION") >= 0, "the block reaches the terminal");
-    // Compared against the FIRST FINDING LINE, not the "Tier:" line. minimal-skill prints above-tier
-    // findings before its tier line, so anchoring on "Tier:" would let the block sink below the wall of
-    // findings it exists to explain and still pass.
+    // Compared against the FIRST FINDING LINE, not the result line: anchoring on the result would let the block
+    // sink below the wall of findings it exists to explain and still pass.
     const blockAt = out.stdout.indexOf("YOUR GRADER CONFIGURATION");
     const firstFindingAt = out.stdout.indexOf("  [error/");
     assert.ok(firstFindingAt >= 0, "this fixture prints findings, so there is a wall to be ahead of");
@@ -190,7 +184,7 @@ test("F-011: --json keeps stdout one document and keeps the operator finding in 
     assert.equal(doc.exitCode, 2, "the document's own exit code must equal the process's");
     assert.equal(doc.errorCount, 0);
     assert.equal(doc.operatorErrorCount, 1);
-    assert.equal(doc.tierReport.tier, "universal");
+    assert.equal(doc.tierReport.tier, "none");
     assert.ok(doc.findings.some((f) => f.operator === true), "the finding is partitioned, never dropped");
     assert.match(out.stderr, /YOUR GRADER CONFIGURATION/, "and it is still said out loud, on stderr");
   });
@@ -232,7 +226,7 @@ test("F-037: the hint fires only when the core rules ran because nobody chose ot
   const ctx = (library) => ({ root: ".", skills: [{ name: "a" }], library });
   assert.equal(hintsFor(ctx({ data: null, parseError: null }), def).length, 1, "a folder of skills");
   assert.equal(hintsFor(ctx({ data: { name: "x" }, parseError: null }), def).length, 1, "a library.json without a tier");
-  // Both of these run the full ladder, so "running the core rules" would be a false statement to the author.
+  // A tier gets its own line, which says the same, and a file nobody can read gets no advice about its rules.
   assert.equal(hintsFor(ctx({ data: { name: "x", tier: "universal" }, parseError: null }), def).length, 0, "a declared tier");
   assert.equal(hintsFor(ctx({ data: null, parseError: "Unexpected token" }), def).length, 0, "a library.json nobody can read");
   // Somebody did choose, by rule or by a setting the tool had to reject.
@@ -262,13 +256,14 @@ test("F-011: evaluate.mjs labels the operator finding instead of listing it as a
     writeFileSync(path.join(dir, CONFIG_FILENAME), BROKEN_JSON);
     const out = runCliScript("scripts/evaluate.mjs", [dir]);
     assert.match(out.stdout, /\[operator\/error\] askit\.config\.json is present but not valid JSON/);
-    assert.match(out.stdout, /not the plugin; it does not affect the tier/);
+    assert.match(out.stdout, /\(your grader configuration, not the plugin\)/);
     assert.ok(!/\[error\] config:/.test(out.stdout), "never in the same stream and vocabulary as U1 and G4");
-    assert.match(out.stdout, /^Tier: universal$/m, "and the tier it reports is the plugin's, unmoved");
+    assert.match(out.stdout, /^Errors from core rules: 0\. Errors from house rules: 0\./m, "and it is not counted against the plugin");
+    assert.doesNotMatch(out.stdout, /^Tier:/m);
   });
 });
 
-test("F-011: the release report's own gateExit agrees with the process exit and the tier", () => {
+test("F-011: the release report's own gateExit agrees with the process exit", () => {
   withMinimalPlugin((dir) => {
     writeFileSync(path.join(dir, CONFIG_FILENAME), BROKEN_JSON);
     const proc = runCliScript("scripts/evaluate.mjs", [dir, "--report=release", "--format=json"]);
@@ -278,17 +273,19 @@ test("F-011: the release report's own gateExit agrees with the process exit and 
     // and metadata table all read 2 (measured on this fixture, md and html).
     assert.equal(doc.release.gateExit, 2, "release.gateExit is the number the release card prints");
     assert.equal(proc.code, 2, "and the process exit it claims to be");
-    // CONTROLS, not guards: neither moves on the reversion this test names. The tier comes through
-    // the already-fixed computeTierReport, and this fixture is no-go on its missing release notes
+    // CONTROLS, not guards: neither moves on the reversion this test names. The tier block is the
+    // same for every plugin, and this fixture is no-go on its missing release notes
     // alone. They are here so a future change that DID move them is caught beside the number above.
-    assert.equal(doc.tier, "universal", "control: the tier stays the plugin's, unmoved");
+    assert.equal(doc.tier, "none", "control: the report names no tier");
     assert.equal(doc.release.goNoGo, "no-go", "control: the verdict a reader sees beside the exit code");
 
     // The rendered surfaces, because gateExit is a number a reader only ever meets through them.
     const md = runCliScript("scripts/evaluate.mjs", [dir, "--report=release", "--format=md"]).stdout;
     assert.ok(!/Gate exit code \| 1 \(fails\)/.test(md), "no site in the document may still say 1");
     assert.match(md, /\| Gate exit code \| 2 \(fails\) \|/);
-    assert.match(md, /Gate exit 2, release notes missing/);
+    assert.match(md, /\| Exit code \| 2 \|/);
+    assert.match(md, /\*\*Verdict: NO-GO for release\.\*\*/);
+    assert.match(md, /\| Release notes \| missing \|/);
   });
 });
 
@@ -301,7 +298,8 @@ test("F-011: the Action's own pipeline survives a broken rubric and reports it a
 
     // action.yml's exact sequence: check.mjs --json into a file under exit-code capture, then the
     // outputs bridge, then the SARIF guard with both exit codes.
-    const gate = runCliScript("scripts/check.mjs", [dir, "--json"]);
+    // --profile house is this test's own addition, so that there is a warning and an advisory finding to count.
+    const gate = runCliScript("scripts/check.mjs", [dir, "--json", "--profile", "house"]);
     assert.equal(gate.code, 2);
     writeFileSync(reportFile, gate.stdout, "utf8");
 
@@ -314,12 +312,16 @@ test("F-011: the Action's own pipeline survives a broken rubric and reports it a
     const lines = bridge.stdout.trim().split("\n");
     // advisory-count=1: ADV4 (W6) fires on golden/minimal-skill's own deliberately short skill body - a
     // real substance signal, orthogonal to the operator-error path this test is actually about.
-    assert.deepEqual(lines, ["result=could-not-run", "tier=universal", "errors=0", "warnings=1", "operator-errors=1", "advisory-count=1"]);
+    assert.deepEqual(lines, ["result=could-not-run", "tier=none", "errors=6", "warnings=1", "operator-errors=1", "advisory-count=1"]);
+    // The six are the house errors that the fixture's declared tier used to hold back.
 
-    // `errors=0` is true and `operator-errors=1` is what stops it being a false pass: a workflow running
-    // with fail-on-error: false reads both, and folding them into one number would put back the exact
+    // As action.yml runs it, on the core rules: `errors=0` is true and `operator-errors=1` is what stops it
+    // being a false pass: a workflow running with fail-on-error: false reads both, and folding them into one number would put back the exact
     // falsehood this effort removed, in the one place a machine reads it.
-    const sarif = runCliScript("scripts/check.mjs", [dir, "--sarif"]);
+    writeFileSync(reportFile, runCliScript("scripts/check.mjs", [dir, "--json"]).stdout, "utf8");
+    const core = runCliScript("scripts/gha-action-outputs.mjs", [reportFile]).stdout.trim().split("\n");
+    assert.deepEqual(core, ["result=could-not-run", "tier=none", "errors=0", "warnings=0", "operator-errors=1", "advisory-count=0"]);
+    const sarif = runCliScript("scripts/check.mjs", [dir, "--sarif", "--profile", "house"]);
     assert.equal(sarif.code, 2, "both check.mjs invocations compute the identical runGate exit code");
     const sarifFile = path.join(dir, "gate.sarif");
     writeFileSync(sarifFile, sarif.stdout, "utf8");

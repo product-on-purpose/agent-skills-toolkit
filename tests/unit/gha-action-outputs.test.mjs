@@ -154,14 +154,20 @@ test("CLI gha-action-outputs.mjs reads a check.mjs --json file and prints tier/e
   const dir = mkdtempSync(path.join(tmpdir(), "askit-gha-out-"));
   try {
     const reportFile = path.join(dir, "gate.json");
-    const gateJson = execFileSync(process.execPath, [CHECK_SCRIPT, SILVER_FIXTURE, "--json"], { encoding: "utf8" });
+    // The house rules are asked for, so the run exits 1: this fixture's tier no longer holds its errors back.
+    let gateJson;
+    try {
+      gateJson = execFileSync(process.execPath, [CHECK_SCRIPT, SILVER_FIXTURE, "--json", "--profile", "house"], { encoding: "utf8" });
+    } catch (e) {
+      gateJson = e.stdout;
+    }
     writeFileSync(reportFile, gateJson, "utf8");
     const out = execFileSync(process.execPath, [SCRIPT, reportFile], { encoding: "utf8" });
     const lines = out.trim().split("\n");
     assert.equal(lines.length, 6);
-    assert.match(lines[0], /^result=pass$/);
-    assert.match(lines[1], /^tier=convergent$/);
-    assert.match(lines[2], /^errors=\d+$/);
+    assert.match(lines[0], /^result=fail$/);
+    assert.match(lines[1], /^tier=none$/);
+    assert.match(lines[2], /^errors=3$/);
     assert.match(lines[3], /^warnings=\d+$/);
     assert.match(lines[4], /^operator-errors=0$/, "this fixture carries no askit.config.json, so nothing is wrong with the RUN");
     // ADV4 (W6) fires once on this fixture's own deliberately short skill body - a real substance

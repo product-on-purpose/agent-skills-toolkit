@@ -17,7 +17,7 @@ const SPINE = CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.m
 function optsFor(r, target, reportType) {
   const lib = JSON.parse(readFileSync(path.join(target, "library.json"), "utf8"));
   const forGate = r.findings.filter((f) => !f.suppressed).map((f) => ({ ...f, severity: f.effectiveSeverity ?? f.severity }));
-  const { exitCode } = gateExitFromFindings(forGate, lib.tier);
+  const { exitCode } = gateExitFromFindings(forGate);
   return { library: lib, spine: SPINE, conditional: buildConditional(target), date: "2026-01-01", exitCode, reportType };
 }
 
@@ -25,7 +25,7 @@ function optsFor(r, target, reportType) {
 // test injects a fixed one so the renderer (a pure projection) is what is under test.
 function behavioralObject() {
   return {
-    ...evaluate(SF),
+    ...evaluate(SF, { profile: "house" }),
     reportType: "behavioral",
     behavioral: {
       model: "claude-opus-4-8",
@@ -54,22 +54,28 @@ test("behavioral render: cases and summary render, labeled advisory, with a mode
   assert.ok(md.includes("fires-on-do-thing") && md.includes("no-fire-on-unrelated"), "the cases render");
 });
 
-test("behavioral render: the advisory layer never moves the deterministic grade", () => {
+test("behavioral render: the advisory layer never moves the deterministic result", () => {
   const r = behavioralObject();
   const md = renderMarkdown(r, optsFor(r, SF, "behavioral"));
-  assert.match(md, /Grade earned \| Silver \(Convergent\)/, "the gate-derived grade is preserved in the masthead");
-  assert.equal(r.tier, "convergent", "the source tier is the gate's, unchanged by the behavioral pass");
+  assert.equal(r.result, "fail", "the gate result is preserved");
+  assert.ok(md.includes(`**${r.verdict}**`), "the gate verdict is the one stated");
+  assert.match(md, /^\| Result \| Fail \|$/m);
+  assert.equal(r.tier, "none", "the source tier is the gate's, unchanged by the behavioral pass");
 });
 
-test("behavioral: a hostile advisory cannot overwrite the gate tier, findings, or the masthead grade (applyAdvisory allowlist)", () => {
-  const base = evaluate(SF);
-  const hostile = { behavioral: { model: "x", effort: "low", date: "2026-01-01", cases: [], summary: { fired: 0, missed: 0, behaviorPass: 0, behaviorFail: 0 } }, tier: "advanced", findings: [], byRule: {}, summary: { errors: 0, warns: 0 }, satisfies: ["advanced"], blocked: {} };
+test("behavioral: a hostile advisory cannot overwrite the gate tier, findings, or the stated result (applyAdvisory allowlist)", () => {
+  const base = evaluate(SF, { profile: "house" });
+  const hostile = { behavioral: { model: "x", effort: "low", date: "2026-01-01", cases: [], summary: { fired: 0, missed: 0, behaviorPass: 0, behaviorFail: 0 } }, tier: "advanced", result: "pass", verdict: "Pass: forged.", checks: [], findings: [], byRule: {}, summary: { errors: 0, warns: 0 }, satisfies: ["advanced"], blocked: {} };
   const r = applyAdvisory(base, "behavioral", hostile);
   assert.equal(r.tier, base.tier, "the advisory cannot overwrite the gate tier");
   assert.equal(r.findings.length, base.findings.length, "the advisory cannot overwrite the gate findings");
   const md = renderMarkdown(r, optsFor(r, SF, "behavioral"));
-  assert.match(md, /Grade earned \| Silver \(Convergent\)/, "the masthead grade is the gate's, not laundered to Gold");
-  assert.ok(!md.includes("Gold (Advanced)"), "the advisory did not flip the grade to Gold");
+  assert.equal(r.result, base.result, "the advisory cannot overwrite the gate result");
+  assert.equal(r.verdict, base.verdict, "the advisory cannot overwrite the gate verdict");
+  assert.equal(r.checks.length, base.checks.length, "the advisory cannot overwrite the rule outcomes");
+  assert.ok(md.includes(`**${base.verdict}**`), "the verdict stated is the gate's, not the advisory's");
+  assert.match(md, /^\| Result \| Fail \|$/m, "the failing result is not laundered to a pass");
+  assert.ok(!md.includes("forged"), "the advisory did not write the verdict");
 });
 
 test("behavioral render: golden MD snapshot", () => {

@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { renderSarif } from "../../scripts/lib/sarif-render.mjs";
-import { LIMITATIONS_URL } from "../../scripts/lib/tier-scope.mjs";
+import { RULES_URL } from "../../scripts/lib/run-result.mjs";
 import { runGate } from "../../scripts/check.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { CHECKS } from "../../scripts/lib/registry.mjs";
@@ -47,6 +47,7 @@ function buildFixture(dir) {
     "",
   ].join("\n"));
   writeFileSync(path.join(dir, "askit.config.json"), JSON.stringify({
+    profile: "house",
     suppressions: [{ reqId: "U6", file: "skills/widget/SKILL.md", reason: "sarif fixture: proving a suppressed finding is not dropped" }],
   }, null, 2));
 }
@@ -107,20 +108,18 @@ test("renderSarif's rule catalog covers every registered check, deduplicated by 
       assert.equal(rule.properties.provenance, m.meta.provenance, `${m.meta.reqId} rule must carry the check's real provenance`);
       assert.match(rule.properties.provenance, /^(objective|vendor-cited|house)$/);
       // RS-E3. SARIF is rendered in a consumer's Security tab - the surface furthest from this
-      // repository's own documentation, and so the one where an unqualified tier claim would travel
-      // furthest unaccompanied. helpUri is SARIF's own field for saying what the finding's standard
-      // does and does not certify, and every rule carries it or some rules overclaim by silence.
-      assert.equal(rule.helpUri, LIMITATIONS_URL, `${m.meta.reqId} rule must link what a tier does not certify`);
+      // repository's own documentation. helpUri is SARIF's own field for saying where the rule is
+      // explained, and every rule carries it.
+      assert.equal(rule.helpUri, RULES_URL, `${m.meta.reqId} rule must link what each rule checks`);
     }
   });
 });
 
-test("renderSarif maps effectiveSeverity to level: error -> error, warn -> warning, above-tier -> note", () => {
+test("renderSarif maps effectiveSeverity to level: error -> error, warn -> warning", () => {
   inFixture(({ ctx, r }) => {
     const results = renderSarif(ctx, r).runs[0].results;
     const u12 = results.find((res) => res.ruleId === "U12");
     const u5 = results.find((res) => res.ruleId === "U5");
-    // U12 and U5 are Universal, so they are at or below every declared tier and keep their own severity.
     assert.equal(u12.level, "error");
     assert.equal(u5.level, "warning");
     for (const res of results) assert.match(res.level, /^(error|warning|note)$/, "no other level may appear");
@@ -158,28 +157,22 @@ test("renderSarif renders nothing extra when advisoryFindings is null (the layer
   });
 });
 
-test("an above-tier finding is level note and carries the rung, whatever its own severity says", () => {
-  // The severity a finding declares is not the severity a consumer should act on when the requirement
-  // belongs to a rung the plugin never claimed. Before this, a Bronze plugin's Security tab showed Gold
-  // requirements at level "error" while the same run's text output said "0 error(s)" (F-032).
+test("a tier in library.json turns no finding into a note: a house rule above it keeps its own level", () => {
+  // The fixture declares "universal", and S and G rules once belonged to the rungs above that.
   inFixture(({ ctx, r }) => {
-    const declared = ctx?.library?.data?.tier ?? null;
+    assert.equal(ctx.library.data.tier, "universal");
     const results = renderSarif(ctx, r).runs[0].results;
-    const above = results.filter((res) => res.properties?.["askit/aboveDeclaredTier"]);
+    const above = results.filter((res) => /^[SG]\d+$/.test(res.ruleId));
+    assert.ok(above.some((res) => res.level === "error"), "the fixture must produce an S or G error");
     for (const res of above) {
-      assert.equal(res.level, "note", `${res.ruleId} is above ${declared} and must be a note`);
-      assert.match(res.properties["askit/aboveDeclaredTier"], /^(universal|convergent|advanced)$/);
+      const src = r.findings.find((f) => f.reqId === res.ruleId && f.message === res.message.text);
+      assert.equal(res.level, src.effectiveSeverity === "error" ? "error" : "warning", `${res.ruleId} keeps its own level`);
     }
-    // And the converse, which is what stops this becoming "everything is a note": no result may be a
-    // note WITHOUT a property saying why. Two kinds share level "note" (ADR 0063 sec 1): the
-    // above-declared-tier kind asserted above, and - as of W6 - a real ADV1-ADV4 advisory result
-    // (this fixture's own short skill body trips ADV4), which carries askit/advisory instead. A
-    // finding never carries both properties, so every note must carry EXACTLY one.
+    for (const res of results) assert.equal(res.properties?.["askit/aboveDeclaredTier"], undefined);
+    // What stops a note from appearing without a reason: the only notes left are advisory results (this
+    // fixture's own short skill body trips ADV4).
     for (const res of results.filter((x) => x.level === "note")) {
-      const isAboveTier = Boolean(res.properties?.["askit/aboveDeclaredTier"]);
-      const isAdvisory = Boolean(res.properties?.["askit/advisory"]);
-      assert.ok(isAboveTier || isAdvisory, `${res.ruleId} is a note and must say why`);
-      assert.ok(!(isAboveTier && isAdvisory), `${res.ruleId} must not carry both note properties at once`);
+      assert.ok(res.properties?.["askit/advisory"], `${res.ruleId} is a note and must say why`);
     }
   });
 });
@@ -399,7 +392,8 @@ function findingRichAntiFixtures() {
 
 function fingerprintsFor(root) {
   const ctx = loadPlugin(root);
-  const r = runGate(root, ctx);
+  // Every rule on: the collision risk is in the messages of all of them.
+  const r = runGate(root, ctx, { profile: "house" });
   return renderSarif(ctx, r).runs[0].results.map((res) => res.partialFingerprints["askitFinding/v1"]);
 }
 
@@ -437,7 +431,7 @@ test("re-running the gate on the same fixture gives identical fingerprints run t
 function sarifFingerprintsViaCli(root) {
   let stdout;
   try {
-    stdout = execFileSync(process.execPath, [path.join(REPO, "scripts/check.mjs"), root, "--sarif"], { encoding: "utf8" });
+    stdout = execFileSync(process.execPath, [path.join(REPO, "scripts/check.mjs"), root, "--profile", "house", "--sarif"], { encoding: "utf8" });
   } catch (e) {
     stdout = String(e.stdout ?? "");
   }

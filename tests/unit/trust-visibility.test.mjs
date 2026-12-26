@@ -200,19 +200,14 @@ test("the Markdown and HTML reports render the trust action, escaped", () => {
   );
 });
 
-// --- the debt line must not claim an ABOVE-TIER finding will gate ----------------------------------
+// --- the debt line says which held findings will gate, and no tier excuses any (ADR 0067) --------
 
-test("Standard debt does not tell a Convergent plugin that a Gold finding will gate it", () => {
-  // G4 is Advanced. A plugin declaring convergent can never be gated by it, at any Standard - and
-  // gateExitFromFindings proves that by filtering on the same tier ceiling. Saying otherwise was live
-  // on a real family member.
+test("Standard debt tells a Convergent plugin that a Gold finding will gate it, because no tier holds it back", () => {
   const held = { ...f("error", "G4"), effectiveSeverity: "warn", ceiling: { pinned: "0.12", from: "error", to: "warn", due: "0.14", constraints: [{ cause: "until", due: "0.14" }] } };
   const line = standardDebtLine([held], "convergent");
-  assert.match(line, /above your declared tier/, "it says the debt cannot affect this grade");
-  assert.ok(!/become gate-failing errors/.test(line), "and never claims it gates");
-
-  // At advanced, the same finding IS gating debt.
-  assert.match(standardDebtLine([held], "advanced"), /become gate-failing errors/);
+  assert.match(line, /become gate-failing errors at Standard 0\.14/);
+  assert.ok(!/above your declared tier/.test(line), "and never claims the tier excuses it");
+  assert.equal(line, standardDebtLine([held]), "a tier passed by an older caller changes nothing");
 });
 
 /** A held finding of `reqId` whose ceiling comes due at `due`. */
@@ -222,14 +217,11 @@ const heldAt = (reqId, due) => ({
   ceiling: { pinned: "0.12", from: "error", to: "warn", due, constraints: [{ cause: "until", due }] },
 });
 
-test("an above-tier finding's due date cannot set the date the GATE is said to break", () => {
-  // The dates were reduced across every held finding and only then split by tier, so the later
-  // above-tier date was printed in the gating sentence. A Universal plugin whose gate breaks at 0.13 was
-  // told 0.14. Under-warning is the dangerous direction: the reader plans the upgrade around this line.
+test("a Gold finding's due date is part of the one gating range, even for a universal tier", () => {
   const line = standardDebtLine([heldAt("U6", "0.13"), heldAt("G4", "0.14")], "universal");
-  assert.match(line, /gate-failing errors at Standard 0\.13/, "the gating sentence names the date the gate actually breaks");
-  assert.ok(!/gate-failing errors at Standard 0\.14/.test(line), "not the above-tier finding's later date");
-  assert.match(line, /A further 1 held finding\(s\) are above your declared tier and become errors at Standard 0\.14/, "the above-tier clause carries its OWN date");
+  assert.match(line, /2 finding\(s\)/, "both are counted");
+  assert.match(line, /gate-failing errors from Standard 0\.13 onwards \(the last at 0\.14\)/);
+  assert.ok(!/A further|above your declared tier/.test(line), "there is no second clause");
 });
 
 test("the debt line leads with the EARLIEST due version, not the highest", () => {
@@ -293,7 +285,7 @@ test("a directory whose name collides with a subcommand is called out, not silen
 
       // And that escape hatch has to actually work.
       const graded = spawnSync(process.execPath, [cli, "./gen-index"], { cwd: dir, encoding: "utf8" });
-      assert.match(graded.stdout, /Tier:/, "./<name> grades the directory");
+      assert.match(graded.stdout, /^Pass: 13 core rules\. 22 house rules not run\./m, "./<name> grades the directory");
     }
   );
 });
@@ -327,25 +319,20 @@ test("index-drift: missing, legacy-match, and other-drift are three distinct out
   );
 });
 
-test("the debt line's tier filter AGREES with the gate's, for every tier including an undeclared one", () => {
+test("the debt line and the gate agree that a held finding will gate, whatever tier is passed", () => {
   // The debt line makes a claim about the future ("becomes gate-failing"), and the gate decides the
-  // present. If those two used different tier logic they would disagree about the same finding, which
-  // is the defect round 2 found in its first form. They share ceilingIndex/TIER_ORDER deliberately, and
-  // this pins that: for every declared tier, "the debt line says it gates" must equal "the gate would
-  // gate on it". `undefined` is in the list because a plugin may declare no tier at all - pm-skills, a
-  // live family member, does - and ceilingIndex resolves that to the MAXIMUM tier, so such a plugin
-  // really is gated on every tier's errors.
+  // present. Neither reads a tier now, so both say yes for every value an older caller might pass.
   const held = (reqId) => ({
     check: reqId, severity: "error", reqId, file: "f.md", effectiveSeverity: "warn", suppressed: false,
     ceiling: { pinned: "0.12", from: "error", to: "warn", due: "0.14", constraints: [{ cause: "until", due: "0.14" }] },
   });
   for (const reqId of ["U13", "S4", "G4"]) {
     for (const tier of ["universal", "convergent", "advanced", undefined]) {
-      const line = standardDebtLine([held(reqId)], tier);
-      const debtSaysItGates = /become gate-failing errors/.test(line);
-      // What the gate would do once the ceiling lifts and the finding is an error again.
+      const debtSaysItGates = /become gate-failing errors/.test(standardDebtLine([held(reqId)], tier));
+      // What the gate does once the ceiling lifts and the finding is an error again.
       const gateWouldFail = gateExitFromFindings([{ ...held(reqId), severity: "error" }], tier).exitCode === 1;
-      assert.equal(debtSaysItGates, gateWouldFail, `${reqId} at tier ${String(tier)}: debt line and gate disagree`);
+      assert.equal(debtSaysItGates, true, `${reqId} at tier ${String(tier)}: the debt line`);
+      assert.equal(gateWouldFail, true, `${reqId} at tier ${String(tier)}: the gate`);
     }
   }
 });
@@ -537,28 +524,26 @@ test("the cluster cap holds for combining marks and regional-indicator flags too
 });
 
 test("the help's exit-code contract is checked against what the subcommands actually do", () => {
-  // The help said the exit code was the gate's for "check, evaluate and tier-report". tier-report
-  // PRINTS and falls through, so Node exits 0 even when the report it just printed names blockers - a
-  // CI step following that sentence publishes a false pass. That is the same failure the same
-  // paragraph was rewritten to warn about for gen-index, which is why this pairs the CLAIM with the
-  // OBSERVED exit rather than trusting either alone.
+  // A CI step follows the help's sentence about the exit code. If it is wrong for a subcommand, the step
+  // publishes a false pass, so this pairs the CLAIM with the OBSERVED exit rather than trusting either alone.
   withPlugin(
     (dir) => {
-      writeFileSync(path.join(dir, "library.json"), JSON.stringify({ name: "t", version: "0.1.0", description: "A fixture that declares Advanced and earns nothing, so the report has blockers.", standard: "0.13", tier: "advanced" }, null, 2));
+      writeFileSync(path.join(dir, "library.json"), JSON.stringify({ name: "t", version: "0.1.0", description: "A fixture that asks for the house rules and lacks what they require, so the run has errors.", standard: "0.13", tier: "advanced" }, null, 2));
+      writeFileSync(path.join(dir, "askit.config.json"), JSON.stringify({ profile: "house" }));
     },
     (dir) => {
       const ran = spawnSync(process.execPath, [path.join(REPO, "scripts", "tier-report.mjs"), dir], { encoding: "utf8" });
-      assert.ok(/blocked|blocker/i.test(ran.stdout), `the fixture must actually produce blockers, got: ${ran.stdout.slice(0, 200)}`);
-      assert.equal(ran.status, 0, "tier-report still exits 0 - it reports, it does not grade");
+      assert.match(ran.stdout, /^Fail:/, `the fixture must actually fail, got: ${ran.stdout.slice(0, 200)}`);
+      assert.equal(ran.status, 1, "tier-report exits the way check does");
 
       const help = spawnSync(process.execPath, [path.join(REPO, "bin", "agent-skills-toolkit.mjs"), "--help"], { encoding: "utf8" }).stdout;
-      assert.match(help, /gen-index and tier-report\s+NEVER GRADE/, "and the help says exactly that");
-      assert.ok(!/check, evaluate and tier-report it is the gate/.test(help), "never grouping it with the commands that DO return the gate exit");
+      assert.match(help, /tier-report exits the same way/, "and the help says exactly that");
+      assert.match(help, /gen-index and gen-manifest NEVER CHECK A PLUGIN/, "while the generators are not grouped with it");
 
-      // The other half of the claim, verified rather than assumed: check really does return non-zero
-      // on the same fixture, so the paragraph's distinction is a real one.
+      // The other half of the claim, verified rather than assumed: check really does return the same
+      // code on the same fixture.
       const gate = spawnSync(process.execPath, [path.join(REPO, "scripts", "check.mjs"), dir], { encoding: "utf8" });
-      assert.equal(gate.status, 1, "check returns the gate exit on a plugin that fails its declared tier");
+      assert.equal(gate.status, 1, "check returns the gate exit on a plugin that fails");
     }
   );
 });

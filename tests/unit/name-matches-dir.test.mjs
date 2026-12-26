@@ -28,7 +28,7 @@ test("name != dir is a U4 error", () => {
 // Finding 4 (batch-2 corpus): name-vs-dir divergence is a hard error for an askit library (it commits to the
 // canonical-name contract) but only advisory for a vanilla third-party plugin, where real plugins (gsd's 83
 // "gsd:*" commands, hookify's display labels) deliberately use name as a label. plain-plugin downgrades U4 to
-// warn so those plugins inform rather than fail; the default askit-library ladder keeps it an error.
+// warn so those plugins inform rather than fail; the askit-library profile (the house rules) keeps it an error.
 const PROV = provenanceByReq();
 const u4 = (over = {}) => resolveFindings(
   [{ reqId: "U4", check: "name-matches-dir", severity: "error", message: "name != dir" }],
@@ -40,21 +40,25 @@ test("U4 resolves to warn under the plain-plugin profile (advisory for vanilla p
   assert.equal(u4({ profile: "plain-plugin" }).effectiveSeverity, "warn");
 });
 
-test("U4 stays an error under the default askit-library profile (no conformance change)", () => {
+test("U4 stays an error under the askit-library profile, which the house rules select", () => {
   assert.equal(u4({ profile: "askit-library" }).effectiveSeverity, "error");
 });
 
-// End-to-end through the real gate (runGate -> resolve -> tier-ceiling -> exit code), not just the
-// resolver: the whole point of Finding 4 is an EXIT-CODE claim ("informs rather than fails"). A
-// name-mismatch plugin must gate under the default ladder and only inform under plain-plugin.
-test("end-to-end: a name-mismatch gates under default (U4 error, exit 1) but only informs under plain-plugin (U4 warn, exit 0)", () => {
+// End-to-end through the real gate (runGate -> resolve -> exit code), not just the resolver: the whole point
+// of Finding 4 is an EXIT-CODE claim ("informs rather than fails"). A name-mismatch plugin only informs by
+// default, and gates when the house rules are asked for.
+test("end-to-end: a name-mismatch only informs by default (U4 warn, exit 0) and gates under the house rules (U4 error, exit 1)", () => {
   const def = runGate(mismatch);
-  assert.equal(def.findings.find((f) => f.reqId === "U4")?.effectiveSeverity, "error");
-  assert.equal(def.exitCode, 1, "name-mismatch fails the gate under the default askit-library ladder");
+  assert.equal(def.findings.find((f) => f.reqId === "U4")?.effectiveSeverity, "warn");
+  assert.equal(def.exitCode, 0, "name-mismatch only warns by default: it informs, it does not fail");
+
+  const house = runGate(mismatch, loadPlugin(mismatch), { profile: "house" });
+  assert.equal(house.findings.find((f) => f.reqId === "U4")?.effectiveSeverity, "error");
+  assert.equal(house.exitCode, 1, "name-mismatch fails the gate under the house rules");
 
   const plain = runGate(mismatch, loadPlugin(mismatch), { profile: "plain-plugin" });
   assert.equal(plain.findings.find((f) => f.reqId === "U4")?.effectiveSeverity, "warn");
-  assert.equal(plain.exitCode, 0, "name-mismatch only warns under plain-plugin - it informs, it does not fail");
+  assert.equal(plain.exitCode, 0, "name-mismatch only warns under plain-plugin");
 });
 
 // The safety argument of the U3 change: the colon-namespace / display-label inputs U3 now SKIPS are

@@ -122,7 +122,7 @@ test("ADR 0047: the workflow mirror is a WARN below 0.15 and a gate-failing erro
   const raw = check(wfCtx([], ["design-sprint"]));
   const PROV = provenanceByReq();
   const resolve = (pinned) =>
-    resolveFindings(raw, configFrom({}), PROV, { pinned, sinceByReq: SINCE_BY_REQ })[0];
+    resolveFindings(raw, configFrom({ profile: "house" }), PROV, { pinned, sinceByReq: SINCE_BY_REQ })[0];
 
   for (const pin of ["0.13", "0.14"]) {
     const held = resolve(pin);

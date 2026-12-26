@@ -92,7 +92,7 @@ test("the check reads skills only, and that scope is a DECISION (E22 owns agents
 test("U16 is held at warn below 0.14 and gates at 0.14", () => {
   const raw = check(ctxOf({ name: "demo", version: "0.1.0" }));
   const PROV = provenanceByReq();
-  const resolve = (pinned) => resolveFindings(raw, configFrom({}), PROV, { pinned, sinceByReq: SINCE_BY_REQ })[0];
+  const resolve = (pinned) => resolveFindings(raw, configFrom({ profile: "house" }), PROV, { pinned, sinceByReq: SINCE_BY_REQ })[0];
 
   const held = resolve("0.12");
   assert.equal(held.severity, "error", "the check emits its TARGET severity, always");

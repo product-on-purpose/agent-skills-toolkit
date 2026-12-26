@@ -35,11 +35,12 @@ const DROP_THE_TIER_URL = "https://product-on-purpose.github.io/agent-skills-too
 /**
  * The one informational line for a plugin whose library.json still has a `tier`, or "" for any other. It is not
  * a finding: it changes no count, no severity and no exit code. It says how to keep the house rules only when
- * nobody chose a profile or a rule, because a plugin that did has already answered that.
+ * nobody chose a profile or a rule, because a plugin that did has already answered that. A run that stopped used
+ * no rules, and it may have stopped over the very setting that chose them, so it says nothing about either.
  */
-export function tierRetirementNotice(library, config) {
+export function tierRetirementNotice(library, config, result) {
   if (library?.parseError || declaresNoTier(library)) return "";
-  const nobodyChose = config.profile.origin === ORIGIN.DEFAULT && Object.keys(config.rules).length === 0;
+  const nobodyChose = result !== RESULT.COULD_NOT_RUN && config.profile.origin === ORIGIN.DEFAULT && Object.keys(config.rules).length === 0;
   return "Tiers are retired (ADR 0067). The `tier` in library.json no longer switches a rule on or holds an error back. " +
     (nobodyChose ? "This run used the core rules. To keep every house rule too, put \"profile\": \"house\" in askit.config.json. " : "") +
     `To drop the line: ${DROP_THE_TIER_URL}`;
@@ -134,6 +135,20 @@ export function claimsEdition(library) {
   const pinned = library?.data?.standard;
   return parseStandard(pinned) !== null && compareStandard(pinned, "0.0") >= 0;
 }
+
+/** Report format 1 keeps the older profile names, so that a reader of it sees no new value. People read these. */
+export const SHORT_PROFILE_NAMES = { "plain-plugin": "core", "askit-library": "house" };
+
+/**
+ * The command that repeats a run, as a report prints it. The profile is always written out: without it, the
+ * command would run the plugin's own choice or the default, and could pass where the report says Fail.
+ */
+export function checkCommand({ profile, mode } = {}) {
+  return "node scripts/check.mjs ." + (profile ? ` --profile ${SHORT_PROFILE_NAMES[profile] ?? profile}` : "") + (mode === "published-verdict" ? ` --mode ${mode}` : "");
+}
+
+/** A fix prompt that ends by repeating THIS run, so an agent that follows it checks the rule it fixed. */
+export const withCheckCommand = (prompt, run) => prompt.replace(/Then run node scripts\/check\.mjs and/, () => `Then run ${checkCommand(run)} and`);
 
 /**
  * The verdict line: the result, the rules behind it, and the ones that did not run.

@@ -71,7 +71,7 @@ if (process.argv[1]?.endsWith("tier-report.mjs")) {
   const result = resultOf({ errors: count("error", false), couldNotRun: nothing !== null || count("error", true) > 0 });
   process.exitCode = { [RESULT.PASS]: 0, [RESULT.FAIL]: 1, [RESULT.COULD_NOT_RUN]: 2 }[result];
   const verdict = verdictLine({ result, warns: count("warn", false), described: describeRules(config), library: ctx.library });
-  const notice = tierRetirementNotice(ctx.library, config);
+  const notice = tierRetirementNotice(ctx.library, config, result);
   if (process.argv.includes("--json")) console.log(JSON.stringify({ ...computeTierReport(), result, verdict, ...(notice ? { tierRetirementNotice: notice } : {}) }, null, 2));
   else if (nothing) console.log(`Could not run: ${nothing.message}`);
   else console.log(notice ? `${verdict}\n${notice}` : verdict);

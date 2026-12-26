@@ -55,9 +55,9 @@ test("action.yml declares the minimum required inputs: path, profile, fail-on-er
   assert.equal(action.inputs["fail-on-error"].default, "true");
 });
 
-test("action.yml declares the required outputs: earned tier plus error and warning counts", () => {
+test("action.yml declares the required outputs: result, the retired tier, and error and warning counts", () => {
   const action = loadAction();
-  for (const name of ["tier", "errors", "warnings", "operator-errors", "sarif-path"]) {
+  for (const name of ["result", "tier", "errors", "warnings", "operator-errors", "sarif-path"]) {
     assert.ok(action.outputs[name], `missing output "${name}"`);
   }
 });
@@ -90,7 +90,7 @@ test("action.yml carries no em-dashes or en-dashes anywhere in the file", () => 
   assert.ok(!raw.includes(enDash), "must not contain an en-dash");
 });
 
-test("this repository's own gate run through the Action's exact CLI pipeline (check.mjs --json piped through gha-action-outputs.mjs) reports Advanced with 0 errors, 0 warnings", async () => {
+test("this repository's own gate run through the Action's exact CLI pipeline (check.mjs --json piped through gha-action-outputs.mjs) reports a pass under every house rule with 0 errors, 0 warnings", async () => {
   const { execFileSync } = await import("node:child_process");
   const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
@@ -100,7 +100,10 @@ test("this repository's own gate run through the Action's exact CLI pipeline (ch
     const file = path.join(dir, "gate.json");
     writeFileSync(file, gateJson, "utf8");
     const out = execFileSync(process.execPath, [path.join(ROOT, "scripts/gha-action-outputs.mjs"), file], { encoding: "utf8" });
-    assert.match(out, /^tier=advanced$/m);
+    // A pass under the core rules alone would satisfy every line below, so the rules that ran are checked too.
+    assert.match(JSON.parse(gateJson).verdict, /^Pass: 13 core rules, and all 22 house rules/);
+    assert.match(out, /^result=pass$/m);
+    assert.match(out, /^tier=none$/m);
     assert.match(out, /^errors=0$/m);
     assert.match(out, /^warnings=0$/m);
   } finally {

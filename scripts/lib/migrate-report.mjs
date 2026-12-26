@@ -3,6 +3,7 @@
 // why:          askit-migrate needs a shareable migration assessment; it reuses the one report renderer via reportType "migration" (E1)
 // used-by:      scripts/evaluate.mjs (--report=migration) and the askit-migrate skill
 import { evaluate } from "../evaluate.mjs";
+import { withCheckCommand } from "./run-result.mjs";
 import { TIER_ORDER, tierForReq } from "./tier.mjs";
 import { metaFor } from "./report-meta.mjs";
 
@@ -40,7 +41,7 @@ export function migrateReport(target, opts = {}) {
       return {
         reqId: f.reqId,
         message: f.message,
-        fixPrompt: f.file ? m.fixPrompt.replace(/<component>/g, f.file) : m.fixPrompt,
+        fixPrompt: withCheckCommand(f.file ? m.fixPrompt.replace(/<component>/g, () => f.file) : m.fixPrompt, base),
         effort: m.effort,
       };
     });

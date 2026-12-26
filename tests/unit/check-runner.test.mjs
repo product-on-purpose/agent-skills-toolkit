@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { runGate, gateExitFromFindings } from "../../scripts/check.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
@@ -31,16 +33,24 @@ test("a folder that holds nothing to check could not be run, whatever the profil
 });
 
 test("warnings alone do not fail the gate", () => {
-  const r = runGate(path.join(FIXTURES, "anti/weak-description"));
-  assert.equal(r.exitCode, 0);
-  assert.ok(r.warnCount >= 1);
+  // The one house rule that only warns is asked for by name, on a copy, so that nothing else can fail the run.
+  const dir = mkdtempSync(path.join(tmpdir(), "askit-warnonly-"));
+  try {
+    cpSync(path.join(FIXTURES, "anti/weak-description"), dir, { recursive: true });
+    writeFileSync(path.join(dir, "askit.config.json"), JSON.stringify({ rules: { U5: "warn" } }));
+    const r = runGate(dir);
+    assert.equal(r.exitCode, 0);
+    assert.ok(r.warnCount >= 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
-test("gateExitFromFindings: universal-declared, convergent-only error -> exit 0", () => {
+test("gateExitFromFindings: a convergent error counts even for a caller that still passes a universal tier (ADR 0067)", () => {
   const findings = [{ check: "x", severity: "error", message: "m", file: null, reqId: "S1" }];
   const { exitCode, errorCount } = gateExitFromFindings(findings, "universal");
-  assert.equal(exitCode, 0);
-  assert.equal(errorCount, 0);
+  assert.equal(exitCode, 1);
+  assert.equal(errorCount, 1);
 });
 
 test("gateExitFromFindings: universal-declared, universal error -> exit 1", () => {

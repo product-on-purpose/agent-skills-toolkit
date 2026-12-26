@@ -6,10 +6,10 @@ import { mkdtempSync, mkdirSync, writeFileSync, cpSync, rmSync, readFileSync, ex
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import {
-  runGate, gateExitFromFindings, sectionFindings, standardDebtLine, format,
+  runGate, gateExitFromFindings, printableFindings, standardDebtLine, format,
   formatGithubAnnotations, formatAdvisorySection, buildJsonReport, parseArgs,
 } from "../../scripts/check.mjs";
-import { computeTierReport } from "../../scripts/tier-report.mjs";
+import { resultOf } from "../../scripts/lib/run-result.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { gatingFindings } from "../../scripts/lib/resolve-config.mjs";
 import { evaluate, dispositions, buildConditional } from "../../scripts/evaluate.mjs";
@@ -17,15 +17,16 @@ import { releaseReport } from "../../scripts/lib/release-report.mjs";
 import { migrateReport } from "../../scripts/lib/migrate-report.mjs";
 import { evaluateMarketplace, marketplaceExitCode } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { renderSarif } from "../../scripts/lib/sarif-render.mjs";
-import { renderMarkdown, deriveModel } from "../../scripts/lib/report-render.mjs";
+import { renderMarkdown } from "../../scripts/lib/report-render.mjs";
+import { deriveResultModel } from "../../scripts/lib/result-render.mjs";
 import { CHECKS } from "../../scripts/lib/registry.mjs";
 import { runAdvisoryModules } from "../../scripts/lib/advisory-registry.mjs";
 
 // ADR 0063 sec 1 and "What was considered and refused": advisory findings are never placed in
-// findings[]. They carry reqId: null and their ID in advisoryId, but reqId: null protects nothing -
-// tierForReq(null) is "universal", so a null-reqId finding at error severity INSIDE findings[] would
-// gate at Bronze (exactly F-011's "the grader config drags the tier down" shape). The separate array,
-// advisoryFindings, is the only protection, and this file is the test that proves it.
+// findings[]. They carry reqId: null and their ID in advisoryId, but reqId: null protects nothing: the
+// gate counts every error INSIDE findings[] whatever its reqId, so a leaked one would fail the run
+// (exactly F-011's "the grader config fails the plugin" shape). The separate array, advisoryFindings, is
+// the only protection, and this file is the test that proves it.
 //
 // This is the PARTITION TEST named in ADR 0063's Implementation sites. It is deliberately extensible:
 // VERDICT_PATHS is a list of [name, deriveFn] pairs, one per verdict path already covered. A later stage
@@ -46,7 +47,8 @@ import { runAdvisoryModules } from "../../scripts/lib/advisory-registry.mjs";
 //     "partition GUARD CAN FAIL: merging the stub's finding into findings[] visibly changes the
 //       verdict" (its own "before" assertion failed, because production had already leaked by then -
 //       the strongest possible proof that the mutation moves the EARLIEST point in the pipeline).
-// A guard that cannot fail is not a guard (RS-E4's criterion 2, reused by ADR 0063).
+// A guard that cannot fail is not a guard (RS-E4's criterion 2, reused by ADR 0063). The mutant records
+// here and below were made while a tier still decided the grade, so they speak of tiers.
 //
 // W5a STAGE B: the same demonstration repeated against the TWO PATHS this stage adds, each a
 // separate mutation applied and reverted (git diff clean afterward in both cases):
@@ -70,9 +72,8 @@ import { runAdvisoryModules } from "../../scripts/lib/advisory-registry.mjs";
 // committed diff.
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-// A fixture that currently passes clean at its declared tier (Universal/Bronze), so a leaked
-// null-reqId error has somewhere to go: a fixture already failing Bronze could not show the "before"
-// state changing, because it already reports "none".
+// A fixture that passes clean on the core rules, so a leaked null-reqId error has somewhere to go: a
+// fixture that already fails could not show the "before" state changing.
 const FIXTURE = path.join(ROOT, "tests/fixtures/golden/minimal-skill");
 
 /**
@@ -95,26 +96,27 @@ function runWith(stubOn) {
   return { ctx, r };
 }
 
-// Every verdict path the implementation sites list names, covered so far (check.mjs's own functions,
-// plus tier-report.mjs's computeTierReport). Each entry derives a verdict-shaped value from a runGate
+// The count and the exit code a findings list leads to: every live error, at its resolved severity. A leaked
+// advisory finding has no resolved severity, so its own is read: the guard's "before" must not overlook one.
+const gateOf = (findings) =>
+  gateExitFromFindings(findings.filter((f) => !f.suppressed).map((f) => ({ ...f, severity: f.effectiveSeverity ?? f.severity })));
+
+// Every verdict path the implementation sites list names, covered so far (check.mjs's own functions). Each entry derives a verdict-shaped value from a runGate
 // result; the test below asserts that value is IDENTICAL whether or not the stub fired.
 const VERDICT_PATHS = [
   ["runGate: exitCode", (ctx, r) => r.exitCode],
   ["runGate: errorCount", (ctx, r) => r.errorCount],
   ["runGate: warnCount", (ctx, r) => r.warnCount],
   ["runGate: operatorErrorCount", (ctx, r) => r.operatorErrorCount],
-  ["tier-report.mjs computeTierReport(root, ctx, r.findings)", (ctx, r) => computeTierReport(FIXTURE, ctx, r.findings)],
-  ["gateExitFromFindings(r.findings, declaredTier)", (ctx, r) => gateExitFromFindings(r.findings, ctx?.library?.data?.tier)],
-  ["sectionFindings(r.findings, declaredTier) counts", (ctx, r) => {
-    const { grading, aboveTier } = sectionFindings(r.findings, ctx?.library?.data?.tier);
-    return { grading: grading.length, aboveTier: aboveTier.length };
-  }],
-  ["format(r.findings, declaredTier)", (ctx, r) => format(r.findings, ctx?.library?.data?.tier)],
-  ["standardDebtLine(r.findings, declaredTier)", (ctx, r) => standardDebtLine(r.findings, ctx?.library?.data?.tier)],
-  ["formatGithubAnnotations(r.findings, declaredTier) - findings-derived lines only", (ctx, r) => formatGithubAnnotations(r.findings, ctx?.library?.data?.tier)],
-  ["buildJsonReport: tierReport.tier, errorCount, exitCode", (ctx, r) => {
+  ["runGate: result", (ctx, r) => r.result],
+  ["gateExitFromFindings(r.findings)", (ctx, r) => gateExitFromFindings(r.findings)],
+  ["printableFindings(r.findings) count", (ctx, r) => printableFindings(r.findings).length],
+  ["format(r.findings)", (ctx, r) => format(r.findings)],
+  ["standardDebtLine(r.findings)", (ctx, r) => standardDebtLine(r.findings)],
+  ["formatGithubAnnotations(r.findings) - findings-derived lines only", (ctx, r) => formatGithubAnnotations(r.findings)],
+  ["buildJsonReport: verdict, errorCount, exitCode", (ctx, r) => {
     const j = buildJsonReport(FIXTURE, ctx, r);
-    return { tier: j.tierReport.tier, errorCount: j.errorCount, exitCode: j.exitCode, findingsLength: j.findings.length };
+    return { verdict: j.verdict, errorCount: j.errorCount, exitCode: j.exitCode, findingsLength: j.findings.length };
   }],
   // W5a stage B addition: resolve-config.mjs's gatingFindings, the ADR's own-named verdict path for
   // that file. A pure filter on `findings[]`, so it is unaffected by construction, but it is listed in
@@ -152,14 +154,13 @@ test("partition: no element of findings[] carries an advisoryId, with the stub r
 // THE GUARD MUST BE SHOWN FAILING (ADR 0063, RS-E4's criterion 2 reused: "a guard that cannot fail is
 // not a guard"). This simulates the exact defect the partition exists to prevent - an advisory finding
 // leaking into findings[] - and proves that leak is NOT harmless just because the finding carries
-// reqId: null. tierForReq(null) is "universal", so the leaked finding fails the fixture's own declared
-// Bronze/Universal tier outright.
+// reqId: null. The gate counts it, so the fixture stops passing.
 test("partition GUARD CAN FAIL: merging the stub's finding into findings[] visibly changes the verdict", () => {
-  const { ctx, r } = runWith(true);
-  const beforeTier = computeTierReport(FIXTURE, ctx, r.findings).tier;
-  const beforeExit = gateExitFromFindings(r.findings, ctx?.library?.data?.tier).exitCode;
-  assert.equal(beforeTier, "universal", "the unmodified fixture must satisfy its declared Bronze/Universal tier");
-  assert.equal(beforeExit, 0, "the unmodified fixture must gate clean");
+  const { r } = runWith(true);
+  const before = gateOf(r.findings);
+  const beforeResult = resultOf({ errors: before.errorCount });
+  assert.equal(beforeResult, "pass", "the unmodified fixture must pass");
+  assert.equal(before.exitCode, 0, "the unmodified fixture must gate clean");
 
   // The leak: an advisory finding, at the effective severity it would carry if treated as a real
   // conformance finding, appended to findings[] exactly where a missed filter would put it.
@@ -167,16 +168,16 @@ test("partition GUARD CAN FAIL: merging the stub's finding into findings[] visib
     ...r.findings,
     ...r.advisoryFindings.map((f) => ({ ...f, severity: "error", effectiveSeverity: "error" })),
   ];
-  const afterTier = computeTierReport(FIXTURE, ctx, leaked).tier;
-  const afterExit = gateExitFromFindings(leaked, ctx?.library?.data?.tier).exitCode;
+  const after = gateOf(leaked);
+  const afterResult = resultOf({ errors: after.errorCount });
 
   // The exact before/after lines (ADR 0063 Implementation sites, "Required tests"):
-  //   before: tier="universal" exitCode=0
-  //   after:  tier="none"      exitCode=1
-  assert.equal(afterTier, "none", "a leaked null-reqId error buckets as Universal and fails the declared tier");
-  assert.equal(afterExit, 1, "a leaked null-reqId error at effective severity error must fail the gate");
-  assert.notEqual(afterTier, beforeTier);
-  assert.notEqual(afterExit, beforeExit);
+  //   before: result="pass" exitCode=0
+  //   after:  result="fail" exitCode=1
+  assert.equal(afterResult, "fail", "a leaked null-reqId error fails the run");
+  assert.equal(after.exitCode, 1, "a leaked null-reqId error at effective severity error must fail the gate");
+  assert.notEqual(afterResult, beforeResult);
+  assert.notEqual(after.exitCode, before.exitCode);
 });
 
 // --- --no-advisory: the flag, the field, and that it changes nothing else ---
@@ -189,8 +190,11 @@ test("parseArgs recognizes --no-advisory, defaulting to false", () => {
 // ADV1-ADV4 all ship as of W6. FIXTURE's one skill body ("Steps the agent follows.") is genuinely under
 // ADV4's pre-registered 20-word substance floor, so the real layer now finds exactly that one finding -
 // this is W6's substance signal doing its job on a deliberately minimal test fixture, not a regression.
-test("runGate: advisoryLayer is 'on' by default and advisoryFindings carries ADV4's real finding on this minimal fixture", () => {
-  const r = runGate(FIXTURE);
+test("runGate: advisoryLayer is 'on' by default, and advisoryFindings carries ADV4's real finding on this minimal fixture under the house rules", () => {
+  const def = runGate(FIXTURE);
+  assert.equal(def.advisoryLayer, "on");
+  assert.deepEqual(def.advisoryFindings, [], "the house signals are off by default");
+  const r = runGate(FIXTURE, undefined, { profile: "house" });
   assert.equal(r.advisoryLayer, "on");
   assert.equal(r.advisoryFindings.length, 1);
   assert.equal(r.advisoryFindings[0].advisoryId, "ADV4");
@@ -198,8 +202,9 @@ test("runGate: advisoryLayer is 'on' by default and advisoryFindings carries ADV
 });
 
 test("runGate: --no-advisory sets advisoryLayer to 'off' and advisoryFindings to null, changing no other field", () => {
-  const on = runGate(FIXTURE);
-  const off = runGate(FIXTURE, undefined, { noAdvisory: true });
+  const on = runGate(FIXTURE, undefined, { profile: "house" });
+  const off = runGate(FIXTURE, undefined, { profile: "house", noAdvisory: true });
+  assert.equal(on.advisoryFindings.length, 1, "there is a finding for the flag to remove");
   assert.equal(off.advisoryLayer, "off");
   assert.equal(off.advisoryFindings, null);
   assert.equal(off.exitCode, on.exitCode);
@@ -210,16 +215,17 @@ test("runGate: --no-advisory sets advisoryLayer to 'off' and advisoryFindings to
 
 test("runGate: a house-provenance ADV id does not run under plain-plugin (profile advisory off-set)", () => {
   const stubHouse = { meta: { advisoryId: "ADV4" }, check: () => [{ check: "stub", severity: "warn", message: "m", file: null, reqId: null }] };
-  const underLibrary = runGate(FIXTURE, undefined, { advisoryModules: [stubHouse] });
+  const underLibrary = runGate(FIXTURE, undefined, { profile: "house", advisoryModules: [stubHouse] });
   const underPlain = runGate(FIXTURE, undefined, { profile: "plain-plugin", advisoryModules: [stubHouse] });
-  assert.equal(underLibrary.advisoryFindings.length, 1, "ADV4 runs under the default askit-library profile");
+  assert.equal(underLibrary.advisoryFindings.length, 1, "ADV4 runs under the askit-library profile");
   assert.equal(underPlain.advisoryFindings.length, 0, "ADV4 (house provenance) is off under plain-plugin");
 });
 
 test("buildJsonReport carries advisoryLayer and advisoryFindings straight from runGate", () => {
   const ctx = loadPlugin(FIXTURE);
-  const r = runGate(FIXTURE, ctx);
+  const r = runGate(FIXTURE, ctx, { profile: "house" });
   const j = buildJsonReport(FIXTURE, ctx, r);
+  assert.equal(r.advisoryFindings.length, 1, "there is a finding to carry");
   assert.equal(j.advisoryLayer, r.advisoryLayer);
   assert.deepEqual(j.advisoryFindings, r.advisoryFindings);
 });
@@ -291,7 +297,7 @@ test("pipeline: evaluate() really runs the stub (advisoryFindings carries it)", 
 // Every value derived from an evaluate()-shaped report that a verdict path reads, covered the same way
 // VERDICT_PATHS covers runGate(): identical with the stub on or off.
 const PIPELINE_PATHS = [
-  ["evaluate(): tier / satisfies / blocked", (r) => ({ tier: r.tier, satisfies: r.satisfies, blocked: r.blocked })],
+  ["evaluate(): result / verdict", (r) => ({ result: r.result, verdict: r.verdict })],
   ["evaluate(): summary.errors/warns", (r) => r.summary],
   ["evaluate(): dispositions(r.findings)", (r) => dispositions(r.findings)],
   ["evaluate(): no element of findings[] carries advisoryId", (r) => r.findings.map((f) => f.advisoryId)],
@@ -305,19 +311,19 @@ test("pipeline: an error-severity stub advisory finding changes NO evaluate()-de
   }
 });
 
-test("pipeline GUARD CAN FAIL: merging evaluate()'s advisoryFindings into findings[] visibly changes dispositions/tier", () => {
+test("pipeline GUARD CAN FAIL: merging evaluate()'s advisoryFindings into findings[] visibly changes dispositions and the result", () => {
   const r = evaluateWith(true);
   // The stub's unregistered "ADV-STUB" id falls back to "house" provenance (runAdvisoryModules'
   // documented fallback), so a leaked copy lands in `profileConformance`, not `realIssues` - dispositions
   // partitions by provenance, and this is the correct partition for an unregistered id, not a bug in
-  // the test. The tier is the sharper, provenance-independent demonstration: tierForReq(null) is
-  // "universal" regardless of provenance, so the leak fails the declared tier either way.
-  const before = { tier: r.tier, profileConformance: dispositions(r.findings).profileConformance };
-  assert.equal(before.tier, "universal", "the unmodified fixture must satisfy its declared Bronze/Universal tier");
+  // the test. The result is the sharper, provenance-independent demonstration: the leak fails the run
+  // either way.
+  const before = { result: r.result, profileConformance: dispositions(r.findings).profileConformance };
+  assert.equal(before.result, "pass", "the unmodified fixture must pass");
   const leaked = [...r.findings, ...r.advisoryFindings.map((f) => ({ ...f, severity: "error", effectiveSeverity: "error" }))];
-  const after = { tier: computeTierReport(FIXTURE, loadPlugin(FIXTURE), leaked).tier, profileConformance: dispositions(leaked).profileConformance };
-  assert.equal(after.tier, "none", "a leaked null-reqId error buckets as Universal and fails the declared tier");
-  assert.notEqual(after.tier, before.tier);
+  const after = { result: resultOf({ errors: gateOf(leaked).errorCount }), profileConformance: dispositions(leaked).profileConformance };
+  assert.equal(after.result, "fail", "a leaked null-reqId error fails the run");
+  assert.notEqual(after.result, before.result);
   assert.notEqual(after.profileConformance, before.profileConformance);
 });
 
@@ -364,7 +370,8 @@ test("pipeline: marketplace scope - gradeMember() carries the stub's advisoryFin
     assert.equal(withStub.members[0].exitCode, without.members[0].exitCode);
     assert.equal(withStub.members[0].errors, without.members[0].errors);
     assert.equal(withStub.members[0].failsOwnClaim, without.members[0].failsOwnClaim);
-    assert.equal(withStub.members[0].earnedTier, without.members[0].earnedTier);
+    assert.equal(without.members[0].result, "pass");
+    assert.equal(withStub.members[0].result, without.members[0].result);
     // marketplaceExitCode(report) IS the collection's exit code (scripts/lib/marketplace/evaluate-
     // marketplace.mjs) and is named explicitly in ADR 0063's Implementation sites; `verdict` equality
     // above does not exercise the function itself.
@@ -379,12 +386,12 @@ test("pipeline GUARD CAN FAIL: leaking a member's advisoryFindings into its own 
   try {
     const withStub = evaluateMarketplace(catalogueDir, { advisoryModules: [PIPELINE_STUB] });
     const member = withStub.members[0];
-    assert.equal(member.failsOwnClaim, false, "the unmodified member must satisfy its own declared tier");
-    const ctx = loadPlugin(path.join(root, "member"));
+    assert.equal(member.failsOwnClaim, false, "the unmodified member must pass");
     const leakedFindings = member.advisoryFindings.map((f) => ({ ...f, severity: "error", effectiveSeverity: "error" }));
-    const afterTier = computeTierReport(path.join(root, "member"), ctx, leakedFindings).tier;
-    assert.equal(afterTier, "none", "a leaked null-reqId error fails the member's own declared Universal tier");
-    assert.notEqual(afterTier, member.earnedTier);
+    // gradeMember() sets failsOwnClaim from the gate's exit code.
+    const afterFails = gateOf(leakedFindings).exitCode !== 0;
+    assert.equal(afterFails, true, "a leaked null-reqId error fails the member");
+    assert.notEqual(afterFails, member.failsOwnClaim);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -427,11 +434,13 @@ test("pipeline GUARD CAN FAIL: leaking a member's advisoryFindings into its own 
 
 test("SARIF partition: buildResults' conformance results are byte-identical with and without the stub, and advisory results are exactly appended", () => {
   const ctx = loadPlugin(FIXTURE);
-  const baseline = renderSarif(ctx, { findings: runGate(FIXTURE, ctx, { advisoryModules: [] }).findings, advisoryFindings: [] });
-  const withStub = runGate(FIXTURE, ctx, { advisoryModules: [STUB_ADVISORY_MODULE] });
+  // The house rules, so that there are conformance results to compare.
+  const baseline = renderSarif(ctx, { findings: runGate(FIXTURE, ctx, { profile: "house", advisoryModules: [] }).findings, advisoryFindings: [] });
+  const withStub = runGate(FIXTURE, ctx, { profile: "house", advisoryModules: [STUB_ADVISORY_MODULE] });
   const doc = renderSarif(ctx, withStub);
 
   const baselineResults = baseline.runs[0].results;
+  assert.ok(baselineResults.length > 0, "there are conformance results for a leak to disturb");
   const allResults = doc.runs[0].results;
   const conformanceResults = allResults.filter((res) => !res.properties?.["askit/advisory"]);
   const advisoryResults = allResults.filter((res) => res.properties?.["askit/advisory"]);
@@ -479,23 +488,22 @@ test("component scope: an error-severity stub advisory finding changes NO evalua
 
 // --- deriveModel()/renderMarkdown: the Markdown/HTML rendering model built from an evaluate() report ---
 
-test("deriveModel()/renderMarkdown: the rendered rows and counts are unaffected by the stub (plugin scope)", () => {
+test("deriveResultModel()/renderMarkdown: the rendered rows and counts are unaffected by the stub (plugin scope)", () => {
   const SPINE = CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.meta.tier }));
   const opts = { library: JSON.parse(readFileSync(path.join(FIXTURE, "library.json"), "utf8")), spine: SPINE, conditional: buildConditional(FIXTURE), date: "2026-01-01", exitCode: 0, reportType: "conformance" };
   const without = evaluateWith(false);
   const withStub = evaluateWith(true);
-  const modelWithout = deriveModel(without, opts);
-  const modelWithStub = deriveModel(withStub, opts);
-  // Strip the one field the stub is SUPPOSED to change (if deriveModel surfaces advisory rows at all,
-  // as a plain data pass-through; it carries no verdict semantics) before comparing the rest.
-  const { advisoryFindings: _a, ...restWithout } = modelWithout;
-  const { advisoryFindings: _b, ...restWithStub } = modelWithStub;
-  assert.deepEqual(restWithStub, restWithout, "every verdict-shaped field deriveModel() produces must be unchanged by the stub");
+  // Strip the one field the stub is SUPPOSED to change (a plain data pass-through with no verdict semantics), and
+  // `countOf`, which is a new function on every call.
+  const { advisoryFindings: _a, countOf: _c, ...restWithout } = deriveResultModel(without, opts);
+  const { advisoryFindings: _b, countOf: _d, ...restWithStub } = deriveResultModel(withStub, opts);
+  assert.ok(restWithout.rows.length === 35 && restWithout.counts.length > 0, "there are rows and counts to compare");
+  assert.deepEqual(restWithStub, restWithout, "every verdict-shaped field deriveResultModel() produces must be unchanged by the stub");
   const mdWithout = renderMarkdown(without, opts);
   const mdWithStub = renderMarkdown(withStub, opts);
   // The rendered Markdown legitimately differs (the stub adds an "## Advisory"-shaped line) - the
-  // partition guarantee is that the TIER/BLOCKER prose, never the advisory line, is what differs.
-  assert.equal(mdWithStub.includes("Tier: universal") || mdWithout.includes("tier"), true, "sanity: the rendered markdown must mention the tier");
+  // partition guarantee is that the advisory line differs and the verdict prose does not.
+  assert.ok(mdWithout.includes(without.verdict) && mdWithStub.includes(withStub.verdict), "sanity: the rendered markdown must state the verdict");
   assert.notEqual(mdWithStub, mdWithout, "sanity: the stub must actually change the rendered output somewhere (otherwise this test checks nothing)");
 });
 
@@ -514,12 +522,15 @@ function runEvaluateJson(args) {
 }
 
 test("runCli: spawned scripts/evaluate.mjs --json agrees with --no-advisory on tier and exit code", () => {
-  const on = runEvaluateJson([FIXTURE, "--json"]);
-  const off = runEvaluateJson([FIXTURE, "--no-advisory", "--json"]);
+  // The house rules, so that ADV4 runs and the flag has a finding to remove.
+  const on = runEvaluateJson([FIXTURE, "--profile", "house", "--json"]);
+  const off = runEvaluateJson([FIXTURE, "--profile", "house", "--no-advisory", "--json"]);
   assert.equal(on.report.advisoryLayer, "on");
+  assert.equal(on.report.advisoryFindings.length, 1);
   assert.equal(off.report.advisoryLayer, "off");
   assert.deepEqual(off.report.advisoryFindings, null);
   assert.equal(on.report.tier, off.report.tier, "tier must be identical");
+  assert.equal(on.report.verdict, off.report.verdict, "verdict must be identical");
   assert.deepEqual(on.report.summary, off.report.summary, "summary must be identical");
   assert.equal(on.status, off.status, "the process exit code must be identical");
 });

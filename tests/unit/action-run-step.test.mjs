@@ -21,12 +21,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const ROOT_POSIX = ROOT.replace(/\\/g, "/");
 const FAILING_FIXTURE = path.join(ROOT, "tests/fixtures/anti/bad-plugin-json").replace(/\\/g, "/");
 const PASSING_FIXTURE = path.join(ROOT, "tests/fixtures/golden/minimal-skill").replace(/\\/g, "/");
-// Declares tier "convergent" but carries real G2/G4/G5 (advanced-tier) error-severity findings ABOVE its
-// declared ceiling: gated errorCount is 0 (exitCode 0), while the SARIF document legitimately contains
-// 3 error-level results. The exact real-world shape that would false-positive under a raw error-COUNT
-// comparison between the JSON gate report and the SARIF document (gha-sarif-guard.mjs deliberately does
-// not compare counts - see that module's header - this proves the production pipeline agrees).
-const COUNT_MISMATCH_FIXTURE = path.join(ROOT, "tests/fixtures/golden/silver-fixture").replace(/\\/g, "/");
+// Declares tier "convergent" and carries real G2/G4/G5 errors under the house rules. A tier used to hold
+// those three back from the gate; it holds nothing back now, so the gate and the SARIF document must both
+// report them.
+const TIERED_FIXTURE = path.join(ROOT, "tests/fixtures/golden/silver-fixture").replace(/\\/g, "/");
 
 // Resolves an explicit, filesystem-verified bash instead of trusting "bash" through PATH - see
 // _resolve-bash.mjs's header for the full defect this replaces (WSL bash resolved from PowerShell
@@ -77,7 +75,7 @@ function parseGithubOutput(text) {
 // Runs the real gate-step script under bash, simulating exactly the env vars action.yml wires up
 // (ASKIT_* inputs, ACTION_PATH, plus the runner-supplied RUNNER_TEMP/GITHUB_OUTPUT). Caller owns
 // cleanup of the returned dirs so sarif-path assertions can still read the file afterward.
-function runGateStep({ failOnError, sarif, annotations = "false", advisory = "true", fixture = FAILING_FIXTURE, actionPath = ROOT_POSIX }) {
+function runGateStep({ failOnError, sarif, annotations = "false", advisory = "true", profile = "", fixture = FAILING_FIXTURE, actionPath = ROOT_POSIX }) {
   const script = loadGateStepScript();
   const workDir = mkdtempSync(path.join(tmpdir(), "askit-action-step-")).replace(/\\/g, "/");
   const runnerTemp = mkdtempSync(path.join(tmpdir(), "askit-runner-temp-")).replace(/\\/g, "/");
@@ -87,7 +85,7 @@ function runGateStep({ failOnError, sarif, annotations = "false", advisory = "tr
   const env = {
     ...process.env,
     ASKIT_PATH: fixture,
-    ASKIT_PROFILE: "",
+    ASKIT_PROFILE: profile,
     ASKIT_STRICT: "false",
     ASKIT_ANNOTATIONS: annotations,
     ASKIT_SARIF: sarif,
@@ -183,8 +181,9 @@ for (const failOnError of ["true", "false"]) {
 // this is the real layer doing its job, not a regression) when the input is left at its "true" default,
 // and EMPTY (not "0", the distinction validateReport's fail-closed rule exists to preserve) when off.
 test("gate step: advisory input true (default) emits advisory-count=1; advisory input false emits advisory-count empty, via --no-advisory", () => {
-  const on = runGateStep({ failOnError: "true", sarif: "false", advisory: "true", fixture: PASSING_FIXTURE });
-  const off = runGateStep({ failOnError: "true", sarif: "false", advisory: "false", fixture: PASSING_FIXTURE });
+  // ADV4 is a house signal, so the house rules are asked for.
+  const on = runGateStep({ failOnError: "true", sarif: "false", advisory: "true", profile: "house", fixture: PASSING_FIXTURE });
+  const off = runGateStep({ failOnError: "true", sarif: "false", advisory: "false", profile: "house", fixture: PASSING_FIXTURE });
   try {
     assert.equal(on.outputs["advisory-count"], "1", "ADV4's substance floor fires on this fixture's short skill body");
     assert.equal(off.outputs["advisory-count"], "", "the layer did not run, so the output is EMPTY, not the string '0'");
@@ -210,41 +209,24 @@ test("gate step on a PASSING fixture: fail-on-error=true, sarif=true never fails
 
 // gha-sarif-guard.mjs (round 2 of the pre-release adversarial review) compares check.mjs --sarif's and
 // --json's EXIT CODES, never their raw error/warning COUNTS. This test proves the production action.yml
-// pipeline does not false-positive on a plugin carrying real findings above its declared-tier ceiling.
-//
-// WHAT THIS TEST USED TO ASSERT, AND WHY IT CHANGED. Until 2026-09-08 it required this fixture to
-// exhibit SARIF error results the gate did not count, and called that "the real ceiling-filtered
-// mismatch". D-05 closed that direction: an above-tier finding now renders at level "note" rather than
-// keeping its own severity, so SARIF error results can never exceed the gate's count. The old assertion
-// was not merely stale - it asserted the presence of the very confusion this project decided to remove,
-// so keeping it green would have meant keeping the defect. It now asserts the invariant that replaced
-// it. The guard itself is unchanged and still justified, for the mirrored reason recorded in its
-// docblock: the gate counts DECLARED severity while SARIF renders EFFECTIVE severity, so a capped
-// finding still makes the two counts disagree in the other direction.
-test("gate step on a fixture with above-ceiling findings: succeeds, emits a valid sarif-path, and the two surfaces now agree", () => {
-  const result = runGateStep({ failOnError: "true", sarif: "true", fixture: COUNT_MISMATCH_FIXTURE });
+// pipeline agrees with itself on a plugin that still declares a tier: the step fails, the guard accepts the
+// SARIF document, and the two surfaces count the same errors.
+test("gate step on a fixture that declares a tier: every error counts, sarif-path is still emitted, and the two surfaces agree", () => {
+  const result = runGateStep({ failOnError: "true", sarif: "true", profile: "house", fixture: TIERED_FIXTURE });
   try {
     const { status, outputs } = result;
-    assert.equal(status, 0, "a passing (ceiling-filtered) grade must not fail the step");
-    assert.equal(outputs.errors, "0", "gated errorCount is 0 for this fixture's declared tier");
-    assert.ok(outputs["sarif-path"], "sarif-path must still be emitted - the guard compares exit codes, not counts");
+    assert.notEqual(status, 0, "a declared tier must not hold an error back from the step");
+    assert.equal(outputs.result, "fail");
+    assert.equal(outputs.errors, "3", "G2, G4 and G5 all count");
+    assert.ok(outputs["sarif-path"], "sarif-path must still be emitted on a failing run");
     const doc = JSON.parse(readFileSync(outputs["sarif-path"], "utf8"));
     const results = doc.runs[0].results;
     const sarifErrorResults = results.filter((r) => r.level === "error");
-    assert.equal(sarifErrorResults.length, 0, "no SARIF error may outrank a gate that counted zero");
-    // The findings did not vanish - that would be the opposite defect, a Security tab quietly missing
-    // real findings. They are present, at level note, each naming the rung it belongs to.
-    //
-    // Two DIFFERENT kinds of note share level "note" (ADR 0063 sec 1): an above-ceiling conformance
-    // finding carries askit/aboveDeclaredTier, and - as of W6 - an ADV layer finding (this fixture's
-    // own short skill body trips ADV4) carries askit/advisory instead. A finding never carries both
-    // properties, so every note must carry EXACTLY one of the two, never neither.
+    assert.equal(sarifErrorResults.length, 3, "SARIF must report the same errors the gate counted");
+    // The only notes left are the advisory ones (this fixture's short skill body trips ADV4).
     const notes = results.filter((r) => r.level === "note");
-    assert.ok(notes.length > 0, "the above-ceiling findings must still be REPORTED, just not as errors");
-    const aboveTierNotes = notes.filter((n) => n.properties?.["askit/aboveDeclaredTier"]);
-    const advisoryNotes = notes.filter((n) => n.properties?.["askit/advisory"]);
-    assert.ok(aboveTierNotes.length > 0, "at least one note must be the above-ceiling conformance kind");
-    assert.equal(aboveTierNotes.length + advisoryNotes.length, notes.length, "every note is one of the two known kinds, never both, never neither");
+    assert.ok(notes.length > 0, "the advisory finding must still be reported");
+    assert.ok(notes.every((n) => n.properties?.["askit/advisory"]), "nothing is demoted to a note for being above a tier");
   } finally {
     cleanup(result);
   }

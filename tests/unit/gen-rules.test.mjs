@@ -29,14 +29,15 @@ test("the two tables are the two sets the toolkit really runs", () => {
   assert.deepEqual(idsUnder(page, "House rules").sort(), run.house.off.sort());
 });
 
-test("the page says which plugins the default is for, and a plugin with a tier really gets other rules", () => {
+test("the page says the default is for every plugin, and a tier really changes no rule", () => {
   const intro = read(PAGE).split("\n## Core rules\n")[0];
-  assert.match(intro, /run by default for every plugin that declares no tier\./);
-  assert.match(intro, /still declares a `tier` gets the rules of that tier instead, house rules included\./);
+  assert.match(intro, /They run by default for every plugin\./);
+  assert.doesNotMatch(intro, /\btier\b/);
   const ran = (rel) => evaluate(path.join(REPO, rel)).checks.filter((c) => c.outcome !== "not-run").map((c) => c.reqId);
   const house = new Set(ruleRecords().filter((r) => r.house).map((r) => r.reqId));
   assert.equal(ran("templates/seed-plugin").filter((id) => house.has(id)).length, 0, "no tier: no house rule runs");
-  assert.ok(ran(".").filter((id) => house.has(id)).length > 0, "this repository still declares a tier: house rules run");
+  assert.equal(ran("tests/fixtures/golden/silver-fixture").filter((id) => house.has(id)).length, 0, "a tier: no house rule runs either");
+  assert.ok(ran(".").filter((id) => house.has(id)).length > 0, "this repository asks for house rules in its own config, so they run");
 });
 
 test("the stated severity of each rule is the one its check emits", () => {
@@ -74,7 +75,8 @@ test("every page that says how many core or house rules there are says the right
 
 test("the two addresses that reports print lead to pages this repository publishes", () => {
   const routes = read("site/scripts/route-manifest.txt");
-  for (const url of [RULES_URL, /https:\S+/.exec(tierRetirementNotice())[0]]) {
+  const notice = tierRetirementNotice({ data: { tier: "advanced" } }, configFrom({ profile: "core" }));
+  for (const url of [RULES_URL, /https:\S+/.exec(notice)[0]]) {
     const route = new URL(url).pathname.replace("/agent-skills-toolkit", "");
     assert.ok(routes.includes(`${route}index.html`), `${route} is not in the route manifest`);
   }

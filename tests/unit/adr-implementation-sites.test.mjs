@@ -17,6 +17,13 @@ const SOURCE_DIRS = ["scripts", "tests", "hooks", path.join("site", "scripts")];
 
 const HEADING = "## Implementation sites";
 
+// Names that an accepted decision record still points at and that a later change removed. A record is not
+// edited after it is accepted, so each name is listed here with the change that retired it.
+const RETIRED_SYMBOLS = new Map([
+  ["defaultResolved", "ADR 0067 (retire the tiers): tier-report no longer computes a tier from findings"],
+  ["sectionFindings", "ADR 0067 (retire the tiers): printableFindings() replaced it, because no finding is above a tier"],
+]);
+
 /** The `## Implementation sites` section body, or null when the ADR has none. */
 function implementationSites(text) {
   const start = text.indexOf(HEADING);
@@ -33,7 +40,8 @@ function implementationSites(text) {
  * positives when this audit was first run (a glob, and a file ADR 0028 names precisely because it
  * deleted it). Symbols are where the real defects were.
  *
- * There is no exemption for a symbol an ADR names in order to say it was removed. Write such a name
+ * A symbol that was removed after its ADR was accepted is listed in RETIRED_SYMBOLS. A new record has no
+ * exemption for a symbol it names in order to say it was removed. Write such a name
  * WITHOUT backticks: prose about something that was never written, or no longer exists, is not a code
  * reference, and the correction notes in ADRs 0027, 0032, and 0033 follow exactly that convention. An
  * earlier draft exempted any bullet containing "removed" / "retired" / "deleted", which turned out to
@@ -102,7 +110,7 @@ test("every symbol named in an ADR's Implementation sites resolves to real sourc
     const section = implementationSites(fs.readFileSync(path.join(DECISIONS, file), "utf8"));
     if (section === null) continue;
     for (const sym of namedSymbols(section)) {
-      if (!corpus.includes(sym)) unresolved.push(`${file}: ${sym}`);
+      if (!corpus.includes(sym) && !RETIRED_SYMBOLS.has(sym)) unresolved.push(`${file}: ${sym}`);
     }
   }
 
@@ -112,7 +120,8 @@ test("every symbol named in an ADR's Implementation sites resolves to real sourc
     "An Implementation sites section names a symbol that exists nowhere under " +
       SOURCE_DIRS.join(", ") +
       ". Correct the ADR to the real symbol (the section is a grep anchor; a wrong anchor sends the " +
-      "next reader looking for something that was never written):\n  " +
+      "next reader looking for something that was never written). If a later change removed it, add it to " +
+      "RETIRED_SYMBOLS:\n  " +
       unresolved.join("\n  ")
   );
 });

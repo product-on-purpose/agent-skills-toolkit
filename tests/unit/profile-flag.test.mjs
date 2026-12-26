@@ -9,9 +9,10 @@ import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 
 // The --profile flag (corpus-run finding A-1): grade a third-party plugin under a chosen profile WITHOUT
 // writing askit.config.json into its tree. It mirrors --mode: an opts/CLI value that overrides the loaded
-// config's profile, resolved through the same resolveFindings path. The silver fixture declares convergent
-// and is blocked from Gold by the house checks G2/G4/G5; plain-plugin turns the house set off, so those
-// findings resolve to "off" instead of "error" - the discriminating, deterministic signal.
+// config's profile, resolved through the same resolveFindings path. The silver fixture fails the house checks
+// G2/G4/G5. plain-plugin, which is also the default, resolves them to "off"; the house profile resolves them
+// to "error". Plain is the default, so a plain-plugin case also runs the house profile: that is what shows
+// the option still arrives.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SF = path.join(ROOT, "tests/fixtures/golden/silver-fixture");
 const GOLD_BLOCKERS = ["G2", "G4", "G5"];
@@ -35,12 +36,18 @@ test("evaluate: opts.profile=plain-plugin turns the house Gold checks off withou
   for (const id of GOLD_BLOCKERS) {
     assert.equal(sevOf(r, id), "off", `${id} (a house check) is off under plain-plugin`);
   }
+  assert.equal(sevOf(evaluate(SF, { profile: "house" }), "G2"), "error", "the option reaches the resolver");
 });
 
-test("evaluate: default profile is askit-library and the house checks still fire (regression guard)", () => {
-  const r = evaluate(SF);
-  assert.equal(r.profile, "askit-library");
-  assert.equal(sevOf(r, "G2"), "error", "G2 still fires as an error under the default profile");
+test("evaluate: default profile is plain-plugin, and the house checks fire when asked for by either name (regression guard)", () => {
+  const def = evaluate(SF);
+  assert.equal(def.profile, "plain-plugin");
+  assert.equal(sevOf(def, "G2"), "off");
+  for (const profile of ["house", "askit-library"]) {
+    const r = evaluate(SF, { profile });
+    assert.equal(r.profile, "askit-library", "the report keeps the older name");
+    assert.equal(sevOf(r, "G2"), "error", `G2 fires as an error under ${profile}`);
+  }
 });
 
 // --- runGate() (the gate): opts.profile is honored too ---
@@ -50,6 +57,8 @@ test("runGate: opts.profile=plain-plugin resolves the house checks off", () => {
   for (const id of GOLD_BLOCKERS) {
     assert.equal(r.findings.find((f) => f.reqId === id)?.effectiveSeverity, "off", `${id} off under plain-plugin`);
   }
+  const house = runGate(SF, loadPlugin(SF), { profile: "house" });
+  assert.equal(house.findings.find((f) => f.reqId === "G2")?.effectiveSeverity, "error", "the option reaches the gate");
 });
 
 // --- component scope (ADR 0034): --profile is resolved, not silently dropped ---
@@ -65,6 +74,7 @@ test("evaluate component: opts.profile=plain-plugin turns the house U5 off and r
   assert.equal(r.profile, "plain-plugin", "the component report records the active profile");
   assert.equal(sevOf(r, "U5"), "off", "U5 (house provenance) resolves off under plain-plugin");
   assert.equal(r.summary.warns, 0, "an off finding is not counted as a warning");
+  assert.equal(sevOf(evaluate(VAGUE, { profile: "house" }), "U5"), "warn", "the option reaches component scope");
 });
 
 test("evaluate component: a skill folder declares no tier, so its default is the core rules and U5 is off (ADR 0067)", () => {
@@ -90,6 +100,8 @@ test("CLI evaluate.mjs component scope threads --profile through to the JSON rep
   assert.equal(r.profile, "plain-plugin");
   assert.equal(r.findings.find((f) => f.reqId === "U5")?.effectiveSeverity, "off");
   assert.equal(code, 0, "an off finding must not fail the gate exit");
+  const house = JSON.parse(runCli("scripts/evaluate.mjs", [VAGUE, "--format=json", "--profile", "house"]).stdout);
+  assert.equal(house.findings.find((f) => f.reqId === "U5")?.effectiveSeverity, "warn", "the flag reaches component scope");
 });
 
 test("evaluate component: opts.mode threads through and defaults to local", () => {
@@ -125,6 +137,9 @@ test("CLI evaluate.mjs --profile plain-plugin threads through to the JSON report
   assert.equal(r.profile, "plain-plugin");
   assert.equal(r.findings.find((f) => f.reqId === "G2")?.effectiveSeverity, "off");
   assert.equal(code, 0, "the report and the process exit must agree after profile resolution");
+  const house = runCli("scripts/evaluate.mjs", [SF, "--format=json", "--profile", "house"]);
+  assert.equal(JSON.parse(house.stdout).findings.find((f) => f.reqId === "G2")?.effectiveSeverity, "error");
+  assert.equal(house.code, 1, "the flag reaches the exit code too");
 });
 
 test("CLI evaluate.mjs rejects an unknown --profile with exit 2", () => {
@@ -142,4 +157,5 @@ test("CLI check.mjs rejects an unknown --profile with exit 2", () => {
 test("CLI check.mjs --profile plain-plugin grades the silver fixture without error", () => {
   const { code } = runCli("scripts/check.mjs", [SF, "--profile", "plain-plugin"]);
   assert.equal(code, 0, "plain-plugin grades the valid silver fixture clean");
+  assert.equal(runCli("scripts/check.mjs", [SF, "--profile", "house"]).code, 1, "the flag reaches the gate CLI");
 });

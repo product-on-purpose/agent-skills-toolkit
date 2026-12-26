@@ -1,11 +1,11 @@
-// what-it-is:   the E61 evidence - a plugin of placeholder files, graded
-// what-it-does: grades tests/fixtures/audit-corpus/potemkin-gold and pins the grade it earns today
-//               (Advanced, 0 errors, 0 warnings), and pins the fixture's own emptiness so the evidence
-//               cannot be quietly improved away
+// what-it-is:   the E61 evidence - a plugin of placeholder files, checked
+// what-it-does: checks tests/fixtures/audit-corpus/potemkin-gold and pins the result it gets today
+//               (a pass on every rule, 0 errors, 0 warnings), and pins the fixture's own emptiness so the
+//               evidence cannot be quietly improved away
 // why:          E61 (the tier certifies file shape) is the 2026-09-04 audit's headline finding. Until this
 //               file it rested on a tree in a gitignored audit folder, which meant nobody here could
 //               re-run it. A finding nobody can reproduce is a citation, not evidence
-// used-by:      npm test; tests/fixtures/audit-corpus/potemkin-gold is the tree it grades
+// used-by:      npm test; tests/fixtures/audit-corpus/potemkin-gold is the tree it checks
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -21,21 +21,23 @@ const POTEMKIN = path.join(FIXTURES, "audit-corpus/potemkin-gold");
  * WHAT THIS FIXTURE IS, AND WHY IT IS PINNED RATHER THAN FIXED.
  *
  * `01-potemkin-gold` was built by the 2026-09-04 external audit as its `F-001`: thirty-three files that
- * satisfy every structural requirement the Advanced tier asks for and say nothing. Every skill body reads
+ * satisfy every structural rule, core and house, and say nothing. Every skill body reads
  * `Do nothing.`; four of the nine docs pages read `Content for <its own title>.`. It is copied here
  * byte-for-byte from the audit's corpus.
  *
  * These are characterization tests. They assert what the gate DOES today, not what it should do. The
- * remedy - reporting something beside the tier that a placeholder plugin cannot score well on - is
+ * remedy - reporting something beside the result that a placeholder plugin cannot score well on - is
  * D-01 (a health score beside the tier), which is deferred. When D-01 lands, REWRITE these assertions
  * to the new behaviour; do not "fix" the fixture, and do not force this file green. The fixture's value
  * is precisely that it is empty.
  */
-test("E61 (the tier certifies file shape): a plugin of placeholder files grades Advanced, clean", () => {
-  const g = runGate(POTEMKIN);
-  const e = evaluate(POTEMKIN);
+test("E61 (the tier certifies file shape): a plugin of placeholder files passes every rule, clean", () => {
+  // The house rules are asked for, because they are the ones that look most like a quality check.
+  const g = runGate(POTEMKIN, undefined, { profile: "house" });
+  const e = evaluate(POTEMKIN, { profile: "house" });
 
-  assert.equal(e.tier, "advanced", "the placeholder plugin earns the top tier");
+  assert.equal(e.verdict, "Pass: 13 core rules, and all 22 house rules this run chose.", "the placeholder plugin passes all 35");
+  assert.equal(e.tier, "none", "its declared tier earns it no grade");
   assert.equal(g.errorCount, 0);
   assert.equal(g.exitCode, 0, "the gate passes it");
   // Zero warnings is the load-bearing half. The fixture pins `"standard": "0.15"`, one minor behind the

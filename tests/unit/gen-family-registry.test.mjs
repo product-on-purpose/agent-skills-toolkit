@@ -8,7 +8,7 @@ import { parse as parseYaml } from "yaml";
 
 import { pinnedTargets, fetchMembers } from "../../scripts/lib/fetch-members.mjs";
 import { main, parseArgs, renderBanner, renderUnmeasurable, withBanner, NARRATIVE_URL } from "../../scripts/gen-family-registry.mjs";
-import { TIER_SCOPE_SENTENCE } from "../../scripts/gen-site-reports.mjs";
+import { RESULT_SCOPE_SENTENCE, RULES_URL } from "../../scripts/lib/run-result.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "../..");
@@ -66,12 +66,13 @@ test("an unreachable catalogue writes a DATED could-not-measure page and exits 0
   assert.match(html, /could not measure/i);
   assert.match(html, /2026-09-02/, "the attempt must be dated, or it is indistinguishable from a stale page");
   assert.match(html, /Repository not found/, "the reason belongs on the page, not only in a build log");
-  assert.ok(!/in sync|FAILS OWN CLAIM/.test(html), "it must not show a table it did not measure");
+  assert.ok(!/in sync|FAILS|<table/.test(html), "it must not show a table it did not measure");
 });
 
-test("the could-not-measure page still carries the tier-scope sentence and the narrative link", () => {
+test("the could-not-measure page still carries the result-scope sentence and the narrative link", () => {
   const html = renderUnmeasurable({ measuredAt: "2026-09-02", why: "timeout" });
-  assert.ok(html.includes(TIER_SCOPE_SENTENCE));
+  assert.ok(html.includes(RESULT_SCOPE_SENTENCE));
+  assert.ok(html.includes(RULES_URL));
   assert.ok(html.includes(NARRATIVE_URL));
 });
 

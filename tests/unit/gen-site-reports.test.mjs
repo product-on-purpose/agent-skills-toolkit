@@ -1,20 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { readFileSync, existsSync, mkdtempSync } from "node:fs";
+import { readFileSync, existsSync, mkdtempSync, cpSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 
-import { TIER_SCOPE_SENTENCE, LIMITATIONS_URL, renderIndex, parseArgs } from "../../scripts/gen-site-reports.mjs";
+import { renderIndex, parseArgs } from "../../scripts/gen-site-reports.mjs";
+import { renderBanner } from "../../scripts/gen-family-registry.mjs";
+import { TIER_SCOPE_SENTENCE, LIMITATIONS_URL } from "../../scripts/lib/tier-scope.mjs";
+import { RESULT_SCOPE_SENTENCE, RULES_URL } from "../../scripts/lib/run-result.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "../..");
 const CLI = path.join(REPO, "scripts/gen-site-reports.mjs");
 
-// Grades tier "none" against a DECLARED "convergent" - a genuinely failing grade, which is what the
-// publish-the-failing-case test below needs. Fast, unlike grading the repository itself.
+// Passes the core rules and fails the house rules, and still has a `tier`. Fast, unlike grading the
+// repository itself.
 const FAILING_FIXTURE = path.join(REPO, "tests/fixtures/golden/chain-string-fixture");
 
 function run(args) {
@@ -56,23 +59,30 @@ test("RS-D3: a FAILING grade is still published - that is the grade a reader mos
   // This was demonstrated accidentally before it was asserted: mid-change, this repository briefly failed
   // G8 (a new script not yet in its folder README), and the generator published `tier: convergent` rather
   // than refusing or crashing. The fixture makes that repeatable.
+  // A copy that asks for the house rules: the fixture itself passes the core rules, and others use it.
+  const failing = outDir();
+  cpSync(FAILING_FIXTURE, failing, { recursive: true });
+  writeFileSync(path.join(failing, "askit.config.json"), JSON.stringify({ profile: "house" }));
   const dir = outDir();
-  const { code, out } = run([FAILING_FIXTURE, "--out-dir", dir]);
+  const { code, out } = run([failing, "--out-dir", dir]);
   assert.equal(code, 0, `a failing GRADE must not be a failing RUN\n${out}`);
 
   const j = JSON.parse(readFileSync(path.join(dir, "tier-report.json"), "utf8"));
-  assert.equal(j.tier, "none", "the fixture is chosen because it fails; if it stopped failing this test proves nothing");
-  assert.equal(j.declaredTier, "convergent", "and it fails against a tier it actually declares");
+  assert.equal(j.result, "fail", "the fixture is chosen because it fails; if it stopped failing this test proves nothing");
+  assert.equal(j.tier, "none");
+  assert.equal(j.declaredTier, null, "the tier in its library.json is not what it fails against");
 
   const html = readFileSync(path.join(dir, "report.html"), "utf8");
   assert.ok(html.length > 1000, "the rendered report must be a real document, not an empty shell");
   assert.match(html, /<html/i);
 });
 
-test("RS-D3 / RS-E3: the index carries the tier-scope sentence and links what a tier does not certify", () => {
-  const html = renderIndex({ tier: "advanced", sha: "abc1234", gradedAt: "2026-09-02", standard: "0.15", registryAvailable: false });
-  assert.ok(html.includes(TIER_SCOPE_SENTENCE), "the concession must travel with the claim");
-  assert.ok(html.includes(LIMITATIONS_URL), "and it must link the page that says more");
+test("RS-D3 / RS-E3: the index carries the result-scope sentence and links what each rule checks", () => {
+  const html = renderIndex({ verdict: "Pass: 13 core rules.", sha: "abc1234", gradedAt: "2026-09-02", standard: "0.15", registryAvailable: false });
+  assert.ok(html.includes("Pass: 13 core rules."), "the claim itself");
+  assert.ok(html.includes(RESULT_SCOPE_SENTENCE), "the concession must travel with the claim");
+  assert.ok(html.includes(RULES_URL), "and it must link the page that says more");
+  assert.ok(!html.includes(TIER_SCOPE_SENTENCE) && !html.includes(LIMITATIONS_URL), "and it speaks of no tier");
   assert.ok(html.includes("abc1234"), "the page names the commit it describes");
   assert.ok(html.includes("2026-09-02"), "and the date it was measured");
 });
@@ -81,6 +91,12 @@ test("RS-E3: the scope sentence is ONE canonical wording, not a paraphrase per s
   // The item's whole point: the sentence lives in one place that every surface inherits, so the count of
   // placements stops being load-bearing. Pinned verbatim here - if the wording is ever revised it should
   // be revised deliberately, in one commit, with this assertion updated alongside it.
+  assert.equal(
+    RESULT_SCOPE_SENTENCE,
+    "A result covers the rules that ran and nothing else. It is deterministic and reproducible. " +
+      "It is not a content review, a safety audit, or a statement that the skills work.",
+  );
+  // The committed documents still quote the tier sentence, so its wording stays pinned while they do.
   //
   // W6 finding 9 (pre-merge adversarial review): "A report also carries a health number" was false on
   // two of the surfaces that print this constant - scripts/gha-step-summary.mjs's job summary and the
@@ -95,7 +111,9 @@ test("RS-E3: the scope sentence is ONE canonical wording, not a paraphrase per s
   );
 });
 
-test("RS-E3: all five cut-2 placements carry the sentence, and they carry the SAME one", () => {
+test("RS-E3: every generated page and document carries one of the two canonical sentences, and quotes it verbatim", () => {
+  // Two wordings are live while the documents still speak of tiers: what this toolkit generates states a result,
+  // and the documents below quote the tier sentence until they are rewritten (ADR 0067).
   // The item's own numbers disagreed three ways - audit row 19 said four placements, its change list six,
   // its acceptance criterion five - which is what a count maintained by hand does. The fix is not a better
   // count: it is one exported constant, so a surface either imports it or is caught here. The sixth
@@ -106,12 +124,13 @@ test("RS-E3: all five cut-2 placements carry the sentence, and they carry the SA
   assert.ok(has("docs/reference/family-registry.md"), "the registry presents six tiers at once");
   // The badge's click-through target, and the SARIF rule metadata, are asserted where they are produced:
   // renderIndex above, and tests/unit/sarif-render.test.mjs's rule-catalog test.
-  assert.ok(renderIndex({ tier: "advanced", sha: "a", gradedAt: "b", standard: null, registryAvailable: false }).includes(TIER_SCOPE_SENTENCE));
+  assert.ok(renderIndex({ verdict: "Pass", sha: "a", gradedAt: "b", standard: null, registryAvailable: false }).includes(RESULT_SCOPE_SENTENCE));
+  assert.ok(renderBanner({ measuredAt: "b", catalogueSha: "a", failures: [] }).includes(RESULT_SCOPE_SENTENCE), "the registry page, once it is measured");
 
   // And the same one. A paraphrase per surface is the failure this item exists to prevent, so the
   // constant is the single definition and these files quote it verbatim.
   const sarifSrc = readFileSync(path.join(REPO, "scripts/lib/sarif-render.mjs"), "utf8");
-  assert.match(sarifSrc, /helpUri: LIMITATIONS_URL/, "SARIF must link the constant, not a hardcoded URL that can drift");
+  assert.match(sarifSrc, /helpUri: RULES_URL/, "SARIF must link the constant, not a hardcoded URL that can drift");
 });
 
 test("RS-E3: the standing note stays OUT of any extracted release body", () => {
@@ -126,8 +145,8 @@ test("RS-E3: the standing note stays OUT of any extracted release body", () => {
 });
 
 test("RS-D3: the index offers the registry only when a registry was actually measured", () => {
-  const without = renderIndex({ tier: "advanced", sha: "a", gradedAt: "2026-09-02", standard: null, registryAvailable: false });
-  const with_ = renderIndex({ tier: "advanced", sha: "a", gradedAt: "2026-09-02", standard: null, registryAvailable: true });
+  const without = renderIndex({ verdict: "Pass", sha: "a", gradedAt: "2026-09-02", standard: null, registryAvailable: false });
+  const with_ = renderIndex({ verdict: "Pass", sha: "a", gradedAt: "2026-09-02", standard: null, registryAvailable: true });
   assert.ok(!without.includes("registry.html"), "a link to a page this deploy did not write is a 404 with a promise on it");
   assert.ok(with_.includes("registry.html"));
 });

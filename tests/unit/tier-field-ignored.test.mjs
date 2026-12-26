@@ -76,6 +76,20 @@ test("a plugin that chose its rules is not told to choose them, and one without 
   withPlugin({}, (dir) => assert.equal("tierRetirementNotice" in runGate(dir), false));
 });
 
+test("a run that stopped does not claim that it used the core rules, or tell the author to choose a profile", () => {
+  // The rejected setting may be the very profile the author chose.
+  for (const config of [{ profile: "hose" }, { rules: { S99: "error" } }, "{ nope"]) {
+    withPlugin({ change: withTier("advanced"), config }, (dir) => {
+      const r = runGate(dir);
+      assert.equal(r.result, "could-not-run");
+      for (const notice of [r.tierRetirementNotice, evaluate(dir).tierRetirementNotice, JSON.parse(cli("tier-report.mjs", dir, "--json").out).tierRetirementNotice]) {
+        assert.match(notice, /^Tiers are retired/);
+        assert.doesNotMatch(notice, /This run used|"profile"/, JSON.stringify(config));
+      }
+    });
+  }
+});
+
 test("exception 1: an error of a house rule the plugin asked for counts, however low its tier is", () => {
   // v1.24.0 let both of these pass, because G5 belonged above the declared tier.
   const change = { ...withTier("universal"), "RELEASE-NOTES.md": null };

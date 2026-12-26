@@ -1,14 +1,14 @@
-// what-it-is:   the evaluation-report renderer for a target that declares no tier (ADR 0067)
+// what-it-is:   the evaluation-report renderer (ADR 0067)
 // what-it-does: turns the one evaluate.mjs report object into Markdown or a self-contained HTML page that states
 //               a result, the core and house rules behind it, and every rule that did not run
-// why:          the older renderer is built around a ladder of levels. Threading "no level" through it would
-//               have changed sixty places in the report of every plugin that still declares one. This one is
-//               dispatched beside it, so those reports stay byte-identical until the ladder is removed
+// why:          the older renderer is built around a ladder of levels, and it now draws only a report file that an
+//               older version wrote. Every report this toolkit writes comes here
 // used-by:      scripts/lib/report-render.mjs (renderMarkdown and renderHtml dispatch here on `verdict`)
 import { mdCodeSpan } from "./md-escape.mjs";
 import { metaFor } from "./report-meta.mjs";
 import { provenanceByReq } from "./registry.mjs";
-import { claimsEdition, NO_EDITION_CLAIMED, RESULT, RESULT_SCOPE_SENTENCE, resultWord, RULES_URL } from "./run-result.mjs";
+import { checkCommand, claimsEdition, NO_EDITION_CLAIMED, RESULT, RESULT_SCOPE_SENTENCE, resultWord, RULES_URL, SHORT_PROFILE_NAMES, withCheckCommand } from "./run-result.mjs";
+import { TIER_NAME } from "./tier.mjs";
 import {
   basename, componentInventory, effSev, escapeHtml, escapeMd, healthBandText, healthMeasurementText,
   htmlAdvisoryBand, htmlReleaseReadiness, htmlSection, mdTable, SCRIPT, STYLE,
@@ -35,10 +35,11 @@ const OUTCOMES = [
 ];
 const byOutcome = new Map(OUTCOMES.map((o) => [o.outcome, o]));
 
-// The JSON keeps the older names, so that a reader of report format 1 sees no new value there.
-const SHORT_PROFILE_NAMES = { "plain-plugin": "core", "askit-library": "house" };
+const PLAN_HEAD = ["Level", "Rule", "Finding", "Effort"];
+const PLAN_NOTE = "The failing rules, in the order of the old levels up to the one that was asked for. Levels are retired, so no rule needs a level. What to fix, below, has a prompt for each.";
 
 const REPORT_TYPES = {
+  migration: "Plan by level",
   release: "Release-readiness assessment",
   review: "Rule check plus review (advisory)",
   behavioral: "Rule check plus behavioral evidence (advisory)",
@@ -73,7 +74,7 @@ export function deriveResultModel(report, opts = {}) {
       why: meta.why, effort: meta.effort,
       // A path is one line here whatever the file is called: the prompt goes inside a code fence, and a name with
       // line breaks in it could close that fence and write the rest of the report.
-      fixPrompt: lead?.file ? meta.fixPrompt.replace(/<component>/g, () => lead.file.replace(/[\r\n\u2028\u2029]+/g, " ")) : meta.fixPrompt,
+      fixPrompt: withCheckCommand(lead?.file ? meta.fixPrompt.replace(/<component>/g, () => lead.file.replace(/[\r\n\u2028\u2029]+/g, " ")) : meta.fixPrompt, report),
     };
   });
 
@@ -88,6 +89,7 @@ export function deriveResultModel(report, opts = {}) {
   const counts = OUTCOMES.map((o) => ({ ...o, count: rows.filter((r) => r.outcome === o.outcome).length })).filter((o) => o.count > 0);
   const countOf = (outcome) => counts.find((c) => c.outcome === outcome)?.count ?? 0;
 
+  const command = checkCommand(report);
   const order = ["fail", "warn", "waived-by-pin"];
   // Warnings about the plugin only, as in the verdict. `summary.warns` also counts the ones about askit.config.json.
   const warns = (report.findings ?? []).filter((f) => !f.operator && !f.suppressed && effSev(f) === "warn").length;
@@ -98,6 +100,12 @@ export function deriveResultModel(report, opts = {}) {
     verdict: report.verdict,
     result: report.result,
     notice: report.tierRetirementNotice ?? null,
+    command,
+    // The plan of --report=migration, as table rows. A level whose rules all pass keeps its row, so the reader sees
+    // that it was looked at.
+    plan: report.migration ? report.migration.stages.flatMap(({ tier, blockers }) => blockers.length
+      ? blockers.map((b) => [TIER_NAME[tier], b.reqId, b.message, b.effort ?? ""])
+      : [[TIER_NAME[tier], "", "Nothing to fix.", ""]]) : null,
     word: resultWord(report.result, warns),
     edition: claimsEdition({ data: lib }) ? `v${lib.standard}` : null,
     agentTargets: Array.isArray(lib?.["agent-targets"]) ? lib["agent-targets"] : null,
@@ -193,6 +201,7 @@ export function renderResultMarkdown(report, opts = {}) {
 
   section("Summary", countsSentence(m));
   if (m.toFix.length) add(inertTable(["Rule", "Outcome", "Finding"], m.toFix.map((r) => [`${r.reqId} ${r.id}`, r.label, evidence(r)])));
+  if (m.plan) section("Plan by level", PLAN_NOTE, inertTable(PLAN_HEAD, m.plan));
 
   section("What was checked", inertTable(["Property", "Value"], detailRows(m)));
   if (m.inventory.length) {
@@ -225,7 +234,7 @@ export function renderResultMarkdown(report, opts = {}) {
   if (m.insights.length) section("Insights (advisory)", m.insights.map((s, i) => `${i + 1}. ${inert(s)}`).join("\n"));
 
   section("How to read this report",
-    "The rule check is deterministic: no model takes part, and `node scripts/check.mjs .` reproduces it. Core rules cover plain defects and documented runtime limits. House rules are conventions that a plugin or whoever runs the check switches on.",
+    "The rule check is deterministic: no model takes part, and `" + m.command + "` reproduces it. Core rules cover plain defects and documented runtime limits. House rules are conventions that a plugin or whoever runs the check switches on.",
     mdTable(["Outcome", "Meaning"], OUTCOMES.map((o) => [o.label, o.meaning])));
 
   if (m.rows.length) section("Why each rule matters", mdTable(["Rule", "Kind", "Why it matters"], m.rows.map((r) => [`${r.reqId} ${r.id}`, r.house ? "House" : "Core", r.why])));
@@ -303,6 +312,7 @@ export function renderResultHtml(report, opts = {}) {
   section("summary", "Summary", countsSentence(m), m.toFix.length
     ? card(["Rule", "Outcome", "Finding"], m.toFix.map((r) => [`<code>${escapeHtml(r.reqId)}</code> ${escapeHtml(r.id)}`, badge(r), escapeHtml(evidence(r))]))
     : `<p>${m.rows.length ? "Nothing failed or warned." : "No rule ran, so there is nothing to report about the content."}</p>`);
+  if (m.plan) section("plan", "Plan by level", PLAN_NOTE, card(PLAN_HEAD, m.plan.map((row) => row.map((c) => escapeHtml(c)))));
 
   const inventory = m.inventory.length
     ? card(["Component", "Type", "Version", "Size", "Budget", "Emission targets"], m.inventory.map((c) => [`<span class="cn">${escapeHtml(c.name)}</span>`, escapeHtml(c.type), escapeHtml(c.version ?? ""), c.sizeBytes != null ? escapeHtml(`${c.sizeBytes} B`) : "", escapeHtml(c.budget), escapeHtml(c.emissionTargets)]))
@@ -326,7 +336,7 @@ export function renderResultHtml(report, opts = {}) {
       m.insights.map((s, i) => `<div class="insight"><div class="ic">${String(i + 1).padStart(2, "0")}</div><div><p>${escapeHtml(s)}</p></div></div>`).join(""));
   }
   section("reading", "How to read this report", "The rule check is deterministic: no model takes part.",
-    `<p>Core rules cover plain defects and documented runtime limits. House rules are conventions that a plugin or whoever runs the check switches on. Re-run <code>node scripts/check.mjs .</code> to reproduce every row, and see <a href="${RULES_URL}">what each rule checks</a>.</p>
+    `<p>Core rules cover plain defects and documented runtime limits. House rules are conventions that a plugin or whoever runs the check switches on. Re-run <code>${escapeHtml(m.command)}</code> to reproduce every row, and see <a href="${RULES_URL}">what each rule checks</a>.</p>
     ${card(["Outcome", "Meaning"], OUTCOMES.map((o) => [badge(o), escapeHtml(o.meaning)]))}`);
   if (m.rows.length) {
     section("why", "Why each rule matters", "One line for each rule.",

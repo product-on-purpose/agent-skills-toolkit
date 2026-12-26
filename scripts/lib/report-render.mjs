@@ -32,9 +32,9 @@ function statusFor(reqId, report, conditional) {
 }
 
 
-// A report with a `verdict` is about a target that declares no tier (ADR 0067), and it has its own renderer.
-// The migration report is the exception: it exists only because somebody asked for a level by name.
-const hasNoLevels = (report) => report?.verdict !== undefined && report.reportType !== "migration";
+// Every report this toolkit writes now has a `verdict` (ADR 0067), and lib/result-render.mjs draws it. What is
+// left for the renderer below is a report file that an older version wrote about a plugin with a tier.
+const hasNoLevels = (report) => report?.verdict !== undefined;
 
 // Build one view-model from the report object + opts, so both renderers project the same numbers.
 function deriveModel(report, opts = {}) {
@@ -1050,14 +1050,14 @@ function renderCollectionHtml(report, opts = {}) {
   const kpis = `<div class="kpis">
     <div class="kpi ${red ? "accent-fail" : "accent-pass"}"><div class="k">Collection verdict</div><div class="v">${escapeHtml(m.verdict.toUpperCase())}</div><div class="n">${m.verdict === "unknown" ? "no member could be graded" : "self-consistency worst-member"}</div></div>
     <div class="kpi"><div class="k">Coverage</div><div class="v">${m.coverage.graded}<small>/${m.coverage.total}</small></div><div class="n">members graded</div></div>
-    <div class="kpi accent-fail"><div class="k">Failing own claim</div><div class="v">${m.summary.failingMembers?.length ?? 0}</div><div class="n">${(m.summary.failingMembers ?? []).map((n) => escapeHtml(n)).join(", ") || "none"}</div></div>
+    <div class="kpi accent-fail"><div class="k">Members that fail</div><div class="v">${m.summary.failingMembers?.length ?? 0}</div><div class="n">${(m.summary.failingMembers ?? []).map((n) => escapeHtml(n)).join(", ") || "none"}</div></div>
     <div class="kpi accent-warn"><div class="k">Collection findings</div><div class="v">${m.summary.errors + m.summary.warns}</div><div class="n">${m.summary.errors} error, ${m.summary.warns} warn</div></div>
     <div class="kpi"><div class="k">Unresolvable entries</div><div class="v">${m.coverage.unresolvable}</div><div class="n">broken catalogue entries</div></div>
   </div>`;
 
   const verdictCard = `<div class="verdictcard">
     <div class="lockup"><div class="seal ${red ? "" : "gold"}"><div><div class="tier" style="font-size:15px">${escapeHtml(m.verdict.toUpperCase())}</div><div class="tlbl">collection</div></div></div>
-    <div class="vtext"><div class="ve">Verdict</div><div class="vg">${m.verdict === "unknown" ? "No member could be graded, so this run has no evidence to pass or fail on. This is not a green." : m.verdict === "red" ? "At least one member fails its own claim, or the catalogue is broken" : "Every graded member satisfies its own claim"}</div>
+    <div class="vtext"><div class="ve">Verdict</div><div class="vg">${m.verdict === "unknown" ? "No member could be graded, so this run has no evidence to pass or fail on. This is not a green." : m.verdict === "red" ? "At least one member fails, or the catalogue is broken" : "Every graded member passes"}</div>
     <div class="vsub">Graded ${m.coverage.graded} of ${m.coverage.total} member(s)${m.coverage.notGraded ? `; ${m.coverage.notGraded} not graded (absent locally or remote-only source)` : ""}${m.coverage.unresolvable ? `; ${m.coverage.unresolvable} unresolvable entr${m.coverage.unresolvable === 1 ? "y" : "ies"}` : ""}.</div></div></div></div>`;
 
   const masthead = `<header class="masthead" id="s01"><div class="wrap">

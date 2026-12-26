@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { evaluate, applyAdvisory, buildConditional } from "../../scripts/evaluate.mjs";
 import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { deriveResultModel } from "../../scripts/lib/result-render.mjs";
 import { metaFor } from "../../scripts/lib/report-meta.mjs";
-import { edited, libraryWith, pluginFiles, withFiles, withPlugin } from "./_tierless-plugin.mjs";
+import { edited, libraryWith, pluginFiles, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
 
 // The report of a target without a tier (scripts/lib/result-render.mjs, ADR 0067).
 
@@ -47,6 +48,29 @@ test("text written by the plugin cannot put a live image or link into the Markdo
       assert.ok(lines.length >= 4, "the text is still in the report, so there is something to escape");
       // Active means: a "]" that can close a link, after an EVEN number of backslashes.
       for (const line of lines) assert.doesNotMatch(line, /(?<!\\)(?:\\\\)*\][([:]/, line);
+    });
+  }
+});
+
+test("the command a report gives to repeat the run, and every fix prompt, run the same rules as the report", () => {
+  const change = { "RELEASE-NOTES.md": null, ...edited(SKILL, "references/headings.md", "references/gone.md") };
+  for (const [options, command] of [
+    [{}, "node scripts/check.mjs . --profile core"],
+    [{ profile: "house" }, "node scripts/check.mjs . --profile house"],
+    [{ profile: "house", mode: "published-verdict" }, "node scripts/check.mjs . --profile house --mode published-verdict"],
+  ]) {
+    withPlugin({ change, reindex: true }, (dir) => {
+      const report = evaluate(dir, options);
+      const md = renderMarkdown(report, opts(dir, { exitCode: 1 }));
+      assert.ok(md.includes(`\`${command}\` reproduces it`), command);
+      const prompts = deriveResultModel(report, opts(dir)).toFix.map((r) => r.fixPrompt);
+      assert.equal(prompts.length, options.profile ? 2 : 1, "U6, and G5 when the house rules ran");
+      for (const prompt of prompts) assert.ok(prompt.includes(`Then run ${command} and confirm`), prompt);
+      assert.ok(renderHtml(report, opts(dir)).includes(`<code>${command}</code>`), "the page too");
+      // And the command does what the report says: it fails for the same rules.
+      const again = spawnSync(process.execPath, [path.join(ROOT, "scripts/check.mjs"), dir, ...command.split(" ").slice(3), "--json"], { encoding: "utf8" });
+      const failed = (list) => [...new Set(list.filter((f) => f.effectiveSeverity === "error" && !f.suppressed).map((f) => f.reqId))].sort();
+      assert.deepEqual(failed(JSON.parse(again.stdout).findings), failed(report.findings));
     });
   }
 });

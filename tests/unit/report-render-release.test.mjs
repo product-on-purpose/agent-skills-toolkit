@@ -18,7 +18,7 @@ const SPINE = CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.m
 function optsFor(r, target, reportType) {
   const lib = JSON.parse(readFileSync(path.join(target, "library.json"), "utf8"));
   const forGate = r.findings.filter((f) => !f.suppressed).map((f) => ({ ...f, severity: f.effectiveSeverity ?? f.severity }));
-  const { exitCode } = gateExitFromFindings(forGate, lib.tier);
+  const { exitCode } = gateExitFromFindings(forGate);
   return { library: lib, spine: SPINE, conditional: buildConditional(target), date: "2026-01-01", exitCode, reportType };
 }
 
@@ -49,7 +49,7 @@ test("releaseReport: the go / no-go is a pure function of the deterministic fact
 // --- B.3: the release renderer ---
 
 test("release render: MD and HTML are clean, self-contained, and show the go/no-go", () => {
-  const r = releaseReport(SF);
+  const r = releaseReport(SF, { profile: "house" });
   const o = optsFor(r, SF, "release");
   const md = renderMarkdown(r, o);
   const html = renderHtml(r, o);
@@ -61,11 +61,11 @@ test("release render: MD and HTML are clean, self-contained, and show the go/no-
 });
 
 test("release render: golden MD snapshot", () => {
-  const r = releaseReport(SF);
+  const r = releaseReport(SF, { profile: "house" });
   assertSnapshot(renderMarkdown(r, optsFor(r, SF, "release")), SNAP_DIR, "release-silver.expected.md");
 });
 
 test("release render: golden HTML snapshot", () => {
-  const r = releaseReport(SF);
+  const r = releaseReport(SF, { profile: "house" });
   assertSnapshot(renderHtml(r, optsFor(r, SF, "release")), SNAP_DIR, "release-silver.expected.html");
 });

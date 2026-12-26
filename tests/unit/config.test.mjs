@@ -4,7 +4,7 @@ import { mkdtempSync, cpSync, writeFileSync, readFileSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadConfig, configFrom, withGraderOptions, DEFAULT_CONFIG, CONFIG_FILENAME } from "../../scripts/lib/config.mjs";
+import { loadConfig, configFrom, withGraderOptions, DEFAULT_CONFIG, CONFIG_FILENAME, ORIGIN } from "../../scripts/lib/config.mjs";
 import { resolveFindings, gatingFindings } from "../../scripts/lib/resolve-config.mjs";
 import { globToRegExp, matchSuppression } from "../../scripts/lib/suppressions.mjs";
 import { runGate } from "../../scripts/check.mjs";
@@ -54,7 +54,8 @@ test("G-BC: no askit.config.json is a no-op (DEFAULT_CONFIG; toolkit + minimal-s
   assert.equal(minimal.exitCode, 0);
   assert.equal(minimal.errorCount, 0);
   // A real finding is unchanged by the no-op resolver: a weak description stays a U5 warn.
-  const weak = runGate(path.join(FIXTURES, "anti/weak-description"));
+  // U5 is a house rule, and the option that asks for it is not a config file.
+  const weak = runGate(path.join(FIXTURES, "anti/weak-description"), undefined, { profile: "house" });
   const u5 = weak.findings.find((x) => x.reqId === "U5");
   assert.ok(u5, "U5 fires on a weak description");
   assert.equal(u5.effectiveSeverity, u5.severity, "no config => effectiveSeverity equals the emitted severity");
@@ -88,9 +89,9 @@ test("I: precedence is per-rule override > profile > declared", () => {
 // --- C: a profile downgrades the house/library-ladder checks (integration) -------------------------
 
 test("C: the plain-plugin profile turns the house checks off, so a house-only plugin grades clean", () => {
-  // A minimal plugin declared at advanced fails only HOUSE checks (S1-S3 convergent, G2/G4/G5 Gold:
-  // no agent-targets/prefix/components, no CI, no INDEX, no RELEASE-NOTES) and zero objective/vendor
-  // checks. So plain-plugin (all house checks off) grades it clean as Advanced, while real issues stay 0.
+  // A minimal plugin fails only HOUSE checks (S1-S3, G2/G4/G5: no agent-targets/prefix/components, no CI,
+  // no INDEX, no RELEASE-NOTES) and zero objective/vendor checks. So plain-plugin (all house checks off)
+  // passes it, while real issues stay 0. The `tier` it declares holds nothing back in either run.
   withPlugin(
     (dir) => {
       const lib = JSON.parse(readFileSync(path.join(dir, "library.json"), "utf8"));
@@ -98,17 +99,17 @@ test("C: the plain-plugin profile turns the house checks off, so a house-only pl
       writeFileSync(path.join(dir, "library.json"), JSON.stringify(lib, null, 2));
     },
     (dir) => {
-      const full = evaluate(dir, {}); // default askit-library profile
+      const full = evaluate(dir, { profile: "house" });
       const g2 = full.findings.find((x) => x.reqId === "G2");
       assert.ok(g2 && g2.effectiveSeverity === "error", "G2 self-hosting fires as a house error under askit-library");
-      assert.notEqual(full.tier, "advanced", "the full ladder blocks the house-incomplete plugin below advanced");
+      assert.equal(full.result, "fail", "the house rules fail the house-incomplete plugin");
       assert.equal(full.dispositions.realIssues, 0, "all failures are house, so zero objective/vendor real issues");
       assert.ok(full.dispositions.profileConformance >= 1, "the house failures show as profile conformance");
 
       writeConfig(dir, { profile: "plain-plugin" });
       const plain = evaluate(dir);
       assert.equal(plain.findings.find((x) => x.reqId === "G2").effectiveSeverity, "off", "plain-plugin turns the house G2 check off");
-      assert.equal(plain.tier, "advanced", "with the house checks off, the portable-clean plugin grades as Advanced");
+      assert.equal(plain.result, "pass", "with the house checks off, the portable-clean plugin passes");
       assert.equal(plain.dispositions.realIssues, 0);
     }
   );
@@ -160,7 +161,7 @@ test("H: a malformed or unknown-key config is surfaced as findings and never cra
   });
   withPlugin((dir) => writeConfig(dir, { profile: "nope", rules: { U99: "warn", U6: "loud" }, suppressions: [{ file: "x" }] }), (dir) => {
     const { config, findings } = loadConfig(dir);
-    assert.equal(config.profile.value, "askit-library", "unknown profile falls back");
+    assert.equal(config.profile.value, "plain-plugin", "unknown profile falls back");
     // ADR 0044: a REJECTED value keeps the default's origin. The subject wrote something, but it is not
     // the value in force, and stamping it `subject` would let a malformed config claim ownership of a
     // setting it never successfully chose - which the published-verdict trust step would then act on.
@@ -221,19 +222,36 @@ test("J-guard: the trust step RAISES ONLY - a stricter subject survives untouche
   assert.equal(gatingFindings([stricter]).length, 1);
 });
 
-test("J-grader: a GRADER-owned reduction passes through; the same value written by the SUBJECT does not", () => {
+test("J-grader: a GRADER-owned reduction passes through; a reduction below the default written by the SUBJECT does not", () => {
   // The whole point of config provenance, as one pair. plain-plugin resolves U4 to warn (ADR 0031's
   // calibration), and that is the real use of the mode: publishing an honest verdict about a third-party
-  // plugin against a rubric the GRADER chose. A subject writing the same profile into its own config
-  // gets no reduction, so the exemption cannot be self-granted.
+  // plugin against a rubric the GRADER chose. That profile is now the default, so a subject that writes it
+  // gets the same warning, and only a setting below the default is a self-granted exemption.
   const graderChose = withGraderOptions(cfg({ mode: "published-verdict" }), { profile: "plain-plugin" });
   const [byGrader] = resolveFindings([f("error", "U4")], graderChose, PROV);
   assert.equal(byGrader.effectiveSeverity, "warn", "the grader's own rubric is trusted");
   assert.equal(byGrader.trust, null);
 
   const [bySubject] = resolveFindings([f("error", "U4")], cfg({ mode: "published-verdict", profile: "plain-plugin" }), PROV);
-  assert.equal(bySubject.effectiveSeverity, "error", "a self-granted exemption is overruled");
-  assert.match(bySubject.trustNotice, /profile/);
+  assert.equal(bySubject.effectiveSeverity, "warn", "naming the default changes nothing");
+  assert.equal(bySubject.trust, null);
+
+  const off = { mode: "published-verdict", rules: { U4: "off" } };
+  const [offByGrader] = resolveFindings([f("error", "U4")], configFrom(off, ORIGIN.GRADER), PROV);
+  assert.equal(offByGrader.effectiveSeverity, "off");
+  assert.equal(offByGrader.trust, null);
+  const [offBySubject] = resolveFindings([f("error", "U4")], configFrom(off, ORIGIN.SUBJECT), PROV);
+  assert.equal(offBySubject.effectiveSeverity, "warn", "a self-granted exemption is overruled");
+  assert.match(offBySubject.trustNotice, /rules\.U4/);
+
+  // Which profile the subject's setting is measured against: the grader's if the grader chose one, and the
+  // default if the subject did. Both cases differ from the default, so neither passes by coincidence.
+  const lowered = withGraderOptions(cfg({ mode: "published-verdict", rules: { U4: "warn" } }), { profile: "house" });
+  const [underGrader] = resolveFindings([f("error", "U4")], lowered, PROV);
+  assert.equal(underGrader.effectiveSeverity, "error", "the grader asked for house, where U4 is an error");
+  assert.equal(underGrader.trust.raised, true);
+  const [underSubject] = resolveFindings([f("error", "U4")], cfg({ mode: "published-verdict", profile: "house", rules: { U4: "off" } }), PROV);
+  assert.equal(underSubject.effectiveSeverity, "warn", "the subject's own profile sets no trusted severity");
 });
 
 test("J-rollback: the trust step rolls back to the TRUSTED resolution, not to the declared severity", () => {

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { runGate, buildJsonReport, formatGithubAnnotations, parseArgs } from "../../scripts/check.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 
@@ -26,6 +28,19 @@ function runCli(args) {
   }
 }
 
+// The weak description is a house finding (U5), so a copy of the fixture asks for that one rule by name and
+// keeps the shape these CLI tests need: one warning, and a run that passes.
+function withWeakAsWarning(use) {
+  const dir = mkdtempSync(path.join(tmpdir(), "askit-gha-weak-"));
+  try {
+    cpSync(WEAK, dir, { recursive: true });
+    writeFileSync(path.join(dir, "askit.config.json"), JSON.stringify({ rules: { U5: "warn" } }), "utf8");
+    use(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 // --- parseArgs: the new flags are recognized without disturbing the existing ones ---
 
 test("parseArgs recognizes --json, --sarif, --gha as independent booleans, defaulting to false", () => {
@@ -42,7 +57,8 @@ test("parseArgs recognizes --json, --sarif, --gha as independent booleans, defau
 
 test("buildJsonReport serializes runGate's own return value plus the tier report - nothing more", () => {
   const ctx = loadPlugin(SF);
-  const r = runGate(SF, ctx);
+  // ADV4 is a house signal, and the adv4Measurement assertion below needs it to have run.
+  const r = runGate(SF, ctx, { profile: "house" });
   const j = buildJsonReport(SF, ctx, r);
   assert.equal(j.errorCount, r.errorCount);
   assert.equal(j.warnCount, r.warnCount);
@@ -69,7 +85,7 @@ test("buildJsonReport serializes runGate's own return value plus the tier report
 
 test("every finding in buildJsonReport's output carries provenance and effectiveSeverity", () => {
   const ctx = loadPlugin(WEAK);
-  const r = runGate(WEAK, ctx);
+  const r = runGate(WEAK, ctx, { profile: "house" });
   const j = buildJsonReport(WEAK, ctx, r);
   assert.ok(j.findings.length > 0, "the fixture must actually produce findings");
   for (const f of j.findings) {
@@ -151,24 +167,25 @@ test("formatGithubAnnotations escapes % \\r \\n in the message and : , in the fi
 // --- CLI --gha ---
 
 test("CLI check.mjs --gha emits GitHub Actions annotation lines for a fixture with real findings", () => {
-  const { stdout, code } = runCli([WEAK, "--gha"]);
-  const lines = stdout.trim().split("\n").filter(Boolean);
-  assert.ok(lines.length > 0, "the weak-description fixture must produce at least one annotation");
-  for (const line of lines) assert.match(line, /^::(error|warning|notice) /);
-  assert.equal(code, 0, "WEAK's warning does not fail the gate");
+  withWeakAsWarning((dir) => {
+    const { stdout, code } = runCli([dir, "--gha"]);
+    const lines = stdout.trim().split("\n").filter(Boolean);
+    assert.ok(lines.length > 0, "the weak-description fixture must produce at least one annotation");
+    for (const line of lines) assert.match(line, /^::(error|warning|notice) /);
+    assert.equal(code, 0, "WEAK's warning does not fail the gate");
+  });
 });
 
-test("an above-tier finding is a ::notice that NAMES the tier, never an ::error", () => {
-  // The F-032 half that severity alone does not fix. A reviewer seeing a bare `::notice` learns that
-  // the finding is not gating; they do not learn why. The annotation carries the rung, mirroring the
-  // labelled "above your declared tier" section the text output has always had.
-  const { stdout } = runCli([WEAK, "--gha"]);
-  const above = stdout.trim().split("\n").filter((l) => l.includes("above your declared tier"));
-  assert.ok(above.length > 0, "this fixture must carry at least one above-tier finding");
-  for (const line of above) {
-    assert.match(line, /^::notice /, "an above-tier finding must never be an error or a warning annotation");
-    assert.match(line, /above your declared tier \((universal|convergent|advanced)\)/, "and must name the rung");
+test("a plugin that declares a tier gets ::error for every error, and no notice about the tier", () => {
+  // WEAK declares "universal", which used to turn its errors above that rung into ::notice lines.
+  const { stdout, code } = runCli([WEAK, "--gha", "--profile", "house"]);
+  const lines = stdout.trim().split("\n");
+  assert.equal(lines.filter((l) => l.startsWith("::error ")).length, 6, "every error is annotated as one");
+  assert.ok(lines.every((l) => !l.includes("declared tier")));
+  for (const line of lines.filter((l) => l.startsWith("::notice "))) {
+    assert.match(line, /::advisory \(ADV\d\): /, "only an advisory finding is a notice");
   }
+  assert.equal(code, 1);
 });
 
 test("CLI check.mjs --gha prints nothing when there is nothing to annotate", () => {
@@ -189,9 +206,11 @@ test("CLI check.mjs rejects combining --json with --sarif or --gha", () => {
 // --- CLI --sarif: a real, valid SARIF document from this repo ---
 
 test("CLI check.mjs --sarif emits a parseable SARIF 2.1.0 document on stdout only", () => {
-  const { code, stdout } = runCli([WEAK, "--sarif"]);
-  const doc = JSON.parse(stdout);
-  assert.equal(doc.version, "2.1.0");
-  assert.ok(Array.isArray(doc.runs[0].results));
-  assert.equal(code, 0);
+  withWeakAsWarning((dir) => {
+    const { code, stdout } = runCli([dir, "--sarif"]);
+    const doc = JSON.parse(stdout);
+    assert.equal(doc.version, "2.1.0");
+    assert.ok(doc.runs[0].results.length > 0, "a document with no results would prove little");
+    assert.equal(code, 0);
+  });
 });

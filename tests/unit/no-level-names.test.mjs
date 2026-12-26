@@ -11,12 +11,11 @@ import { renderStepSummary } from "../../scripts/gha-step-summary.mjs";
 import { renderBanner, withBanner } from "../../scripts/gen-family-registry.mjs";
 import { buildResultBadgePayload } from "../../scripts/gen-tier-badge.mjs";
 import { renderIndex } from "../../scripts/gen-site-reports.mjs";
-import { withoutLevelNames } from "../../scripts/lib/tier.mjs";
 import { edited, libraryWith, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
 
-// AC-1.8 (ADR 0067): for a plugin that declares no tier, nothing a person reads names a level, says "None"
-// or says a plugin "earns" something. The defect this guards against was real: such a plugin was told in six
-// outputs that it had earned Gold.
+// AC-1.8 (ADR 0067): nothing a person reads names a level, says "None" or says a plugin "earns" something. The
+// defect this guards against was real: a plugin that declared no tier was told in six outputs that it had earned
+// Gold. A plugin that still has a tier reads the same, apart from the one line that says the field does nothing.
 
 const LEVEL = /\b(bronze|silver|gold|universal|convergent|tiers?|earn(?:s|ed|ing)?|medals?)\b|\bAdvanced\b|\bNone\b/i;
 // "None" and "Advanced" are ordinary words in lower case, so only their capitalised forms count.
@@ -94,28 +93,49 @@ for (const [name, options, word] of [
   });
 }
 
-test("the guard sees a level when there is one: the same outputs for a plugin that declares a tier", () => {
-  withPlugin({ change: { "library.json": libraryWith((d) => { d.tier = "universal"; }) } }, (dir) => {
-    assert.notDeepEqual(levelsIn(check(dir)), []);
-    assert.notDeepEqual(levelsIn(formatReport(evaluate(dir))), []);
+// The marketplace report puts that line under a heading of its own, which has to name the field.
+const HEADING = /Members that still have a `?tier`?/g;
+
+test("the guard sees a level when there is one: the line about the retired field, and nowhere else", () => {
+  const change = { "library.json": libraryWith((d) => { d.tier = "universal"; }), "RELEASE-NOTES.md": null, "AGENTS.md": null };
+  withPlugin({ change, config: { profile: "house" } }, (dir) => {
+    const notice = evaluate(dir).tierRetirementNotice;
+    assert.notDeepEqual(levelsIn(notice), [], "the control: the line names tiers");
+    const all = outputs(dir);
+    for (const output of ["check text", "evaluate text"]) assert.ok(all[output].includes(notice), `the control: ${output} prints the line`);
+    for (const [output, text] of Object.entries(all)) assert.deepEqual(levelsIn(text.replace(/\s+/g, " ").split(notice).join("").replace(HEADING, "").replace(/\bTIER\b/g, "")), [], output);
+    assert.match(check(dir), /^Fail: /m, "the control: house rules ran and found errors, so their messages were read");
   });
   assert.deepEqual(levelsIn("none of these, in advanced use"), []);
   assert.equal(levelsIn("Tier: None").length, 2);
 });
 
-test("no rule message keeps a level name once withoutLevelNames() has rewritten it", () => {
+test("no rule message names a level, for a plugin with a tier or without one", () => {
   // Read from the source and not from findings, so a message that no fixture triggers is covered as well.
   const dir = path.join(ROOT, "scripts/checks");
-  let rewritten = 0;
+  let scanned = 0;
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".mjs"))) {
-    for (const line of readFileSync(path.join(dir, file), "utf8").split(/\r?\n/)) {
-      const message = /\bfinding\(meta\.id, SEVERITY\.\w+, (.*)$/.exec(line)?.[1];
-      // A message about the tier FIELD only occurs where the plugin or a component wrote one.
-      if (!message || /"tier"|declares tier/.test(message)) continue;
-      const text = message.replace(/\$\{[^}]*\}/g, "");
-      if (levelsIn(text).length > 0) rewritten++;
-      assert.deepEqual(levelsIn(withoutLevelNames(text)), [], `${file}: ${text.slice(0, 120)}`);
+    const source = readFileSync(path.join(dir, file), "utf8").replace(/^\s*(\/\/|\*|\/\*).*$/gm, "");
+    for (const call of source.matchAll(/\bfinding\(/g)) {
+      scanned++;
+      const text = callAt(source, call.index);
+      assert.match(text, /\breqId: .*\)$/s, `${file}: the scan read the whole call`);
+      assert.deepEqual(levelsIn(text.replace(/\$\{[^}]*\}/g, "")), [], `${file}: ${text.slice(0, 160)}`);
     }
   }
-  assert.ok(rewritten >= 12, `the scan found only ${rewritten} messages with a level name, so it may have stopped reading them`);
+  assert.ok(scanned >= 120, `the scan read only ${scanned} messages, so it may have stopped reading them`);
 });
+
+/** The source of one call, up to the bracket that closes it. Brackets inside a string do not count. */
+function callAt(source, start) {
+  let depth = 0, quote = null;
+  for (let i = source.indexOf("(", start); i < source.length; i++) {
+    const c = source[i];
+    if (c === "\\") { i++; continue; }
+    if (quote) { if (c === quote) quote = null; continue; }
+    if (c === '"' || c === "'" || c === "`") quote = c;
+    else if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return source.slice(start, i + 1);
+  }
+  return source.slice(start);
+}
