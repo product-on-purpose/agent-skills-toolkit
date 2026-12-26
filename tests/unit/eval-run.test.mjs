@@ -250,7 +250,15 @@ test("runOne compares the findings about the plugin, so a warning about its aski
   }
 });
 
-test("runOne refuses equal counts with different exit codes, as for a catalogue with a failing member", () => {
+test("runOne refuses a catalogue, also when both commands pass", () => {
+  const clone = makePinnedClone(SILVER), out = tmpOutDir();
+  const { seam } = stubSeam({ json: { scope: "marketplace", findings: [], summary: { errors: 0, warns: 0 } } });
+  try {
+    assert.throws(() => runOne(entryFor(clone), { repoRoot: ROOT, outDir: out }, { seam, now: () => FIXED_NOW }), /is a catalogue.*Record its members one by one/s);
+  } finally { rmSync(clone.dir, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
+});
+
+test("runOne refuses equal counts with different exit codes", () => {
   const clone = makePinnedClone(SILVER), out = tmpOutDir();
   const { seam } = stubSeam();
   const redReport = (call) => ({ ...seam(call), ...(call.args.includes("--out") ? { status: 1 } : {}) });

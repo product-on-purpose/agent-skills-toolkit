@@ -40,6 +40,7 @@ function toolkitVersion() {
 function buildRunMeta(startedAtMs, target, opts, command) {
   return {
     command, // built from the options as they were given; `invocation` has the values they resolved to
+    folder: path.basename(path.resolve(target)),
     startedAt: new Date(startedAtMs).toISOString(),
     durationMs: Date.now() - startedAtMs,
     toolkitVersion: toolkitVersion(),
@@ -339,7 +340,7 @@ export function evaluate(target, opts = {}) {
   // as off either way (baseReport()'s own fail-closed default), but only one of them was CHOSEN.
   return {
     ...baseReport("unknown", target, [f], undefined, {
-      run: { command: repeatCommand("unknown", opts), invocation: { target, profile: opts.profile ?? null, mode: opts.mode ?? null, noAdvisory: !!opts.noAdvisory } },
+      run: { command: repeatCommand("unknown", opts), folder: path.basename(path.resolve(target)), invocation: { target, profile: opts.profile ?? null, mode: opts.mode ?? null, noAdvisory: !!opts.noAdvisory } },
     }),
     // Nothing was checked, so this is not a failure of a plugin (ADR 0067 section 3).
     result: RESULT.COULD_NOT_RUN,

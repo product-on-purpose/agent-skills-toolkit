@@ -67,7 +67,11 @@
         "nodeVersion": { "type": "string" },
         "command": {
           "type": "string",
-          "description": "The command that repeats this run, with the options the caller gave. Absent for a target that is neither a plugin nor a skill."
+          "description": "The command that repeats this run, with the options the caller gave."
+        },
+        "folder": {
+          "type": "string",
+          "description": "The name of the folder that was checked, for the title of a report when the target is \".\"."
         },
         "invocation": { "type": "object" }
       }

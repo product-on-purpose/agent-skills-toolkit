@@ -154,6 +154,13 @@ export function main(argv = process.argv.slice(2)) {
     return 1;
   }
 
+  // The two commands choose what they check on their own: a folder with a SKILL.md at its root and no library.json is
+  // a plugin to one and a skill to the other. Two results on one page would be worse than no page.
+  if (!html.text.includes(report.verdict)) {
+    console.error(`gen-site-reports: the HTML report does not state the result of tier-report.mjs ("${report.verdict}"), so the two did not check the same thing`);
+    return 1;
+  }
+
   // Provenance is ADDED here rather than expected from tier-report.mjs, whose output is a consumer-facing
   // contract this site-generation need has no business changing. Same sha resolver the badge uses, so the
   // two artifacts published by one deploy cannot name different commits.

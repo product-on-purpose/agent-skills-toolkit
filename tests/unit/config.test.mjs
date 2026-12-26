@@ -239,7 +239,7 @@ test("a value that no message can print as text is refused like any other, and d
 });
 
 test("a waiver whose reason is no text still waives, with a warning, and every output can print it", () => {
-  for (const reason of [{ toString: 1 }, null, ["a"]]) withPlugin((dir) => {
+  for (const reason of [{ toString: 1 }, null, ["a"], 7, true]) withPlugin((dir) => {
     writeConfig(dir, { suppressions: [{ reqId: "U4", reason }] });
     mkdirSync(path.join(dir, "skills/other-name"), { recursive: true });
     writeFileSync(path.join(dir, "skills/other-name/SKILL.md"), "---\nname: a-name\ndescription: Files a note. Use when a note has no folder.\n---\n\nText.\n");
@@ -250,6 +250,7 @@ test("a waiver whose reason is no text still waives, with a warning, and every o
       assert.equal(u4.suppressed, mode === "local", "a published verdict clears it");
       assert.ok(report.findings.some((f) => f.operator && /has no reason/.test(f.message)));
       for (const page of [renderMarkdown(report, {}), renderHtml(report, {}), formatReport(report)]) assert.match(page, /U4/);
+      assert.equal(u4.suppressionReason, null, "SARIF allows only text as a justification");
     }
   });
 });

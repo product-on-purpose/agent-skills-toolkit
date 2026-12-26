@@ -21,7 +21,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A warning about `askit.config.json` appears in the marketplace report too.** It is in the text, Markdown, HTML and JSON output, beside the member it belongs to.
 - **The public report and the family registry on this project's site do not accept a plugin's own waivers of core rules.** The badge beside them already refused those. No result on either page changed.
 - **The messages of nine house rules no longer name a tier.** A waiver that quotes the old words still works. The SARIF fingerprint of such a finding changes for a plugin that declares a tier, so a code-scanning tool may show it once as closed and once as new.
-- **U18 (the size of a command's description) reads "not applicable" for a plugin that has a `tier` and no Codex target.** It read "pass", although nothing was checked. The result of the plugin does not change.
+- **U18 (the size of a command file) reads "not applicable" for a plugin that has a `tier` and no Codex target.** It read "pass", although nothing was checked. The result of the plugin does not change.
 - **U1 (library.json) does not look at `tier`, and S8 (the manifest mirrors the components) does not compare a component's `tier`.**
 
 ### Fixed
@@ -32,7 +32,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A marketplace member whose check crashed reads "NOT CHECKED".** The Markdown and HTML reports showed it as OK with zero errors.
 - **An odd value in `askit.config.json`, such as an object where a profile name or the text of a waiver belongs, gets a message.** Some of them crashed the check.
 - **Text from a plugin cannot add an image, a heading, or a link that hides its address** to the marketplace report or the job summary.
-- **A flag without its value is refused, also when the same flag follows again.** `--mode --strict --mode local` ran without `--strict`, and `--profile ./my-plugin --profile core` checked the current folder. `evaluate` now uses the last of two values, as `check` does. It used the first.
+- **`--mode` and `--profile` are refused without a value, also when the same flag follows again.** `--mode --strict --mode local` ran without `--strict`, and `--profile ./my-plugin --profile core` checked the current folder. `evaluate` now uses the last of two values, as `check` does. It used the first.
 
 ### Removed
 

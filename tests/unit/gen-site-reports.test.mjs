@@ -10,7 +10,7 @@ import { parse as parseYaml } from "yaml";
 import { renderIndex, parseArgs } from "../../scripts/gen-site-reports.mjs";
 import { renderBanner } from "../../scripts/gen-family-registry.mjs";
 import { runGate } from "../../scripts/check.mjs";
-import { edited, withPlugin } from "./_tierless-plugin.mjs";
+import { edited, withFiles, withPlugin } from "./_tierless-plugin.mjs";
 import { TIER_SCOPE_SENTENCE, LIMITATIONS_URL } from "../../scripts/lib/tier-scope.mjs";
 import { RESULT_SCOPE_SENTENCE, RULES_URL } from "../../scripts/lib/run-result.mjs";
 
@@ -78,6 +78,17 @@ test("RS-D3: a FAILING grade is still published - that is the grade a reader mos
   const html = readFileSync(path.join(dir, "report.html"), "utf8");
   assert.ok(html.length > 1000, "the rendered report must be a real document, not an empty shell");
   assert.match(html, /<html/i);
+});
+
+test("no page is written when the two commands did not check the same thing", () => {
+  // One of them reads this folder as a plugin, and the other as the single skill at its root.
+  const skill = (link) => `---\nname: a-note\ndescription: Files a note. Use when a note has no folder.\n---\n\nText${link}.\n`;
+  withFiles({ ".claude-plugin/plugin.json": '{ "name": "two-things", "version": "1.0.0" }', "SKILL.md": skill(""), "skills/a-note/SKILL.md": skill(" [gone](gone.md)") }, (both) => {
+    const dir = outDir(), { code, out } = run([both, "--out-dir", dir]);
+    assert.equal(code, 1, out);
+    assert.match(out, /did not check the same thing/);
+    assert.equal(existsSync(path.join(dir, "index.html")), false);
+  });
 });
 
 test("a plugin cannot waive a core rule for itself on its public pages, as it cannot on the badge", () => {

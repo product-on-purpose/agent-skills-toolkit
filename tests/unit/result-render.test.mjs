@@ -117,8 +117,13 @@ test("a report is never titled '.', whatever the plugin leaves out", () => {
   try {
     const report = evaluate(".");
     assert.deepEqual([report.library?.name, report.target], [undefined, "."], "the control: only the folder has a name");
-    assert.match(renderMarkdown(report, {}), /^# hook-documented - /);
-    assert.match(renderHtml(report, {}), /<title>hook-documented - /);
+    const titled = (when) => {
+      assert.match(renderMarkdown(report, {}), /^# hook-documented - /, when);
+      assert.match(renderHtml(report, {}), /<title>hook-documented - /, when);
+    };
+    titled("in the folder itself");
+    process.chdir(before);
+    titled("and from another folder, for a report that was saved");
   } finally { process.chdir(before); }
 });
 

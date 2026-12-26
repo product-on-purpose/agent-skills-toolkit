@@ -6,7 +6,7 @@ import { metaFor } from "./report-meta.mjs";
 import { renderResultHtml, renderResultMarkdown } from "./result-render.mjs";
 import { commandFolder, commandOf, resultWord } from "./run-result.mjs";
 import { mdCodeSpan } from "./md-escape.mjs";
-import { effSev, escapeHtml, escapeMd, inert, inertTable, basename, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand } from "./report-shared.mjs";
+import { effSev, escapeHtml, escapeMd, inert, inertTable, folderOf, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand } from "./report-shared.mjs";
 import { TIER_NAME, TIER_SUB, TIER_ORDER } from "./tier.mjs";
 
 // --- tier display vocabulary (universal/convergent/advanced -> Bronze/Silver/Gold) ---
@@ -131,7 +131,7 @@ function deriveModel(report, opts = {}) {
 
   return {
     scope: report.scope, isPlugin,
-    subject: lib?.name ?? basename(report.target),
+    subject: lib?.name ?? folderOf(report),
     version: lib?.version ?? null,
     // NEVER fall back to report.tier here. That is the EARNED tier, and using it as the DECLARED tier
     // made a subject with no library.json render "declares the Gold (Advanced) tier and earns Gold",
@@ -907,7 +907,7 @@ function deriveCollectionModel(report, opts = {}) {
     scope: "marketplace",
     command: commandOf(report),
     commandFolder: commandFolder(report),
-    subject: report.catalogue?.name ?? basename(report.target),
+    subject: report.catalogue?.name ?? folderOf(report),
     version: report.catalogue?.version ?? null,
     owner: report.catalogue?.owner ?? null,
     target: report.target,

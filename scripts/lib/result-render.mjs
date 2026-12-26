@@ -10,7 +10,7 @@ import { provenanceByReq } from "./registry.mjs";
 import { claimsEdition, commandFolder, commandOf, NO_EDITION_CLAIMED, RESULT, RESULT_SCOPE_SENTENCE, resultWord, RULES_URL, SHORT_PROFILE_NAMES, withCommandOf } from "./run-result.mjs";
 import { TIER_NAME } from "./tier.mjs";
 import {
-  basename, componentInventory, effSev, escapeHtml, healthBandText, healthMeasurementText,
+  folderOf, componentInventory, effSev, escapeHtml, healthBandText, healthMeasurementText,
   htmlAdvisoryBand, htmlReleaseReadiness, htmlSection, inert, inertTable, mdTable, SCRIPT, STYLE,
 } from "./report-shared.mjs";
 
@@ -85,7 +85,7 @@ export function deriveResultModel(report, opts = {}) {
   const warns = (report.findings ?? []).filter((f) => !f.operator && !f.suppressed && effSev(f) === "warn").length;
   return {
     isSkill: report.scope === "component",
-    subject: lib?.name ?? (report.scope === "component" ? report.components?.[0]?.name : null) ?? basename(report.target),
+    subject: lib?.name ?? (report.scope === "component" ? report.components?.[0]?.name : null) ?? folderOf(report),
     version: lib?.version ?? null,
     verdict: report.verdict,
     result: report.result,

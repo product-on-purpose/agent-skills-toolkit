@@ -295,6 +295,9 @@ export function runOne(entry, opts = {}, deps = {}) {
     renderStatus[fmt] = r.status;
   }
   const report = readJsonSafe(outputs.json).data ?? {};
+  // The gate checks the root of a catalogue as one plugin. It says nothing about the members, so its result must not
+  // be recorded for them, even when both commands pass.
+  if (report.scope === "marketplace") refuse(`${target} is a catalogue, and the gate checks one plugin. Record its members one by one.`, "seam-scope-mismatch");
 
   // The gate seam (`check`) and the render seam (`evaluate`) can disagree on a run's verdict for more
   // than one reason, not only the one originally diagnosed (E15 / RS-B1 reading 20: a --subpath run can
@@ -318,13 +321,12 @@ export function runOne(entry, opts = {}, deps = {}) {
     );
   }
 
-  // Equal counts are not yet an equal verdict: the gate reads the root of a catalogue as one plugin, and the report
-  // fails for a member without counting an error of its own.
+  // Equal counts are not yet an equal verdict.
   const unlike = Object.entries(renderStatus).filter(([, status]) => status !== gate.status);
   if (unlike.length) {
     refuse(
       `the gate seam and the render seam disagree on this run's verdict for ${target}: the gate exited ${gate.status}, and the ` +
-      `render exited ${unlike.map(([fmt, status]) => `${status} for ${fmt}`).join(", ")}. The gate checks one plugin, so a catalogue has to be recorded member by member.`,
+      `render exited ${unlike.map(([fmt, status]) => `${status} for ${fmt}`).join(", ")}.`,
       "seam-scope-mismatch"
     );
   }

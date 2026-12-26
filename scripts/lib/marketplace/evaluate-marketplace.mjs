@@ -337,7 +337,7 @@ export function evaluateMarketplace(target, opts = {}) {
     scope: "marketplace",
     target: root,
     // Where the members were looked for is shown further down in the report, so the command names no folder.
-    run: { command: repeatCommand("marketplace", opts) + " --members <dir>".repeat(opts.searchRoots?.length ?? 0) },
+    run: { command: repeatCommand("marketplace", opts) + " --members <dir>".repeat(opts.searchRoots?.length ?? 0), folder: path.basename(path.resolve(root)) },
     catalogue: {
       name: manifest.data?.name ?? null,
       version: manifest.data?.metadata?.version ?? null,

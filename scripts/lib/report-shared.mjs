@@ -4,7 +4,6 @@
 // why:          a plugin without a tier has its own renderer (result-render.mjs, ADR 0067), and two copies of
 //               the escaping or of the page shell would drift apart
 // used-by:      scripts/lib/report-render.mjs and scripts/lib/result-render.mjs
-import path from "node:path";
 import { escapeMdCell } from "./md-escape.mjs";
 
 const effSev = (f) => f.effectiveSeverity ?? f.severity;
@@ -31,8 +30,10 @@ function escapeMd(s) {
   return escapeMdCell(String(s ?? "").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
 }
 
-// Resolved first, because "." is the usual target and is no name for a report.
-const basename = (p) => path.resolve(String(p ?? "")).split(/[\\/]/).filter(Boolean).pop() ?? String(p ?? "");
+const basename = (p) => String(p ?? "").split(/[\\/]/).filter(Boolean).pop() ?? String(p ?? "");
+// The run writes down the name of its folder, because "." is the usual target and is no name for a report. Working it
+// out here would name the folder the renderer happens to run in.
+const folderOf = (report) => report.run?.folder ?? basename(report.target);
 
 function mdTable(headers, rows) {
   const line = (cells) => "| " + cells.map((c) => escapeMd(c)).join(" | ") + " |";
@@ -345,4 +346,4 @@ function htmlAdvisoryBand(m, { word = "grade" } = {}) {
   return "";
 }
 
-export { effSev, escapeHtml, escapeMd, inert, inertTable, basename, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand };
+export { effSev, escapeHtml, escapeMd, inert, inertTable, folderOf, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand };
