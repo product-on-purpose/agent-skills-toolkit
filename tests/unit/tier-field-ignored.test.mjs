@@ -1,0 +1,181 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { runGate } from "../../scripts/check.mjs";
+import { evaluate } from "../../scripts/evaluate.mjs";
+import { evaluateMarketplace, formatMarketplaceReport } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
+import { describeRules } from "../../scripts/lib/run-result.mjs";
+import { resolveRunConfig } from "../../scripts/lib/config.mjs";
+import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
+import { edited, libraryWith, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
+
+// ADR 0067, second half: a `tier` in library.json does nothing any more. These tests hold what a plugin that
+// still has the field sees, including the two kinds of plugin that may fail now although v1.24.0 passed them.
+
+const SKILL = "skills/nb-tidy/SKILL.md";
+const withTier = (tier, extra = () => {}) => ({ "library.json": libraryWith((l) => { l.tier = tier; extra(l); }) });
+const LEVEL = /\b(bronze|silver|gold|convergent|universal|advanced)\b/i;
+const cli = (script, ...args) => {
+  try { return { code: 0, out: execFileSync(process.execPath, [path.join(ROOT, "scripts", script), ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) }; }
+  catch (e) { return { code: e.status, out: String(e.stdout) }; }
+};
+const outcome = (dir, opts) => { const r = runGate(dir, undefined, opts); return [r.result, r.errorCount, r.warnCount, r.exitCode]; };
+const messages = (dir, id) => runGate(dir).findings.filter((f) => f.reqId === id).map((f) => f.message);
+
+test("AC-4.3: a plugin marked advanced runs the core rules, passes, names no level, and is told how to keep the house rules", () => {
+  withPlugin({ change: withTier("advanced"), reindex: true }, (dir) => {
+    for (const script of ["check.mjs", "evaluate.mjs", "tier-report.mjs"]) {
+      const { code, out } = cli(script, dir);
+      assert.equal(code, 0, script);
+      assert.match(out, /^Pass: 13 core rules\. 22 house rules not run\.$/m, script);
+      assert.doesNotMatch(out, LEVEL, script);
+    }
+    const lines = cli("check.mjs", dir).out.split("\n").filter((l) => l.includes("Tiers are retired"));
+    assert.equal(lines.length, 1, "one line, once");
+    assert.match(lines[0], /"profile": "house"/);
+  });
+});
+
+test("whatever the field holds, the result is the one the plugin gets without it", () => {
+  const broken = edited(SKILL, "references/headings.md", "references/gone.md");
+  for (const change of [{}, broken]) {
+    const without = withPlugin({ change }, (dir) => outcome(dir));
+    for (const tier of ["universal", "convergent", "advanced", "banana", null, 3]) {
+      withPlugin({ change: { ...change, ...withTier(tier) } }, (dir) => {
+        assert.deepEqual(outcome(dir), without, `tier ${JSON.stringify(tier)}`);
+        assert.match(runGate(dir).tierRetirementNotice, /^Tiers are retired/, `tier ${JSON.stringify(tier)}`);
+      });
+    }
+  }
+});
+
+test("a plugin that chose its rules is not told to choose them, and one without the field is told nothing", () => {
+  withPlugin({ change: withTier("advanced"), config: { rules: { S3: "error" } } }, (dir) => {
+    const notice = runGate(dir).tierRetirementNotice;
+    assert.match(notice, /^Tiers are retired/);
+    assert.doesNotMatch(notice, /"profile"/);
+  });
+  withPlugin({}, (dir) => assert.equal("tierRetirementNotice" in runGate(dir), false));
+});
+
+test("exception 1: an error of a house rule the plugin asked for counts, however low its tier is", () => {
+  // v1.24.0 let both of these pass, because G5 belonged above the declared tier.
+  const change = { ...withTier("universal"), "RELEASE-NOTES.md": null };
+  for (const config of [{ rules: { G5: "error" } }, { profile: "house", rules: { G4: "off" } }]) {
+    withPlugin({ change, config }, (dir) => {
+      const r = runGate(dir);
+      assert.deepEqual([r.result, r.errorCount, r.exitCode], ["fail", 1, 1], JSON.stringify(config));
+      assert.deepEqual(r.findings.filter((f) => f.effectiveSeverity === "error").map((f) => f.reqId), ["G5"]);
+    });
+  }
+});
+
+const waiver = (extra) => ({ suppressions: [{ reqId: "U5", reason: "agreed", ...extra }] });
+/** Settings v1.24.0 already warned about when the plugin had a tier. */
+const ANNOUNCED = {
+  "an unknown mode": { mode: "banana" }, "an unknown profile": { profile: "banana" }, "an unknown rule": { rules: { Z9: "error" } },
+  "a severity that does not exist": { rules: { U5: "loud" } }, "rules that are text": { rules: "U5" },
+  "a waiver without a rule": { suppressions: [{ reason: "agreed" }] }, "waivers that are not a list": { suppressions: {} },
+};
+/** Settings v1.24.0 ignored without a word when the plugin had a tier. */
+const SILENT = {
+  "a file that holds null": "null", "an empty list of rules": { rules: [] }, "an extra key in a rule": { rules: { U5: { severity: "warn", file: "docs/**" } } },
+  "a waiver for an unknown rule": waiver({ reqId: "Z9" }), "a waiver whose file is not text": waiver({ file: 3 }), "a waiver whose message is not text": waiver({ message: [] }),
+  "an unknown key in a waiver": waiver({ path: "x" }), "an unknown setting": { profil: "core" },
+  "a key written twice": '{ "rules": { "U5": "warn" }, "rules": { "U7": "warn" } }',
+};
+
+test("exception 2: with a tier, a setting v1.24.0 warned about stops the run, and one it ignored silently only warns", () => {
+  const run = (config, change = {}) => withPlugin({ change, config }, (dir) => {
+    const r = runGate(dir);
+    const said = r.findings.filter((f) => f.check === "operator/config-loader" || f.reqId === null).map((f) => [f.effectiveSeverity, f.message]);
+    return { exit: r.exitCode, said };
+  });
+  for (const [what, config] of Object.entries(ANNOUNCED)) {
+    for (const change of [{}, withTier("universal")]) {
+      const { exit, said } = run(config, change);
+      assert.equal(exit, 2, what);
+      assert.equal(said.filter(([s]) => s === "error").length, 1, `${what}: said once`);
+    }
+  }
+  for (const [what, config] of Object.entries(SILENT)) {
+    assert.equal(run(config).exit, 2, `${what}, without a tier`);
+    const { exit, said } = run(config, withTier("universal"));
+    assert.equal(exit, 0, `${what}, with a tier`);
+    assert.deepEqual(said.map(([s]) => s), ["warn"], what);
+    assert.match(said[0][1], /the next major version stops the run here$/, what);
+  }
+});
+
+test("a setting that stops one run and a setting that only warns are told apart in the same file", () => {
+  withPlugin({ change: withTier("universal"), config: { profil: "core", profile: "banana" } }, (dir) => {
+    const { findings } = resolveRunConfig(dir, loadPlugin(dir).library);
+    assert.deepEqual(findings.map((f) => f.severity).sort(), ["error", "warn"]);
+    assert.match(findings.find((f) => f.severity === "error").message, /^unknown profile 'banana'/);
+    assert.match(findings.find((f) => f.severity === "warn").message, /^unknown setting 'profil'/);
+  });
+});
+
+/** A plugin that breaks the rule, the words its message had in v1.24.0, and the words it has now. */
+const REWORDED = [
+  ["S1", { "library.json": libraryWith((l) => { l.tier = "convergent"; delete l["agent-targets"]; }) }, "REQUIRED at Convergent+", "(required; Standard"],
+  ["G5", { ...withTier("advanced"), "RELEASE-NOTES.md": null }, "Gold requires a", "this rule requires a"],
+  ["G2", { ...withTier("advanced"), ".github/workflows/ci.yml": null }, "Gold requires self-hosting CI", "this rule requires self-hosting CI"],
+  ["G4", { ...withTier("advanced"), "INDEX.md": null }, "at Gold it is generated by gen-index", "it is generated by gen-index"],
+];
+
+test("a waiver that quotes the old words of a house rule still works, and so does one that quotes the new words", () => {
+  for (const [reqId, change, then, now] of REWORDED) {
+    for (const message of [then, now]) {
+      withPlugin({ change, config: { rules: { [reqId]: "error" }, suppressions: [{ reqId, message, reason: "agreed" }] } }, (dir) => {
+        const hit = runGate(dir).findings.filter((f) => f.reqId === reqId);
+        assert.ok(hit.length > 0, `${reqId} fires`);
+        assert.ok(hit.every((f) => f.suppressed), `${reqId}: "${message}" waives it`);
+        assert.ok(hit.every((f) => !LEVEL.test(f.message)), `${reqId}: the message names no level`);
+      });
+    }
+    withPlugin({ change, config: { rules: { [reqId]: "error" }, suppressions: [{ reqId, message: "words of another rule", reason: "agreed" }] } }, (dir) => {
+      assert.ok(runGate(dir).findings.some((f) => f.reqId === reqId && !f.suppressed), `${reqId}: other words waive nothing`);
+    });
+  }
+});
+
+test("an INDEX.md generated while the plugin had a tier is not out of date", () => {
+  withPlugin({ change: withTier("advanced"), reindex: true, config: { rules: { G4: "error" } } }, (dir) => {
+    assert.deepEqual(messages(dir, "G4"), []);
+    assert.equal(runGate(dir).exitCode, 0);
+  });
+});
+
+test("a library.json that cannot be read gets no line about a tier, and a silent setting beside it only warns", () => {
+  // Nobody can say whether the field is there, so the run does not claim that it is.
+  withPlugin({ change: { "library.json": "{ nope" }, config: { profil: "core" } }, (dir) => {
+    const r = runGate(dir);
+    assert.equal("tierRetirementNotice" in r, false);
+    assert.ok(r.findings.some((f) => /^unknown setting 'profil'/.test(f.message) && f.effectiveSeverity === "warn"));
+  });
+});
+
+test("a catalogue member with a tier is checked like any other member, and its line names no level", () => {
+  withPlugin({ change: withTier("advanced") }, (dir) => {
+    withFiles({
+      ".claude-plugin/marketplace.json": JSON.stringify({ name: "c", plugins: [{ name: "notebook-tools", version: "1.2.0", source: "./m" }] }),
+      "askit.marketplace.json": JSON.stringify({ members: { "notebook-tools": dir } }),
+    }, (root) => {
+      const report = evaluateMarketplace(root);
+      const [member] = report.members;
+      assert.deepEqual([member.result, member.declaredTier, member.earnedTier, member.noTier], ["pass", null, "none", true]);
+      assert.match(member.tierRetirementNotice, /^Tiers are retired/);
+      assert.doesNotMatch(formatMarketplaceReport(report), LEVEL);
+    });
+  });
+});
+
+test("this repository still checks itself with all 35 rules, because its askit.config.json asks for them", () => {
+  const { config } = resolveRunConfig(ROOT, loadPlugin(ROOT).library);
+  const { core, house } = describeRules(config);
+  assert.deepEqual([core.on.length, house.on.length, house.off.length], [13, 22, 0]);
+  const report = evaluate(ROOT);
+  assert.equal(report.result, "pass");
+});
