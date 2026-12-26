@@ -1,7 +1,6 @@
 {
   "name": "fx-self-consistency",
   "version": "1.19.0",
-  "tier": "advanced",
   "standard": "0.16",
   "skills": [
     {

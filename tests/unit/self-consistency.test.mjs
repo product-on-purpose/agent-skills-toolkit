@@ -50,9 +50,9 @@ test("self consistency: the repaired tree is green, so the guard is not firing o
 
 test("self consistency: a body-only drift reds with ZERO spine disagreements", () => {
   // This is what proves the whole-document comparison is load-bearing rather than riding on the spine
-  // comparison. tests/fixtures/self-consistency/body-drift/ has all four spine fields correct and one
+  // comparison. tests/fixtures/self-consistency/body-drift/ has all three spine fields correct and one
   // stale skill description - the shape produced by editing a SKILL.md and forgetting the generator.
-  // If the guard were only the four-field comparison, this tree would pass.
+  // If the guard were only the three-field comparison, this tree would pass.
   const { error, spine, divergence } = findSelfInconsistency(path.join(FIX, "body-drift"));
   assert.equal(error, null);
   assert.deepEqual(spine, [], "the spine layer must find nothing here, or this proves nothing");

@@ -38,7 +38,7 @@ import * as folderReadme from "../checks/folder-readme.mjs";
 import * as sourceDoc from "../checks/source-doc.mjs";
 import * as docsPresence from "../checks/docs-presence.mjs";
 import { withoutLevelNames } from "./suppressions.mjs";
-import { declaresNoTier } from "./tier.mjs";
+import { declaresNoTier } from "./retired-tier.mjs";
 
 /** Ordered checks. Each exports { meta:{id,tier,reqId}, check(ctx)->Finding[] }. */
 export const CHECKS = [

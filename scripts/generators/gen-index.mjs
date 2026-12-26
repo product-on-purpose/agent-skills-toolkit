@@ -1,18 +1,15 @@
 // what-it-is:   the INDEX.md generator
 // what-it-does: regenerates the navigational INDEX.md deterministically from library.json plus component frontmatter
 // why:          a generated index that is drift-checked (G4) cannot silently disagree with the components it lists.
-//               The Bronze/Silver/Gold tier label comes from TIER_NAME in scripts/lib/tier.mjs, the same mapping
-//               report-render.mjs and check-readme-version.mjs read, rather than a local copy - round 4 of the
-//               pre-release adversarial review found this file had kept its own independent TIER_LABEL even after
-//               round 3 centralized the mapping for the other two consumers, so the generated index could have
-//               drifted from the reports and the README guard without any test catching it. The values happen to
-//               be byte-identical, so importing the shared mapping changed no generated output on this repository.
+//               Tiers are retired (ADR 0067), so no level is written. An INDEX.md from an earlier version still
+//               names one, and G4 accepts it: it asks this generator for the old line, whose names come from
+//               scripts/lib/retired-tier.mjs
 // used-by:      run by contributors and the per-phase cadence; its output is drift-checked by index-drift (G4)
 import { loadPlugin } from "../lib/load-plugin.mjs";
 import { writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { normalizeArgPath } from "../lib/fs-utils.mjs";
-import { TIER_NAME } from "../lib/tier.mjs";
+import { TIER_NAME } from "../lib/retired-tier.mjs";
 
 /**
  * The Manifests and Documentation rows, as data rather than fixed strings.
@@ -89,12 +86,15 @@ export function selfValidationLine(declared) {
  * (overview) and AGENTS.md (agent guidance), not here. Components are name-sorted and rendered
  * as links to their on-disk paths so the map stays click-through; the output is stable for the
  * drift check.
+ *
+ * `retiredTier` is for index-drift (G4) alone. It writes the level line that versions up to v1.24.0 wrote, so
+ * that a file made by them still compares equal. The generator itself passes nothing, and the `tier` in
+ * library.json is not read.
  */
-export function renderIndex(ctx) {
+export function renderIndex(ctx, retiredTier) {
   const data = ctx.library?.data ?? {};
   const name = data.name ?? "plugin";
-  const tier = data.tier;
-  const label = TIER_NAME[tier];
+  const label = TIER_NAME[retiredTier];
   const skills = [...(ctx.skills ?? [])].sort(byName);
   const subagents = [...(ctx.subagents ?? [])].sort(byName);
   const commands = [...(ctx.commands ?? [])].sort(byName);
@@ -106,10 +106,10 @@ export function renderIndex(ctx) {
   lines.push("> drift-checked (G4). Edit the source, not this file. Overview and positioning are");
   lines.push("> in [`README.md`](README.md); agent guidance is in [`AGENTS.md`](AGENTS.md).");
   lines.push("");
-  const tierBits = [];
-  if (label) tierBits.push(`**Tier:** ${label} (${tier}).`);
-  if (data.standard) tierBits.push(`Standard ${data.standard}.`);
-  if (data.version) tierBits.push(`Version ${data.version}.`);
+  const stateBits = [];
+  if (label) stateBits.push(`**Tier:** ${label} (${retiredTier}).`);
+  if (data.standard) stateBits.push(`Standard ${data.standard}.`);
+  if (data.version) stateBits.push(`Version ${data.version}.`);
   // E35, FIXED at v1.13.0 (ADR 0044's subrule rule). This line used to be emitted UNCONDITIONALLY,
   // including into plugins that have no `scripts/check.mjs`, so for them it named a command nothing
   // installs - shipped inside the CONSUMER's own repository, over their signature. Found by running this
@@ -131,8 +131,8 @@ export function renderIndex(ctx) {
   // rather than a command string - free text would let a plugin write arbitrary content into its own
   // INDEX through our generator, and would give G4 a value it cannot check. A generator should not infer
   // a fact about a repository that the repository can simply state.
-  tierBits.push(selfValidationLine(data.selfValidation));
-  lines.push(tierBits.join(" "));
+  stateBits.push(selfValidationLine(data.selfValidation));
+  lines.push(stateBits.join(" "));
   lines.push("");
 
   lines.push("## Components");
@@ -185,8 +185,8 @@ export function renderIndex(ctx) {
  * this output earns the migration cap; every other form of drift stays a hard error, so strictness is
  * unchanged for every case except the one this toolkit caused.
  */
-export function renderLegacyIndex(ctx) {
-  return renderIndex(ctx).replace(
+export function renderLegacyIndex(ctx, retiredTier) {
+  return renderIndex(ctx, retiredTier).replace(
     selfValidationLine(ctx.library?.data?.selfValidation),
     "Self-validating: `node scripts/check.mjs`."
   );

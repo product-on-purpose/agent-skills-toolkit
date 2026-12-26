@@ -7,14 +7,17 @@ import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { normalizeArgPath } from "../lib/fs-utils.mjs";
 
-/** manifest.generated.json = the resolved/expanded form of library.json + on-disk skills (Q1.3). */
+/**
+ * manifest.generated.json = the resolved/expanded form of library.json + on-disk skills (Q1.3).
+ *
+ * A `tier` in library.json is not copied. Tiers are retired (ADR 0067), so a copy would read as a claim that
+ * nothing checks. An older file that names one fails no check, and loses the key when it is generated again.
+ */
 export function renderManifest(ctx) {
   const lib = ctx.library.data ?? {};
   const obj = {
     name: lib.name ?? null,
     version: lib.version ?? null,
-    // Left out when none is declared. It used to be written as null, which reads as a claim nobody can parse.
-    ...(Object.hasOwn(lib, "tier") ? { tier: lib.tier ?? null } : {}),
     standard: lib.standard ?? null,
     skills: ctx.skills.map((s) => ({
       name: s.name,

@@ -13,7 +13,7 @@ import { finding, SEVERITY } from "./findings.mjs";
 import { canonicalProfile, DEFAULT_PROFILE, isProfileName, profileNames } from "./profiles.mjs";
 import { REQ_IDS } from "./registry.mjs";
 import { globToRegExp } from "./suppressions.mjs";
-import { declaresNoTier } from "./tier.mjs";
+import { declaresNoTier } from "./retired-tier.mjs";
 
 export const CONFIG_FILENAME = "askit.config.json";
 const SEVERITIES = new Set(["error", "warn", "off"]);

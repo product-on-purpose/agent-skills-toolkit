@@ -21,6 +21,9 @@ import { edited, libraryWith, ROOT, withFiles, withPlugin } from "./_tierless-pl
 const SKILL = "skills/nb-tidy/SKILL.md";
 const withTier = (tier, extra = () => {}) => ({ "library.json": libraryWith((l) => { l.tier = tier; extra(l); }) });
 const LEVEL = /\b(bronze|silver|gold|convergent|universal|advanced)\b/i;
+// An INDEX.md as an earlier version wrote it. The generator writes no level any more, so a test that needs
+// such a file puts the words in by hand, at the start of the line that states the Standard and the version.
+const asWritten = (index, words) => index.replace(/^(?=.*Self-validating: )/m, `**Tier:** ${words}. `);
 const cli = (script, ...args) => {
   try { return { code: 0, out: execFileSync(process.execPath, [path.join(ROOT, "scripts", script), ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) }; }
   catch (e) { return { code: e.status, out: String(e.stdout) }; }
@@ -58,15 +61,21 @@ test("whatever the field holds, the result is the one the plugin gets without it
 test("an INDEX.md that names the tier stays valid when the tier changes or goes, and any other edit is still drift", () => {
   const g4 = (dir) => runGate(dir, undefined, { profile: "house" }).findings.filter((f) => f.reqId === "G4").length;
   withPlugin({ change: withTier("advanced"), reindex: true }, (dir) => {
-    const file = path.join(dir, "INDEX.md"), index = readFileSync(file, "utf8"), named = "**Tier:** Gold (advanced). ";
+    const file = path.join(dir, "INDEX.md"), made = readFileSync(file, "utf8"), named = "**Tier:** Gold (advanced). ";
+    assert.ok(!made.includes("**Tier:**"), "the generator writes no level");
+    const index = asWritten(made, "Gold (advanced)");
     assert.ok(index.includes(named), "the control: this file names the tier");
-    for (const tier of ["advanced", "universal", undefined]) {
+    for (const tier of ["advanced", "universal", "convergent", "banana", undefined]) {
       writeFileSync(path.join(dir, "library.json"), withTier(tier)["library.json"]);
-      assert.equal(g4(dir), 0, `tier ${tier}`);
+      for (const text of [made, ...["Bronze (universal)", "Silver (convergent)", "Gold (advanced)"].map((words) => asWritten(made, words))]) {
+        writeFileSync(file, text);
+        assert.equal(g4(dir), 0, `tier ${tier}: ${text.split("\n").find((l) => l.includes("Self-validating"))}`);
+      }
     }
     for (const [what, text] of Object.entries({
       "more words on the same line": index.replace(named, "**Tier:** Gold (advanced), the best. "),
       "a level that does not exist": index.replace(named, "**Tier:** Platinum (advanced). "),
+      "the name of one level with the value of another": index.replace(named, "**Tier:** Gold (universal). "),
       "the tier twice": index.replace(named, named + "\n" + named),
       "the same words in another place": index.replace(named, "").replace("## Components", named + "## Components"),
       "another version": index.replace(/Version \d+/, "Version 99"),
@@ -117,17 +126,24 @@ test("a waiver written for v1.24.0 still matches when the plugin's own words nam
 
 test("an INDEX.md with the oldest layout keeps the message that v1.24.0 gave it", () => {
   // A waiver can quote either message, so a finding must not move from one to the other.
-  const legacy = (tier) => (dir) => { const ctx = loadPlugin(dir); return renderLegacyIndex({ ...ctx, library: { ...ctx.library, data: { ...ctx.library.data, tier } } }); };
-  const g4 = (index, standard) => withPlugin({ change: { "library.json": libraryWith((l) => { l.standard = standard; }) } }, (dir) => {
+  const legacy = (words) => (dir) => { const text = renderLegacyIndex(loadPlugin(dir)); return words ? asWritten(text, words) : text; };
+  const g4 = (index, standard, tier) => withPlugin({ change: { "library.json": libraryWith((l) => { l.standard = standard; if (tier !== undefined) l.tier = tier; }) } }, (dir) => {
     writeFileSync(path.join(dir, "INDEX.md"), index(dir));
     return runGate(dir, undefined, { profile: "house" }).findings.filter((f) => f.reqId === "G4").map((f) => [f.message.split(/ with library| rendering/)[0], f.effectiveSeverity]);
   });
-  // Up to Standard 0.13 both only warn, because our own generator wrote that layout. The second one is what is left
-  // when a plugin takes the tier out, as the migration page asks.
+  const exact = "INDEX.md matches the pre-v1.13.0", other = "INDEX.md is out of date";
+  // Up to Standard 0.13 both only warn, because our own generator wrote that layout.
   for (const [standard, severity] of [["0.13", "warn"], ["0.17", "error"]]) {
-    assert.deepEqual(g4(legacy(undefined), standard), [["INDEX.md matches the pre-v1.13.0", severity]]);
-    assert.deepEqual(g4(legacy("advanced"), standard), [["INDEX.md is out of date", severity]], "the file names a tier that the plugin does not have");
-    assert.deepEqual(g4((dir) => legacy("advanced")(dir) + "\n- a new line\n", standard), [["INDEX.md is out of date", "error"]], "any other edit is an error");
+    // The first message is for the file that names exactly what library.json declares.
+    assert.deepEqual(g4(legacy(), standard), [[exact, severity]]);
+    assert.deepEqual(g4(legacy(), standard, "banana"), [[exact, severity]], "a value that was never a level wrote no line");
+    assert.deepEqual(g4(legacy("Gold (advanced)"), standard, "advanced"), [[exact, severity]]);
+    // The second one is what is left when the two disagree, for example when a plugin takes the tier out, as the
+    // migration page asks.
+    assert.deepEqual(g4(legacy("Gold (advanced)"), standard), [[other, severity]], "the file names a tier that the plugin does not have");
+    assert.deepEqual(g4(legacy(), standard, "advanced"), [[other, severity]], "the plugin declares a tier that the file does not name");
+    assert.deepEqual(g4(legacy("Silver (convergent)"), standard, "advanced"), [[other, severity]], "the two name different tiers");
+    assert.deepEqual(g4((dir) => legacy("Gold (advanced)")(dir) + "\n- a new line\n", standard), [[other, "error"]], "any other edit is an error");
   }
 });
 

@@ -13,7 +13,7 @@ import { ORIGIN } from "./config.mjs";
 import { resolveFindings } from "./resolve-config.mjs";
 import { compareStandard, parseStandard } from "./standard-version.mjs";
 import { finding, SEVERITY } from "./findings.mjs";
-import { declaresNoTier } from "./tier.mjs";
+import { declaresNoTier } from "./retired-tier.mjs";
 import { foundNothingToCheck, onlySkillIsAtTheRoot } from "./load-plugin.mjs";
 
 /** The machine values of `result`. "Pass with warnings" is PASS plus a warning count, never a fourth value. */

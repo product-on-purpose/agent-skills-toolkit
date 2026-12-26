@@ -4,8 +4,8 @@
 // why:          the committed fixtures each isolate one rule and none passes them all, so they cannot show
 //               that one defect is the only difference between a pass and a fail. The folder is outside this
 //               repository, which is where every real user of the default rules is
-// used-by:      tests/unit/tierless-result.test.mjs, tests/unit/house-rules-opt-in.test.mjs and
-//               tests/unit/no-level-names.test.mjs
+// used-by:      tests/unit/tierless-result.test.mjs, tests/unit/house-rules-opt-in.test.mjs,
+//               tests/unit/gen-manifest.test.mjs and tests/unit/no-level-names.test.mjs
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
