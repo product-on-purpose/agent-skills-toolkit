@@ -174,7 +174,7 @@ test("AC-1.17: a folder with nothing to check could not be run, and is never a p
   for (const [files, says] of [
     [{}, /found nothing to check/],
     [{ "AGENTS.md": "# Notes\n" }, /found nothing to check/],
-    [{ "SKILL.md": pluginFiles()[SKILL] }, /agent-skills-toolkit evaluate/],
+    [{ "SKILL.md": pluginFiles()[SKILL] }, /with `npx agent-skills-toolkit evaluate \.` in this folder/],
   ]) {
     withFiles(files, (dir) => {
       const { code, out } = cli("check.mjs", dir);

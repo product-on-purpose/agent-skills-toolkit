@@ -255,6 +255,24 @@ test("a waiver whose reason is no text still waives, with a warning, and every o
   });
 });
 
+const loadedWith = (file) => withPlugin((dir) => writeConfig(dir, { suppressions: [{ reqId: "G4", file, reason: "agreed" }] }), (dir) => loadConfig(dir).config.suppressions);
+
+test("a waiver whose file is a list never crashes the check, and one that waived something still does", () => {
+  // The matcher reads a list like text: ["skills/**"] throws there, and ["skills/other-name/SKILL.md"] matches nothing.
+  const run = (file) => withPlugin((dir) => {
+    writeConfig(dir, { suppressions: [{ reqId: "U4", file, reason: "agreed" }] });
+    mkdirSync(path.join(dir, "skills/other-name"), { recursive: true });
+    writeFileSync(path.join(dir, "skills/other-name/SKILL.md"), "---\nname: a-name\ndescription: Files a note. Use when a note has no folder.\n---\n\nText.\n");
+  }, (dir) => {
+    const { findings } = evaluate(dir);
+    assert.equal(findings.filter((f) => f.operator && /has a 'file' that is not text/.test(f.message)).length, typeof file === "string" ? 0 : 1, JSON.stringify(file));
+    return findings.find((f) => f.reqId === "U4").suppressed;
+  });
+  assert.equal(run("skills/**"), true, "the control: the text");
+  for (const file of [["skills/**"], ["docs/legacy/**", "skills/**"], ["**"], [{ toString: 1 }], 3, {}]) assert.equal(run(file), false, JSON.stringify(file));
+  assert.equal(matchSuppression({ reqId: "G4", message: "m", file: "INDEX.md" }, loadedWith(["INDEX.md"]))?.reason, "agreed", "it worked in v1.24.0, so it still does");
+});
+
 test("a list of rules is called a list, not an unknown rule named after its first position", () => {
   for (const rules of [[], ["G4"]]) withPlugin((dir) => writeConfig(dir, { rules }), (dir) => {
     const { rejected } = loadConfig(dir);

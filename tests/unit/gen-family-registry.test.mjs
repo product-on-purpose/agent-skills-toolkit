@@ -92,6 +92,7 @@ test("a member cannot waive a core rule for itself in the registry", () => {
   for (const html of [waived, lowered]) {
     assert.match(html, />FAILS</, "the row of the member");
     assert.match(html, /--mode published-verdict/, "and the page says how to repeat it");
+    assert.match(html, /A member's own waivers of core rules do not count on this page\./, "and why its own check may differ");
   }
 });
 

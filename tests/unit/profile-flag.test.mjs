@@ -9,6 +9,7 @@ import { evaluate } from "../../scripts/evaluate.mjs";
 import { evaluateMarketplace } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { runGate } from "../../scripts/check.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
+import { edited, withPlugin } from "./_tierless-plugin.mjs";
 
 // The --profile flag (corpus-run finding A-1): grade a third-party plugin under a chosen profile WITHOUT
 // writing askit.config.json into its tree. It mirrors --mode: an opts/CLI value that overrides the loaded
@@ -224,6 +225,16 @@ test("a flag without its value is refused in all three commands, even when the f
     assert.equal(runCli(script, [house, "--profile=house", "--profile", "core"]).code, 0, `${script}: whichever way they are written`);
   }
   assert.equal(runCli("scripts/check.mjs", [house, "--mode", "--strict", "--mode", "local"]).code, 2);
+});
+
+test("of two good modes the last one decides, in all three commands", () => {
+  // In its own check this plugin passes, because it waives its one problem. A published verdict ignores that waiver.
+  withPlugin({ change: edited("skills/nb-tidy/SKILL.md", "references/headings.md", "references/gone.md"), config: { suppressions: [{ reqId: "U6", reason: "not now" }] } }, (dir) => {
+    for (const script of ["scripts/check.mjs", "scripts/tier-report.mjs", "scripts/evaluate.mjs"]) {
+      assert.equal(runCli(script, [dir, "--mode", "local", "--mode", "published-verdict"]).code, 1, script);
+      assert.equal(runCli(script, [dir, "--mode=published-verdict", "--mode", "local"]).code, 0, script);
+    }
+  });
 });
 
 test("importing tier-report runs nothing, whatever the importing script is called", () => {

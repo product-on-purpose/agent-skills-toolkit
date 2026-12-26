@@ -182,7 +182,7 @@ export function main(argv = process.argv.slice(2), deps = {}) {
   mkdirSync(memDir, { recursive: true });
   const { fetched, failed } = fetchMembers(manifest.data.plugins, memDir, fetchOne);
 
-  // 3. The grade, from the shipped evaluator - the same command the page tells readers to reproduce with.
+  // 3. The result, from the shipped evaluator - the same command the generated page prints to repeat it.
   const evalOut = path.join(work, "registry-raw.html");
   const r = spawnSync(
     process.execPath,

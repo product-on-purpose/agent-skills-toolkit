@@ -101,6 +101,7 @@ test("a plugin cannot waive a core rule for itself on its public pages, as it ca
     assert.equal(JSON.parse(json).result, "fail");
     for (const [name, page] of Object.entries({ report, index })) assert.match(page, /<(?:strong|h1|p|div)[^>]*>Fail: /, name);
     assert.match(report, /suppression was cleared/, "and the report says why");
+    assert.match(index, /The plugin's own waivers of core rules do not count on this page\./, "and so does the index");
   });
 });
 

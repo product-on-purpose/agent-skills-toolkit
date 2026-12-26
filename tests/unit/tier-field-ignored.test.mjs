@@ -176,6 +176,19 @@ test("no text of a catalogue adds an image or a link to the Markdown report abou
   });
 });
 
+test("a marketplace report says when a member can fail although its own check passes", () => {
+  const change = edited(SKILL, "references/headings.md", "references/gone.md");
+  withPlugin({ change, config: { suppressions: [{ reqId: "U6", reason: "not now" }] } }, (dir) => {
+    assert.equal(runGate(dir).result, "pass", "the control: in its own check the waiver counts");
+    const page = (opts) => withFiles({
+      ".claude-plugin/marketplace.json": JSON.stringify({ name: "c", plugins: [{ name: "notebook-tools", version: "1.2.0", source: "./m" }, { name: "two", version: "1.2.0", source: "./n" }] }),
+      "askit.marketplace.json": JSON.stringify({ members: { "notebook-tools": dir, two: path.join(ROOT, "tests/fixtures/anti/bad-frontmatter") } }),
+    }, (root) => renderMarkdown(evaluateMarketplace(root, opts), { date: "2026-12-26" }));
+    assert.match(page({}), /^Members that fail: \*\*two\*\*\. A member fails here exactly when its own check would fail\.$/m);
+    assert.match(page({ mode: "published-verdict" }), /^Members that fail: \*\*notebook-tools, two\*\*\. .* in the published-verdict mode, where a member's own waivers of core rules do not count\.$/m);
+  });
+});
+
 test("text from a member's settings adds no image, link or heading to a Markdown report about it", () => {
   const nasty = ["![image](marker.png)", "[x]: https://example.invalid/p", "x\n\n## Example\n\n| a | b |"];
   for (const text of nasty) for (const [config, tier] of [[{ profile: text }, "advanced"], [{ [text]: 1 }, "advanced"], [{ rules: { [text]: "off" } }, "advanced"]]) {
