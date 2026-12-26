@@ -37,6 +37,7 @@ When this plan is finished:
 | 8 | Experiment B2 (the second toolkit-versus-skill-creator trial, draft PR #404) pauses, or pins the toolkit before release A | Settled, 2026-12-25: pin it to `v1.23.0` (commit `eb6bfc3`), the release that experiment B used. Recorded in the experiment B2 design document on the branch of pull request #404 |
 | 9 | "Pass" means what section 3 says | Settled, 2026-12-25: yes, as recommended |
 | 10 | The run may merge the pull requests named in section 9 when the merge check asks only about deletions or a release | Settled, 2026-12-25: yes, for those named pull requests only |
+| 12 | Two rare kinds of plugin that pass release A may fail release B | Settled, 2026-12-25: yes. AC-4.2 names both. The alternative was to keep holding their errors back for another major version, which would have kept the tier code alive |
 | 11 | The Standard keeps the name "Advanced Skill Library Standard" | Assumed. "Advanced" is part of the name there, not a tier. Renaming it would touch a required CI check |
 
 This plan replaces two older proposals: the rename plan (`docs/internal/release-plans/plan_lead-with-the-gate/`), and items D4 (consumer profiles) and D9 (medal names) in the November polish plan.
@@ -228,7 +229,10 @@ This is the largest part. Tier wording appears on about 700 lines in 88 script f
 | 4f. Release | Changelog, release note, migration page, Standard edition, repo and npm descriptions |
 
 - **AC-4.1:** The toolkit passes its own check with all 35 rules on.
-- **AC-4.2:** No plugin that passed under release A fails under release B. Prove it on every fixture and on the seven plugins. ADR 0067 names two kinds of plugin outside that set for which this cannot hold: one that asks for house rules above the tier it declares, and one with a rejected setting. The release note states both, and release A warns both.
+- **AC-4.2:** No plugin that passed under release A fails under release B, with the two exceptions below. Prove it on every fixture and on the seven plugins.
+  - **Exception 1 (decision 12):** a plugin that declares a low tier and also asks for house rules above it, by name or by profile. Errors that the tier held back now count.
+  - **Exception 2 (decision 12):** a plugin that declares a tier and has a setting in `askit.config.json` that 1.24.0 already warns about. The run now stops with exit code 2. ADR 0067 says that release A tells every such plugin, and that is not so: 1.24.0 ignores some kinds of setting without a word when a tier is declared. Those do not fail in release B. They get a warning there, and stop the run in the major version after it.
+  - Every pass-to-fail change found in a comparison must belong to one of these two groups. Any other one stops the work.
 - **AC-4.12:** Every removed command, flag, output, export and field has a row in a compatibility table, and a test for what an old caller sees. `tier-report` and `--target-tier` exit 2 with a message that names the replacement. `scripts/tier-report.mjs` stays as a small stub that does the same, because some repos run toolkit scripts by path. The npm export `./tier-report` is removed, which the major version allows and the release note states.
 - **AC-4.13:** `standards-watch` still resolves every rule after its source page is replaced. A missing row fails the run.
 - **AC-4.3:** A plugin that still declares `"tier": "advanced"` runs the core rules, exits 0 when they pass, and prints no level. It prints one line saying how to keep the house rules (`"profile": "house"`). This fixes today's fault, where a copy marked "advanced" was reported as Advanced although its house rules never ran.
@@ -285,7 +289,7 @@ Phase 4, including release B, is covered only if decision 7 is yes.
 - A required check fails twice for different reasons.
 - A file outside this plan would have to be deleted.
 - A plugin's skill instructions would have to change.
-- A plugin that passed release A would fail release B.
+- A plugin that passed release A would fail release B, outside the two exceptions in AC-4.2.
 - Someone else's work conflicts with a change.
 
 ## 10. Undoing it
