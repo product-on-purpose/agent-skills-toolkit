@@ -89,13 +89,16 @@ export function deriveResultModel(report, opts = {}) {
   const countOf = (outcome) => counts.find((c) => c.outcome === outcome)?.count ?? 0;
 
   const order = ["fail", "warn", "waived-by-pin"];
+  // Warnings about the plugin only, as in the verdict. `summary.warns` also counts the ones about askit.config.json.
+  const warns = (report.findings ?? []).filter((f) => !f.operator && !f.suppressed && effSev(f) === "warn").length;
   return {
     isSkill: report.scope === "component",
     subject: lib?.name ?? basename(report.target),
     version: lib?.version ?? null,
     verdict: report.verdict,
     result: report.result,
-    word: resultWord(report.result, (report.summary?.warns ?? 0)),
+    notice: report.tierRetirementNotice ?? null,
+    word: resultWord(report.result, warns),
     edition: claimsEdition({ data: lib }) ? `v${lib.standard}` : null,
     agentTargets: Array.isArray(lib?.["agent-targets"]) ? lib["agent-targets"] : null,
     prefix: lib?.prefix ?? null,
@@ -158,6 +161,7 @@ export function renderResultMarkdown(report, opts = {}) {
   const section = (title, ...lines) => add(`## ${String(++n).padStart(2, "0")} ${title}`, ...lines);
 
   add(`# ${inert(m.subject)} - Rule Check`, `**${m.verdict}**`, `${RESULT_SCOPE_SENTENCE} [What each rule checks](${RULES_URL}).`);
+  if (m.notice) add(m.notice);
 
   if (m.runProblems.length) {
     add("## Problems with this run", "These are about the command or the configuration, not about the content that was checked.");
@@ -284,7 +288,7 @@ export function renderResultHtml(report, opts = {}) {
     <div class="mh-top">${chips}</div>
     <div class="mh-grid">
       <div class="mh-id"><h1>${escapeHtml(m.subject)}</h1><div class="vv">${m.version ? "version " + escapeHtml(m.version) : m.isSkill ? "a single skill" : "version not stated"}</div>
-      <p class="desc">${escapeHtml(RESULT_SCOPE_SENTENCE)}</p>${kpis}</div>
+      <p class="desc">${escapeHtml(RESULT_SCOPE_SENTENCE)}</p>${m.notice ? `<p class="desc">${escapeHtml(m.notice)}</p>` : ""}${kpis}</div>
       <div class="verdictcard"><div class="lockup"><div class="seal" style="background:linear-gradient(160deg,${seal})"><div><div class="tier" style="font-size:15px">${escapeHtml(m.word)}</div></div></div>
       <div class="vtext"><div class="ve">Result</div><div class="vg">${escapeHtml(m.word)}</div><div class="vsub">${escapeHtml(m.verdict)}</div></div></div></div>
     </div></div></header>`;

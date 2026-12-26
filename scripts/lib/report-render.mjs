@@ -978,6 +978,13 @@ function renderCollectionMarkdown(report, opts = {}) {
   out.push("");
   out.push("**Standard debt** counts the findings held below their severity by that member's own Standard pin - either because the check did not exist at that pin, or because a tightening has not reached it yet. It is what makes green-by-an-old-pin visible rather than flattering.");
   out.push("");
+  const retired = m.members.filter((x) => x.tierRetirementNotice);
+  if (retired.length) {
+    out.push("### Members that still have a `tier`");
+    out.push("");
+    for (const x of retired) out.push(`- **${escapeMd(x.label)}**: ${x.tierRetirementNotice}`);
+    out.push("");
+  }
   const notResolved = m.members.filter((x) => x.status !== "resolved");
   if (notResolved.length) {
     out.push("### Members not graded, and why");
@@ -1078,6 +1085,10 @@ function renderCollectionHtml(report, opts = {}) {
     </tr>`).join("")}</tbody></table></div>
     <div class="aside" style="margin-top:14px"><h4>What the columns mean</h4><p><b>Standard debt</b> counts findings held below their severity by that member's own Standard pin, whether the check postdates the pin or a tightening has not reached it yet: green-by-an-old-pin, made visible. <b>Pin</b> is what the catalogue advertises; <b>Graded</b> is the checkout this run actually read. They are shown for every member, including the ones where they agree.</p></div>`;
 
+  const retired = m.members.filter((x) => x.tierRetirementNotice);
+  const retiredBody = retired.length
+    ? `<div class="aside" style="margin-top:14px"><h4>Members that still have a <code>tier</code></h4><ul class="refs">${retired.map((x) => `<li><span class="tag">TIER</span><span><span class="ck">${escapeHtml(x.label)}</span> - ${escapeHtml(x.tierRetirementNotice)}</span></li>`).join("")}</ul></div>`
+    : "";
   const notResolved = m.members.filter((x) => x.status !== "resolved");
   const notResolvedBody = notResolved.length
     ? `<div class="aside"><h4>Two failures wear the word "unresolved", and only one is a red</h4><p>An <b>unresolvable</b> entry is a defect in the catalogue: an installer following it receives nothing, so it reds the collection. A member <b>not graded</b> is a gap in this machine rather than in the artifact, and never reds.</p></div>
@@ -1139,7 +1150,7 @@ function renderCollectionHtml(report, opts = {}) {
     ${masthead}
     <div class="wrap">
       ${htmlSection("s01b", "--", "What this run actually graded", "Stated in words, not left to the pin columns alone.", `<div class="aside"><h4>Scope of this verdict</h4><p>${escapeHtml(COLLECTION_LIMIT_NOTE)}</p></div>`)}
-      ${htmlSection("s02", "02", "Member ledger", "One row per catalogue entry, with the pin columns shown unconditionally.", ledger)}
+      ${htmlSection("s02", "02", "Member ledger", "One row per catalogue entry, with the pin columns shown unconditionally.", ledger + retiredBody)}
       ${htmlSection("s03", "03", "Not graded, and why", "The difference between a broken artifact and an incomplete workstation.", notResolvedBody)}
       ${htmlSection("s04", "04", "Collection findings", "Defects that exist only between members; no member's own gate reports these.", findingsBody)}
       ${htmlSection("s05", "05", "Advisory", "Deterministic, and structurally unable to move the verdict.", advisoryBody)}

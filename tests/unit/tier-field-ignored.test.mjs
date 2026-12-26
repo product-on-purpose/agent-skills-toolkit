@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { runGate } from "../../scripts/check.mjs";
 import { evaluate } from "../../scripts/evaluate.mjs";
 import { evaluateMarketplace, formatMarketplaceReport } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
+import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { describeRules } from "../../scripts/lib/run-result.mjs";
 import { resolveRunConfig } from "../../scripts/lib/config.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
@@ -48,6 +49,22 @@ test("whatever the field holds, the result is the one the plugin gets without it
       });
     }
   }
+});
+
+test("the shareable reports carry the line too, and none of them for a plugin without the field", () => {
+  const pages = (dir) => { const r = evaluate(dir); return [renderMarkdown(r, { date: "2026-12-25" }), renderHtml(r, { date: "2026-12-25" })]; };
+  withPlugin({ change: withTier("advanced") }, (dir) => { for (const page of pages(dir)) assert.equal(page.split("Tiers are retired").length, 2, "once"); });
+  withPlugin({}, (dir) => { for (const page of pages(dir)) assert.doesNotMatch(page, /Tiers are retired/); });
+});
+
+test("a warning about askit.config.json does not turn the headline of a report into a warning about the plugin", () => {
+  withPlugin({ change: withTier("universal"), config: { profil: "core" } }, (dir) => {
+    const report = evaluate(dir);
+    assert.match(report.verdict, /^Pass: /);
+    const html = renderHtml(report, { date: "2026-12-25" });
+    assert.match(html, /<div class="vg">Pass<\/div>/);
+    assert.match(html, /unknown setting &#39;profil&#39;|unknown setting 'profil'/, "the warning itself is in the report");
+  });
 });
 
 test("a plugin that chose its rules is not told to choose them, and one without the field is told nothing", () => {
@@ -168,6 +185,7 @@ test("a catalogue member with a tier is checked like any other member, and its l
       assert.deepEqual([member.result, member.declaredTier, member.earnedTier, member.noTier], ["pass", null, "none", true]);
       assert.match(member.tierRetirementNotice, /^Tiers are retired/);
       assert.doesNotMatch(formatMarketplaceReport(report), LEVEL);
+      for (const page of [formatMarketplaceReport(report), renderMarkdown(report, {}), renderHtml(report, {})]) assert.equal(page.split("Tiers are retired").length, 2, "once, for its one member");
     });
   });
 });
