@@ -91,10 +91,6 @@ const renderEdge = (caller, callee) => `${caller} -> ${callee}`;
  * case - the regression signal that a component changed and a consumer's eval dangles. Malformed
  * eval JSON is ALWAYS reported, independent of whether a contract or hooks exist, so eval hygiene
  * is never silently suppressed by an absent or emptied contract.
- *
- * Advanced tier: a plugin that declares universal or convergent sees these findings as a Gold
- * burndown item rather than a gate failure (the milestone-validity ceiling); a plugin that
- * declares advanced gates on them. (A missing or invalid declared tier is failed by U1 first.)
  */
 export function check(ctx) {
   const root = ctx.root;

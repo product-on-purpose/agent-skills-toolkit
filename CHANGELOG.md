@@ -16,12 +16,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A house rule you asked for counts, whatever tier you declared.** A plugin with a low tier that also names house rules above it, or selects the profile `house`, had those errors held back. They fail the check now.
 - **A setting in `askit.config.json` that the check cannot honour stops the run with exit code 2, with or without a `tier`.** For a plugin with a tier, 1.24.0 printed a warning and carried on. One group still only warns: the mistakes 1.24.0 ignored without a word in a plugin with a tier, such as an unknown key or a waiver for a rule that does not exist. The next major version stops those runs too. ADR 0067 says that 1.24.0 announced all of them, and it announced only part.
 - **Reports, the badge, SARIF, annotations, the job summary and the marketplace report state a result for every plugin, and no level.** SARIF has no `askit/aboveDeclaredTier` property, no `declaredTier` on a run and no `tier` on a rule. A finding that used to appear as a note, because it was above the declared tier, is an error or a warning now if its rule is switched on. If not, it is left out, and a code-scanning tool shows the alert as closed.
-- **The JSON reports have a new format, with `schemaVersion: 2` and no field about tiers.** That covers `check --json` and `evaluate --json`, also for a single skill and for a marketplace. Read `result`: it is `pass`, `fail` or `could-not-run` in every report. `verdict` is the sentence that the terminal prints. `schemas/report.v2.json` describes the format. The compatibility table below lists every field that went.
+- **The JSON reports have a new format, with `schemaVersion: 2`, and the fields about tiers are gone.** One is left: `tierRetirementNotice`, a sentence that appears while `library.json` still has a `tier`. The new format covers `check --json` and `evaluate --json`, also for a single skill and for a marketplace. Read `result`: it is `pass`, `fail` or `could-not-run` in every report. For a plugin and a skill, `verdict` is the sentence that the terminal prints. For a marketplace it is a short summary. `schemas/report.v2.json` describes the format. The compatibility table below lists every field that went.
 - **A report of `evaluate` counts what is wrong with the run apart from what is wrong with the plugin, as `check` does.** `summary.errors` and `summary.warns` are about the plugin only. `summary.operatorErrors` and `summary.operatorWarns` are about the command and `askit.config.json`. The report also has the `exitCode` of the run. In the text output, the line with the totals still counts both kinds together.
-- **A marketplace reads "Pass", "Pass with warnings", "Fail" or "Could not run".** It read GREEN, RED or UNKNOWN.
-- **A marketplace in which no plugin could be checked exits 2, and no longer 1.** This is what every other run does that could not check anything. It is the only exit code of `check` or `evaluate` that changes with the new report format.
+- **A marketplace reads "Pass", "Pass with warnings", "Fail" or "Could not run".** It read GREEN, RED or UNKNOWN. "Pass with warnings" counts the collection warnings only. The warnings of a member stand in its own entry, so a marketplace can read "Pass" while a member reads "Pass with warnings".
+- **A marketplace exits 2, and no longer 1, when none of its members could be found on this machine and its catalogue has no error.** This is what every other run does that could not check anything. A member that was found and could not run still fails the marketplace with exit code 1, and so does an entry that leads nowhere. The 2 is the only exit code of `check` or `evaluate` that changes with the new report format.
 - **The badge and the public result on this project's site have new addresses: `badges/result.json` and `reports/result.json`.** The old addresses, `badges/tier.json` and `reports/tier-report.json`, stay and have the same content.
-- **`gen-index` and `gen-manifest` write no tier.** An `INDEX.md` that names a level stays valid, whatever `library.json` says about a tier, and so does a `manifest.generated.json` that has the field. The other way round there is one trap. Version 1.24.0 calls a new `INDEX.md` out of date while the plugin still has a `tier`. Take the `tier` out, or check the plugin with the version that wrote the file.
+- **`gen-index` and `gen-manifest` write no tier.** An `INDEX.md` that names a level stays valid, whatever `library.json` says about a tier, and so does a `manifest.generated.json` that has the field. A script or a CI step that generates one of these files again and compares it with the committed one reports a difference, once. Generate and commit the file in the same change that moves to this version. The other way round there is one trap. Version 1.24.0 calls a new `INDEX.md` out of date while the plugin still has a `tier`. Take the `tier` out, or check the plugin with the version that wrote the file.
 - **A warning about `askit.config.json` appears in the marketplace report too.** It is in the text, Markdown, HTML and JSON output, beside the member it belongs to.
 - **The public report and the family registry on this project's site do not accept a plugin's own waivers of core rules.** The badge beside them already refused those. No result on either page changed.
 - **The messages of nine house rules no longer name a tier.** A waiver that quotes the old words still works. The SARIF fingerprint of such a finding changes for a plugin that declares a tier, so a code-scanning tool may show it once as closed and once as new.
@@ -38,6 +38,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Text from a plugin cannot add an image, a heading, or a link that hides its address** to the marketplace report or the job summary.
 - **`--mode` and `--profile` are refused without a value, also when the same flag follows again.** `--mode --strict --mode local` ran without `--strict`, and `--profile ./my-plugin --profile core` checked the current folder. `evaluate` now uses the last of two values, as `check` does. It used the first.
 - **The release report of a folder that is no plugin says that the run exits 2.** It said 1, although the command exited 2.
+- **Four kinds of odd input no longer end with a stack trace.** These are an entry in `components` that is no object, an advisory file that is `null` or has rows that are no objects, a marketplace whose name, version or owner is no text, and a `tier` that is an object. The report leaves out what it cannot show. The findings and the JSON keep it.
 
 ### Removed
 
@@ -45,6 +46,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`evaluate --target-tier` and `evaluate --report=migration`.** They planned a climb between tiers. Both exit 2 and name the command to run instead: `check` with `--profile house` shows what every house rule would report.
 - **The `tier` output of the GitHub Action.** Use `result`. A workflow that still reads `tier` gets an empty text, and GitHub reports no error.
 - **What the npm package exported only for tiers.** From the main entry: `sectionFindings` (use `printableFindings`, which returns one list), the tier argument of `gateExitFromFindings`, `standardDebtLine` and `format`, and the `heldBackByTier` field of `runGate`'s result. The whole export `agent-skills-toolkit/tier-report`, with `computeTierReport` and `humanLine`: use the `result` and the `verdict` that `evaluate()` returns.
+- **Two internal files.** Files below `scripts/lib/` are internal and can change in any version. This one deletes `tier.mjs` and `migrate-report.mjs`, and drops some exports of other files there.
 
 ### Compatibility
 
@@ -58,20 +60,21 @@ This table is for scripts and workflows that were written for version 1.24.0 or 
 | `evaluate --target-tier` | `check --profile house` | Exit code 2 and a message that names the command. Nothing is checked |
 | `evaluate --report=migration` | `check --profile house` | The same |
 | npm export `agent-skills-toolkit/tier-report` | `evaluate()` from `agent-skills-toolkit/evaluate` | The import fails with `ERR_PACKAGE_PATH_NOT_EXPORTED` |
-| `computeTierReport` or `humanLine`, imported from the file by its path | `evaluate()` from `scripts/evaluate.mjs` | The import fails: the file does not provide that export |
+| `computeTierReport` or `humanLine`, imported from the file by its path | `evaluate()` from `scripts/evaluate.mjs` | A named import fails, because the file does not provide that export. `import()` and `import * as` succeed with nothing in them, print the message, and set the exit code of the script to 2 |
 | Output `tier` of the GitHub Action | Output `result` | An empty text. GitHub reports no error, so look for `outputs.tier` in your workflows |
 | `schemaVersion` in the JSON of `evaluate` | 2, described by `schemas/report.v2.json` | 2 where it was 1. `schemas/report.v1.json` stays, for reports that were saved earlier |
 | `schemaVersion` in the JSON of `check` and of a marketplace | The same | A new field. These two reports had none |
 | `tierReport` in `check --json` | `result` and `verdict` | The field is missing |
 | `tier`, `satisfies` and `blocked` in `evaluate --json` | `result` and `verdict` | The fields are missing |
-| `blockedFindings` in `evaluate --json` | `findings` with `effectiveSeverity` `error` | The field is missing |
+| `blockedFindings` in `evaluate --json` | `findings` with `effectiveSeverity` `error`, without those that have `suppressed: true` or `operator: true` | The field is missing |
 | `checks[].tier` in `evaluate --json` | `checks[].kind`, which is `core` or `house` | The field is missing |
 | `summary.errors` and `summary.warns` in `evaluate --json` | `result` or `exitCode` for the answer, and `summary.operatorErrors` and `summary.operatorWarns` for what is wrong with the run | A run that stopped can have `summary.errors: 0`. A script that takes 0 for a pass is wrong there |
 | `verdict` of a marketplace: `green`, `red` or `unknown` | `result`: `pass`, `fail` or `could-not-run` | `verdict` is a sentence, so a comparison with `green` is never true |
 | `members[].declaredTier`, `members[].earnedTier`, `members[].noTier` and `summary.tierDistribution` of a marketplace | `members[].result`, which is `null` for a member that was not checked | The fields are missing |
-| Exit code of a marketplace in which no plugin could be checked | 2 | 2 where it was 1. It is still not 0 |
+| Exit code of a marketplace when none of its members could be found on this machine and its catalogue has no error | 2 | 2 where it was 1. It is still not 0. A member that was found and could not run, and an entry that leads nowhere, still give 1 |
 | "Collection verdict: GREEN", "RED" or "UNKNOWN" in the text and Markdown report of a marketplace | "Collection verdict: Pass", "Pass with warnings", "Fail" or "Could not run" | The old words are not there. In a script, read `result` from the JSON |
-| A saved report of 1.23.0 or older, or of 1.24.0 for a plugin with a tier, given to `scripts/lib/report-render.mjs` | Run `evaluate` again on the same folder | It is refused with that advice, because it has no `verdict` |
+| A saved report about a plugin or a skill, from 1.23.0 or older, or from 1.24.0 for a plugin with a tier, given to `scripts/lib/report-render.mjs` | Run `evaluate` again on the same folder | It is refused with that advice, because it has no `verdict` |
+| A saved report about a marketplace, given to the same file | Run `evaluate` again on the same folder | It still renders, with the new words. One from 1.23.0 or older shows "-" as the result of each member. The result is the one of that run, where the tier of a member may have held errors back. If nothing was checked, the page says exit code 2, although that run exited 1 |
 | A report of 1.24.0, given to `scripts/gha-action-outputs.mjs` | A report of the same version as the script | It is refused with exit code 1, because it is not of format 2 |
 | Address `badges/tier.json` of this project's badge | `badges/result.json` | The same badge. Both addresses work |
 | `tier` in the badge file | `result` | The field is missing |
@@ -81,8 +84,8 @@ This table is for scripts and workflows that were written for version 1.24.0 or 
 | `gate.tier`, and ", Tier none" in the verdict, in the records of `scripts/eval-run.mjs` | The counts of errors and warnings in the same record | They are missing in new records. The aggregate reads old and new records together |
 | `scripts/gen-tier-badge.mjs`, in a clone of this repository | `scripts/gen-result-badge.mjs` | Node cannot find the file. It was never in the npm package |
 | `scripts/lib/migrate-report.mjs`, imported by its path | `check --profile house` | Node cannot find the file |
-| `tier` in `manifest.generated.json` | Nothing. Take `tier` out of `library.json` too | The field is missing after the next `gen-manifest`. A file that still has it stays valid |
-| The level in `INDEX.md`, such as "**Tier:** Gold (advanced)." | Nothing | It is missing after the next `gen-index`. A file that still names it stays valid |
+| `tier` in `manifest.generated.json` | Nothing. Take `tier` out of `library.json` too | The field is missing after the next `gen-manifest`. A file that still has it stays valid. A script that generates the file again and compares it reports a difference, once |
+| The level in `INDEX.md`, such as "**Tier:** Gold (advanced)." | Nothing | It is missing after the next `gen-index`. A file that still names it stays valid. A script that generates the file again and compares it reports a difference, once |
 | An `INDEX.md` that this version wrote, checked by 1.24.0 | Take `tier` out of `library.json`, or check with this version | G4 (INDEX.md is up to date) fails in 1.24.0 while the plugin still has a `tier` |
 
 ## [1.24.0] - 2026-12-25

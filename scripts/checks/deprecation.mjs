@@ -13,8 +13,7 @@ const VALID_STATUS = new Set(["active", "deprecated", "experimental"]);
  * and a component marked `deprecated` MUST declare its replacement (`deprecated-by`) and the
  * version it will be removed in (`remove-in`), per Standard sec 3.7 / 7.5. Read from the
  * library.json component entries (the uniform place every component type carries `status`).
- * Conditional in effect: a plugin with only `active` components produces no findings. Advanced
- * tier, so it is a Gold burndown item for a plugin that has not declared `advanced`.
+ * Conditional in effect: a plugin with only `active` components produces no findings.
  */
 export function check(ctx) {
   const lib = ctx.library?.data;

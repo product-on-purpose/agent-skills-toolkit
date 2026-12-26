@@ -10,9 +10,9 @@
 // why:          ADR 0063 decision 1: advisory findings are computed by modules registered in a registry
 //               SEPARATE from scripts/lib/registry.mjs, so no verdict path can reach them by accident.
 //               Every advisory finding is stamped with reqId: null here, at the one place findings leave
-//               a module and enter the layer, so a module cannot leak a reqId into the tier machinery
-//               even if it tried (tierForReq(null) is "universal", which is why the SEPARATE ARRAY - not
-//               the null reqId - is what scripts/check.mjs relies on to keep these out of findings[]).
+//               a module and enter the layer, so a module cannot pass for a rule even if it tried. The
+//               SEPARATE ARRAY - not the null reqId - is what scripts/check.mjs relies on to keep these
+//               out of findings[].
 // used-by:      scripts/check.mjs (runs it beside runAllChecks); scripts/lib/profiles.mjs (reads the
 //               house-provenance id set for the plain-plugin advisory off-set); scripts/lib/health-score.mjs
 //               (HEALTH_BAND_CUT_POINTS, HEALTH_SHIP_BAR, HEALTH_CALIBRATION_MINIMUM); the partition test;

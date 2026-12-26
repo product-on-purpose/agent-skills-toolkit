@@ -19,8 +19,8 @@ design and decision record is [`docs/internal/DESIGN.md`](docs/internal/DESIGN.m
 
 This repository declares `tier: advanced` (Gold) and **self-validates against its
 own Standard in CI** - the deterministic validation spine lives in `scripts/`. The
-full gate (Bronze U1-U9, U11-U18, Silver S1-S8, Gold G1-G10) is green and `tier-report`
-reports `tier: advanced` with an empty burndown, so the toolkit is a self-proving
+full gate (Bronze U1-U9, U11-U18, Silver S1-S8, Gold G1-G10) is green under the
+profile `house`: `node scripts/check.mjs` passes, so the toolkit is a self-proving
 example of the Standard. See
 [`docs/internal/BOOTSTRAP.md`](docs/internal/BOOTSTRAP.md) for historical context:
 the one-time Bronze bootstrap that ended once the spine existed.
@@ -45,7 +45,7 @@ Components present on disk:
   `/askit-build-skill` (maps-to: `askit-build-skill`). Commands are Claude-native;
   on Codex the backing skill is the invocable form (Standard sec 3.2).
 - **Scripts:** the Node validation spine in `scripts/` - conformance checks,
-  generators (`gen-index`, `gen-manifest`, `sync-agents-md`), `tier-report.mjs`,
+  generators (`gen-index`, `gen-manifest`, `sync-agents-md`),
   the aggregate gate `check.mjs`, and `evaluate.mjs`.
 - **Silver checks (Convergent, reqId S1-S8)** and **Gold checks (Advanced, reqId G1-G10)** gate the declared `tier: advanced`
   alongside the Universal ones. S3 now validates `components.skills`,

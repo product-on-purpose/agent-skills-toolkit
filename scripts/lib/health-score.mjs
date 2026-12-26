@@ -17,7 +17,7 @@
 //               reports by ADR 0063 on exactly that evidence.
 // used-by:      scripts/evaluate.mjs (evaluate(), evaluateComponent(): the report object's `health`
 //               field); scripts/lib/marketplace/evaluate-marketplace.mjs (gradeMember(), ADR 0063 sec 1
-//               "each member's... health sit in that member's entry"); scripts/lib/report-render.mjs
+//               "each member's... health sit in that member's entry"); scripts/lib/result-render.mjs
 //               (the health section); covered by tests/unit/health-score.test.mjs
 import { check as instructionBudgetCheck } from "../checks/instruction-budget.mjs";
 import { distinctPreloadNames, PRELOAD_CAP } from "../advisory/adv2-preload-cap.mjs";

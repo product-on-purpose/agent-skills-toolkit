@@ -89,7 +89,7 @@ check separately. A subcommand name always wins over a directory of the same nam
 directory is literally named ${Object.keys(SUBCOMMANDS).map((s) => JSON.stringify(s)).join(", ")},
 disambiguate it as a PATH by writing "./<name>" (e.g. "agent-skills-toolkit ./gen-index") or by passing
 an explicit subcommand first (e.g. "agent-skills-toolkit check ./gen-index"). This list is generated
-from the dispatch table, so it cannot fall out of date when a subcommand is added.
+from the dispatch table. A retired subcommand is not in it; running one says what to use instead.
 
 This package does not ship the maintainer-only corpus/eval-run tooling from the agent-skills-toolkit
 source repository (eval-run, its aggregator, the advisory scorer, standards-watch); those read paths
