@@ -109,6 +109,17 @@ test("a saved marketplace report of format 1 prints in every format, and a red o
   word({ ...failed, verdict: undefined }, "Could not run");
 });
 
+test("a result that no version ever wrote does not read as a pass", () => {
+  const failed = saved("marketplace");
+  for (const [change, word] of [[{ result: "red" }, "Fail"], [{ result: "unknown" }, "Fail"], [{ result: "green", verdict: "a sentence" }, "Could not run"], [{ verdict: "constructor" }, "Could not run"]]) {
+    const report = { ...failed, ...change };
+    assert.deepEqual(wordsOf(report), [word, word, word], JSON.stringify(change));
+    for (const format of [formatMarketplaceReport, renderHtml]) assert.equal(/This is not a pass\./.test(format(report)), word === "Could not run", "with the note that belongs to the word");
+  }
+  const odd = { ...failed, members: failed.members.map((m) => (m.result === "fail" ? { ...m, result: "maybe" } : m)) };
+  assert.match(formatMarketplaceReport(odd), /^ {2}\[FAILS\] bad: Could not run: /m);
+});
+
 test("a member without a result, as versions before 1.24.0 wrote it, does not read as a pass", () => {
   const report = saved("marketplace");
   const older = { ...report, members: report.members.map(({ result, rules, noTier, ...m }) => m) };

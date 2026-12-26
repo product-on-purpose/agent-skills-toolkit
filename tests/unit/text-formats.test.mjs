@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { edited, ROOT, withPlugin } from "./_tierless-plugin.mjs";
+import { edited, libraryWith, ROOT, withPlugin } from "./_tierless-plugin.mjs";
 
 // The patterns of the reader, as they are over there: the totals are a whole line, and a warning names its rule.
 const TOTALS = /^(\d+) error\(s\), (\d+) warning\(s\)\.$/;
@@ -24,6 +24,17 @@ const CASES = {
   "an error and a warning": [{ change: { ...edited(SKILL, "references/headings.md", "references/gone.md"), "RELEASE-NOTES.md": null }, config: { rules: { G5: "warn", G8: "warn" } } }, [], { errors: 1, warns: 1 }],
   "every house rule": [{ change: { "RELEASE-NOTES.md": null, "INDEX.md": null }, config: { rules: { G4: "warn" } } }, ["--profile", "house"], null],
 };
+
+test("the lines about a level and about the two kinds of error are gone from the text of both commands", () => {
+  // Version 1.24.0 printed them for a plugin with a tier. The line to read now starts with the result.
+  for (const tier of ["advanced", "universal"]) withPlugin({ change: { "library.json": libraryWith((l) => { l.tier = tier; }) } }, (dir) => {
+    for (const script of ["check", "evaluate"]) {
+      const { text, lines } = run(script, dir);
+      assert.doesNotMatch(text, /^\s*(Tier:|Real issues|Profile conformance)/m, `${script}, ${tier}`);
+      assert.equal(lines.filter((l) => /^(Pass|Pass with warnings|Fail|Could not run): /.test(l)).length, 1, `${script}, ${tier}`);
+    }
+  });
+});
 
 /** How each command starts the line of a finding. The one of `check` also names the check and says where the rule comes from. */
 const START = {

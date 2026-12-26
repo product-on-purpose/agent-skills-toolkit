@@ -131,6 +131,21 @@
         "release": {
           "type": "object",
           "required": ["goNoGo", "gateExit", "versionConsistency", "notesPresent", "summary"],
+          "allOf": [
+            {
+              "description": "'go' needs a passing check, release notes, and one version in every manifest.",
+              "if": { "properties": { "goNoGo": { "const": "go" } }, "required": ["goNoGo"] },
+              "then": { "properties": { "gateExit": { "const": 0 }, "notesPresent": { "const": true }, "versionConsistency": { "properties": { "ok": { "const": true } } } } }
+            },
+            {
+              "description": "With all three it is 'go'.",
+              "if": {
+                "properties": { "gateExit": { "const": 0 }, "notesPresent": { "const": true }, "versionConsistency": { "properties": { "ok": { "const": true } }, "required": ["ok"] } },
+                "required": ["gateExit", "notesPresent", "versionConsistency"]
+              },
+              "then": { "properties": { "goNoGo": { "const": "go" } } }
+            }
+          ],
           "properties": {
             "goNoGo": { "type": "string", "enum": ["go", "no-go"] },
             "gateExit": { "type": "integer", "enum": [0, 1, 2] },
@@ -167,9 +182,24 @@
       "allOf": [
         { "$ref": "#/definitions/outcome" },
         {
-          "description": "A pass has no error.",
+          "description": "A pass has no error and no failing member. A member without a result was not checked.",
           "if": { "properties": { "result": { "const": "pass" } }, "required": ["result"] },
-          "then": { "properties": { "summary": { "properties": { "errors": { "const": 0 } } } } }
+          "then": {
+            "properties": {
+              "summary": { "properties": { "errors": { "const": 0 }, "failingMembers": { "maxItems": 0 } } },
+              "members": { "items": { "properties": { "result": { "enum": ["pass", null] } } } }
+            }
+          }
+        },
+        {
+          "description": "A pass has at least one checked member, unless the catalogue lists none.",
+          "if": { "properties": { "result": { "const": "pass" } }, "required": ["result"] },
+          "then": {
+            "oneOf": [
+              { "properties": { "coverage": { "properties": { "total": { "const": 0 } } } } },
+              { "properties": { "coverage": { "properties": { "graded": { "minimum": 1 } } } } }
+            ]
+          }
         }
       ],
       "properties": {

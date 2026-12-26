@@ -27,10 +27,12 @@ export const exitCodeOf = (result) => ({ [RESULT.PASS]: 0, [RESULT.FAIL]: 1 }[re
 
 /**
  * The result of a report about a marketplace, for all three formats that print one. A saved report of format 1 stated it
- * as a colour, in the field that now holds the sentence. A report with neither has no result, and must not read as a pass.
+ * as a colour, in the field that now holds the sentence. Any other value is no result, and must not read as a pass.
  */
 export const collectionResultOf = (report) =>
-  report.result ?? { green: RESULT.PASS, red: RESULT.FAIL }[report.verdict] ?? RESULT.COULD_NOT_RUN;
+  Object.values(RESULT).includes(report.result) ? report.result : (OLD_COLOURS.get(report.verdict) ?? RESULT.COULD_NOT_RUN);
+
+const OLD_COLOURS = new Map([["green", RESULT.PASS], ["red", RESULT.FAIL]]);
 
 /**
  * What the coverage of a marketplace report adds about the members that were found and could not run, or "". The
@@ -139,10 +141,10 @@ export function resultOf({ errors = 0, couldNotRun = false } = {}) {
   return errors > 0 ? RESULT.FAIL : RESULT.PASS;
 }
 
-/** The word a person reads for a result. */
+/** The word a person reads for a result. Only a stated pass reads as one: a value this version does not know is none. */
 export function resultWord(result, warns = 0) {
-  if (result === RESULT.COULD_NOT_RUN) return "Could not run";
   if (result === RESULT.FAIL) return "Fail";
+  if (result !== RESULT.PASS) return "Could not run";
   return warns > 0 ? "Pass with warnings" : "Pass";
 }
 

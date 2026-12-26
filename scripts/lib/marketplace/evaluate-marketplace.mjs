@@ -409,8 +409,8 @@ export function formatMarketplaceReport(r) {
       continue;
     }
     // A member whose check threw has no result, and the collection findings below say why. In a report that an older version
-    // wrote, a member can lack one too, and resultWord() would call that a pass.
-    const claim = m.gradingError ? "no result" : !m.result ? "no result in this report" : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause.replace(/\.$/, "")}` : `${resultWord(m.result, m.warns)}: ${m.rules.replace(/\.$/, "")}`;
+    // wrote, a member can lack one too.
+    const claim = m.gradingError ? "no result" : !m.result ? "no result in this report" : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause.replace(/\.$/, "")}` : `${resultWord(m.result, m.warns)}${m.rules ? `: ${m.rules.replace(/\.$/, "")}` : ""}`;
     lines.push(
       `  [${m.gradingError ? "not checked" : m.failsOwnClaim ? "FAILS" : "ok"}] ${label}: ${claim}${m.gradingError ? "" : `; ${m.errors} error(s), ${m.warns} warning(s), Standard debt ${m.standardDebt}`}` +
       ` | pin ${short(m.pinSha)} entry ${m.entryVersion ?? "-"} graded ${short(m.gradedSha)}${m.diverged ? " DIVERGED" : ""}`

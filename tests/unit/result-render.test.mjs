@@ -321,6 +321,16 @@ test("an advisory file that holds only null, or rows that are no objects, still 
   }));
 });
 
+test("an advisory file that is missing or is no JSON stops the run with a message, and not with a stack trace", () => {
+  withPlugin({}, (plugin) => withFiles({ "broken.json": "{" }, (dir) => {
+    for (const type of ["review", "behavioral"]) for (const file of ["broken.json", "missing.json"]) {
+      const r = spawnSync(process.execPath, [path.join(ROOT, "scripts/evaluate.mjs"), plugin, `--report=${type}`, "--advisory", path.join(dir, file)], { encoding: "utf8" });
+      assert.deepEqual([r.status, r.stdout], [2, ""], `${type}, ${file}`);
+      assert.match(r.stderr, new RegExp(`^--advisory: '.*${file}' cannot be read as a JSON file: .+\\r?\\n$`));
+    }
+  }));
+});
+
 test("the report says which edition a plugin pins, and claims none when it cannot be read", () => {
   withPlugin({}, (dir) => {
     const report = evaluate(dir);

@@ -26,7 +26,7 @@ export function deriveCollectionModel(report, opts = {}) {
   const members = (report.members ?? []).map((m) => ({
     ...m,
     label: m.name ?? `plugins[${m.index}]`,
-    // A member that was not checked has no result, and resultWord() would call that a pass.
+    // A member that was not checked has no result, and "Could not run" would say that it stopped.
     resultCell: m.gradingError ? `No result: ${m.gradingError}` : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause}` : m.result ? resultWord(m.result, m.warns) : "-",
     statusLabel: m.gradingError ? "NOT CHECKED" : m.status === "resolved" ? (m.failsOwnClaim ? "FAILS" : "OK") : m.status === "not-graded" ? "NOT GRADED" : "UNRESOLVABLE",
     // A member whose check threw has no counts. Three zeros would read as a clean member.

@@ -654,7 +654,12 @@ async function runCli() {
       console.error(`--report=${report} requires --advisory <file.json> carrying the advisory ${report} block (it comes from an LLM layer, not the deterministic gate)`);
       process.exit(2);
     }
-    r = applyAdvisory(evaluate(target, { mode, profile, searchRoots, noAdvisory }), report, JSON.parse(readFileSync(advisory, "utf8")));
+    let blocks;
+    try { blocks = JSON.parse(readFileSync(advisory, "utf8")); } catch (e) {
+      console.error(`--advisory: '${advisory}' cannot be read as a JSON file: ${e.message}`);
+      process.exit(2);
+    }
+    r = applyAdvisory(evaluate(target, { mode, profile, searchRoots, noAdvisory }), report, blocks);
   } else r = evaluate(target, { mode, profile, searchRoots, noAdvisory });
   // The report says what the process exits with, in every scope and for every report type: it was decided together
   // with the result, and nothing after that can move it.

@@ -113,6 +113,7 @@ test("evaluate --json for a folder that is neither: could not run, and no plugin
 });
 
 test("evaluate --json for a catalogue, with every result", () => {
+  let failing;
   const members = (map) => ({
     ".claude-plugin/marketplace.json": JSON.stringify({ name: "c", metadata: { version: "1.0.0" }, owner: { name: "o" }, plugins: Object.keys(map).map((name) => ({ name, source: { source: "url", url: `https://example.com/${name}.git` } })) }),
     "askit.marketplace.json": JSON.stringify({ members: Object.fromEntries(Object.entries(map).filter(([, dir]) => dir)) }),
@@ -147,7 +148,21 @@ test("evaluate --json for a catalogue, with every result", () => {
     withFiles({ ...two, ".claude-plugin/marketplace.json": JSON.stringify(catalogue) }, (dir) => {
       const report = hold("marketplace", "fail", "evaluate", dir);
       assert.match(report.verdict, /^Fail: 2 of 6 members checked, 2 of them do not pass, 2 members could not run, 2 collection errors, \d+ collection warnings\.$/);
+      for (const text of [formatReport(report), renderMarkdown(report, {}), renderHtml(report, {})]) assert.match(text, /raded 4 of 6 member\(s\) \(2 of them could not run\)/);
+      failing = report;
     });
+    // Only the collection's own result says pass here. Every member still says what it said.
+    const pass = { result: "pass", exitCode: 0 }, clean = { ...failing.summary, errors: 0 };
+    for (const [what, broken, message] of [
+      ["failing members", { ...failing, ...pass, summary: clean }, /^\$\.summary\.failingMembers: 4 items, and at most 0 allowed$/m],
+      ["a member that failed", { ...failing, ...pass, summary: { ...clean, failingMembers: [] } }, /^\$\.members\[0\]\.result: "fail" is not one of /m],
+      ["a member that could not run", { ...failing, ...pass, summary: { ...clean, failingMembers: [] } }, /^\$\.members\[2\]\.result: "could-not-run" is not one of /m],
+      ["no member that was checked", { ...failing, ...pass, summary: { ...clean, failingMembers: [] }, members: [], coverage: { ...failing.coverage, graded: 0 } }, /^\$: matched 0 of 2 oneOf branches/m],
+    ]) assert.match(validate(SCHEMA, broken, "marketplace").join("\n"), message, `a pass with ${what}`);
+    // A document that the schema takes can leave out what a member's result is about.
+    const { rules, ...bare } = failing.members[0];
+    assert.match(formatReport({ ...failing, members: [bare] }), /^ {2}\[FAILS\] bad: Fail; 1 error\(s\), /m);
+    withFiles(members({}), (dir) => hold("marketplace", "pass", "evaluate", dir));
     // The one exit code that changed with this format. It was 1.
     withFiles(members({ absent: null }), (dir) => assert.deepEqual(hold("marketplace", "could-not-run", "evaluate", dir).members.map((m) => m.result), [null]));
     // An entry that leads nowhere is a defect that was found, so it fails even though no member could be checked.
@@ -286,6 +301,10 @@ test("a document that contradicts itself is refused", () => {
     ["a folder that is neither, and passes", "evaluation", summary({ ...unknown, ...PASS }, { operatorErrors: 0 }), /^\$\.result: expected "could-not-run", got "pass"$/],
     ["a release report without its block", "evaluation", withoutBlock, /^\$: missing required property "release"$/],
     ["a release block with another exit code", "evaluation", { ...release, release: { ...block, gateExit: 2 } }, /^\$: matched 0 of 3 oneOf branches instead of one .*gateExit/],
+    ["a failed run that says go", "evaluation", { ...failed, release: { ...failed.release, goNoGo: "go" } }, /^\$\.release\.gateExit: expected 0, got 1$/m],
+    ["go without release notes", "evaluation", { ...release, release: { ...block, goNoGo: "go", notesPresent: false } }, /^\$\.release\.notesPresent: expected true, got false$/m],
+    ["go with two versions", "evaluation", { ...release, release: { ...block, goNoGo: "go", versionConsistency: { ok: false, detail: "" } } }, /^\$\.release\.versionConsistency\.ok: expected true, got false$/m],
+    ["no-go with nothing against it", "evaluation", { ...release, release: { ...block, goNoGo: "no-go", notesPresent: true, versionConsistency: { ok: true, detail: "" } } }, /^\$\.release\.goNoGo: expected "go", got "no-go"$/m],
     ["the block of a failed run with 0", "evaluation", gateExit(failed, 0), /matched 0 of 3 oneOf branches instead of one .*gateExit/],
     ["the block of a stopped run with 0", "evaluation", gateExit(stopped, 0), /matched 0 of 3 oneOf branches instead of one .*gateExit/],
     ["the block of a stopped run with 1", "evaluation", gateExit(stopped, 1), /matched 0 of 3 oneOf branches instead of one .*gateExit/],
