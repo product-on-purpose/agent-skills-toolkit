@@ -4,7 +4,7 @@ title: "scripts/lib - folder guide"
 
 # scripts/lib
 
-The shared library the checks, generators, and gate import: findings, frontmatter parsing, fs helpers, plugin loading, the check registry, and tier mapping.
+The shared library the checks, generators, and gate import: findings, frontmatter parsing, fs helpers, plugin loading, the check registry, and what is left of the retired tiers.
 
 ## Inventory
 
@@ -40,6 +40,7 @@ The shared library the checks, generators, and gate import: findings, frontmatte
 - `run-result.mjs` - the result of a run in words and in one machine value, and which core and house rules were in force. Every surface that states a result takes it from here.
 - `report-render.mjs` - renderMarkdown() and renderHtml(): send an evaluate() report object to the renderer for its scope. It also holds the renderer for a marketplace.
 - `resolve-config.mjs` - resolveFindings(): profile + per-rule override + suppressions + published-verdict clamp, then the Standard ceiling last (ADR 0044).
+- `retired-tier.mjs` - declaresNoTier() and the three old level names with their display names: what still reads a retired `tier` field, or a file that names a level (ADR 0067).
 - `sarif-render.mjs` - renderSarif(): a pure SARIF 2.1.0 serialization of runGate()'s findings, one reportingDescriptor per check (carrying its provenance) and one result per non-off finding.
 - `shipped-standard.mjs` - shippedStandardEdition(): the Standard edition THIS TOOLKIT ships, read from its own STANDARD.md header rather than the graded plugin's (E77).
 - `standard-ceiling.mjs` - the ADR 0044 post-resolution ceiling: activeConstraints() over `since` and `until`, by severity rank.
@@ -48,7 +49,7 @@ The shared library the checks, generators, and gate import: findings, frontmatte
 - `standards-watch.mjs` - the deterministic upstream watch (STANDARD.md sec 6): pin reading, structural surface extraction, material/review/cosmetic classification, and the report, ADR-skeleton, and re-pin renderers. Write-incapable by construction.
 - `stated-counts.mjs` - the one "stated count" parser: a boundary-aware integer token, thousands-separator normalization, and matchAll-backed extractors (extractLabeledCounts, extractTestCountClaims).
 - `suppressions.mjs` - the baseline matcher (reqId + file glob + message substring).
-- `tier.mjs` - the reqId-to-tier mapping and tier ordering.
+- `tier.mjs` - hands on the old level names from `retired-tier.mjs` and maps a reqId prefix to its old tier, until the older report renderers stop importing it.
 - `vendor-agent-fields.mjs` - the vendor's field list for plugin-shipped agents, shared by U14 and the marketplace A6 reading (ADR 0045).
 - `vendor-hook-handlers.mjs` - the per-agent hook handler-type support table (RS-C2, Standard 0.16): which `hooks.json` handler types actually EXECUTE on each target agent, and which are accepted by the parser and then skipped. Claude runs all five; Codex runs `command` and `mcp_tool` and **parses `prompt` and `agent` then skips them, silently** - no error, no warning, no runtime signal, so the gate is the only place an author can learn their hook never ran. Vendor-cited rather than house: the Codex half is pinned as claim `cx-hook-handler-support` and re-verified by `vendor-watch` on every run, so a widened or narrowed support set is reported rather than left to rot here. Also owns `targetsCodex()`, which accepts either signal - the `agent-targets` DECLARATION or an emitted `.codex-plugin` manifest - because a plugin can legitimately be at either lifecycle point and the author most wants the finding BEFORE the emit.
 - `vendor-watch.mjs` - the deterministic half of vendor-watch: the claim verdict table, the freshness window, and the exit contract. Pure, so the whole decision table is testable offline.

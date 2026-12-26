@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { renderIndex } from "../../scripts/generators/gen-index.mjs";
-import { TIER_NAME, TIER_ORDER } from "../../scripts/lib/tier.mjs";
+import { TIER_NAME, TIER_ORDER } from "../../scripts/lib/retired-tier.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.resolve(HERE, "../fixtures");
@@ -77,35 +77,46 @@ test("a composite row renders only its surviving fragments, still ending in one 
   }
 });
 
-// --- Round-4 adversarial review, Finding 3 (single-source-of-truth still not real): round 3 moved
-// TIER_NAME / TIER_SUB into scripts/lib/tier.mjs so report-render.mjs and check-readme-version.mjs
-// could share them, and the CHANGELOG claims "one mapping, three consumers, no second copy to
-// drift". gen-index.mjs kept its own independent TIER_LABEL mapping instead of importing the shared
-// one, so its generated tier text could diverge from the reports and the README guard without any
-// test catching it. These cover the fix: no local copy survives, and the rendered label always
-// tracks the shared export.
+// --- Round-4 adversarial review, Finding 3 (single-source-of-truth still not real): gen-index.mjs once kept
+// its own copy of the level names, so its text could differ from the README guard's without any test catching
+// it. The generator writes no level now (ADR 0067), but index-drift (G4) still asks it for the old line, so
+// the names still have to come from the one shared module.
 
-test("gen-index.mjs imports its tier label from the shared tier.mjs module, not a local copy", () => {
+test("gen-index.mjs takes the old level names from the shared retired-tier.mjs module, not a local copy", () => {
   const src = readFileSync(path.resolve(HERE, "../../scripts/generators/gen-index.mjs"), "utf8");
-  assert.ok(!/const\s+TIER_LABEL\s*=/.test(src), "gen-index.mjs must not define its own TIER_LABEL mapping");
-  assert.match(src, /from\s+["']\.\.\/lib\/tier\.mjs["']/, "gen-index.mjs must import from scripts/lib/tier.mjs");
+  assert.ok(!/const\s+TIER_(LABEL|NAME)\s*=/.test(src), "gen-index.mjs must not define its own mapping");
+  assert.match(src, /from\s+["']\.\.\/lib\/retired-tier\.mjs["']/, "gen-index.mjs must import from scripts/lib/retired-tier.mjs");
 });
 
-test("renderIndex's Tier line always uses tier.mjs's TIER_NAME, for every declared tier", () => {
-  for (const tier of TIER_ORDER) {
-    const dir = mkdtempSync(path.join(tmpdir(), "genidx-tier-"));
-    try {
-      writeFileSync(path.join(dir, "library.json"), JSON.stringify({ name: "t", version: "0.1.0", tier }));
-      const md = renderIndex(loadPlugin(dir));
-      assert.match(
-        md,
-        new RegExp(`\\*\\*Tier:\\*\\* ${TIER_NAME[tier]} \\(${tier}\\)\\.`),
-        `tier "${tier}" must render the shared TIER_NAME label "${TIER_NAME[tier]}"`
-      );
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+const indexFor = (library, retiredTier) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "genidx-tier-"));
+  try {
+    writeFileSync(path.join(dir, "library.json"), JSON.stringify(library));
+    return renderIndex(loadPlugin(dir), retiredTier);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
+};
+
+test("renderIndex writes no level line, whatever library.json says about a tier", () => {
+  const library = { name: "t", version: "0.1.0", standard: "0.17" };
+  const without = indexFor(library);
+  assert.match(without, /^Standard 0\.17\. Version 0\.1\.0\. Self-validating: /m, "the rest of that line stays");
+  for (const tier of [...TIER_ORDER, "banana", null]) {
+    assert.equal(indexFor({ ...library, tier }), without, `tier ${JSON.stringify(tier)}`);
+  }
+});
+
+test("renderIndex writes the old level line only for a caller that names the level, byte for byte", () => {
+  // Literal text on purpose. An INDEX.md made by v1.24.0 holds these bytes, so a renamed level would make
+  // every such file count as drift.
+  const library = { name: "t", version: "0.1.0", standard: "0.17" };
+  const without = indexFor(library);
+  for (const [tier, words] of [["universal", "Bronze (universal)"], ["convergent", "Silver (convergent)"], ["advanced", "Gold (advanced)"]]) {
+    assert.equal(indexFor(library, tier), without.replace("Standard 0.17.", () => `**Tier:** ${words}. Standard 0.17.`), tier);
+    assert.ok(words.startsWith(TIER_NAME[tier]), "the literal and the shared name agree");
+  }
+  assert.equal(indexFor(library, "banana"), without, "a value that was never a level writes nothing");
 });
 
 test("a section with no surviving row loses its heading, and the file ends in one newline", () => {

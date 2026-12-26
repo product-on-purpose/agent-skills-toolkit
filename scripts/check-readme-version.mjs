@@ -23,8 +23,8 @@
 // `## Status` rather than loosening this guard.
 //
 // Scope note: the tier claim is only enforced when library.json declares a `tier` field. A plugin
-// that declares no askit tier is not graded against the tier ladder (see scripts/lib/tier.mjs and
-// tier-report.mjs humanLine()), so there is nothing for a README tier claim to agree or disagree
+// that declares no askit tier makes no tier claim that a README could repeat (tiers are retired, see
+// scripts/lib/retired-tier.mjs), so there is nothing for a README tier claim to agree or disagree
 // with; requiring one anyway would invent a claim this script has no basis for. Once library.json
 // DOES declare a tier, a missing Status tier claim fails rather than silently skipping, for the same
 // reason a missing `## Status` section fails: a guard that passes when its subject is absent is
@@ -62,7 +62,7 @@ import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { CHECKS } from "./lib/registry.mjs";
-import { TIER_NAME, TIER_SUB, TIER_ORDER } from "./lib/tier.mjs";
+import { TIER_NAME, TIER_SUB, TIER_ORDER } from "./lib/retired-tier.mjs";
 import { extractLabeledCounts, INT_TOKEN_SRC, normalizeCount } from "./lib/stated-counts.mjs";
 
 const dir = process.argv[2] ? path.resolve(process.argv[2]) : process.cwd();

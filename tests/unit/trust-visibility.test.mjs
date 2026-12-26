@@ -307,8 +307,10 @@ test("index-drift: missing, legacy-match, and other-drift are three distinct out
       assert.equal(missing.migration, null, "a missing index is not the E35 migration");
       assert.match(missing.message, /npx agent-skills-toolkit gen-index/, "and names an owned command");
 
-      writeFileSync(path.join(dir, "INDEX.md"), renderLegacyIndex(loadPlugin(dir)));
+      // As a version before v1.13.0 wrote it: with the level line, which the generator writes no more.
+      writeFileSync(path.join(dir, "INDEX.md"), renderLegacyIndex(loadPlugin(dir)).replace(/^(?=.*Self-validating: )/m, "**Tier:** Gold (advanced). "));
       const legacy = indexDrift(loadPlugin(dir))[0];
+      assert.match(legacy.message, /matches the pre-v1\.13\.0 rendering/);
       assert.equal(legacy.migration?.until, "0.14", "the legacy rendering earns the cap");
 
       writeFileSync(path.join(dir, "INDEX.md"), renderIndex(loadPlugin(dir)) + "\n\n## Hand written\n");
