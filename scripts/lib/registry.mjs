@@ -1,7 +1,7 @@
 // what-it-is:   the check registry
 // what-it-does: imports every check module and exposes the ordered CHECKS array plus runAllChecks(ctx)
 // why:          one ordered registry is the single place a check is turned on, keeping the spine explicit and tier-grouped
-// used-by:      imported by scripts/check.mjs, tier-report.mjs, and the registry-sync test
+// used-by:      imported by scripts/check.mjs, scripts/evaluate.mjs, lib/run-result.mjs, and the registry-sync test
 import * as libraryJson from "../checks/library-json.mjs";
 import * as anatomy from "../checks/anatomy.mjs";
 import * as frontmatterValid from "../checks/frontmatter-valid.mjs";

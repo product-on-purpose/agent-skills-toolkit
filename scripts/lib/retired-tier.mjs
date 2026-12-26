@@ -6,7 +6,7 @@
 //               level stays valid, and the README guard still compares a README that names one. One copy keeps
 //               those from drifting apart
 // used-by:      config.mjs, registry.mjs, run-result.mjs, checks/index-drift.mjs, generators/gen-index.mjs and
-//               check-readme-version.mjs; re-exported by lib/tier.mjs while the older report renderers import it
+//               check-readme-version.mjs
 export const TIER_ORDER = ["universal", "convergent", "advanced"];
 
 /** Public-facing level synonyms, keyed by the value a `tier` field held: the Bronze/Silver/Gold grade name

@@ -5,7 +5,7 @@
 // why:          per-rule severity/enable, profiles, suppressions, and a published-verdict mode make the
 //               deterministic gate a framework for a team's own house rules (linter-vs-judge note); reading
 //               once and freezing keeps the gate model-free and the no-config path byte-identical to before
-// used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/tier-report.mjs (via resolve-config.mjs)
+// used-by:      scripts/check.mjs, scripts/evaluate.mjs and scripts/gen-result-badge.mjs, through resolveRunConfig()
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { readJsonSafe } from "./fs-utils.mjs";
@@ -224,7 +224,7 @@ export { declaresNoTier };
 
 /**
  * The ONE way a run gets its configuration: the target's own file, then what the caller asked for. check.mjs,
- * both scopes of evaluate.mjs, tier-report.mjs and gen-tier-badge.mjs all call this, so they cannot pick
+ * both scopes of evaluate.mjs and gen-result-badge.mjs all call this, so they cannot pick
  * different rules for the same plugin (ADR 0044 and ADR 0067). A caller that assembles the steps itself is the
  * defect this function exists to prevent.
  *
@@ -255,9 +255,9 @@ export function resolveRunConfig(root, library, options = {}) {
  * Merge caller-supplied options over a loaded config, stamping them GRADER-owned.
  *
  * This exists as one function rather than one expression per entry point because ownership parity is a
- * requirement of ADR 0044, not an expectation. Five paths build config independently - check.mjs (which
- * the marketplace per-member path routes through), evaluate.mjs plugin scope, evaluate.mjs component
- * scope, and tier-report.mjs - and an implementation that threads origin through one of them passes a
+ * requirement of ADR 0044, not an expectation. When it was written, five paths built config independently -
+ * check.mjs (which the marketplace per-member path routes through), evaluate.mjs plugin scope, evaluate.mjs
+ * component scope, and the retired tier report - and an implementation that threads origin through one of them passes a
  * gate test while publishing a different verdict from `evaluate`. The four copies of
  * `{ ...config, ...(mode ? {mode} : {}) }` this replaces were already the shape that erased origin.
  *

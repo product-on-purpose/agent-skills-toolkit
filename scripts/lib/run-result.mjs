@@ -5,7 +5,7 @@
 // why:          a plugin used to be told it had earned a tier, and a rule that was switched off was counted as
 //               passed. Every surface that states a result takes it from here,
 //               so none of them can claim more than the rules that ran
-// used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/tier-report.mjs, scripts/gen-tier-badge.mjs,
+// used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/gen-result-badge.mjs,
 //               scripts/gen-site-reports.mjs, scripts/gha-step-summary.mjs, scripts/lib/result-render.mjs,
 //               scripts/lib/report-render.mjs, scripts/lib/sarif-render.mjs and scripts/lib/marketplace/evaluate-marketplace.mjs
 import { CHECKS, provenanceByReq, ruleKind } from "./registry.mjs";
