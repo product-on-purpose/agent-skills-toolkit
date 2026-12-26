@@ -105,7 +105,7 @@ outputs:
     description: "Warning count."
     value: ${{ steps.gate.outputs.warnings }}
   operator-errors:
-    description: "Problems with the RUN rather than the plugin: an askit.config.json that does not load. Non-zero means the grade beside it was computed with default configuration, so read it before trusting a green `errors`."
+    description: "Problems with the RUN rather than the plugin: a setting in askit.config.json that the check cannot use, or a folder with nothing to check. Non-zero means the check did not run: `result` is `could-not-run`, and `errors` and `warnings` say nothing about the plugin."
     value: ${{ steps.gate.outputs.operator-errors }}
   advisory-count:
     description: "Count of deterministic advisory findings (the ADV1-ADV4 layer); never affects errors, warnings, or the gate. Empty when the advisory input turned the layer off, not 0."

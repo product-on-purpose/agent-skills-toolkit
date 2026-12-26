@@ -7,6 +7,9 @@ import { evaluate, applyAdvisory, buildConditional } from "../../scripts/evaluat
 import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { deriveResultModel } from "../../scripts/lib/result-render.mjs";
 import { metaFor } from "../../scripts/lib/report-meta.mjs";
+import { evaluateMarketplace } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
+import { CHECKS } from "../../scripts/lib/registry.mjs";
+import { withCommandOf } from "../../scripts/lib/run-result.mjs";
 import { edited, libraryWith, pluginFiles, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
 
 // The report of a target without a tier (scripts/lib/result-render.mjs, ADR 0067).
@@ -89,6 +92,25 @@ test("the command a report gives to repeat the run, and every fix prompt, run th
       assert.equal(again.status, report.result === "pass" ? 0 : 1, command);
     });
   }
+});
+
+test("no fix prompt sends its reader to a script that only the toolkit's own repository has", () => {
+  for (const { meta } of CHECKS) assert.doesNotMatch(withCommandOf(metaFor(meta.reqId).fixPrompt, {}), /node scripts\//, meta.reqId);
+});
+
+test("the command in a marketplace report repeats that report", () => {
+  const files = { ".claude-plugin/marketplace.json": JSON.stringify({ name: "c", plugins: [{ name: "notebook-tools", version: "1.2.0", source: "./m" }] }) };
+  withPlugin({}, (member) => withFiles({ ...files, "askit.marketplace.json": JSON.stringify({ members: { "notebook-tools": member } }) }, (root) => {
+    for (const [given, command] of [[{}, "evaluate ."], [{ profile: "house", mode: "published-verdict" }, "evaluate . --profile house --mode published-verdict"]]) {
+      const report = evaluateMarketplace(root, given);
+      assert.ok(renderHtml(report, {}).includes(`run <code>npx agent-skills-toolkit ${command}</code> in the folder of this catalogue`), command);
+      const again = JSON.parse(asPrinted(command, root, "--json").stdout);
+      const said = (r) => r.members.map((m) => `${m.result}: ${m.rules}`);
+      assert.deepEqual(said(again), said(report));
+      assert.match(said(report)[0], given.profile ? /^pass: .*all 22 house rules/ : /^pass: 13 core rules\. 22 house rules not run/, "the control: the options change the rules");
+    }
+    assert.match(evaluateMarketplace(root, { searchRoots: [path.dirname(member)] }).run.command, /^npx agent-skills-toolkit evaluate \. --members <dir>$/, "it says that a folder was given, and not which");
+  }));
 });
 
 test("the command for a single skill runs evaluate, because check reads plugins only", () => {

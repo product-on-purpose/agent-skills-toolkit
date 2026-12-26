@@ -146,18 +146,18 @@ export const SHORT_PROFILE_NAMES = { "plain-plugin": "core", "askit-library": "h
  *
  * It is meant for the folder that was checked, which commandFolder() names. A plugin has no copy of this
  * toolkit's scripts, and a path in a report that gets shared would show how somebody's disk is laid out.
- * @param {string} scope the scope of the report: `check` reads plugins only, so a single skill needs `evaluate`
+ * @param {string} scope the scope of the report: `check` reads one plugin, so a skill or a catalogue needs `evaluate`
  * @param {{profile?: string, mode?: string}} given the options as they were given, not as they were resolved
  */
 export function repeatCommand(scope, { profile, mode } = {}) {
-  return `npx agent-skills-toolkit ${scope === "component" ? "evaluate" : "check"} .${profile ? ` --profile ${SHORT_PROFILE_NAMES[profile] ?? profile}` : ""}${mode ? ` --mode ${mode}` : ""}`;
+  return `npx agent-skills-toolkit ${scope === "component" || scope === "marketplace" ? "evaluate" : "check"} .${profile ? ` --profile ${SHORT_PROFILE_NAMES[profile] ?? profile}` : ""}${mode ? ` --mode ${mode}` : ""}`;
 }
 
 /** The command in a report. A report that an older version wrote has none. */
 export const commandOf = (report) => report?.run?.command ?? repeatCommand(report?.scope);
 
 /** Where that command belongs. */
-export const commandFolder = (report) => (report?.scope === "component" ? "the folder of this skill" : "the folder of this plugin");
+export const commandFolder = (report) => ({ component: "the folder of this skill", marketplace: "the folder of this catalogue" }[report?.scope] ?? "the folder of this plugin");
 
 /** A fix prompt that ends by repeating the run of THIS report, so an agent that follows it checks the rule it fixed. */
 export const withCommandOf = (prompt, report) => prompt.replace(/Then run node scripts\/check\.mjs and/, () => `Then, in ${commandFolder(report)}, run ${commandOf(report)} and`);

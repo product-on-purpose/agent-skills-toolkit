@@ -7,13 +7,14 @@ level: beginner
 
 # How to drop the tier
 
-Tiers are retired. Version 1.24.0 was the last one that read the `tier` in `library.json`. Later versions ignore it: they run the 13 core rules, and the house rules your plugin asks for by name. This page moves a plugin over in four steps. It takes about ten minutes.
+Tiers are retired. Version 1.24.0 was the last one that read the `tier` in `library.json`. Later versions do not choose rules by it: they run the 13 core rules, and the house rules your plugin asks for. This page moves a plugin over in four steps. It takes about ten minutes.
 
-**If your check changed when you updated,** one of these three things happened:
+**If your check changed when you updated,** one of these four things happened:
 
 - **It runs fewer rules.** Your tier used to switch house rules on. Steps 1 and 2 keep the ones you want.
 - **It fails on a house rule.** Your plugin declared a low tier and also asked for house rules above it. The tier used to turn those errors into notes, and now they count. Fix what the rule found, or set that rule to `"warn"` in `askit.config.json`.
-- **It stops with exit code 2.** A setting in `askit.config.json` is misspelled or has a value the check does not know. The message names it. Before, that was only a warning.
+- **It stops with exit code 2.** A setting in `askit.config.json` has a value the check does not know. The message names it. Before, that was only a warning.
+- **It warns where it used to fail.** A skill whose name differs from its folder name (`U4`) fails the check only if you ask for that. Step 2 shows how.
 
 After the move, the check runs the 13 core rules, plus the house rules you name. [The rules](../reference/rules.md) lists all of them.
 
@@ -57,7 +58,8 @@ If a teammate still runs version 1.23.0 or older, write `"profile": "plain-plugi
 
 - Delete the `tier` line from `library.json`, and from each entry under `components`.
 - Delete `tier` from the `metadata` block of your components, if they have it.
-- Set `standard` to `"0.18"` or later. In that edition of the Standard, `tier` is optional.
+- Correct every setting in `askit.config.json` that the check warns about. While the `tier` was there, some mistakes only got a warning, such as a misspelled key. Without it, they stop the run with exit code 2.
+- Leave `standard` as it is, or raise it on purpose. The check does not need a newer edition to work without a tier. An old edition can hold findings back, and then the check prints a line that starts with `Standard debt`. Those findings fail the check once you raise `standard`, so fix them first.
 - Regenerate the files that repeat the tier or the edition, if your plugin has them:
 
 ```bash

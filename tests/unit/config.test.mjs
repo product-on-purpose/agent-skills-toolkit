@@ -237,6 +237,14 @@ test("a value that no message can print as text is refused like any other, and d
   }
 });
 
+test("a list of rules is called a list, not an unknown rule named after its first position", () => {
+  for (const rules of [[], ["G4"]]) withPlugin((dir) => writeConfig(dir, { rules }), (dir) => {
+    const { rejected } = loadConfig(dir);
+    assert.equal(rejected.length, 1);
+    assert.match(JSON.stringify(rejected), /config\.rules is a list, and it must be an object/);
+  });
+});
+
 test("a waiver whose limit cannot be read as text waives nothing and does not crash the check", () => {
   // The entry has to meet a finding of its rule: without one, nothing ever reads the limit.
   for (const suppression of [{ message: { toString: 1 } }, { file: { toString: 1 } }]) {

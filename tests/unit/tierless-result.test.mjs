@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { evaluate } from "../../scripts/evaluate.mjs";
 import { runGate } from "../../scripts/check.mjs";
 import { evaluateMarketplace } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
@@ -233,6 +233,17 @@ test("tier-report runs the rules its --mode and --profile name, and refuses a na
   withPlugin({ change: BROKEN_LINK, config: { rules: { U6: "off" } } }, (dir) => {
     assert.equal(cli("tier-report.mjs", dir).code, 0);
     assert.equal(cli("tier-report.mjs", dir, "--mode", "published-verdict").code, 1);
+  });
+});
+
+test("tier-report says why it could not run, in both of its outputs", () => {
+  withFiles({ "notes.txt": "x" }, (empty) => {
+    const run = (...args) => spawnSync(process.execPath, [path.join(ROOT, "scripts/tier-report.mjs"), empty, ...args], { encoding: "utf8" });
+    const text = run(), json = run("--json");
+    assert.deepEqual([text.status, json.status], [2, 2]);
+    assert.equal(text.stdout.split("nothing to check").length, 2, "once");
+    assert.match(JSON.parse(json.stdout).operatorFindings[0].message, /nothing to check/);
+    assert.match(json.stderr, /nothing to check/, "and where a person who pipes the JSON sees it");
   });
 });
 

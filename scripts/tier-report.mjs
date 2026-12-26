@@ -33,21 +33,20 @@ if (process.argv[1]?.endsWith("tier-report.mjs")) {
   }
   const ctx = loadPlugin(root);
   const { config, findings: configFindings } = resolveRunConfig(root, ctx.library, { mode, profile });
-  const live = resolveFindings([...configFindings, ...runAllChecks(ctx)], config, provenanceByReq(), {
+  const nothing = nothingToCheckFinding(ctx);
+  const live = resolveFindings([...configFindings, ...(nothing ? [nothing] : []), ...runAllChecks(ctx)], config, provenanceByReq(), {
     pinned: strict ? undefined : ctx.library?.data?.standard,
     sinceByReq: SINCE_BY_REQ,
   }).filter((f) => !f.suppressed);
   const count = (severity, operator) => live.filter((f) => isOperatorFinding(f) === operator && f.effectiveSeverity === severity).length;
-  const nothing = nothingToCheckFinding(ctx);
-  const result = resultOf({ errors: count("error", false), couldNotRun: nothing !== null || count("error", true) > 0 });
+  const result = resultOf({ errors: count("error", false), couldNotRun: count("error", true) > 0 });
   process.exitCode = { [RESULT.PASS]: 0, [RESULT.FAIL]: 1, [RESULT.COULD_NOT_RUN]: 2 }[result];
   const verdict = verdictLine({ result, warns: count("warn", false), described: describeRules(config), library: ctx.library });
   const notice = tierRetirementNotice(ctx.library, config, result);
-  // What is wrong with askit.config.json. A setting that was ignored does not change the result, so nothing else says it.
+  // Why the run stopped, and what is wrong with askit.config.json. An ignored setting does not change the result, so nothing else says it.
   const settings = live.filter(isOperatorFinding).filter((f) => f.effectiveSeverity !== "off").map((f) => ({ severity: f.effectiveSeverity, message: f.message, file: f.file }));
   const block = formatOperatorBlock(live);
   if (block) (json ? console.error : console.log)(`${block}\n`);
   if (json) console.log(JSON.stringify({ ...computeTierReport(), result, verdict, ...(notice ? { tierRetirementNotice: notice } : {}), ...(settings.length ? { operatorFindings: settings } : {}) }, null, 2));
-  else if (nothing) console.log(`Could not run: ${nothing.message}`);
   else console.log(notice ? `${verdict}\n${notice}` : verdict);
 }

@@ -103,7 +103,7 @@ Of 35 rules: 3 failed, 1 held back by the pinned edition, 28 passed, 3 not appli
 - Effort: ~20 min.
 
 ```text
-Use askit-build-settings (CI mode) on this plugin: add .github/workflows/ci.yml that checks out the repo, sets up Node, runs npm ci, then runs node scripts/check.mjs as a required step. Then, in the folder of this plugin, run npx agent-skills-toolkit check . --profile house and confirm G2 passes.
+Use askit-build-settings (CI mode) on this plugin: add .github/workflows/ci.yml that checks out the repo, sets up Node, then runs npx agent-skills-toolkit check . as a required step. Then, in the folder of this plugin, run npx agent-skills-toolkit check . --profile house and confirm G2 passes.
 ```
 
 ### G5 - release-notes (FAIL)
@@ -123,7 +123,7 @@ Use askit-release (notes mode) to create a curated, user-facing RELEASE-NOTES.md
 - Effort: ~5 min.
 
 ```text
-Regenerate INDEX.md: run node scripts/generators/gen-index.mjs . --write. Then, in the folder of this plugin, run npx agent-skills-toolkit check . --profile house and confirm G4 passes.
+Regenerate INDEX.md: run npx agent-skills-toolkit gen-index . --write. Then, in the folder of this plugin, run npx agent-skills-toolkit check . --profile house and confirm G4 passes.
 ```
 
 ### G8 - folder-readme (HELD BACK)

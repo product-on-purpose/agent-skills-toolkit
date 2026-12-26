@@ -8,7 +8,7 @@ tags: [gate, config, profiles, suppressions, provenance]
 
 # Gate configuration (`askit.config.json`)
 
-By default the check runs the 13 core rules, and none of the 22 house rules ([the rules](rules.md) lists both). An **optional** `askit.config.json` at the plugin root changes that without editing source: switch a house rule on, turn a rule down or off, or durably waive a known finding. A `tier` in `library.json` changes nothing here: tiers are retired, and version 1.24.0 was the last one that read the field ([Drop the tier](../how-to/drop-the-tier.md)). The configuration is consumer-side and is NOT part of the plugin contract (STANDARD.md sec 7.7): a plugin is conformant or not independent of how a grader is configured.
+By default the check runs the 13 core rules, and none of the 22 house rules ([the rules](rules.md) lists both). An **optional** `askit.config.json` at the plugin root changes that without editing source: switch a house rule on, turn a rule down or off, or durably waive a known finding. A `tier` in `library.json` switches no rule on or off: tiers are retired, and version 1.24.0 was the last one that chose rules by the field ([Drop the tier](../how-to/drop-the-tier.md)). It has one effect left, on some mistakes in this file, and the next major version removes that too ([Schema](#schema)). The configuration is consumer-side and is NOT part of the plugin contract (STANDARD.md sec 7.7): a plugin is conformant or not independent of how a grader is configured.
 
 ## Schema
 
@@ -29,7 +29,7 @@ By default the check runs the 13 core rules, and none of the 22 house rules ([th
 
 All keys are optional; an absent file, an empty `{}`, or any absent key falls back to the documented default. A malformed file is surfaced as a finding, never a crash.
 
-**A problem in this file is an OPERATOR error, not a conformance defect of the plugin.** `askit.config.json` selects the rubric; it is not part of what is being graded. Every finding the loader emits is labelled `[operator/...]` and is never counted as an error of the plugin, in either CLI. A fatal problem - the file is not valid JSON, or is not a JSON object - means the rubric in force is not the one you selected, so the run exits **2** (this CLI's operator-error code) rather than 1, which would say the plugin failed. Both CLIs treat a broken rubric this way. The two differ in one place by design: `check.mjs` is for plugins, so the folder of a single skill makes it exit 2 and name `evaluate.mjs`, which checks such a folder. This is a CLI behaviour, not a Standard requirement.
+**A problem in this file is an OPERATOR error, not a conformance defect of the plugin.** `askit.config.json` selects the rubric; it is not part of what is being graded. Every finding the loader emits is labelled `[operator/...]` and is never counted as an error of the plugin, in either CLI. A fatal problem - the file is not valid JSON, or is not a JSON object - means the rubric in force is not the one you selected, so the run exits **2** (this CLI's operator-error code) rather than 1, which would say the plugin failed. Both CLIs treat a broken rubric this way. The two differ by design in what they read. `check.mjs` is for one plugin. The folder of a single skill makes it exit 2 and name `evaluate.mjs`, which checks such a folder. A folder with a catalogue of plugins is checked as a plugin of its own, without its members; `evaluate.mjs` checks the members. This is a CLI behaviour, not a Standard requirement.
 
 Stated precisely, because the two CLIs report differently and one of them is not finished:
 
@@ -71,7 +71,7 @@ The report splits **real issues** (objective + vendor-cited errors that survive 
 
 A profile selects a base severity map applied before `rules`. The built-in profiles:
 
-- **`core`** (also `plain-plugin`; the default): the 13 core rules, which are portable and grounded in what the vendors document. The house rules are turned off - the manifest contract (`U1`), the root `AGENTS.md` anatomy (`U2`) and the description scorer (`U5`), the Convergent ladder (`S1-S8`), and Gold (`G1-G10`) (ADR 0029). Use this to grade a plain Claude Code or Codex plugin as itself, not against the askit library contract.
+- **`core`** (also `plain-plugin`; the default): the 13 core rules, which are portable and grounded in what the vendors document. The house rules are turned off - the manifest contract (`U1`), the root `AGENTS.md` anatomy (`U2`), the description scorer (`U5`) and the placement of metadata (`U16`), the Convergent ladder (`S1-S8`), and Gold (`G1-G10`) (ADR 0029). Use this to grade a plain Claude Code or Codex plugin as itself, not against the askit library contract.
 - **`house`** (also `askit-library`): all 35 rules, each at its declared severity.
 - **`house-style`**: the opt-in slot reserved (ADR 0028) for re-homed house preferences. Empty today; the dash preference remains the shipped `hooks/no-dashes.mjs` hook.
 
@@ -83,7 +83,7 @@ To grade a plugin you do not own under a profile, pass `--profile <name>` on the
 
 `core` and `house` are the names to use. The two older names mean the same, version 1.23.0 and older know only those, and a machine-readable report still prints them.
 
-When nobody has chosen any rules, the check prints one line ahead of the findings that says so and names both ways to add house rules. It is a hint and nothing more: no finding, no severity, and no effect on the result or the exit code.
+When nobody has chosen any rules, `check.mjs` prints one line ahead of the findings that says so and names both ways to add house rules. It is a hint and nothing more: no finding, no severity, and no effect on the result or the exit code. A plugin that still has a `tier` gets the line about the retired field instead, after the result.
 
 ## Suppressions
 

@@ -46,7 +46,7 @@ export const REPORT_META = Object.freeze({
   },
   U8: {
     why: "When a native manifest disagrees with library.json, the agent loads something other than what the library declares; generated (not hand-edited) manifests are what keep the two in lockstep.",
-    fixPrompt: "Regenerate the native manifests so they match library.json (never hand-edit them): run node scripts/generators/gen-manifest.mjs . --write --target=all. Then run node scripts/check.mjs and confirm U8 passes.",
+    fixPrompt: "Regenerate the native manifests so they match library.json (never hand-edit them): run npx agent-skills-toolkit gen-manifest . --write --target=all. Then run node scripts/check.mjs and confirm U8 passes.",
     effort: "~5 min",
   },
   U9: {
@@ -118,7 +118,7 @@ export const REPORT_META = Object.freeze({
   },
   S6: {
     why: "If a declared agent target is missing its native manifest, the library claims to converge on an agent it cannot actually load onto; per-target presence makes the cross-agent claim real.",
-    fixPrompt: "Regenerate the native manifests for every declared target: run node scripts/generators/gen-manifest.mjs . --write --target=all. Then run node scripts/check.mjs and confirm S6 passes.",
+    fixPrompt: "Regenerate the native manifests for every declared target: run npx agent-skills-toolkit gen-manifest . --write --target=all. Then run node scripts/check.mjs and confirm S6 passes.",
     effort: "~5 min",
   },
   S7: {
@@ -138,7 +138,7 @@ export const REPORT_META = Object.freeze({
   },
   G2: {
     why: "Without CI running the gate, conformance is a claim, not a proof. Any change can silently regress the library, and a consumer cannot point to a green badge that says the standard held on the latest commit.",
-    fixPrompt: "Use askit-build-settings (CI mode) on this plugin: add .github/workflows/ci.yml that checks out the repo, sets up Node, runs npm ci, then runs node scripts/check.mjs as a required step. Then run node scripts/check.mjs and confirm G2 passes.",
+    fixPrompt: "Use askit-build-settings (CI mode) on this plugin: add .github/workflows/ci.yml that checks out the repo, sets up Node, then runs npx agent-skills-toolkit check . as a required step. Then run node scripts/check.mjs and confirm G2 passes.",
     effort: "~20 min",
   },
   G3: {
@@ -148,7 +148,7 @@ export const REPORT_META = Object.freeze({
   },
   G4: {
     why: "A stale INDEX.md misrepresents the library to anyone reading the catalog; generating it and drift-checking in CI keeps the published index honest on every commit.",
-    fixPrompt: "Regenerate INDEX.md: run node scripts/generators/gen-index.mjs . --write. Then run node scripts/check.mjs and confirm G4 passes.",
+    fixPrompt: "Regenerate INDEX.md: run npx agent-skills-toolkit gen-index . --write. Then run node scripts/check.mjs and confirm G4 passes.",
     effort: "~5 min",
   },
   G5: {

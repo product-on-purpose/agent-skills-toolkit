@@ -18,7 +18,7 @@ import { computeTierReport } from "../../tier-report.mjs";
 // already but never health. Reuses the SAME computeHealth() every other scope calls, fed from this
 // member's own runGate() result (gate.advisoryFindings / gate.adv4Measurement), never recomputed.
 import { computeHealth } from "../health-score.mjs";
-import { RESULT, resultWord, rulesSentence } from "../run-result.mjs";
+import { repeatCommand, RESULT, resultWord, rulesSentence } from "../run-result.mjs";
 import { shippedStandardEdition } from "../shipped-standard.mjs";
 import { finding, isOperatorFinding, SEVERITY } from "../findings.mjs";
 import { readMarketplaceManifest, looksLikeMarketplaceOfSkills, MANIFEST_REL } from "./manifest.mjs";
@@ -336,6 +336,8 @@ export function evaluateMarketplace(target, opts = {}) {
   return {
     scope: "marketplace",
     target: root,
+    // Where the members were looked for is shown further down in the report, so the command names no folder.
+    run: { command: repeatCommand("marketplace", opts) + " --members <dir>".repeat(opts.searchRoots?.length ?? 0) },
     catalogue: {
       name: manifest.data?.name ?? null,
       version: manifest.data?.metadata?.version ?? null,

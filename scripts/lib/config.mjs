@@ -111,7 +111,8 @@ function normalize(data, { findings, rejected, unannounced }) {
   const rules = {};
   // An empty list used to pass as "no rules", without a word.
   if (Array.isArray(data.rules) && data.rules.length === 0) rejectNew("config.rules is a list, and it must be an object of reqId -> severity");
-  if (data.rules && typeof data.rules === "object") {
+  else if (Array.isArray(data.rules)) reject("config.rules is a list, and it must be an object of reqId -> severity", "ignored");
+  else if (data.rules && typeof data.rules === "object") {
     for (const [key, raw] of Object.entries(data.rules)) {
       if (!REQ_IDS.has(key)) { reject(`unknown rule id '${key}' in config.rules`, "ignored"); continue; }
       const sev = severityOf(raw);
