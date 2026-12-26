@@ -61,3 +61,5 @@ Deterministic, but not conformance facts. Nothing in this section can move the c
 | Aggregation rule | self-consistency worst-member (ADR 0039) |
 | Evaluated | 2026-01-01 |
 | Exit code | 1 |
+
+To repeat the run on the same checkouts, run `npx agent-skills-toolkit evaluate .` in the folder of this catalogue.

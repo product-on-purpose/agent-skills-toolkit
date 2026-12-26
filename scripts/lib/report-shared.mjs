@@ -4,6 +4,7 @@
 // why:          a plugin without a tier has its own renderer (result-render.mjs, ADR 0067), and two copies of
 //               the escaping or of the page shell would drift apart
 // used-by:      scripts/lib/report-render.mjs and scripts/lib/result-render.mjs
+import path from "node:path";
 import { escapeMdCell } from "./md-escape.mjs";
 
 const effSev = (f) => f.effectiveSeverity ?? f.severity;
@@ -30,7 +31,8 @@ function escapeMd(s) {
   return escapeMdCell(String(s ?? "").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
 }
 
-const basename = (p) => String(p ?? "").split(/[\\/]/).filter(Boolean).pop() ?? String(p ?? "");
+// Resolved first, because "." is the usual target and is no name for a report.
+const basename = (p) => path.resolve(String(p ?? "")).split(/[\\/]/).filter(Boolean).pop() ?? String(p ?? "");
 
 function mdTable(headers, rows) {
   const line = (cells) => "| " + cells.map((c) => escapeMd(c)).join(" | ") + " |";

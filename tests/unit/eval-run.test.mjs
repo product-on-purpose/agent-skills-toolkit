@@ -239,7 +239,8 @@ test("runOne refuses when the gate seam and the render seam disagree on errors/w
 test("runOne compares the findings about the plugin, so a warning about its askit.config.json is no disagreement", () => {
   const warning = { check: "config", severity: "warn", effectiveSeverity: "warn", operator: true, message: "unknown setting 'profil'", reqId: null };
   const real = { check: "x", severity: "warn", effectiveSeverity: "warn", message: "m", reqId: "U7" };
-  for (const [findings, refused] of [[[warning], false], [[warning, real], true]]) {
+  const waived = { ...real, severity: "error", effectiveSeverity: "error", suppressed: true };
+  for (const [findings, refused] of [[[warning], false], [[waived], false], [[warning, real], true]]) {
     const clone = makePinnedClone(SILVER), out = tmpOutDir();
     const { seam } = stubSeam({ json: { scope: "plugin", tier: "none", profile: "plain-plugin", findings, summary: { errors: 0, warns: findings.length } } });
     const run = () => runOne(entryFor(clone), { repoRoot: ROOT, outDir: out }, { seam, now: () => FIXED_NOW });

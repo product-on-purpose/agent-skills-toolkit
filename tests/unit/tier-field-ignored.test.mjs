@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { runGate } from "../../scripts/check.mjs";
 import { evaluate } from "../../scripts/evaluate.mjs";
@@ -118,12 +118,17 @@ test("a waiver written for v1.24.0 still matches when the plugin's own words nam
 test("an INDEX.md with the oldest layout keeps the message that v1.24.0 gave it", () => {
   // A waiver can quote either message, so a finding must not move from one to the other.
   const legacy = (tier) => (dir) => { const ctx = loadPlugin(dir); return renderLegacyIndex({ ...ctx, library: { ...ctx.library, data: { ...ctx.library.data, tier } } }); };
-  const message = (index) => withPlugin({}, (dir) => {
+  const g4 = (index, standard) => withPlugin({ change: { "library.json": libraryWith((l) => { l.standard = standard; }) } }, (dir) => {
     writeFileSync(path.join(dir, "INDEX.md"), index(dir));
-    return runGate(dir, undefined, { profile: "house" }).findings.filter((f) => f.reqId === "G4").map((f) => f.message.split(/ with library| rendering/)[0]);
+    return runGate(dir, undefined, { profile: "house" }).findings.filter((f) => f.reqId === "G4").map((f) => [f.message.split(/ with library| rendering/)[0], f.effectiveSeverity]);
   });
-  assert.deepEqual(message(legacy(undefined)), ["INDEX.md matches the pre-v1.13.0"]);
-  assert.deepEqual(message(legacy("advanced")), ["INDEX.md is out of date"], "the file names a tier that the plugin does not have");
+  // Up to Standard 0.13 both only warn, because our own generator wrote that layout. The second one is what is left
+  // when a plugin takes the tier out, as the migration page asks.
+  for (const [standard, severity] of [["0.13", "warn"], ["0.17", "error"]]) {
+    assert.deepEqual(g4(legacy(undefined), standard), [["INDEX.md matches the pre-v1.13.0", severity]]);
+    assert.deepEqual(g4(legacy("advanced"), standard), [["INDEX.md is out of date", severity]], "the file names a tier that the plugin does not have");
+    assert.deepEqual(g4((dir) => legacy("advanced")(dir) + "\n- a new line\n", standard), [["INDEX.md is out of date", "error"]], "any other edit is an error");
+  }
 });
 
 test("a component whose name looks like our own words does not bring the old words into a message", () => {
@@ -146,6 +151,28 @@ test("text from a skill adds no image or link to the job summary", () => {
     const line = renderStepSummary(JSON.parse(cli("check.mjs", dir, "--json").out)).split("\n").find((l) => l.includes("marker.png"));
     assert.match(line, /U4/, "the sample of the rule quotes the name");
     assert.doesNotMatch(line, /(?<!\\)(?:\\\\)*\][([:]/);
+  });
+});
+
+test("no text of a catalogue adds an image or a link to the Markdown report about it", () => {
+  const nasty = (what) => `${what} ![image](marker-${what}.png)`;
+  withPlugin({ change: withTier("advanced") }, (dir) => {
+    const copy = path.join(dir, "docs"); // any folder that is a plugin of its own
+    writeFileSync(path.join(copy, "library.json"), libraryWith((l) => { l.tier = "advanced"; }));
+    cpSync(path.join(dir, "skills"), path.join(copy, "skills"), { recursive: true });
+    cpSync(path.join(dir, "commands"), path.join(copy, "commands"), { recursive: true });
+    writeFileSync(path.join(copy, ".mcp.json"), "{ nope");
+    const plugins = [["one", "./m"], ["two", "./n"], ["gone", { source: nasty("kind"), url: nasty("url") }]].map(([name, source]) => ({ name: nasty(name), version: nasty("entry"), source }));
+    withFiles({
+      ".claude-plugin/marketplace.json": JSON.stringify({ name: nasty("catalogue"), version: nasty("version"), metadata: { version: nasty("version") }, owner: { name: nasty("owner") }, plugins }),
+      "askit.marketplace.json": JSON.stringify({ members: { [nasty("one")]: dir, [nasty("two")]: copy } }),
+    }, (root) => {
+      const page = renderMarkdown(evaluateMarketplace(root), { date: "2026-12-26" });
+      for (const what of ["catalogue", "version", "owner", "one", "two", "gone", "entry"]) assert.ok(page.includes(`marker-${what}.png`), `${what}: the text is there, so there is something to escape`);
+      for (const part of ["Members that fail: **two", "still have a `tier`", "not graded, and why", "trigger-surface overlap:** one", "Content lineage between members:** one"]) assert.ok(page.includes(part), part);
+      for (const line of page.split("\n").filter((l) => l.includes("marker-"))) assert.doesNotMatch(line, /(?<!\\)(?:\\\\)*\][([:]/);
+      assert.match(page, /To repeat the run on the same checkouts, run `npx agent-skills-toolkit evaluate \.` in the folder of this catalogue\./);
+    });
   });
 });
 
@@ -273,6 +300,15 @@ test("a setting that stops one run and a setting that only warns are told apart 
 
 /** A plugin that breaks the rule, the words its message had in v1.24.0, and the words it has now. */
 const REWORDED = [
+  ["S2", { "library.json": libraryWith((l) => { delete l.prefix; }) }, 'missing "prefix" (REQUIRED at Convergent+; ', 'missing "prefix" (required; '],
+  ["S3", { "library.json": libraryWith((l) => { delete l.components; }) }, 'missing "components" index (REQUIRED at Convergent+; ', 'missing "components" index (required; '],
+  ["S6", { ".claude-plugin/plugin.json": null }, "is missing on disk (REQUIRED at Convergent+; ", "is missing on disk (required; "],
+  ["U2", { "AGENTS.md": null }, "required at the repository root at every tier (Standard", "required at the repository root (Standard"],
+  ["U2", { skills: null }, "A Bronze plugin may be empty", "A plugin may be empty"],
+  ["G3", { "evals/chain.eval.json": null }, "at least one eval case at Gold - G3", "at least one eval case - G3"],
+  ["G4", { "INDEX.md": "# An older index\n" }, "is an error at Gold, Standard", "is an error, Standard"],
+  ["G5", { "RELEASE-NOTES.md": "" }, "RELEASE-NOTES.md is empty; Gold requires a", "RELEASE-NOTES.md is empty; this rule requires a"],
+  ["G2", { ".github/workflows/ci.yml": "name: ci\non: [push]\njobs: {}\n" }, "runs the conformance gate; Gold requires the plugin", "runs the conformance gate; this rule requires the plugin"],
   ["S1", { "library.json": libraryWith((l) => { l.tier = "convergent"; delete l["agent-targets"]; }) }, "REQUIRED at Convergent+", "(required; Standard"],
   ["G5", { ...withTier("advanced"), "RELEASE-NOTES.md": null }, "Gold requires a", "this rule requires a"],
   ["G2", { ...withTier("advanced"), ".github/workflows/ci.yml": null }, "Gold requires self-hosting CI", "this rule requires self-hosting CI"],

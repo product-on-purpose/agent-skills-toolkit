@@ -57,7 +57,7 @@ export function nothingToCheckFinding(ctx) {
   if (!singleSkill && !foundNothingToCheck(ctx)) return null;
   const message = singleSkill
     ? "a plugin check reads skills only under skills/<name>/, and there is none there. It does not read the SKILL.md at the root of this folder. " +
-      "Check that skill with `npx agent-skills-toolkit evaluate <folder>`" +
+      "Check that skill with `npx agent-skills-toolkit evaluate .` in this folder" +
       (ctx.claudeManifest || ctx.codexManifest ? ", or move it to skills/<name>/SKILL.md to have the whole plugin checked" : "")
     : "found nothing to check: this folder has no library.json, no native plugin manifest, and no skills, agents, commands, workflows, hooks or MCP servers. Is this the right folder?";
   return { ...finding("target", SEVERITY.ERROR, message, { reqId: null }), operator: true };

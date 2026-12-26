@@ -111,6 +111,17 @@ test("a severity that the Standard still holds back is explained in both reports
   assert.doesNotMatch(renderMarkdown(none, {}) + renderHtml(none, {}), /Severity held back/, "the control");
 });
 
+test("a report is never titled '.', whatever the plugin leaves out", () => {
+  const folder = path.join(ROOT, "tests/fixtures/golden/hook-documented"), before = process.cwd();
+  process.chdir(folder);
+  try {
+    const report = evaluate(".");
+    assert.deepEqual([report.library?.name, report.target], [undefined, "."], "the control: only the folder has a name");
+    assert.match(renderMarkdown(report, {}), /^# hook-documented - /);
+    assert.match(renderHtml(report, {}), /<title>hook-documented - /);
+  } finally { process.chdir(before); }
+});
+
 test("a report about a folder that is neither a plugin nor a skill repeats its own run, not a check", () => {
   // `check` can pass such a folder, for example one that holds only hooks.
   const report = evaluate(path.join(ROOT, "tests/fixtures/golden/hook-documented"), { profile: "house", mode: "published-verdict" });

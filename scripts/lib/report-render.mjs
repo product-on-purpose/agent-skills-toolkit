@@ -1042,6 +1042,8 @@ function renderCollectionMarkdown(report, opts = {}) {
     ["Exit code", String(m.exitCode)],
   ]));
   out.push("");
+  out.push(`To repeat the run on the same checkouts, run \`${m.command}\` in ${m.commandFolder}.`);
+  out.push("");
   return out.join("\n");
 }
 

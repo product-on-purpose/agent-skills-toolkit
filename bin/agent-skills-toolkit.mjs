@@ -70,7 +70,7 @@ Usage:
 
 Which rules run: the 13 core rules, which cover plain defects and documented limits of the runtimes. Add
 "--profile house" to run this toolkit's 22 house rules as well, or list single ones under "rules" in
-askit.config.json. Tiers are retired: a "tier" in library.json is ignored, and the check says so.
+askit.config.json. Tiers are retired: a "tier" in library.json chooses no rules, and the check says so.
 
 [path] defaults to the current directory. Every flag after the subcommand (or after a bare path) is
 passed through unchanged to the underlying script - see STANDARD.md and the "Install and run via npm"
