@@ -239,6 +239,19 @@ test("a material change sets verdict material-change, exit 1, and resolves the c
   assert.equal(exitCodeFor(report), 1);
   assert.deepEqual(report.impacts.map((i) => i.reqId).sort(), ["U3", "U4"]);
   assert.match(report.impacts.find((i) => i.reqId === "U3").module, /frontmatter-valid\.mjs/);
+  assert.match(renderReport(report), /\| core rule \| since /, "the text names the kind of each rule it lands on");
+});
+
+test("a delta on an ID with no row gets no kind, so it is not reported as a core rule", () => {
+  const pin = {
+    ...PIN,
+    artifacts: [...PIN.artifacts, { path: "skills-ref/src/skills_ref/validator.py", role: "reference-implementation", rawUrl: "https://example.invalid/v.py", blobSha: "1".repeat(40), structural: false, touches: ["U99"] }],
+  };
+  const observed = asObserved(spec({ fields: BASE_FIELDS }));
+  observed.set("skills-ref/src/skills_ref/validator.py", { bytes: Buffer.from("changed", "utf8"), text: "changed" });
+  const report = buildReport({ root: REPO_ROOT, pin, observed });
+  assert.equal(report.impacts.find((i) => i.reqId === "U99").kind, "");
+  assert.match(renderReport(report), /\(unmapped\) \| \? \| since \?/);
 });
 
 test("a non-structural artifact is escalated whole, never parsed", () => {
@@ -385,7 +398,8 @@ test("reqIdIndex reads the existing reference table rather than restating the ma
   const u6 = index.get("U6");
   assert.match(u6.module, /reference-links\.mjs/);
   assert.match(u6.standardSection, /sec 3\.1/);
-  assert.equal(u6.tier, "universal", "tier comes from the check module's own meta, not from the doc");
+  assert.equal(u6.kind, "core", "the kind comes from the check module's own meta, not from the doc");
+  assert.equal(index.get("U5").kind, "house", "a house rule is not reported as a core rule");
   assert.ok(["objective", "vendor-cited", "house"].includes(u6.provenance));
 });
 

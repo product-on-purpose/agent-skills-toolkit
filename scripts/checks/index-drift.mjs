@@ -1,5 +1,5 @@
 // what-it-is:   the index-drift check (G4)
-// what-it-does: G4 (Gold): INDEX.md is generated from library.json + component frontmatter (gen-index) and drift-checked - a hand-edited generated INDEX is an error (Standard sec 2.6 G4)
+// what-it-does: G4 (house rule): INDEX.md is generated from library.json + component frontmatter (gen-index) and drift-checked - a hand-edited generated INDEX is an error (Standard sec 2.6 G4)
 // why:          enforces the Standard requirement G4 deterministically, one module per reqId, so the gate stays model-free
 // used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { TIER_ORDER } from "../lib/retired-tier.mjs";
 
-export const meta = { id: "index-drift", tier: "advanced", reqId: "G4", since: "0.x", provenance: "house" };
+export const meta = { id: "index-drift", reqId: "G4", since: "0.x", provenance: "house" };
 
 /**
  * The E35 migration window. STATIC and activation-neutral per ADR 0044: it says what the migration is
@@ -35,7 +35,7 @@ const sameButTheTier = (onDisk, render, ctx) => [undefined, ...TIER_ORDER].some(
   norm(onDisk) === norm(render(ctx, tier)));
 
 /**
- * G4 (Gold): INDEX.md is generated from library.json + component frontmatter (gen-index) and
+ * G4 (house rule): INDEX.md is generated from library.json + component frontmatter (gen-index) and
  * drift-checked - a hand-edited generated INDEX is an error (Standard sec 2.6 G4). The native
  * manifests' name and version are compared against library.json by U8; manifest.generated.json is
  * drift-checked by nothing in the spine. This adds INDEX.

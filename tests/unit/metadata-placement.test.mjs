@@ -17,9 +17,8 @@ const ctxOf = (frontmatter) => ({
   skills: [{ name: "demo", skillMdPath: "/x/skills/demo/SKILL.md", frontmatter }],
 });
 
-test("meta declares U16 universal, house, since 0.14, with no migration metadata", () => {
+test("meta declares U16, house, since 0.14, with no migration metadata", () => {
   assert.equal(meta.reqId, "U16");
-  assert.equal(meta.tier, "universal");
   // house, NOT vendor-cited: sec 3.7's placement is this Standard's convention. The version that would
   // earn a vendor citation needs a published closed field list, which agentskills.io does not have.
   assert.equal(meta.provenance, "house");

@@ -31,7 +31,6 @@ import { underSkills, MANIFEST_REL } from "../lib/marketplace/manifest.mjs";
  */
 export const meta = {
   id: "catalogue-manifest-shape",
-  tier: "universal",
   reqId: "U17",
   since: "0.14",
   provenance: "objective",

@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { CHECKS } from "./registry.mjs";
+import { CHECKS, ruleKind } from "./registry.mjs";
 import { escapeMdCell } from "./md-escape.mjs";
 
 /** The tracked upstream pin, relative to the plugin root. */
@@ -246,9 +246,9 @@ const TABLE_ROW_RE = /^\|\s*(U\d+|S\d+|G\d+)\s*\|\s*`([^`]+)`\s*\|\s*(.+?)\s*\|\
 
 /**
  * The reqId -> {module, what, standardSection} map, PARSED from docs/reference/universal-checks.md
- * rather than restated here, joined with each check module's own meta (tier, since, provenance) from
- * the registry. Deliberately not a second copy of a mapping that already exists in two places: a
- * duplicate would drift the first time a check moved.
+ * rather than restated here, joined with each check module's own meta (since, provenance) and with its
+ * kind, core or house, from the registry. Deliberately not a second copy of a mapping that already exists
+ * in two places: a duplicate would drift the first time a check moved.
  */
 export function reqIdIndex(root) {
   const full = path.join(root, UNIVERSAL_CHECKS_REL);
@@ -271,7 +271,7 @@ export function reqIdIndex(root) {
     const meta = mod.meta;
     if (!meta?.reqId) continue;
     const row = byReq.get(meta.reqId);
-    if (row) Object.assign(row, { tier: meta.tier, since: meta.since, provenance: meta.provenance ?? "objective" });
+    if (row) Object.assign(row, { kind: ruleKind(meta.reqId), since: meta.since, provenance: meta.provenance ?? "objective" });
   }
   return byReq;
 }
@@ -405,7 +405,7 @@ export function buildReport({ root, pin, observed }) {
   }
 
   const reqIds = [...new Set([...material, ...review].flatMap((d) => d.touches ?? []))].sort();
-  const impacts = reqIds.map((r) => index.get(r) ?? { reqId: r, module: "(unmapped)", what: "no row in docs/reference/universal-checks.md", standardSection: "", tier: "", since: "", provenance: "" });
+  const impacts = reqIds.map((r) => index.get(r) ?? { reqId: r, module: "(unmapped)", what: "no row in docs/reference/universal-checks.md", standardSection: "", kind: "", since: "", provenance: "" });
   const unmappedDeltas = [...material, ...review].filter((d) => (d.touches ?? []).length === 0);
 
   const verdict = material.length > 0 ? "material-change"
@@ -476,7 +476,7 @@ export function renderReport(report) {
     for (const i of report.impacts) {
       L.push(`  ${i.reqId}  ${i.module}`);
       L.push(`      ${i.what}`);
-      L.push(`      Standard ${i.standardSection || "(unmapped)"} | tier ${i.tier || "?"} | since ${i.since || "?"} | ${i.provenance || "?"}`);
+      L.push(`      Standard ${i.standardSection || "(unmapped)"} | ${i.kind ? `${i.kind} rule` : "?"} | since ${i.since || "?"} | ${i.provenance || "?"}`);
     }
   }
   if (report.unmappedDeltas.length > 0) {

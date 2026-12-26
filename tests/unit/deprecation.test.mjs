@@ -8,9 +8,9 @@ import { check, meta } from "../../scripts/checks/deprecation.mjs";
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-test("meta declares G6 advanced", () => {
+test("meta declares G6, a house rule", () => {
   assert.equal(meta.reqId, "G6");
-  assert.equal(meta.tier, "advanced");
+  assert.equal(meta.provenance, "house");
 });
 
 test("deprecated-incomplete: a deprecated component missing deprecated-by and remove-in is a G6 error", () => {

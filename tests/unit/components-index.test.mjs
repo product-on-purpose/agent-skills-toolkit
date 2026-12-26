@@ -11,9 +11,9 @@ import { SINCE_BY_REQ } from "../../scripts/lib/standard-gate.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 
-test("meta declares S3 convergent", () => {
+test("meta declares S3, a house rule", () => {
   assert.equal(meta.reqId, "S3");
-  assert.equal(meta.tier, "convergent");
+  assert.equal(meta.provenance, "house");
 });
 
 test("golden silver fixture has matching components index - no error", () => {

@@ -8,9 +8,9 @@ import { check, meta } from "../../scripts/checks/hook-documentation.mjs";
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-test("meta declares G1 advanced", () => {
+test("meta declares G1, a house rule", () => {
   assert.equal(meta.reqId, "G1");
-  assert.equal(meta.tier, "advanced");
+  assert.equal(meta.provenance, "house");
 });
 
 test("no hooks -> no findings (conditional)", () => {

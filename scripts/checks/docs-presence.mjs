@@ -1,7 +1,7 @@
-// what-it-is:   the docs-presence Gold check (G10)
+// what-it-is:   the docs-presence check (G10, a house rule)
 // what-it-does: asserts the four Diataxis dirs are non-empty, every ADR carries a ## TL;DR, and the
 //               architecture overview page resolvably links its detailed companion
-// why:          a presence/linkage bar so a Gold library cannot ship a hollow or unnavigable docs tree
+// why:          a presence/linkage bar so a plugin that chose this rule cannot ship a hollow or unnavigable docs tree
 // used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs; covered by tests/unit/docs-presence.test.mjs
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -9,7 +9,7 @@ import { relPath, isInsideRoot, realPathOrNull } from "../lib/fs-utils.mjs";
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { parseFrontmatter } from "../lib/frontmatter.mjs";
 
-export const meta = { id: "docs-presence", tier: "advanced", reqId: "G10", since: "0.10", provenance: "house" };
+export const meta = { id: "docs-presence", reqId: "G10", since: "0.10", provenance: "house" };
 
 const DIATAXIS = ["tutorials", "how-to", "reference", "explanation"];
 
@@ -65,11 +65,10 @@ function collectPublic(root, docsDir, internal, out, seen = new Set([realPathOrN
 }
 
 /**
- * G10 (Gold): three lifecycle-rigor facts about a plugin's docs tree - the four Diataxis quadrants are
+ * G10 (house rule): three lifecycle-rigor facts about a plugin's docs tree - the four Diataxis quadrants are
  * non-empty, every ADR (docs/internal/decisions/NNNN-*.md except README) carries a ## TL;DR, and the
  * page marked doc-role: architecture-overview resolvably links the page marked architecture-detailed.
  * Conditional: vacuous when there is no docs/ tree; the ADR sub-rule is conditional on the decisions dir.
- * Advanced tier.
  */
 export function check(ctx) {
   const root = ctx.root;

@@ -7,9 +7,9 @@ import { check, meta } from "../../scripts/checks/command-contract.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 
-test("meta declares S7 convergent", () => {
+test("meta declares S7, a house rule", () => {
   assert.equal(meta.reqId, "S7");
-  assert.equal(meta.tier, "convergent");
+  assert.equal(meta.provenance, "house");
 });
 test("no commands - conditional, no findings", () => {
   assert.deepEqual(check(loadPlugin(path.join(FIXTURES, "golden/minimal-skill"))), []);

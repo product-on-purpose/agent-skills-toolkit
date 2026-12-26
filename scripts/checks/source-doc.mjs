@@ -1,4 +1,4 @@
-// what-it-is:   the source-doc Gold check (G9)
+// what-it-is:   the source-doc check (G9, a house rule)
 // what-it-does: walks the in-scope source roots and asserts every hand-authored .mjs/.js/.py carries a
 //               four-field header docblock (what-it-is / what-it-does / why / used-by) in its first lines
 // why:          ADR 0024 D1.2 documents source via folder-READMEs plus header docblocks (not a sibling
@@ -9,7 +9,7 @@ import path from "node:path";
 import { relPath, SKIP_DIRS, isInsideRoot, realPathOrNull } from "../lib/fs-utils.mjs"; // SKIP_DIRS: shared directory skip set, matched by basename at any depth
 import { finding, SEVERITY } from "../lib/findings.mjs";
 
-export const meta = { id: "source-doc", tier: "advanced", reqId: "G9", since: "0.10", provenance: "house" };
+export const meta = { id: "source-doc", reqId: "G9", since: "0.10", provenance: "house" };
 
 const HEADER_LINES = 30;
 // The most of one header line fieldPresent examines. A docblock label line is never anywhere near this
@@ -89,10 +89,10 @@ function fieldPresent(field, headerLines) {
 }
 
 /**
- * G9 (Gold): every hand-authored .mjs/.js/.py under the in-scope source roots carries a header docblock
+ * G9 (house rule): every hand-authored .mjs/.js/.py under the in-scope source roots carries a header docblock
  * with the four fields (what-it-is / what-it-does / why / used-by) in its first HEADER_LINES lines.
  * Presence plus the four keys only, never prose quality (Design Principle 3). Conditional: a plugin with
- * no in-scope source files passes vacuously. Advanced tier.
+ * no in-scope source files passes vacuously.
  */
 export function check(ctx) {
   const root = ctx.root;

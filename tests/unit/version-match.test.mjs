@@ -7,9 +7,9 @@ import { check, meta } from "../../scripts/checks/version-match.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 
-test("meta declares U9 universal", () => {
+test("meta declares U9, a core rule", () => {
   assert.equal(meta.reqId, "U9");
-  assert.equal(meta.tier, "universal");
+  assert.equal(meta.provenance, "objective");
 });
 
 test("matching package.json and library.json versions - no error", () => {

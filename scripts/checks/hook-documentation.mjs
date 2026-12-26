@@ -1,5 +1,5 @@
 // what-it-is:   the hook-documentation check (G1)
-// what-it-does: G1 (Gold): every hook present documents what it is and when it fires
+// what-it-does: G1 (house rule): every hook present documents what it is and when it fires
 // why:          enforces the Standard requirement G1 deterministically, one module per reqId, so the gate stays model-free
 // used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
@@ -12,7 +12,7 @@ import {
   CODEX_HANDLER_SOURCE,
 } from "../lib/vendor-hook-handlers.mjs";
 
-export const meta = { id: "hook-documentation", tier: "advanced", reqId: "G1", since: "0.x", provenance: "house" };
+export const meta = { id: "hook-documentation", reqId: "G1", since: "0.x", provenance: "house" };
 
 // Events whose hooks match against a target (a tool name); a matcher documents WHEN the hook fires.
 // Restricted to the tool-loop events, the only ones that meaningfully scope to a tool name
@@ -37,11 +37,10 @@ const CODEX_HANDLER_MIGRATION = Object.freeze({
 function isFile(p) { return existsSync(p) && statSync(p).isFile(); }
 
 /**
- * G1 (Gold): every hook present documents what it is and when it fires. Conditional on
+ * G1 (house rule): every hook present documents what it is and when it fires. Conditional on
  * hooks/hooks.json existing. For each hook entry this enforces the machine-checkable core: a
  * `type` (from the allowed set) per action, and a `matcher` for the tool-matched events. The
  * fuller scope/failure narrative lives in the hook component's docs. Standard sec 2.6 G1, sec 3.5.
- * Advanced tier.
  */
 export function check(ctx) {
   const shipsToCodex = targetsCodex(ctx);

@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { check, meta } from "../../scripts/checks/mcp-valid.mjs";
 
-test("meta declares U11 universal", () => {
+test("meta declares U11, a core rule", () => {
   assert.equal(meta.reqId, "U11");
-  assert.equal(meta.tier, "universal");
+  assert.equal(meta.provenance, "objective");
 });
 
 test("no .mcp.json - not applicable (no error)", () => {

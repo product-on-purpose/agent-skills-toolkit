@@ -7,9 +7,9 @@ import { check, meta } from "../../scripts/checks/workflow-skills.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 
-test("meta declares S5 convergent", () => {
+test("meta declares S5, a house rule", () => {
   assert.equal(meta.reqId, "S5");
-  assert.equal(meta.tier, "convergent");
+  assert.equal(meta.provenance, "house");
 });
 
 test("golden silver fixture (no workflows) - no findings", () => {

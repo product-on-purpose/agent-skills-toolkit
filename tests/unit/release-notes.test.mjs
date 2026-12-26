@@ -8,9 +8,9 @@ import { check, meta } from "../../scripts/checks/release-notes.mjs";
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-test("meta declares G5 advanced", () => {
+test("meta declares G5, a house rule", () => {
   assert.equal(meta.reqId, "G5");
-  assert.equal(meta.tier, "advanced");
+  assert.equal(meta.provenance, "house");
 });
 
 test("a plugin with no RELEASE-NOTES.md is a G5 error", () => {

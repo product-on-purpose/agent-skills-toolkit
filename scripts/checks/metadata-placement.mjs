@@ -20,7 +20,6 @@ import { topLevelChainIsLive } from "./chain-contract.mjs";
  */
 export const meta = {
   id: "metadata-placement",
-  tier: "universal",
   reqId: "U16",
   since: "0.14",
   provenance: "house",

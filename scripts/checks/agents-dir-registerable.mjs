@@ -2,7 +2,7 @@
 // what-it-does: reports each file the RUNTIME loads from agents/ that the plugin does not register, with a
 //               remediation branched on whether it is a folder README or an underscore-prefixed file
 // why:          Claude Code registers EVERY .md it finds under agents/, so a file the plugin excludes from
-//               registration still becomes a live subagent. Four Silver checks read the registration list and
+//               registration still becomes a live subagent. Four house rules read the registration list and
 //               therefore never examined those files, and widening those four was measured to produce
 //               remediation that tells the author to CREATE the phantom subagent it should prevent. Making the
 //               two lists provably equal closes the gap at its source instead of chasing it through consumers
@@ -25,7 +25,6 @@ import { relPath } from "../lib/fs-utils.mjs";
  */
 export const meta = {
   id: "agents-dir-registerable",
-  tier: "universal",
   reqId: "U15",
   since: "0.14",
   provenance: "vendor-cited",

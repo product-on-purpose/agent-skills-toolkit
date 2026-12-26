@@ -32,9 +32,8 @@ function ctxWith(targets, commands) {
 
 const warns = (ctx) => check(ctx).filter((f) => f.reqId === "U18");
 
-test("meta declares U18, Universal, since 0.16, vendor-cited", () => {
+test("meta declares U18, since 0.16, vendor-cited", () => {
   assert.equal(meta.reqId, "U18");
-  assert.equal(meta.tier, "universal");
   assert.equal(meta.since, "0.16");
   assert.equal(meta.provenance, "vendor-cited");
 });

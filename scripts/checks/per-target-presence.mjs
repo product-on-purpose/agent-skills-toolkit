@@ -1,14 +1,14 @@
 // what-it-is:   the per-target-presence check (S6)
 // what-it-does: asserts each declared agent-target has its native plugin manifest on disk, and - when the plugin ships
 //               .mcp.json - that each of those manifests carries the "mcpServers" pointer. It does NOT check that
-//               any other convergent component (subagent, command, workflow) is emitted for a target
+//               any other component that needs a format per agent (subagent, command, workflow) is emitted for a target
 // why:          enforces the Standard requirement S6 deterministically, one module per reqId, so the gate stays model-free
 // used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import path from "node:path";
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { fileExists } from "../lib/fs-utils.mjs";
 
-export const meta = { id: "per-target-presence", tier: "convergent", reqId: "S6", since: "0.x", provenance: "house" };
+export const meta = { id: "per-target-presence", reqId: "S6", since: "0.x", provenance: "house" };
 
 /** Each declared agent-target requires its native manifest on disk. */
 const MANIFEST_FOR = {

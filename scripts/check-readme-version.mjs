@@ -408,14 +408,14 @@ if (lib?.name === "agent-skills-toolkit" && spineClaimFiles.length < 5) {
 //
 // The rule that works targets the shape the page actually uses. `U10` was retired in Standard v0.11, so the
 // set is described as two ranges either side of it, and it is the SECOND that goes stale: every
-// `U11-U<n>` on the page must end at the registry's highest universal check. Narrow on purpose - it polices
+// `U11-U<n>` on the page must end at the registry's highest U rule. Narrow on purpose - it polices
 // one number, the one a reader uses to decide whether the page is complete. Scoped to this repository by
 // name, on the same reasoning as the spine-claim floor above.
 if (lib?.name === "agent-skills-toolkit") {
   const ucPath = path.join(dir, "docs", "reference", "universal-checks.md");
   if (existsSync(ucPath)) {
     const highest = Math.max(
-      ...CHECKS.filter((c) => c.meta?.tier === "universal").map((c) => Number(String(c.meta.reqId).slice(1)))
+      ...CHECKS.filter((c) => c.meta?.reqId?.startsWith("U")).map((c) => Number(String(c.meta.reqId).slice(1)))
     );
     const ranges = [...readFileSync(ucPath, "utf8").matchAll(/\bU11\s*-\s*U?(\d+)\b/g)].map((m) => Number(m[1]));
     if (ranges.length === 0) {
@@ -427,7 +427,7 @@ if (lib?.name === "agent-skills-toolkit") {
     for (const end of new Set(ranges.filter((n) => n !== highest))) {
       failures.push(
         `docs/reference/universal-checks.md states the universal range ending at U${end} while the registry ` +
-        `carries universal checks up to U${highest}. A public page that stops short of the spine tells a ` +
+        `carries U rules up to U${highest}. A public page that stops short of the spine tells a ` +
         `reader the set is smaller than it is. Fix EVERY statement of the range - the last repair fixed the ` +
         `table and left the prose, which is why this is a guard rather than a third hand correction.`
       );
