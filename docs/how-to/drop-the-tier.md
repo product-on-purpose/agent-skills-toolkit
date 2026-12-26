@@ -60,7 +60,7 @@ If a teammate still runs version 1.23.0 or older, write `"profile": "plain-plugi
 
 - Delete the `tier` line from `library.json`, and from each entry under `components`.
 - Delete `tier` from the `metadata` block of your components, if they have it.
-- Correct every setting in `askit.config.json` that the check warns about. While the `tier` was there, some mistakes only got a warning, such as a misspelled key. Without it, they stop the run with exit code 2.
+- Correct every setting in `askit.config.json` that the check warns about. While the `tier` was there, some mistakes got only a warning, and 1.24.0 says nothing about a few of them, such as a misspelled key. Without it, they stop the run with exit code 2.
 - Leave `standard` as it is, or raise it on purpose. The check does not need a newer edition to work without a tier. An old edition can hold findings back, and then the check prints a line that starts with `Standard debt`. Those findings fail the check once you raise `standard`, so fix them first.
 - Regenerate the files that repeat the tier or the edition, if your plugin has them:
 

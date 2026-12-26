@@ -26,7 +26,7 @@ commits produces the same numbers.
 >
 > **The generated page does not accept a member's own waivers of core rules.** It runs with
 > `--mode published-verdict`, like the badge, and prints the command that repeats it. The hand-run table
-> below was made without that mode, by an older version of the toolkit. Newer versions print other columns.
+> below was made without that mode, by an older version of the toolkit.
 >
 > **The table further down is the last HAND-RUN measurement**, kept as the record of the regeneration
 > that ended the staleness episode. It is not refreshed automatically, it does not report what installers

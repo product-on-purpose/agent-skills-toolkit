@@ -67,15 +67,8 @@ export const DEFAULT_CONFIG = Object.freeze({
 /** A rejected value for a message. JSON can hold an object that no template string can print: {"toString": 1}. */
 const shown = (v) => (typeof v === "string" ? v : JSON.stringify(v));
 const printable = (v) => { try { return typeof `${v}` === "string"; } catch { return false; } };
-/**
- * Whether the matcher survives this limit. It reads a list like text, so ["INDEX.md"] works and ["docs/**"] throws. An
- * object is no limit it can read, and its "length" may be any number. A very long pattern fails only when it is used.
- */
-function matchable(file) {
-  if (!file) return true;
-  if (typeof file !== "string" && !Array.isArray(file)) return false;
-  try { globToRegExp(file).test(""); return true; } catch { return false; }
-}
+/** Whether Node can compile this pattern. A very long one fails only when it is used. */
+const compiles = (glob) => { try { globToRegExp(glob).test(""); return true; } catch { return false; } };
 
 /** A rule value may be a bare string ("warn") or an object ({ severity: "warn" }); extract the severity. */
 function severityOf(v) {
@@ -150,7 +143,7 @@ function normalize(data, { findings, rejected, unannounced }) {
       for (const key of ["file", "message"]) {
         if (s[key] !== undefined && (typeof s[key] !== "string" || s[key] === "")) rejectNew(`suppression #${i} (${s.reqId}) has a '${key}' that is not text`);
       }
-      if (typeof s.file === "string" && !matchable(s.file)) rejectNew(`suppression #${i} (${s.reqId}) has a 'file' that is too long to use as a pattern`);
+      if (typeof s.file === "string" && !compiles(s.file)) rejectNew(`suppression #${i} (${s.reqId}) has a 'file' that is too long to use as a pattern`);
       for (const key of Object.keys(s)) {
         if (!SUPPRESSION_KEYS.has(key)) rejectNew(`suppression #${i} (${s.reqId}) has an unknown key '${key}' (one of: ${[...SUPPRESSION_KEYS].join(", ")})`);
       }
@@ -158,7 +151,9 @@ function normalize(data, { findings, rejected, unannounced }) {
         push(`suppression #${i} (${s.reqId}) has no reason; record why a finding is waived`);
       }
       // Such an entry waived nothing before either: it crashed the check.
-      if (!printable(s.message) || !matchable(s.file)) return;
+      if (!printable(s.message)) return;
+      // An object is no pattern, and its "length" may be any number. The matcher does read a list, as 1.24.0 did.
+      if (s.file && typeof s.file === "object" && !Array.isArray(s.file)) return;
       // The origin is stamped ON THE ENTRY, at load time, because matchSuppression returns this very
       // object (suppressions.mjs) and nothing downstream can recover who owned it once matching has
       // happened. There is no second place to look it up from.

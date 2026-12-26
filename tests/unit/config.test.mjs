@@ -274,6 +274,10 @@ test("a waiver whose file is a list never crashes the check, and one that waived
   const odd = [{ 0: "*", 1: "*", length: 2 }, "a*".repeat(20000)];
   for (const file of [["skills/**"], ["docs/legacy/**", "skills/**"], ["**"], [{ toString: 1 }], 3, {}, ...odd]) assert.equal(run(file), false, JSON.stringify(file).slice(0, 40));
   assert.equal(matchSuppression({ reqId: "G4", message: "m", file: "INDEX.md" }, loadedWith(["INDEX.md"]))?.reason, "agreed", "it worked in v1.24.0, so it still does");
+  // Node compiles a pattern again for text outside Latin-1, and only that second time fails here.
+  assert.equal(matchSuppression({ reqId: "G4", message: "m", file: "skills/\u6587/SKILL.md" }, loadedWith("\u6587" + "a*".repeat(20000))), null);
+  // A list reaches the pattern unescaped, and trying this one on any text takes minutes. No rule asks for it here.
+  assert.equal(loadedWith(["d?" + "(?:|)".repeat(40) + "b"]).length, 1, "so loading does not try it");
 });
 
 test("a list of rules is called a list, not an unknown rule named after its first position", () => {

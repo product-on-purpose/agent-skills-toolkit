@@ -26,6 +26,9 @@ export function globToRegExp(glob) {
   return new RegExp("^" + re + "$");
 }
 
+/** A pattern Node cannot compile fits nothing. Some fail only on the text they meet, so no check at load time finds them all. */
+const fits = (glob, file) => { try { return globToRegExp(glob).test(file); } catch { return false; } };
+
 // Nine house-rule messages named the tier that asked for something. Release v1.24.0 still printed those names to
 // a plugin that declared a tier, so a waiver may quote them. Each row is [the rule, the message up to the changed
 // words and those words, the words then]. Every pattern starts at the start of the message, because a message can
@@ -77,7 +80,7 @@ export function matchSuppression(finding, suppressions, formerMessage) {
     if (s.message && ![message, formerWording(message, finding.reqId), formerMessage ?? message].some((m) => m.includes(s.message))) continue;
     if (s.file && s.file !== "**") {
       if (finding.file == null) continue;
-      if (!globToRegExp(s.file).test(finding.file)) continue;
+      if (!fits(s.file, finding.file)) continue;
     }
     return s;
   }

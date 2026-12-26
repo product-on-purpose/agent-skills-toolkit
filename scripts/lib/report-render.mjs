@@ -957,7 +957,7 @@ function renderCollectionMarkdown(report, opts = {}) {
   if (m.summary.failingMembers?.length) {
     out.push(m.anyTier
       ? `Members failing their own declared claim: **${m.summary.failingMembers.map((n) => inert(n)).join(", ")}**. A member fails its own claim when its own gate would fail; no collection-level tier expectation is invented for anybody.`
-      : `Members that fail: **${m.summary.failingMembers.map((n) => inert(n)).join(", ")}**. A member fails here exactly when its own check, run with the same options, would fail.${m.mode === "published-verdict" ? " In the published-verdict mode, a member's own waivers of core rules do not count." : ""}`);
+      : `Members that fail: **${m.summary.failingMembers.map((n) => inert(n)).join(", ")}**. A graded member is listed here exactly when its own check, run with the same options, would not pass.${m.mode === "published-verdict" ? " In the published-verdict mode, a member's own waivers of core rules do not count." : ""}`);
     out.push("");
   }
   out.push(`> ${COLLECTION_LIMIT_NOTE}`);

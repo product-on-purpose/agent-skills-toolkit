@@ -184,8 +184,8 @@ test("a marketplace report says when a member can fail although its own check pa
       ".claude-plugin/marketplace.json": JSON.stringify({ name: "c", plugins: [{ name: "notebook-tools", version: "1.2.0", source: "./m" }, { name: "two", version: "1.2.0", source: "./n" }] }),
       "askit.marketplace.json": JSON.stringify({ members: { "notebook-tools": dir, two: path.join(ROOT, "tests/fixtures/anti/bad-frontmatter") } }),
     }, (root) => renderMarkdown(evaluateMarketplace(root, opts), { date: "2026-12-26" }));
-    assert.match(page({}), /^Members that fail: \*\*two\*\*\. A member fails here exactly when its own check, run with the same options, would fail\.$/m);
-    assert.match(page({ mode: "published-verdict" }), /^Members that fail: \*\*notebook-tools, two\*\*\. .* would fail\. In the published-verdict mode, a member's own waivers of core rules do not count\.$/m);
+    assert.match(page({}), /^Members that fail: \*\*two\*\*\. A graded member is listed here exactly when its own check, run with the same options, would not pass\.$/m);
+    assert.match(page({ mode: "published-verdict" }), /^Members that fail: \*\*notebook-tools, two\*\*\. .* would not pass\. In the published-verdict mode, a member's own waivers of core rules do not count\.$/m);
   });
 });
 
