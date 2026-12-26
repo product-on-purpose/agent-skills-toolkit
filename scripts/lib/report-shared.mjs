@@ -31,11 +31,23 @@ function escapeMd(s) {
 }
 
 const basename = (p) => String(p ?? "").split(/[\\/]/).filter(Boolean).pop() ?? String(p ?? "");
+// The run writes down the name of its folder, because "." is the usual target and is no name for a report. Working it
+// out here would name the folder the renderer happens to run in.
+const folderOf = (report) => report.run?.folder ?? basename(report.target);
 
 function mdTable(headers, rows) {
   const line = (cells) => "| " + cells.map((c) => escapeMd(c)).join(" | ") + " |";
   return [line(headers), "| " + headers.map(() => "---").join(" | ") + " |", ...rows.map(line)].join("\n");
 }
+
+// For text that the plugin wrote, or a model that read the plugin. escapeMd stops raw HTML and extra table
+// columns, but an image or a link is still live Markdown after it, and a viewer loads an image without asking.
+// Every form of either needs a "]" with "(", "[" or ":" right behind it, so that is what gets escaped, and at the
+// end of the text too, where our own words follow. Other brackets, such as a "[SAFE]" label, stay readable. A
+// bare address may still become a link: it shows where it goes, and it loads nothing. escapeMd doubles the
+// backslashes first, so the text cannot bring its own to undo this.
+const inert = (s) => escapeMd(String(s ?? "").replace(/&/g, "&amp;")).replace(/\](?=[([:]|$)/g, "\\]");
+const inertTable = (head, rows) => [mdTable(head, []), ...rows.map((cells) => `| ${cells.map(inert).join(" | ")} |`)].join("\n");
 
 // ADR 0063 sec 3: "Currency has no band in this pass" - structurally, not just while uncalibrated. The
 // other four categories show "uncalibrated" in place of a band until a future calibration pass earns
@@ -334,4 +346,4 @@ function htmlAdvisoryBand(m, { word = "grade" } = {}) {
   return "";
 }
 
-export { effSev, escapeHtml, escapeMd, basename, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand };
+export { effSev, escapeHtml, escapeMd, inert, inertTable, folderOf, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand };

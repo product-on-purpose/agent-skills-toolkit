@@ -68,3 +68,35 @@ export function finding(check, severity, message, opts = {}) {
     key: opts.key ?? null,
   };
 }
+
+/**
+ * The operator block: the findings about the grader's own askit.config.json, printed FIRST and in their
+ * own vocabulary rather than as `[severity/provenance]` conformance lines.
+ *
+ * It leads the output because it is the reader's frame for everything under it: if the rubric did not
+ * load, the grade below was computed against a rubric nobody selected, and a reader who learns that at
+ * the bottom has already misread the top. The "does not affect" sentence is a claim runGate enforces -
+ * operator findings are partitioned out of errorCount and warnCount - not a reassurance.
+ * Exported for unit testing.
+ */
+export function formatOperatorBlock(findings) {
+  const all = findings.filter(
+    (f) => isOperatorFinding(f) && !f.suppressed && (f.effectiveSeverity ?? f.severity) !== "off"
+  );
+  // The other kind of operator problem is about the TARGET the command was given, not about the rubric
+  // (nothingToCheckFinding() in lib/run-result.mjs), so the paragraph below would misdescribe it.
+  const wrongTarget = all.filter((f) => f.check === "target").map((f) => `Operator problem - ${f.message}`);
+  const ops = all.filter((f) => f.check !== "target");
+  if (ops.length === 0) return wrongTarget.join("\n");
+  const lines = ops.map(
+    (f) => `  [operator/${f.effectiveSeverity ?? f.severity}] ${f.message}${f.file ? "  -> " + f.file : ""}`
+  );
+  // An error here is either a file that could not be read or ONE setting the tool rejected, with the rest of the
+  // file applied. The message itself says which, and what to do.
+  return (
+    "Operator problem - this is YOUR GRADER CONFIGURATION (askit.config.json), not the plugin's content.\n" +
+    "It does not affect the error count or the plugin's conformance:\n" +
+    lines.join("\n") +
+    wrongTarget.map((l) => "\n" + l).join("")
+  );
+}

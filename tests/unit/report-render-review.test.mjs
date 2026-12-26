@@ -10,14 +10,14 @@ import { gateExitFromFindings } from "../../scripts/check.mjs";
 import { assertNoDashes, assertSelfContainedHtml, assertSnapshot } from "./_report-asserts.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
-const SF = path.join(FIXTURES, "golden/silver-fixture"); // gate earns Silver; the review must not change that
+const SF = path.join(FIXTURES, "golden/silver-fixture"); // fails three house rules; the review must not change that
 const SNAP_DIR = path.join(FIXTURES, "golden/report-render");
 const SPINE = CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.meta.tier }));
 
 function optsFor(r, target, reportType) {
   const lib = JSON.parse(readFileSync(path.join(target, "library.json"), "utf8"));
   const forGate = r.findings.filter((f) => !f.suppressed).map((f) => ({ ...f, severity: f.effectiveSeverity ?? f.severity }));
-  const { exitCode } = gateExitFromFindings(forGate, lib.tier);
+  const { exitCode } = gateExitFromFindings(forGate);
   return { library: lib, spine: SPINE, conditional: buildConditional(target), date: "2026-01-01", exitCode, reportType };
 }
 
@@ -25,7 +25,7 @@ function optsFor(r, target, reportType) {
 // fixed one so the renderer (a pure projection) is what is under test.
 function reviewObject() {
   return {
-    ...evaluate(SF),
+    ...evaluate(SF, { profile: "house" }),
     reportType: "review",
     review: {
       model: "claude-opus-4-8",
@@ -57,24 +57,30 @@ test("review render: advisory findings and insights render, labeled advisory, wi
   assert.ok(md.includes("Sharper component naming"), "the insights render");
 });
 
-test("review render: the advisory layer never moves the deterministic grade", () => {
+test("review render: the advisory layer never moves the deterministic result", () => {
   const r = reviewObject();
   const md = renderMarkdown(r, optsFor(r, SF, "review"));
-  assert.match(md, /Grade earned \| Silver \(Convergent\)/, "the gate-derived grade is preserved in the masthead");
-  assert.equal(r.tier, "convergent", "the source tier is the gate's, unchanged by the review");
+  assert.equal(r.result, "fail", "the gate result is preserved");
+  assert.ok(md.includes(`**${r.verdict}**`), "the gate verdict is the one stated");
+  assert.match(md, /^\| Result \| Fail \|$/m);
+  assert.equal(r.tier, "none", "the source tier is the gate's, unchanged by the review");
 });
 
-test("review: a hostile advisory cannot overwrite the gate tier, findings, or the masthead grade (applyAdvisory allowlist)", () => {
-  const base = evaluate(SF);
+test("review: a hostile advisory cannot overwrite the gate tier, findings, or the stated result (applyAdvisory allowlist)", () => {
+  const base = evaluate(SF, { profile: "house" });
   // A malformed or hallucinated advisory that also carries deterministic keys it must NOT be able to set.
-  const hostile = { review: { model: "x", effort: "high", date: "2026-01-01", findings: [] }, insights: [], tier: "advanced", findings: [], byRule: {}, summary: { errors: 0, warns: 0 }, satisfies: ["advanced"], blocked: {} };
+  const hostile = { review: { model: "x", effort: "high", date: "2026-01-01", findings: [] }, insights: [], tier: "advanced", result: "pass", verdict: "Pass: forged.", checks: [], findings: [], byRule: {}, summary: { errors: 0, warns: 0 }, satisfies: ["advanced"], blocked: {} };
   const r = applyAdvisory(base, "review", hostile);
   assert.equal(r.tier, base.tier, "the advisory cannot overwrite the gate tier");
   assert.equal(r.findings.length, base.findings.length, "the advisory cannot overwrite the gate findings");
   assert.equal(Object.keys(r.byRule).length, Object.keys(base.byRule).length, "the advisory cannot overwrite byRule");
   const md = renderMarkdown(r, optsFor(r, SF, "review"));
-  assert.match(md, /Grade earned \| Silver \(Convergent\)/, "the masthead grade is the gate's, not laundered to Gold");
-  assert.ok(!md.includes("Gold (Advanced)"), "the advisory did not flip the grade to Gold");
+  assert.equal(r.result, base.result, "the advisory cannot overwrite the gate result");
+  assert.equal(r.verdict, base.verdict, "the advisory cannot overwrite the gate verdict");
+  assert.equal(r.checks.length, base.checks.length, "the advisory cannot overwrite the rule outcomes");
+  assert.ok(md.includes(`**${base.verdict}**`), "the verdict stated is the gate's, not the advisory's");
+  assert.match(md, /^\| Result \| Fail \|$/m, "the failing result is not laundered to a pass");
+  assert.ok(!md.includes("forged"), "the advisory did not write the verdict");
 });
 
 test("review render: golden MD snapshot", () => {

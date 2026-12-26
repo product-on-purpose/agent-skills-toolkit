@@ -50,9 +50,8 @@ function readNotesSummary(target) {
 
 export function releaseReport(target, opts = {}) {
   const base = evaluate(target, opts);
-  const declared = readJsonSafe(path.join(target, "library.json")).data?.tier;
   const forGate = (base.findings ?? []).filter((f) => !f.suppressed).map((f) => ({ ...f, severity: effSev(f) }));
-  let { exitCode: gateExit } = gateExitFromFindings(forGate, declared);
+  let { exitCode: gateExit } = gateExitFromFindings(forGate);
   // F-011, the SAME override evaluate.mjs's CLI applies (scripts/evaluate.mjs, the `isOperatorFinding`
   // line in runCli) and check.mjs applies in runGate. Without it `release.gateExit` was the only number
   // in the document still counting an operator finding as a gate-failing Universal error: on a clone of

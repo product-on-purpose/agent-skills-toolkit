@@ -8,6 +8,7 @@
 import path from "node:path";
 import { existsSync, statSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
+import { isOperatorFinding } from "./findings.mjs";
 import { listSkillDirs, readJsonSafe, relPath } from "./fs-utils.mjs";
 
 /** The tracked pinned-sha corpus manifest (R-PIPE-1), relative to the repo root. */
@@ -285,30 +286,47 @@ export function runOne(entry, opts = {}, deps = {}) {
   }
 
   // 2. the report: HTML + Markdown for a human, JSON for the record's structured fields.
+  const renderStatus = {};
   for (const [fmt, file] of [["html", outputs.html], ["md", outputs.md], ["json", outputs.json]]) {
     const r = seam({ script: "evaluate", args: [target, "--report=conformance", `--format=${fmt}`, "--out", file, ...profileArgs], cwd: repoRoot });
     seamCommands.push(r.command);
     if (r.status !== 0 && r.status !== 1) refuse(`the render seam exited ${r.status} for --format=${fmt}\n${r.command}\n${r.stderr}`, "render-error");
     if (!existsSync(file)) refuse(`the render seam wrote no ${fmt} output at ${toPosix(file)}\n${r.command}\n${r.stderr}`, "render-missing");
+    renderStatus[fmt] = r.status;
   }
   const report = readJsonSafe(outputs.json).data ?? {};
+  // The gate checks the root of a catalogue as one plugin. It says nothing about the members, so its result must not
+  // be recorded for them, even when both commands pass.
+  if (report.scope === "marketplace") refuse(`${target} is a catalogue, and the gate checks one plugin. Record its members one by one.`, "seam-scope-mismatch");
 
   // The gate seam (`check`) and the render seam (`evaluate`) can disagree on a run's verdict for more
   // than one reason, not only the one originally diagnosed (E15 / RS-B1 reading 20: a --subpath run can
   // hand the gate seam a subject it grades as an empty plugin root while the render seam grades the same
-  // bytes correctly as a component). An unprofiled run against the default askit-library ladder can also
-  // disagree because the gate seam drops above-tier findings from its count while the render seam's summary
-  // counts them, which is a tier-ladder difference rather than a component-scope gap. Either way, a
+  // bytes correctly as a component). A
   // reportable disagreement is a refusal, never a stored-but-unflagged mismatch; the cause is for whoever
   // reads the refusal to establish, not for this message to assert in advance.
-  if (report.summary && (report.summary.errors !== summary.errors || report.summary.warns !== summary.warns)) {
+  //
+  // The gate counts what is wrong with the plugin. The report's summary counts a warning about askit.config.json
+  // as well, so the two are compared on the findings about the plugin.
+  const about = (severity) => report.findings.filter((f) => !isOperatorFinding(f) && !f.suppressed && (f.effectiveSeverity ?? f.severity) === severity).length;
+  const rendered = Array.isArray(report.findings) ? { errors: about("error"), warns: about("warn") } : report.summary;
+  if (rendered && (rendered.errors !== summary.errors || rendered.warns !== summary.warns)) {
     refuse(
       `the gate seam and the render seam disagree on this run's verdict for ${target}: ` +
       `gate (via "npm run check") says ${summary.errors}E / ${summary.warns}W, render (via "npm run evaluate") says ` +
-      `${report.summary.errors}E / ${report.summary.warns}W. Storing a disagreeing verdict without flagging it records ` +
+      `${rendered.errors}E / ${rendered.warns}W. Storing a disagreeing verdict without flagging it records ` +
       `the wrong subject's grade; check whether this target needs a different scope or --subpath (the --subpath ` +
-      `component-scope gap this refusal was first built for), whether an unprofiled run is comparing above-tier ` +
-      `findings the gate excludes and the render includes, or whether the gate seam's own scope handling needs widening.`,
+      `component-scope gap this refusal was first built for), or whether the gate seam's own scope handling needs widening.`,
+      "seam-scope-mismatch"
+    );
+  }
+
+  // Equal counts are not yet an equal verdict.
+  const unlike = Object.entries(renderStatus).filter(([, status]) => status !== gate.status);
+  if (unlike.length) {
+    refuse(
+      `the gate seam and the render seam disagree on this run's verdict for ${target}: the gate exited ${gate.status}, and the ` +
+      `render exited ${unlike.map(([fmt, status]) => `${status} for ${fmt}`).join(", ")}.`,
       "seam-scope-mismatch"
     );
   }

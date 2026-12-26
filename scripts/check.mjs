@@ -1,5 +1,5 @@
 // what-it-is:   the aggregate conformance gate entry point
-// what-it-does: loads the plugin, runs every registered check, prints the tier and findings, and exits
+// what-it-does: loads the plugin, runs every registered check, prints the findings and the result, and exits
 //               with a real status code; --json emits a gate-only machine-readable object, --sarif
 //               emits a SARIF 2.1.0 document (scripts/lib/sarif-render.mjs), --gha emits GitHub Actions
 //               ::error/::warning workflow-command annotations. All three are pure serializations of
@@ -10,37 +10,33 @@
 //               a script, a SARIF-consuming dashboard (e.g. GitHub code scanning), or a PR diff without
 //               re-parsing human text or re-judging anything the gate already decided
 // used-by:      invoked by contributors and by .github/workflows/ci.yml; the self-hosting (G2) target
-import { statSync } from "node:fs";
 import { loadPlugin } from "./lib/load-plugin.mjs";
 import { runAllChecks, provenanceByReq } from "./lib/registry.mjs";
 import { runAdvisoryModules, ADVISORY_MODULES } from "./lib/advisory-registry.mjs";
 import { measure as adv4Measure, meta as adv4Meta } from "./advisory/adv4-substance.mjs";
 import { SINCE_BY_REQ } from "./lib/standard-gate.mjs";
 import { declaresNoTier, publicConfig, resolveRunConfig, ORIGIN } from "./lib/config.mjs";
-import { isOperatorFinding } from "./lib/findings.mjs";
-import { isProfileName, PROFILES, profileNames } from "./lib/profiles.mjs";
+import { formatOperatorBlock, isOperatorFinding } from "./lib/findings.mjs";
+import { PROFILES } from "./lib/profiles.mjs";
 import { resolveFindings, gatingFindings } from "./lib/resolve-config.mjs";
-import { computeTierReport, humanLine } from "./tier-report.mjs";
-import { describeRules, errorsTheTierHoldsBack, nothingToCheckFinding, resultOf, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
-import { tierForReq, isAboveDeclaredTier } from "./lib/tier.mjs";
+import { computeTierReport } from "./tier-report.mjs";
+import { describeRules, nothingToCheckFinding, resultOf, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
 import { parseStandard, compareStandard } from "./lib/standard-version.mjs";
 import { shippedStandardEdition } from "./lib/shipped-standard.mjs";
-import { normalizeArgPath } from "./lib/fs-utils.mjs";
+import { argsProblems, parseArgs } from "./lib/gate-args.mjs";
 import { renderSarif } from "./lib/sarif-render.mjs";
 // The one check-specific import this module makes. U5 is the only check that can DECLINE to judge its
 // subject (ADR 0049), and a decline that prints identically to a pass is the defect the decline was
 // introduced to avoid. If a second check ever declines, generalise this into the registry.
 import { notScoredCount } from "./checks/description-score.mjs";
 
-/** Filter error severity by declared-tier ceiling. Exported for unit testing. */
-export function gateExitFromFindings(findings, declaredTier) {
-  const gatedErrors = findings.filter(
-    (f) => f.severity === "error" && !isAboveDeclaredTier(f.reqId, declaredTier)
-  );
-  return {
-    errorCount: gatedErrors.length,
-    exitCode: gatedErrors.length > 0 ? 1 : 0,
-  };
+// They moved to lib/ so that tier-report.mjs can use them without importing this command. Callers of this module keep them.
+export { formatOperatorBlock, parseArgs };
+
+/** The number of errors, and the exit code they lead to. Exported for unit testing. */
+export function gateExitFromFindings(findings) {
+  const errorCount = findings.filter((f) => f.severity === "error").length;
+  return { errorCount, exitCode: errorCount > 0 ? 1 : 0 };
 }
 
 /**
@@ -90,12 +86,10 @@ export function runGate(root, ctx = loadPlugin(root), { strict = false, mode, pr
   // version constraint go inert together - there is no second strict flag to keep in sync.
   const pinned = strict ? undefined : ctx?.library?.data?.standard;
   // F3: load askit.config.json and resolve severities (profile + per-rule override + suppressions +
-  // published-verdict clamp). With no config this is a no-op: effectiveSeverity === severity, nothing
-  // suppressed, configFindings empty, so the gate exit equals the pre-F3 behavior (test G-BC).
+  // published-verdict clamp). When nobody chose a profile, the core rules run (ADR 0067).
   // CLI --mode / --profile override the file AND are stamped grader-owned (ADR 0044). The marketplace
   // scope reaches this same path through gradeMember(), so a catalogue's caller options are grader-owned
-  // for every member without that scope needing a merge of its own. A plugin that declares no tier, and for
-  // which nobody chose a profile, runs the core rules (ADR 0067).
+  // for every member without that scope needing a merge of its own.
   const { config: effectiveConfig, findings: configFindings } = resolveRunConfig(root, ctx?.library, { mode, profile });
   const nothing = nothingToCheckFinding(ctx);
   const resolved = resolveFindings([...configFindings, ...(nothing ? [nothing] : []), ...raw], effectiveConfig, provenanceByReq(), { pinned, sinceByReq: SINCE_BY_REQ });
@@ -104,9 +98,9 @@ export function runGate(root, ctx = loadPlugin(root), { strict = false, mode, pr
   // grader's rubric file and a defect in it is not a conformance defect of the plugin.
   const conformance = resolved.filter((f) => !isOperatorFinding(f));
   const operator = resolved.filter(isOperatorFinding);
-  // Project effectiveSeverity onto .severity so gateExitFromFindings (the tier ceiling) is UNCHANGED.
+  // Project effectiveSeverity onto .severity, which is what gateExitFromFindings counts.
   const forGate = gatingFindings(conformance).map((f) => ({ ...f, severity: f.effectiveSeverity }));
-  const { errorCount, exitCode: gateExit } = gateExitFromFindings(forGate, ctx?.library?.data?.tier);
+  const { errorCount, exitCode: gateExit } = gateExitFromFindings(forGate);
   const warnCount = conformance.filter((f) => f.effectiveSeverity === "warn" && !f.suppressed).length;
   const operatorErrorCount = operator.filter((f) => f.effectiveSeverity === "error" && !f.suppressed).length;
   // Exit 2 is this CLI's EXISTING operator-error code (an unknown flag, an invalid --mode or --profile,
@@ -118,8 +112,8 @@ export function runGate(root, ctx = loadPlugin(root), { strict = false, mode, pr
   const exitCode = operatorErrorCount > 0 ? 2 : gateExit;
   // ADR 0063 sec 1: the advisory layer runs BESIDE the spine, never through it - `advisoryFindings` is a
   // separate array, never merged into `resolved`/`findings`, which is the only thing that keeps an
-  // advisory finding's `reqId: null` from being misread as a Universal error (tierForReq(null) is
-  // "universal"; the null reqId is not itself the protection, a point ADR 0063 makes explicitly).
+  // advisory finding from being counted (its `reqId: null` is not itself the protection, a point ADR 0063
+  // makes explicitly).
   // W5a stage B: the computation itself is factored into computeAdvisoryLayer() below so
   // scripts/evaluate.mjs (which does not go through runGate) can share the exact same profile-off-set
   // filtering and module-run logic rather than re-implementing it a second time - the "every consumer
@@ -132,11 +126,13 @@ export function runGate(root, ctx = loadPlugin(root), { strict = false, mode, pr
   // `config` is published origin-free: provenance is a resolution input, not a new external contract.
   // `described` (which core and house rules were in force) is internal too: buildJsonReport() drops it, and
   // publishes the sentence made from it instead.
+  const result = resultOf({ errors: errorCount, couldNotRun: operatorErrorCount > 0 });
+  const notice = tierRetirementNotice(ctx?.library, effectiveConfig, result);
   return {
     findings: resolved, errorCount, warnCount, operatorErrorCount, exitCode,
-    result: resultOf({ errors: errorCount, couldNotRun: operatorErrorCount > 0 }),
+    result,
     described: describeRules(effectiveConfig),
-    heldBackByTier: errorsTheTierHoldsBack(resolved, effectiveConfig, ctx?.library),
+    ...(notice ? { tierRetirementNotice: notice } : {}),
     config: publicConfig(effectiveConfig), hints: hintsFor(ctx, effectiveConfig, resolved),
     advisoryLayer, advisoryFindings, adv4Measurement,
   };
@@ -146,13 +142,13 @@ export function runGate(root, ctx = loadPlugin(root), { strict = false, mode, pr
  * The pre-verdict hints: things a reader needs BEFORE the findings in order to read them correctly.
  *
  * F-037 / B-07 found that pointing the gate at a folder of loose skills held it to every house rule, and that
- * nothing in the output said so. Since ADR 0067 such a folder runs the core rules, so the thing a reader can
+ * nothing in the output said so. Since ADR 0067 every folder runs the core rules, so the thing a reader can
  * no longer discover from the output is the opposite: that more rules exist, and how to switch them on.
  *
  * Emitted only when NOBODY CHOSE a profile (origin `default`) or a rule. A grader who passed --profile and a
  * subject whose own askit.config.json names one have both already answered the question this hint asks,
- * and repeating it at them would be noise. A target that still declares a tier runs the full ladder and gets
- * no hint. Exported for unit testing.
+ * and repeating it at them would be noise. A library.json that still has a `tier` gets no hint, because
+ * tierRetirementNotice() already says the same thing to it. Exported for unit testing.
  */
 export function hintsFor(ctx, config, findings = []) {
   // A rejected setting is a choice somebody made, even though the config in force no longer shows it.
@@ -166,43 +162,8 @@ export function hintsFor(ctx, config, findings = []) {
 }
 
 /**
- * The operator block: the findings about the grader's own askit.config.json, printed FIRST and in their
- * own vocabulary rather than as `[severity/provenance]` conformance lines.
- *
- * It leads the output because it is the reader's frame for everything under it: if the rubric did not
- * load, the grade below was computed against a rubric nobody selected, and a reader who learns that at
- * the bottom has already misread the top. The "does not affect" sentence is a claim runGate enforces -
- * operator findings are partitioned out of errorCount, warnCount and the tier - not a reassurance.
- * Exported for unit testing.
- */
-export function formatOperatorBlock(findings, { noTier = false } = {}) {
-  const all = findings.filter(
-    (f) => isOperatorFinding(f) && !f.suppressed && (f.effectiveSeverity ?? f.severity) !== "off"
-  );
-  // The other kind of operator problem is about the TARGET the command was given, not about the rubric
-  // (nothingToCheckFinding() in lib/run-result.mjs), so the paragraph below would misdescribe it.
-  const wrongTarget = all.filter((f) => f.check === "target").map((f) => `Operator problem - ${f.message}`);
-  const ops = all.filter((f) => f.check !== "target");
-  if (ops.length === 0) return wrongTarget.join("\n");
-  const lines = ops.map(
-    (f) => `  [operator/${f.effectiveSeverity ?? f.severity}] ${f.message}${f.file ? "  -> " + f.file : ""}`
-  );
-  // For a target without a tier an error here can also be ONE setting the tool rejected, with the rest of the
-  // file applied, so "computed with DEFAULT configuration" would be false. The message itself says what to do.
-  const fatal = !noTier && ops.some((f) => (f.effectiveSeverity ?? f.severity) === "error");
-  return (
-    "Operator problem - this is YOUR GRADER CONFIGURATION (askit.config.json), not the plugin's content.\n" +
-    `It does not affect ${noTier ? "the error count" : "the tier, the error count,"} or the plugin's conformance:\n` +
-    lines.join("\n") +
-    (fatal ? "\n  The rubric did not load: the grade below was computed with DEFAULT configuration." : "") +
-    wrongTarget.map((l) => "\n" + l).join("")
-  );
-}
-
-/**
  * The --json shape: exactly what runGate() returns (findings already carrying provenance and
- * effectiveSeverity - see resolve-config.mjs), plus the tier report the CLI already computes for its
- * human "Tier: ..." line. Deliberately GATE-ONLY, not evaluate.mjs's report object: byRule and
+ * effectiveSeverity - see resolve-config.mjs), plus the sentence the CLI prints as its verdict. Deliberately GATE-ONLY, not evaluate.mjs's report object: byRule and
  * dispositions are evaluate-specific analysis the gate does not compute, and adding them here would be
  * new computation this module has no business doing (the governing constraint of this effort).
  * Pure serialization; exported for unit testing.
@@ -215,112 +176,65 @@ export function buildJsonReport(root, ctx, r) {
   // public contract and, on a large enough plugin, balloon the document by orders of magnitude - the
   // exact failure `tests/unit/cli-stdout-drain.test.mjs` caught (400 identically-described skills
   // produce ~79800 duplicate pairs, each carrying two full skill objects, past a 64MB piped stdout).
-  const { adv4Measurement, described, heldBackByTier, ...publicGateFields } = r;
-  const noTier = declaresNoTier(ctx?.library);
+  const { adv4Measurement, described, ...publicGateFields } = r;
   // `descriptionsNotScored` is PRESENTATION, computed here rather than in runGate() and therefore
-  // provably outside the verdict path - the same layering as sectionFindings() below. U5 declines to
+  // provably outside the verdict path - the same layering as printableFindings() below. U5 declines to
   // score a description whose language its lexicons cannot read (ADR 0049), which withdraws a finding
   // rather than adding one, so a consumer counting U5 findings to track description quality would see
   // the number fall with no quality change. Emitting the decline count is what makes that legible.
   return {
     ...publicGateFields,
     descriptionsNotScored: notScoredCount(ctx),
-    tierReport: computeTierReport(root, ctx, r.findings),
+    tierReport: computeTierReport(),
     // E77: "" (no notice) serializes as null rather than an empty string, so a consumer can branch on
     // truthiness without special-casing "" - the same treatment debt-style text would get if it were
     // machine-readable at all. See newerStandardNotice's own docblock for the four cases that stay null.
     standardEditionNotice: newerStandardNotice(ctx?.library?.data?.standard, shippedStandardEdition()) || null,
-    // ADR 0067. `verdict` is the sentence the text output prints for a target without a tier: consumers that
-    // only have this document (the Action's job summary) print it instead of a level. A plugin that still
-    // declares a tier gets the retirement notice instead, and nothing else about its document changes.
-    ...(noTier && r.result !== undefined
-      ? { verdict: verdictLine({ result: r.result, warns: r.warnCount, described, library: ctx?.library }) }
-      : { tierRetirementNotice: tierRetirementNotice(heldBackByTier) }),
+    // ADR 0067. `verdict` is the sentence the text output prints: consumers that only have this document (the
+    // Action's job summary) print it as it is.
+    verdict: verdictLine({ result: r.result, warns: r.warnCount, described, library: ctx?.library }),
   };
 }
 
 /**
- * Split the printable findings into the ones that can affect the grade (at or below the declared-tier
- * ceiling, the same filter gateExitFromFindings applies) and the above-tier ones that structurally
- * cannot. Suppressed and `off` findings belong to neither. PRESENTATION ONLY: no severity, no count,
- * and no exit code is derived from this split. (PSR-7, ADR 0036 - three independent assessors misread
- * a run in one day because above-tier `[error]` lines printed ahead of a "0 error(s)" summary.)
- * Exported for unit testing.
+ * The findings a person should see: not suppressed, not `off`, and not about the grader's own configuration,
+ * which prints in its own block (formatOperatorBlock) ahead of them. Presentation only: no severity, no count and
+ * no exit code comes from here. Exported for unit testing.
  */
-export function sectionFindings(findings, declaredTier) {
-  const grading = [];
-  const aboveTier = [];
-  for (const f of findings) {
-    // An operator finding has no tier to be above or below - it is not a requirement of any rung. It
-    // prints in its own block (formatOperatorBlock), ahead of both of these sections.
-    if (isOperatorFinding(f)) continue;
-    if ((f.effectiveSeverity ?? f.severity) === "off" || f.suppressed) continue;
-    (isAboveDeclaredTier(f.reqId, declaredTier) ? aboveTier : grading).push(f);
-  }
-  return { grading, aboveTier };
+export function printableFindings(findings) {
+  return findings.filter((f) => !isOperatorFinding(f) && !f.suppressed && (f.effectiveSeverity ?? f.severity) !== "off");
 }
 
 /**
  * The one-line Standard-debt indicator, or "" when the pin is holding nothing back. A plugin pinned to
  * an older Standard prints "no blockers detected" with exit 0 while carrying post-pin findings that all
  * become gate-failing the moment it re-pins; this states that latent debt next to the verdict instead of
- * leaving it to be inferred from the warning stream. Dates are computed SEPARATELY for the gating and
- * above-tier partitions and lead with the EARLIEST due version, compared numerically so 0.10 outranks
- * 0.9. Both parts of that are corrections: one date over the whole set let above-tier debt name the day
- * the gate breaks, and leading with the highest told a plugin holding debt due at 0.13 and 0.14 that it
- * was safe until 0.14. (PSR-6, ADR 0036.)
+ * leaving it to be inferred from the warning stream. It leads with the EARLIEST due version, compared
+ * numerically so 0.10 outranks 0.9: leading with the highest told a plugin holding debt due at 0.13 and 0.14
+ * that it was safe until 0.14. (PSR-6, ADR 0036.)
  * Exported for unit testing.
  */
-export function standardDebtLine(findings, declaredTier) {
+export function standardDebtLine(findings) {
   // Reads `ceiling`, not the legacy `since`. Debt is now findings held below their severity by a binding
   // INTRODUCTION or TIGHTENING ceiling, and a tightening has no `since` at all - selecting on the legacy
   // field would print an undefined version for every `until`-only hold, which is most of them.
   const held = findings.filter((f) => f.ceiling && !f.suppressed);
   if (held.length === 0) return "";
-  // Dates are computed PER PARTITION, below, never once over everything. Reducing across all held
-  // findings first and then splitting let an above-tier finding set the date printed in the GATING
-  // sentence: a plugin pinned to 0.12 whose gating debt comes due at 0.13, carrying one above-tier
-  // finding due at 0.14, was told its gate breaks at 0.14. It breaks at 0.13. Under-warning by a
-  // version is worse than not stating a date, because the reader plans the upgrade around it.
-  const earliest = (set) => set.reduce((lo, f) => (compareStandard(f.ceiling.due, lo) < 0 ? f.ceiling.due : lo), set[0].ceiling.due);
-  const latest = (set) => set.reduce((hi, f) => (compareStandard(f.ceiling.due, hi) > 0 ? f.ceiling.due : hi), set[0].ceiling.due);
-  // EARLIEST leads the sentence, where the old line led with the highest. "All of them become errors at
-  // 0.14 or later" is technically true of the maximum and still reads as safe-until-0.14 to someone
-  // holding a finding due at 0.13. The first date is the one that costs them something.
-  const span = (set) => {
-    const first = earliest(set);
-    const last = latest(set);
-    return first === last ? `at Standard ${first}` : `from Standard ${first} onwards (the last at ${last})`;
-  };
-
-  // The tier ceiling applies here too, and saying otherwise was a live falsehood. `G4` is Advanced, so
-  // a plugin declaring Convergent that carries the E35 index migration was told its held finding
-  // "becomes a gate-failing error" - it cannot, at any Standard, because gateExitFromFindings filters
-  // by the same declared-tier ceiling. That also contradicted this very terminal's own above-tier
-  // label, three lines further down. Split rather than dropped: above-tier debt is still real debt and
-  // still comes due, it just never gates THIS plugin at THIS declared tier.
-  const gating = held.filter((f) => !isAboveDeclaredTier(f.reqId, declaredTier));
-  // The above-tier findings themselves, not just how many: they carry their own due dates, and the
-  // clause about them has to be computed from those rather than borrowing the gating set's.
-  const aboveSet = held.filter((f) => isAboveDeclaredTier(f.reqId, declaredTier));
-  const pinned = held[0].ceiling.pinned;
-
-  if (gating.length === 0) {
-    return `Standard debt: ${held.length} finding(s) held back by your pinned Standard ${pinned}; ` +
-      `all of them are above your declared tier, so they become errors ${span(held)} without affecting this plugin's grade.`;
-  }
-  const aboveBit = aboveSet.length > 0
-    ? ` A further ${aboveSet.length} held finding(s) are above your declared tier and become errors ${span(aboveSet)} without affecting your grade.`
-    : "";
-  return `Standard debt: ${gating.length} finding(s) held back by your pinned Standard ${pinned}; ` +
-    `they become gate-failing errors ${span(gating)}.${aboveBit}`;
+  const by = (pick) => held.reduce((best, f) => (pick(compareStandard(f.ceiling.due, best)) ? f.ceiling.due : best), held[0].ceiling.due);
+  const first = by((order) => order < 0);
+  const last = by((order) => order > 0);
+  // EARLIEST leads the sentence. "All of them become errors at 0.14 or later" is technically true of the
+  // maximum and still reads as safe-until-0.14 to someone holding a finding due at 0.13. The first date is the
+  // one that costs them something.
+  const span = first === last ? `at Standard ${first}` : `from Standard ${first} onwards (the last at ${last})`;
+  return `Standard debt: ${held.length} finding(s) held back by your pinned Standard ${held[0].ceiling.pinned}; they become gate-failing errors ${span}.`;
 }
 
 /**
  * The E77 informational line: the graded plugin's library.json declares a `standard` edition NEWER
  * than the edition THIS TOOLKIT ships, so the grade did not check any rule introduced after its own
  * edition. This is E77's recommended FIRST option, deliberately not a finding and not a warning: it
- * changes no severity, no count, no tier, and no exit code - the same presentation-only status as
+ * changes no severity, no count and no exit code - the same presentation-only status as
  * standardDebtLine above, which states the OPPOSITE direction (a pin older than what the plugin could
  * adopt, and findings already held back by it). This notice states the direction nothing else covers:
  * a pin newer than this toolkit's own edition, where a clean grade could otherwise be read as having
@@ -392,17 +306,8 @@ function findingLine(f) {
     `${f.file ? "  -> " + f.file : ""}`;
 }
 
-export function format(findings, declaredTier) {
-  const { grading, aboveTier } = sectionFindings(findings, declaredTier);
-  const parts = [];
-  if (grading.length) parts.push(grading.map(findingLine).join("\n"));
-  if (aboveTier.length) {
-    parts.push(
-      "\n  Above your declared tier (informational; these cannot affect the grade or the exit code):\n" +
-      aboveTier.map(findingLine).join("\n")
-    );
-  }
-  return parts.join("\n");
+export function format(findings) {
+  return printableFindings(findings).map(findingLine).join("\n");
 }
 
 /**
@@ -418,13 +323,13 @@ export function format(findings, declaredTier) {
  * expects the ADV id or require findingLine to special-case a shape it should never see.
  * Exported for unit testing.
  */
-export function formatAdvisorySection(advisoryFindings, { noTier = false } = {}) {
+export function formatAdvisorySection(advisoryFindings) {
   if (!advisoryFindings || advisoryFindings.length === 0) return "";
   const lines = advisoryFindings.map(
     (f) => `  [advisory/${f.provenance ?? "house"}] ${f.advisoryId}: ${f.message}${f.file ? "  -> " + f.file : ""}`
   );
   return (
-    `\nAdvisory (informational; never affects ${noTier ? "" : "the tier, "}the error count${noTier ? "" : ","} or the exit code):\n` +
+    "\nAdvisory (informational; never affects the error count or the exit code):\n" +
     lines.join("\n")
   );
 }
@@ -439,24 +344,24 @@ const ghaEscapeProperty = (s) => ghaEscapeData(s).replace(/:/g, "%3A").replace(/
  * GitHub Actions annotations: one `::error file=...,line=...::message` / `::warning ...` workflow
  * command per printable finding, so a finding lands inline on a PR diff. `line=` appears only when the
  * finding carries one (findings.mjs `line`, optional - see its docblock); no other property is
- * invented. Reuses sectionFindings' own grading+aboveTier split (the same set `format()` already
- * prints, in the same order) rather than re-deriving which findings are printable - a pure
+ * invented. Prints the same set `format()` prints, in the same order (printableFindings) - a pure
  * re-serialization of already-computed data, exactly like `format()` itself.
  *
  * Implemented as a plain function here rather than a separate CLI/emitter: it needs nothing that
- * check.mjs does not already compute (resolved findings, declaredTier), and a second binary would only
+ * check.mjs does not already compute, and a second binary would only
  * duplicate the loadPlugin/runGate wiring this file already owns.
  *
  * `advisoryFindings` (ADR 0063 sec 1) is a SEPARATE array, defaulting to empty, never merged into
  * `findings` before this call - the same partition runGate keeps. Each one becomes a `::notice`, never
  * an `::error` or `::warning` whatever its own severity, because it is informational by construction and
- * must read that way on a PR diff the same way an above-tier finding already does.
+ * must read that way on a PR diff.
+ *
+ * `_retired` was the declared tier. It is ignored, and it keeps its place because this function is reachable
+ * through the package's main export: an older caller's third argument would otherwise be read as its second.
  * Exported for unit testing.
  */
-export function formatGithubAnnotations(findings, declaredTier, advisoryFindings = []) {
-  const { grading, aboveTier } = sectionFindings(findings, declaredTier);
-  const above = new Set(aboveTier);
-  // Operator findings are annotated FIRST and labelled as such. sectionFindings no longer returns them,
+export function formatGithubAnnotations(findings, _retired, advisoryFindings = []) {
+  // Operator findings are annotated FIRST and labelled as such. printableFindings leaves them out,
   // so they are prepended explicitly: dropping them here would turn a broken askit.config.json into a
   // CI run that fails with exit 2 and no annotation on the diff saying why - a silent failure on the one
   // surface a reviewer actually looks at.
@@ -468,23 +373,15 @@ export function formatGithubAnnotations(findings, declaredTier, advisoryFindings
       const label = f.check === "target" ? "operator problem: " : "operator problem (your grader configuration, not the plugin): ";
       return `::${cmd}${loc}::${ghaEscapeData(label + f.message)}`;
     });
-  const findingLines = [...grading, ...aboveTier]
+  const findingLines = printableFindings(findings)
     .map((f) => {
       const sev = f.effectiveSeverity ?? f.severity;
-      // A finding ABOVE the declared tier is a `::notice`, never an error or a warning, whatever its
-      // own severity says. It is real and it is still emitted - it just cannot affect this plugin's
-      // grade, and a reviewer reading the diff should not see it in the same colour as something that
-      // can. Before this, a Bronze plugin's pull request carried red error annotations for Gold
-      // requirements while the text output for the same run said "0 error(s)": two surfaces describing
-      // one run in contradictory severities (2026-09-04 audit, F-032). The label below names the tier,
-      // so the annotation says WHY it is only a notice rather than leaving the reader to infer it.
-      const cmd = above.has(f) ? "notice" : sev === "error" ? "error" : "warning";
+      const cmd = sev === "error" ? "error" : "warning";
       const params = [];
       if (f.file) params.push(`file=${ghaEscapeProperty(f.file)}`);
       if (f.line != null) params.push(`line=${ghaEscapeProperty(String(f.line))}`);
       const paramStr = params.length ? " " + params.join(",") : "";
-      const tierNote = above.has(f) ? `above your declared tier (${tierForReq(f.reqId)}): ` : "";
-      const label = f.reqId ? `${tierNote}${f.check} (${f.reqId}): ` : `${tierNote}${f.check}: `;
+      const label = f.reqId ? `${f.check} (${f.reqId}): ` : `${f.check}: `;
       // The trust notice is APPENDED to the annotation a reviewer reads on the diff. Without it, a
       // finding the subject had tried to waive looks identical to one nobody touched, which is the
       // opposite of what published-verdict mode exists to show. Already sanitized where the notice is
@@ -500,77 +397,24 @@ export function formatGithubAnnotations(findings, declaredTier, advisoryFindings
   return [...operatorLines, ...findingLines, ...advisoryLines].join("\n");
 }
 
-/**
- * Parse the CLI: the first non-flag token is the root (normalized through normalizeArgPath, so a
- * Windows backslash path is not silently misread - the historical defect); --strict and --mode <val>
- * (or --mode=<val>) are flags. Any other `--flag` is collected in `unknown` so the CLI can refuse it:
- * `--stict` used to be dropped without a word, and the gate ran without the --strict the caller asked
- * for and exited 0. Exported for unit testing (tests/unit/argv-path-normalization.test.mjs).
- */
-export function parseArgs(argv) {
-  let root, mode, profile, strict = false, json = false, sarif = false, gha = false, noAdvisory = false;
-  const unknown = [];
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "--strict") strict = true;
-    else if (a === "--json") json = true;
-    else if (a === "--sarif") sarif = true;
-    else if (a === "--gha") gha = true;
-    // ADR 0063 sec 1: turns off the ADV advisory layer only. Unrelated to evaluate.mjs's
-    // `--advisory <file.json>` (a model's scored review, merged by applyAdvisory()) - the two can both
-    // appear in one evaluate.mjs run; this flag is check.mjs's own, and check.mjs has no `--advisory`.
-    else if (a === "--no-advisory") noAdvisory = true;
-    // A flag at the end has no value. "" is refused like any other wrong name; undefined would mean "not given",
-    // and the run would then choose the rules itself.
-    else if (a === "--mode") mode = argv[++i] ?? "";
-    else if (a.startsWith("--mode=")) mode = a.slice("--mode=".length);
-    else if (a === "--profile") profile = argv[++i] ?? "";
-    else if (a.startsWith("--profile=")) profile = a.slice("--profile=".length);
-    else if (a.startsWith("--")) unknown.push(a);
-    else if (root === undefined) root = normalizeArgPath(a);
-  }
-  return { root: root ?? process.cwd(), mode, profile, strict, json, sarif, gha, noAdvisory, unknown };
-}
-
 if (process.argv[1]?.endsWith("check.mjs")) {
-  const { root, mode, profile, strict, json, sarif, gha, noAdvisory, unknown } = parseArgs(process.argv.slice(2));
-  // The early exits below print one short line to stderr and nothing to stdout, so process.exit() is
-  // safe in them; the drain concern at the end of this block only arises once stdout has been written.
-  if (unknown.length) {
-    for (const f of unknown) console.error(`unknown flag '${f}'`);
-    process.exit(2);
-  }
-  if (mode !== undefined && mode !== "local" && mode !== "published-verdict") {
-    console.error(`invalid --mode '${mode}'; expected 'local' or 'published-verdict'`);
-    process.exit(2);
-  }
-  if (profile !== undefined && !isProfileName(profile)) {
-    console.error(`invalid --profile '${profile}'; expected one of ${profileNames().join(", ")}`);
-    process.exit(2);
-  }
-  // At most one machine-readable output mode: each emits ONLY its own format on stdout (no human
-  // banner), so a consumer piping check.mjs never has to guess which document it is parsing.
-  if ([json, sarif, gha].filter(Boolean).length > 1) {
-    console.error("only one of --json, --sarif, --gha may be given");
-    process.exit(2);
-  }
-  // A root that does not exist was graded as an EMPTY plugin: "library.json is missing", exit 1 - a
-  // confident verdict on a directory that is not there, which is most often a typo in the path.
-  let rootIsDir = false;
-  try { rootIsDir = statSync(root).isDirectory(); } catch { rootIsDir = false; }
-  if (!rootIsDir) {
-    console.error(`root '${root}' is not a directory`);
+  const args = parseArgs(process.argv.slice(2));
+  const { root, mode, profile, strict, json, sarif, gha, noAdvisory } = args;
+  // An early exit prints one short line to stderr and nothing to stdout, so process.exit() is
+  // safe here; the drain concern at the end of this block only arises once stdout has been written.
+  const problems = argsProblems(args);
+  if (problems.length) {
+    for (const p of problems) console.error(p);
     process.exit(2);
   }
   const ctx = loadPlugin(root);
   const r = runGate(root, ctx, { strict, mode, profile, noAdvisory });
-  const noTier = declaresNoTier(ctx.library);
 
   // In a machine-readable mode stdout must stay ONE document, so the operator block goes to stderr.
   // The findings themselves are still in the document (runGate partitions, it does not drop), and
   // --gha carries its own annotations, so nothing is lost on any surface.
   if (json || sarif) {
-    const opBlock = formatOperatorBlock(r.findings, { noTier });
+    const opBlock = formatOperatorBlock(r.findings);
     if (opBlock) console.error(opBlock);
   }
   if (json) {
@@ -578,36 +422,34 @@ if (process.argv[1]?.endsWith("check.mjs")) {
   } else if (sarif) {
     console.log(JSON.stringify(renderSarif(ctx, r), null, 2));
   } else if (gha) {
-    const out = formatGithubAnnotations(r.findings, ctx?.library?.data?.tier, r.advisoryFindings ?? []);
+    const out = formatGithubAnnotations(r.findings, undefined, r.advisoryFindings ?? []);
     if (out) console.log(out);
   } else {
-    // ORDER (F-011, F-037): operator block, then the pre-verdict hints, then the findings, then the tier
-    // line and the counts. Both leading blocks are the reader's frame for the findings under them, and
+    // ORDER (F-011, F-037): operator block, then the pre-verdict hints, then the findings, then the verdict
+    // and the counts. Both leading blocks are the reader's frame for the findings under them, and
     // both used to be absent entirely - one of them printing after the wall of errors it explains would
     // be the same defect with extra steps.
-    const opBlock = formatOperatorBlock(r.findings, { noTier });
+    const opBlock = formatOperatorBlock(r.findings);
     if (opBlock) console.log(opBlock + "\n");
     for (const h of r.hints ?? []) console.log(h + "\n");
     if (r.findings.length) {
-      const out = format(r.findings, ctx?.library?.data?.tier);
+      const out = format(r.findings);
       if (out) console.log(out);
     }
-    const advisoryOut = formatAdvisorySection(r.advisoryFindings, { noTier });
+    const advisoryOut = formatAdvisorySection(r.advisoryFindings);
     if (advisoryOut) console.log(advisoryOut);
-    console.log(`\n${noTier
-      ? verdictLine({ result: r.result, warns: r.warnCount, described: r.described, library: ctx.library })
-      : humanLine(computeTierReport(root, ctx, r.findings))}`);
+    console.log(`\n${verdictLine({ result: r.result, warns: r.warnCount, described: r.described, library: ctx.library })}`);
     console.log(`\n${r.errorCount} error(s), ${r.warnCount} warning(s).`);
-    if (!noTier) console.log(tierRetirementNotice(r.heldBackByTier));
+    if (r.tierRetirementNotice) console.log(r.tierRetirementNotice);
     // A decline is not a pass, and it must not read like one (ADR 0049).
     // Only where U5 ran: a rule that was never asked for has declined nothing.
-    const notScored = noTier && r.described.house.off.includes("U5") ? 0 : notScoredCount(ctx);
+    const notScored = r.described.house.off.includes("U5") ? 0 : notScoredCount(ctx);
     if (notScored > 0) {
       console.log(
         `${notScored} description(s) NOT SCORED: U5 reads English and declines rather than failing what it cannot read (Standard sec 8.1).`
       );
     }
-    const debt = standardDebtLine(r.findings, ctx?.library?.data?.tier);
+    const debt = standardDebtLine(r.findings);
     if (debt) console.log(debt);
     const newerNotice = newerStandardNotice(ctx?.library?.data?.standard, shippedStandardEdition());
     if (newerNotice) console.log(newerNotice);

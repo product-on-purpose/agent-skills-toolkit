@@ -8,26 +8,31 @@ import { tmpdir } from "node:os";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 
-test("plugin scope: golden plugin reports clean gate, tier universal (convergent blocked by S-checks minimal-skill lacks)", () => {
-  const r = evaluate(path.join(FIXTURES, "golden/minimal-skill"));
+test("plugin scope: the golden plugin's tier holds nothing back: it passes on the core rules, and S1, S2 and S3 are errors under the house rules (ADR 0067)", () => {
+  const golden = path.join(FIXTURES, "golden/minimal-skill");
+  const r = evaluate(golden);
   assert.equal(r.scope, "plugin");
-  // S1+S2+S3 appear in findings but the declared tier is universal so errorCount is 0
-  // (gate filter excludes convergent errors from the gated count).
-  // findings includes S errors; summary.errors counts raw findings regardless of gate.
-  assert.equal(r.tier, "universal");
-  // blocked.convergent holds the Silver climb items for this fixture
-  const conv = r.blocked.convergent ?? [];
-  assert.ok(conv.some((s) => s.startsWith("S1")), "S1 expected in blocked.convergent");
-  assert.ok(conv.some((s) => s.startsWith("S2")), "S2 expected in blocked.convergent");
-  assert.ok(conv.some((s) => s.startsWith("S3")), "S3 expected in blocked.convergent");
+  assert.equal(r.tier, "none");
+  assert.equal(r.result, "pass");
+  assert.equal(r.verdict, "Pass: 13 core rules. 22 house rules not run.");
+  assert.equal(r.summary.errors, 0);
+  // The fixture declares the universal tier, which used to hold these three back.
+  const house = evaluate(golden, { profile: "house" });
+  assert.equal(house.result, "fail");
+  for (const id of ["S1", "S2", "S3"]) {
+    assert.equal(house.byRule[id]?.[0].effectiveSeverity, "error", `${id} is a counted error`);
+  }
+  assert.ok(house.summary.errors >= 3);
+  assert.deepEqual(house.blockedFindings, []);
   assert.ok(typeof r.byRule === "object");
 });
 
 test("plugin scope: missing library.json reports a U1 error grouped by rule", () => {
-  const r = evaluate(path.join(FIXTURES, "anti/missing-library-json"));
+  const r = evaluate(path.join(FIXTURES, "anti/missing-library-json"), { profile: "house" });
   assert.equal(r.scope, "plugin");
   assert.ok(r.summary.errors >= 1);
   assert.ok(r.byRule.U1 && r.byRule.U1.length >= 1);
+  assert.equal(r.byRule.U1[0].effectiveSeverity, "error");
 });
 
 test("component scope: lone skill runs skill-level rules only, no tier", () => {
@@ -40,10 +45,10 @@ test("component scope: lone skill runs skill-level rules only, no tier", () => {
 });
 
 test("component scope: weak description is a U5 warn, not an error", () => {
-  const r = evaluate(path.join(FIXTURES, "anti/weak-description/skills/vague"));
+  const r = evaluate(path.join(FIXTURES, "anti/weak-description/skills/vague"), { profile: "house" });
   assert.equal(r.scope, "component");
   assert.equal(r.summary.errors, 0);
-  assert.ok(r.byRule.U5 && r.byRule.U5[0].severity === "warn");
+  assert.ok(r.byRule.U5 && r.byRule.U5[0].effectiveSeverity === "warn");
 });
 
 test("neither plugin nor skill: returns an actionable error finding", () => {
@@ -54,13 +59,12 @@ test("neither plugin nor skill: returns an actionable error finding", () => {
   assert.match(r.findings[0].message, /library\.json|SKILL\.md/);
 });
 
-test("formatReport renders tier for a plugin and omits it for a component", () => {
+test("formatReport prints the verdict and no Tier line, for a plugin and for a component", () => {
   const plugin = formatReport(evaluate(path.join(FIXTURES, "golden/minimal-skill")));
-  assert.match(plugin, /Tier: universal/);
-  // S1+S2+S3 fire on this fixture (no prefix/agent-targets/components);
-  // the gate keeps exit 0 for declared-universal plugins but the raw report
-  // lists all findings. Assert the error count line is present.
+  assert.match(plugin, /^Pass: 13 core rules\. 22 house rules not run\.$/m);
+  assert.ok(!/Tier:/.test(plugin), "a plugin report must not print a Tier line");
   assert.match(plugin, /\d+ error\(s\)/);
   const comp = formatReport(evaluate(path.join(FIXTURES, "golden/lone-skill")));
+  assert.match(comp, /^Pass: 4 core rules for a single skill\./m);
   assert.ok(!/Tier:/.test(comp), "component report must not print a Tier line");
 });

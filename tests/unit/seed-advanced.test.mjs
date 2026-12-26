@@ -1,14 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeTierReport } from "../../scripts/tier-report.mjs";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 
 const REPO = process.cwd();
 
-// The toolkit self-validates at Gold: it declares tier advanced and passes G1-G10 (plus all
-// Bronze + Silver checks), so tier-report satisfies every tier with an empty burndown.
-test("repo tier-report: declares + satisfies Advanced (Gold); no blockers remain", () => {
-  const t = computeTierReport(REPO);
-  assert.equal(t.tier, "advanced");
-  assert.deepEqual(t.satisfies, ["universal", "convergent", "advanced"]);
-  assert.deepEqual(t.blocked, {}, "no blockers expected at Gold: " + JSON.stringify(t.blocked));
+// The toolkit passes its own check with the house rules on: its askit.config.json asks for them.
+// execFileSync throws on any exit code but 0.
+test("repo tier-report: passes all 35 rules, core and house, with no error and no warning", () => {
+  const out = execFileSync(process.execPath, [path.join(REPO, "scripts/tier-report.mjs"), REPO, "--json"], { encoding: "utf8" });
+  const t = JSON.parse(out);
+  assert.equal(t.result, "pass");
+  // "Pass" alone, and not "Pass with warnings", is also what says there is no warning.
+  assert.equal(t.verdict, "Pass: 13 core rules, and all 22 house rules this plugin chose.");
 });

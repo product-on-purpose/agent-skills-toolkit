@@ -22,14 +22,12 @@
 // generator that overwrote it would delete the record at the first deploy. This writes the MEASUREMENT
 // and links the MEANING; RS-D3's fourth acceptance criterion is satisfied by the note living on the page
 // this generator cannot reach.
-import { mkdirSync, writeFileSync, readdirSync, readFileSync, rmSync, existsSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJsonSafe } from "./lib/fs-utils.mjs";
 import { fetchAtSha, fetchMembers } from "./lib/fetch-members.mjs";
-import { TIER_SCOPE_SENTENCE, LIMITATIONS_URL } from "./gen-site-reports.mjs";
-import { declaresNoTier } from "./lib/config.mjs";
 import { RESULT_SCOPE_SENTENCE, RULES_URL } from "./lib/run-result.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -78,12 +76,12 @@ ${body}
 }
 
 /** The banner every generated page carries: what was measured, when, from which catalogue commit. */
-export function renderBanner({ measuredAt, catalogueSha, failures, anyTier = true }) {
+export function renderBanner({ measuredAt, catalogueSha, failures }) {
   const notMeasured = failures.length === 0 ? "" : `<div class="note"><strong>${failures.length} member(s) could not be measured this deploy</strong>, and are reported not-graded rather than failed - an outage or a rename in somebody else's repository is not a verdict about it.
 <ul>${failures.map((f) => `<li><code>${esc(f.name)}</code> - ${esc(f.why)}</li>`).join("")}</ul></div>`;
   return `<h1>The family registry</h1>
-<p class="meta">Measured <strong>${esc(measuredAt)}</strong>${catalogueSha ? ` &middot; catalogue <code>${esc(catalogueSha)}</code>` : ""} &middot; every member ${anyTier ? "graded" : "checked"} at the sha the catalogue pins</p>
-<p class="scope">${anyTier ? `${esc(TIER_SCOPE_SENTENCE)} <a href="${LIMITATIONS_URL}">What a tier does not certify</a>.` : `${esc(RESULT_SCOPE_SENTENCE)} <a href="${RULES_URL}">What each rule checks</a>.`}</p>
+<p class="meta">Measured <strong>${esc(measuredAt)}</strong>${catalogueSha ? ` &middot; catalogue <code>${esc(catalogueSha)}</code>` : ""} &middot; every member checked at the sha the catalogue pins</p>
+<p class="scope">${esc(RESULT_SCOPE_SENTENCE)} <a href="${RULES_URL}">What each rule checks</a>. A member's own waivers of core rules do not count on this page.</p>
 <p>This page is the <strong>measurement</strong>, regenerated on every deploy so its date cannot drift from its numbers. What the columns mean, why the collection reads as it does, what would turn it green, and the record of the episode in which an earlier hand-run version of this page carried a false verdict all live on <a href="${NARRATIVE_URL}">the family registry reference page</a>, which no generator overwrites.</p>
 ${notMeasured}`;
 }
@@ -95,7 +93,7 @@ export function renderUnmeasurable({ measuredAt, why }) {
     body: `<h1>The family registry</h1>
 <p class="meta">Attempted <strong>${esc(measuredAt)}</strong></p>
 <div class="note"><strong>This deploy could not measure the collection.</strong> The catalogue could not be read, so nothing below would be a fact about the family - and a page showing the previous deploy's numbers under today's date would be worse than this one. <br><br>Reported reason: <code>${esc(why)}</code></div>
-<p class="scope">${esc(TIER_SCOPE_SENTENCE)} <a href="${LIMITATIONS_URL}">What a tier does not certify</a>.</p>
+<p class="scope">${esc(RESULT_SCOPE_SENTENCE)} <a href="${RULES_URL}">What each rule checks</a>.</p>
 <p>The next deploy re-measures. For what the registry means and how it is produced, see <a href="${NARRATIVE_URL}">the family registry reference page</a>.</p>`,
   });
 }
@@ -184,11 +182,12 @@ export function main(argv = process.argv.slice(2), deps = {}) {
   mkdirSync(memDir, { recursive: true });
   const { fetched, failed } = fetchMembers(manifest.data.plugins, memDir, fetchOne);
 
-  // 3. The grade, from the shipped evaluator - the same command the page tells readers to reproduce with.
+  // 3. The result, from the shipped evaluator - the same command the generated page prints to repeat it.
   const evalOut = path.join(work, "registry-raw.html");
   const r = spawnSync(
     process.execPath,
-    [path.join(REPO, "scripts/evaluate.mjs"), catDir, "--members", memDir, "--format", "html", "--out", evalOut],
+    // Published-verdict mode, as for the badge: no member can waive a core rule for itself on a public page.
+    [path.join(REPO, "scripts/evaluate.mjs"), catDir, "--members", memDir, "--mode", "published-verdict", "--format", "html", "--out", evalOut],
     { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   // A non-zero exit is the COLLECTION VERDICT, not a failure of this generator: the family is red today
@@ -200,9 +199,7 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     return 0;
   }
 
-  // The sentence about what a tier does not certify belongs on the page only while a member declares one.
-  const anyTier = readdirSync(memDir).some((name) => !declaresNoTier(readJsonSafe(path.join(memDir, name, "library.json"))));
-  const banner = renderBanner({ measuredAt, catalogueSha, failures: failed, anyTier });
+  const banner = renderBanner({ measuredAt, catalogueSha, failures: failed });
   write(withBanner(readFileSync(evalOut, "utf8"), banner));
   console.log(
     `gen-family-registry: measured ${fetched.length}/${manifest.data.plugins.length} member(s) at catalogue ${catalogueSha ?? "unknown"}` +

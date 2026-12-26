@@ -100,7 +100,7 @@ test("inventory's label tally matches health-calibration.mjs's CATEGORY_LABEL_CO
 // assertion below changes), not a value copied from the categories table.
 
 test("substance: the one materialized positive (03-description-gaming) is correctly flagged", () => {
-  const r = evaluate(path.join(LABELLED_DIR, "03-description-gaming"));
+  const r = evaluate(path.join(LABELLED_DIR, "03-description-gaming"), { profile: "house" });
   const m = r.health.categories.substance.measurement;
   assert.ok(m.flaggedCount > 0, "a true positive: this tree's gamed descriptions must be caught");
 });
@@ -119,7 +119,7 @@ test("substance: 11-malformed-grader-config (deserves: true) is a MEASURED false
   // given, correctly, and flags it. Finding 6 asked that a category penalising a tree it should not
   // be reported rather than smoothed over - this is that report, falsifiable: if a future ADV4 change
   // stops flagging "Do nothing." bodies, this assertion goes red and must be revisited deliberately.
-  const r = evaluate(path.join(LABELLED_DIR, "11-malformed-grader-config"));
+  const r = evaluate(path.join(LABELLED_DIR, "11-malformed-grader-config"), { profile: "house" });
   const substance = r.health.categories.substance;
   assert.equal(substance.measurement.flaggedCount, substance.componentCount, "MEASURED: every skill in this tree reads as placeholder content, a false positive against its own deserves:true label");
 });
@@ -155,7 +155,7 @@ test("budget and portability: no materialized positive exists (04-budget-gaming 
 });
 
 test("currency: the one materialized positive (the tracked pin-abuse hold-out) shows debt; an unpinned negative reports not-applicable rather than a false fire", () => {
-  const abused = evaluate(path.join(REPO, "tests/fixtures/audit-corpus/pin-abuse"));
+  const abused = evaluate(path.join(REPO, "tests/fixtures/audit-corpus/pin-abuse"), { profile: "house" });
   assert.ok(abused.health.categories.currency.measurement.minorsBehind > 0, "a true positive: the 0.9 pin must show debt");
   // 02-excellent-orphan has no library.json at all (the manifest's own note), so currency is
   // not-applicable - never a clean "0 minors behind" true negative, because there is no pin to measure.

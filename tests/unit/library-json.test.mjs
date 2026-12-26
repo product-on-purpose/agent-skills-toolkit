@@ -47,10 +47,9 @@ test("bad semver version is an error", () => {
   assert.ok(findings.some((f) => f.severity === "error" && /version/.test(f.message)));
 });
 
-test("invalid tier enum is an error", () => {
+test("a tier value the old list did not have is not an error, because nothing reads the field (ADR 0067)", () => {
   const ctx = { root: ".", library: { path: "library.json", data: { name: "x", version: "0.1.0", description: "d".repeat(40), standard: "0.7", tier: "platinum" }, parseError: null }, agentsMdPath: null, skills: [] };
-  const findings = check(ctx);
-  assert.ok(findings.some((f) => f.severity === "error" && /tier/.test(f.message)));
+  assert.deepEqual(check(ctx), []);
 });
 
 test("non-string version is an error", () => {

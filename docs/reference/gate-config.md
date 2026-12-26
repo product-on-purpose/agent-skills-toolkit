@@ -8,7 +8,9 @@ tags: [gate, config, profiles, suppressions, provenance]
 
 # Gate configuration (`askit.config.json`)
 
-By default the check runs the 13 core rules, and none of the 22 house rules ([the rules](rules.md) lists both). An **optional** `askit.config.json` at the plugin root changes that without editing source: switch a house rule on, turn a rule down or off, or durably waive a known finding. A plugin that still declares a `tier` runs all 35 rules and is held to that tier, until the next major version ([Drop the tier](../how-to/drop-the-tier.md)). The configuration is consumer-side and is NOT part of the plugin contract (STANDARD.md sec 7.7): a plugin is conformant or not independent of how a grader is configured.
+> **For a plugin with a `tier`, this page describes the version after 1.24.0, which is not released yet.** In 1.24.0 the `tier` still switches house rules on. For a plugin without one, this page describes 1.24.0 too, except that 1.24.0 crashes on a few odd values, such as a list as the `file` of a suppression.
+
+By default the check runs the 13 core rules, and none of the 22 house rules ([the rules](rules.md) lists both). An **optional** `askit.config.json` at the plugin root changes that without editing source: switch a house rule on, turn a rule down or off, or durably waive a known finding. A `tier` in `library.json` switches no rule on or off: tiers are retired, and version 1.24.0 was the last one that chose rules by the field ([Drop the tier](../how-to/drop-the-tier.md)). It has one effect left, on some mistakes in this file, and the next major version removes that too ([Schema](#schema)). The configuration is consumer-side and is NOT part of the plugin contract (STANDARD.md sec 7.7): a plugin is conformant or not independent of how a grader is configured.
 
 ## Schema
 
@@ -29,26 +31,33 @@ By default the check runs the 13 core rules, and none of the 22 house rules ([th
 
 All keys are optional; an absent file, an empty `{}`, or any absent key falls back to the documented default. A malformed file is surfaced as a finding, never a crash.
 
-**A problem in this file is an OPERATOR error, not a conformance defect of the plugin.** `askit.config.json` selects the rubric; it is not part of what is being graded. Every finding the loader emits is labelled `[operator/...]` and can never move the tier, in either CLI. A fatal problem - the file is not valid JSON, or is not a JSON object - means the rubric in force is not the one you selected, so the run exits **2** (this CLI's operator-error code) rather than 1, which would say the plugin failed. Both CLIs treat a broken rubric this way. The two differ in one place by design: `check.mjs` is for plugins, so the folder of a single skill makes it exit 2 and name `evaluate.mjs`, which checks such a folder. This is a CLI behaviour, not a Standard requirement.
+**A problem in this file is an OPERATOR error, not a conformance defect of the plugin.** `askit.config.json` selects the rubric; it is not part of what is being graded. Every finding the loader emits is labelled `[operator/...]` and is never counted as an error of the plugin, in either CLI. A fatal problem - the file is not valid JSON, or is not a JSON object - means the rubric in force is not the one you selected, so the run exits **2** (this CLI's operator-error code) rather than 1, which would say the plugin failed. Both CLIs treat a broken rubric this way. The two differ by design in what they read. `check.mjs` is for one plugin. The folder of a single skill makes it exit 2 and name `evaluate.mjs`, which checks such a folder. A folder with a catalogue of plugins is checked as a plugin of its own, without its members; `evaluate.mjs` checks the members. This is a CLI behaviour, not a Standard requirement.
 
 Stated precisely, because the two CLIs report differently and one of them is not finished:
 
 | Surface | Operator findings are... |
 |---|---|
-| `check.mjs` tier, `errorCount`, `warnCount`, exit code | excluded; printed in their own labelled block ahead of the findings |
+| `check.mjs` `errorCount` and `warnCount` | excluded; printed in their own labelled block ahead of the findings |
 | `check.mjs --json` | kept in `findings` with `operator: true`, counted separately in `operatorErrorCount`; the block goes to stderr so stdout stays one document |
 | `check.mjs --gha` | annotated first, labelled "operator problem" |
-| `evaluate.mjs` tier and exit code | excluded; the finding is printed with an `[operator/...]` label |
+| `evaluate.mjs` verdict | excluded; the finding is printed with an `[operator/...]` label |
 | `evaluate.mjs` `summary.errors` and `dispositions.realIssues` | **still counted**, so an unloadable config adds 1 to both. Tracked as a follow-up: separating it needs a sixth disposition bucket, and the five are a documented partition that consumers sum (ADR 0044). |
 | `--sarif` | emitted as an ordinary result at level `error` with `ruleId: "config"`, unlabelled. Also a follow-up. |
 | The GitHub Action | reported as its own `operator-errors` output, separate from `errors`, and annotated on the diff. See [run the gate in GitHub Actions](../how-to/run-the-gate-in-github-actions.md). |
 
 - **`mode`** (default `"local"`): `"local"` or `"published-verdict"`. See [Published-verdict mode](#published-verdict-mode).
-- **`profile`** (default `"core"`, or `"house"` for a plugin that still declares a tier): a named profile. See [Profiles](#profiles).
+- **`profile`** (default `"core"`): a named profile. See [Profiles](#profiles).
 - **`rules`** (default `{}`): a map of `reqId` to an effective severity, `"error" | "warn" | "off"`. `off` drops every finding from that check; the others override the severity the check emitted. Naming a house rule here switches it on.
 - **`suppressions`** (default `[]`): a baseline of waived findings. See [Suppressions](#suppressions).
 
-**A setting the check cannot honour stops the run.** That covers an unknown key, rule ID, profile or mode, an invalid severity, and a suppression that names no rule. The message names the setting and the exit code is 2, because an ignored setting could be a rule you asked for. For a plugin that still declares a tier, the same mistake is only a warning, as it was before. The next major version stops those runs too.
+**A setting the check cannot honour stops the run.** That covers an unknown key, rule ID, profile or mode, an invalid severity, and a suppression that names no rule. The message names the setting and the exit code is 2, because an ignored setting could be a rule you asked for.
+
+There is one exception, for one major version. Version 1.24.0 ignored some of these mistakes without a word when `library.json` had a `tier`. For a plugin that still has the field, those only print a warning now, and the next major version stops the run:
+
+- a file that contains only `null`
+- a key the file does not know, or a key that is written twice
+- an empty list as `rules`, or an extra key inside one rule
+- a suppression with an unknown rule ID, an unknown key, or a `file` or `message` that is not text
 
 ## Provenance
 
@@ -64,8 +73,8 @@ The report splits **real issues** (objective + vendor-cited errors that survive 
 
 A profile selects a base severity map applied before `rules`. The built-in profiles:
 
-- **`core`** (also `plain-plugin`; the default): the 13 core rules, which are portable and grounded in what the vendors document. The house rules are turned off - the manifest contract (`U1`), the root `AGENTS.md` anatomy (`U2`) and the description scorer (`U5`), the Convergent ladder (`S1-S8`), and Gold (`G1-G10`) (ADR 0029). Use this to grade a plain Claude Code or Codex plugin as itself, not against the askit library contract.
-- **`house`** (also `askit-library`): all 35 rules, each at its declared severity. It is the default for a plugin that still declares a tier.
+- **`core`** (also `plain-plugin`; the default): the 13 core rules, which are portable and grounded in what the vendors document. The house rules are turned off - the manifest contract (`U1`), the root `AGENTS.md` anatomy (`U2`), the description scorer (`U5`) and the placement of metadata (`U16`), the Convergent ladder (`S1-S8`), and Gold (`G1-G10`) (ADR 0029). Use this to grade a plain Claude Code or Codex plugin as itself, not against the askit library contract.
+- **`house`** (also `askit-library`): all 35 rules, each at its declared severity.
 - **`house-style`**: the opt-in slot reserved (ADR 0028) for re-homed house preferences. Empty today; the dash preference remains the shipped `hooks/no-dashes.mjs` hook.
 
 Resolution runs in **four ordered steps** (ADR 0044). (1) Profile, then per-rule override, with precedence **per-rule override > profile > the severity the check emitted**. (2) Suppression matching. (3) The published-verdict trust step, which runs only in that mode and never for `house` findings. (4) The **Standard ceiling**, applied LAST and never raising, which holds a finding back to what your pinned `standard` permits.
@@ -76,7 +85,7 @@ To grade a plugin you do not own under a profile, pass `--profile <name>` on the
 
 `core` and `house` are the names to use. The two older names mean the same, version 1.23.0 and older know only those, and a machine-readable report still prints them.
 
-When nobody has chosen any rules, the check prints one line ahead of the findings that says so and names both ways to add house rules. It is a hint and nothing more: no finding, no severity, and no effect on the result or the exit code.
+When nobody has chosen any rules, `check.mjs` prints one line ahead of the findings that says so and names both ways to add house rules. It is a hint and nothing more: no finding, no severity, and no effect on the result or the exit code. A plugin that still has a `tier` gets the line about the retired field instead, after the result.
 
 ## Suppressions
 
@@ -86,7 +95,7 @@ A suppression durably waives a known finding so a team accepts it once instead o
 { "reqId": "U11", "file": ".mcp.json", "message": "bearer_token", "reason": "false positive on an allowlisted field" }
 ```
 
-For a plugin without a tier, a suppression that names an unknown rule stops the run, and so does a key that is written twice anywhere in the file. JSON keeps only the last of two equal keys, so a rule you switched on in the first one would be lost.
+A suppression that names an unknown rule stops the run, and so does a key that is written twice anywhere in the file. JSON keeps only the last of two equal keys, so a rule you switched on in the first one would be lost. For a plugin that still has a `tier`, both only print a warning, and the last of the two keys applies ([Schema](#schema)).
 
 A suppressed finding is removed from gating and the counts and is listed separately in the report (with its reason), never silently dropped. A suppression with no recorded reason is a config warning.
 

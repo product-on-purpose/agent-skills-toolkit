@@ -16,7 +16,7 @@ const PROV = provenanceByReq();
 // Proves the ADR 0027 standard-aware downgrade (scripts/lib/standard-gate.mjs) end to end:
 // SINCE_BY_REQ matches the spine; applyStandardDowngrade rewrites only post-pin errors to warn and only
 // ever error->warn (never the reverse, so it can never turn a passing plugin into a failing one); the
-// downgrade composes with the declared-tier ceiling so the gate exit flips with the pin; the toolkit's
+// downgrade reaches the gate so the exit flips with the pin; the toolkit's
 // own gate is unchanged (it pins current, so nothing downgrades); and a real plugin tree pinned below a
 // check's `since` passes with a warn where it would otherwise gate-fail.
 
@@ -43,7 +43,7 @@ test("SINCE_BY_REQ covers every spine reqId; the ADR 0024 checks are 0.10, U13 i
 // finding no longer knew what its check had emitted. The ceiling leaves `severity` alone and lowers
 // `effectiveSeverity`, which is what lets a check emit its TARGET severity and the ceiling hold it back.
 
-const resolve1 = (finding, pinned, config = configFrom({})) =>
+const resolve1 = (finding, pinned, config = configFrom({ profile: "house" })) =>
   resolveFindings([finding], config, PROV, { pinned, sinceByReq: SINCE_BY_REQ })[0];
 
 test("a BASELINE (0.x) check is never held back, at any pin", () => {
@@ -54,7 +54,7 @@ test("a BASELINE (0.x) check is never held back, at any pin", () => {
 
 test("a post-pin check is held at warn, and the ceiling records the cause, the due version and the pin", () => {
   const input = [f("error", "G10")];
-  const [out] = resolveFindings(input, configFrom({}), PROV, { pinned: "0.9", sinceByReq: SINCE_BY_REQ });
+  const [out] = resolveFindings(input, configFrom({ profile: "house" }), PROV, { pinned: "0.9", sinceByReq: SINCE_BY_REQ });
   assert.equal(out.effectiveSeverity, "warn");
   assert.equal(out.severity, "error", "the EMITTED severity is untouched; only the effective one is lowered");
   assert.deepEqual(out.ceiling, {
@@ -107,20 +107,20 @@ test("E26 IS CLOSED: a consumer's own rules override can no longer beat the pin"
   assert.equal(out.ceiling.from, "error");
 });
 
-test("the ceiling composes with the tier ceiling: the gate exit flips with the pin", () => {
+test("the pin ceiling reaches the gate: the gate exit flips with the pin", () => {
   // Projected exactly as check.mjs projects it, so this measures the real gate path.
-  const gate = (finding, pinned, tier) => {
-    const resolved = resolveFindings([finding], configFrom({}), PROV, { pinned, sinceByReq: SINCE_BY_REQ });
+  const gate = (finding, pinned) => {
+    const resolved = resolveFindings([finding], configFrom({ profile: "house" }), PROV, { pinned, sinceByReq: SINCE_BY_REQ });
     const forGate = gatingFindings(resolved).map((x) => ({ ...x, severity: x.effectiveSeverity }));
-    return gateExitFromFindings(forGate, tier).exitCode;
+    return gateExitFromFindings(forGate).exitCode;
   };
-  assert.equal(gate(f("error", "G10"), "0.11", "advanced"), 1);
-  assert.equal(gate(f("error", "G10"), "0.9", "advanced"), 0);
-  assert.equal(gate(f("error", "U12"), "0.11", "universal"), 1);
-  assert.equal(gate(f("error", "U12"), "0.9", "universal"), 0);
+  assert.equal(gate(f("error", "G10"), "0.11"), 1);
+  assert.equal(gate(f("error", "G10"), "0.9"), 0);
+  assert.equal(gate(f("error", "U12"), "0.11"), 1);
+  assert.equal(gate(f("error", "U12"), "0.9"), 0);
 });
 
-test("the toolkit's own gate is unchanged: Advanced 0/0 with zero downgraded findings (dogfood)", () => {
+test("the toolkit's own gate is unchanged: 0 errors with zero downgraded findings (dogfood)", () => {
   const r = runGate(REPO_ROOT);
   assert.equal(r.exitCode, 0);
   assert.equal(r.errorCount, 0);

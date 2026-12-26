@@ -18,9 +18,11 @@ test("status-disagree: a frontmatter status that the entry does not mirror is an
   assert.ok(r.some((f) => f.reqId === "S8" && /sd-skill/.test(f.message) && /mirror/.test(f.message)), "status disagreement not flagged");
 });
 
-test("tier-disagree: a frontmatter tier that the entry does not mirror is an S8 error", () => {
-  const r = check(loadPlugin(path.join(FIXTURES, "anti/tier-disagree")));
-  assert.ok(r.some((f) => f.reqId === "S8" && /td-skill/.test(f.message) && /tier/.test(f.message) && /mirror/.test(f.message)), "tier disagreement not flagged");
+test("tier-disagree: a frontmatter tier that the entry does not mirror is no S8 finding, because tiers are retired", () => {
+  const ctx = loadPlugin(path.join(FIXTURES, "anti/tier-disagree"));
+  const entry = ctx.library.data.components.skills.find((e) => e.name === "td-skill");
+  assert.notEqual(ctx.skills.find((s) => s.name === "td-skill").frontmatter.metadata.tier, entry.tier, "the control: the two still disagree");
+  assert.deepEqual(check(ctx), []);
 });
 
 test("a skill whose frontmatter omits status leaves the entry canonical -> no findings", () => {

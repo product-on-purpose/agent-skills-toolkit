@@ -37,11 +37,11 @@
       "enum": ["pass", "fail", "could-not-run"]
     },
     "verdict": {
-      "description": "ADR 0067: the result as a sentence, naming the core and house rules that ran and how many did not. Present only when the target declares no tier. For such a target, plugin-scope 'tier' is the string 'none': a temporary value that report format 2 removes.",
+      "description": "ADR 0067: the result as a sentence, naming the core and house rules that ran and how many did not. A report written before the tiers were retired carries it only for a target without a tier. When it is present, plugin-scope 'tier' is the string 'none': a temporary value that report format 2 removes.",
       "type": "string"
     },
     "tierRetirementNotice": {
-      "description": "ADR 0067: one informational line, present only when the target still declares a tier. It changes no count and no exit code.",
+      "description": "ADR 0067: one informational line, present only when library.json still has a 'tier'. It changes no count and no exit code.",
       "type": "string"
     },
     "advisoryLayer": { "type": "string", "enum": ["on", "off"] },
@@ -65,6 +65,14 @@
         "durationMs": { "type": "integer", "minimum": 0 },
         "toolkitVersion": { "type": "string" },
         "nodeVersion": { "type": "string" },
+        "command": {
+          "type": "string",
+          "description": "The command that repeats this run, with the options the caller gave."
+        },
+        "folder": {
+          "type": "string",
+          "description": "The name of the folder that was checked, for the title of a report when the target is \".\"."
+        },
         "invocation": { "type": "object" }
       }
     },

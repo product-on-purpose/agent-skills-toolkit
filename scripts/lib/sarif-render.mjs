@@ -13,10 +13,8 @@
 // oasis-tcs/sarif-spec repository's sarif-schema-2.1.0.json), not guessed:
 //   - result.level is "none" | "note" | "warning" | "error"; this module emits "error", "warning" or
 //     "note" (effectiveSeverity "off" is filtered out before rendering - see below). "note" is
-//     reserved for a finding ABOVE the plugin's declared tier: real, still reported, but unable to
-//     affect this plugin's grade, so a consumer's Security tab must not show it in the same colour as
-//     a gating failure. It carries `properties["askit/aboveDeclaredTier"]` naming the rung the
-//     requirement belongs to, so a consumer can tell "not your grade" from "passed".
+//     reserved for an ADVISORY result, which can never affect the result of the run, so a consumer's
+//     Security tab must not show it in the same colour as a gating failure.
 //   - result.suppressions is an array of { kind: "inSource" | "external", status?, justification? }.
 //     askit's suppressions come from askit.config.json, a mechanism EXTERNAL to the source file (not
 //     an inline "// suppress" comment), so kind is always "external"; a configured baseline waiver is
@@ -64,10 +62,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECKS } from "./registry.mjs";
-import { isAboveDeclaredTier, tierForReq } from "./tier.mjs";
 import { LIMITATIONS_URL } from "./tier-scope.mjs";
 import { metaFor } from "./report-meta.mjs";
-import { declaresNoTier } from "./config.mjs";
 import { RULES_URL, verdictLine } from "./run-result.mjs";
 import { ADVISORY_REGISTRY } from "./advisory-registry.mjs";
 
@@ -131,22 +127,19 @@ function fingerprintFinding(f) {
 /** One reportingDescriptor per registered check, id = reqId (every registered check has one - see
  *  scripts/lib/registry.mjs), carrying the check's own provenance as a rule property so a consumer can
  *  filter to portable objective/vendor-cited results without re-deriving anything (E9). */
-function buildRules(noTier) {
+function buildRules() {
   return CHECKS.map((m) => {
     const reqId = m.meta.reqId;
-    const why = metaFor(reqId, { noTier }).why;
+    const why = metaFor(reqId, { noTier: true }).why;
     return {
       id: reqId,
       name: m.meta.id,
       shortDescription: { text: why },
       fullDescription: { text: why },
-      // RS-E3. SARIF is read in a consumer's Security tab, which is the surface furthest from this
-      // repository's own documentation and therefore the one where an unqualified tier claim travels
-      // furthest unaccompanied. helpUri is SARIF's own field for exactly this.
-      // Without a tier there is no tier claim to qualify, and the page that says what the rule checks is
-      // the one a reader of a single alert wants.
-      helpUri: noTier ? RULES_URL : LIMITATIONS_URL,
-      properties: { provenance: m.meta.provenance, ...(noTier ? {} : { tier: m.meta.tier }) },
+      // SARIF is read in a consumer's Security tab, far from this repository's own documentation, and the
+      // page that says what the rule checks is the one a reader of a single alert wants.
+      helpUri: RULES_URL,
+      properties: { provenance: m.meta.provenance },
     };
   });
 }
@@ -155,15 +148,11 @@ function buildRules(noTier) {
  *  (turned off by profile or per-rule override) has nothing to report and is skipped entirely. A
  *  SUPPRESSED finding is NOT skipped: it is rendered with a `suppressions` entry (see module docblock),
  *  so the artifact stays honest about what was silenced instead of quietly omitting it. */
-function buildResults(findings, declaredTier) {
+function buildResults(findings) {
   const out = [];
   for (const f of findings) {
     if (f.effectiveSeverity !== "error" && f.effectiveSeverity !== "warn") continue; // "off": nothing to report
-    // Above the declared tier: level "note", whatever the finding's own severity is. Shared predicate
-    // with the text output and the annotations (lib/tier.mjs), because the three surfaces disagreeing
-    // about one run is the defect this fixes rather than a style preference.
-    const above = isAboveDeclaredTier(f.reqId, declaredTier);
-    const level = above ? "note" : f.effectiveSeverity === "error" ? "error" : "warning";
+    const level = f.effectiveSeverity === "error" ? "error" : "warning";
     const result = {
       ruleId: f.reqId ?? f.check,
       level,
@@ -192,14 +181,6 @@ function buildResults(findings, declaredTier) {
     if (f.trustNotice) {
       result.properties = { ...(result.properties ?? {}), "askit/trustNotice": f.trustNotice };
     }
-    // The level alone says "not a gating failure"; it does not say WHY. Without this a consumer cannot
-    // distinguish a note that is above the declared tier from any other note, and the Security tab has
-    // no equivalent of the text output's labelled "above your declared tier" section - which is the
-    // half of F-032 that the severity change on its own does not fix. Namespaced like the trust notice
-    // above, and carrying the rung rather than a bare boolean so the reader learns what to declare.
-    if (above) {
-      result.properties = { ...(result.properties ?? {}), "askit/aboveDeclaredTier": tierForReq(f.reqId) };
-    }
     out.push(result);
   }
   return out;
@@ -223,12 +204,9 @@ function buildAdvisoryRules() {
 }
 
 /**
- * One SARIF result per ADVISORY finding (ADR 0063 sec 1's rendering table): level is ALWAYS `note` -
- * never `isAboveDeclaredTier`-derived, because an advisory finding carries `reqId: null` and has no
- * tier to be above or below - and every result carries an `askit/advisory` property naming the ADV id,
- * NEVER combined with `askit/aboveDeclaredTier` on the same result (the two properties are how a
- * consumer tells "above your declared tier" apart from "advisory", and ADR 0063 states a finding never
- * carries both). `advisoryFindings` is `null` when the layer is off ("--no-advisory"); this returns []
+ * One SARIF result per ADVISORY finding (ADR 0063 sec 1's rendering table): level is ALWAYS `note`, and
+ * every result carries an `askit/advisory` property naming the ADV id, which is how a consumer recognizes
+ * one. `advisoryFindings` is `null` when the layer is off ("--no-advisory"); this returns []
  * for both that case and an empty array, mirroring formatAdvisorySection in scripts/check.mjs.
  */
 function buildAdvisoryResults(advisoryFindings) {
@@ -254,14 +232,13 @@ function buildAdvisoryResults(advisoryFindings) {
 /**
  * Render a SARIF 2.1.0 log from what scripts/check.mjs already computed. Pure and synchronous; mutates
  * neither `ctx` nor `r`.
- * @param {object} ctx the loadPlugin() context (for ctx.library.data.standard / .tier - the SUBJECT's
- *   own declared Standard and tier, not the toolkit's)
+ * @param {object} ctx the loadPlugin() context (for ctx.library.data.standard - the SUBJECT's own
+ *   declared Standard, not the toolkit's)
  * @param {{findings:Array<object>, advisoryFindings?:Array<object>|null}} r runGate()'s return value
  *   (`.findings` and `.advisoryFindings` are read; the latter may be `null` when the layer is off)
  * @returns {object} a SARIF 2.1.0 log object, JSON-serializable as-is
  */
 export function renderSarif(ctx, r) {
-  const noTier = declaresNoTier(ctx?.library);
   return {
     $schema: SARIF_SCHEMA_URI,
     version: "2.1.0",
@@ -275,19 +252,17 @@ export function renderSarif(ctx, r) {
             // The spine's own rules, plus one descriptor per ADV1-ADV4 registry entry (buildAdvisoryRules,
             // above) so an advisory result's ruleId always resolves to a real reportingDescriptor, whether
             // or not any module for that id has shipped or run yet.
-            rules: [...buildRules(noTier), ...buildAdvisoryRules()],
+            rules: [...buildRules(), ...buildAdvisoryRules()],
           },
         },
         // ADR 0063 sec 1: advisory results are APPENDED, never merged into or re-derived from the
         // conformance `findings` set - buildResults(r.findings, ...) above is computed exactly as it
         // was before this layer existed, so a stub advisory finding can never move a conformance result.
-        results: [...buildResults(r.findings, ctx?.library?.data?.tier ?? null), ...buildAdvisoryResults(r.advisoryFindings)],
+        results: [...buildResults(r.findings), ...buildAdvisoryResults(r.advisoryFindings)],
         properties: {
           standard: ctx?.library?.data?.standard ?? null,
-          // ADR 0067: a target without a tier carries the sentence that states its result, and no level.
-          ...(noTier
-            ? (r.described ? { verdict: verdictLine({ result: r.result, warns: r.warnCount, described: r.described, library: ctx?.library }) } : {})
-            : { declaredTier: ctx?.library?.data?.tier ?? null }),
+          // ADR 0067: the sentence that states the result.
+          ...(r.described ? { verdict: verdictLine({ result: r.result, warns: r.warnCount, described: r.described, library: ctx?.library }) } : {}),
           ...(r.result !== undefined ? { result: r.result } : {}),
           // ADR 0063: lets a SARIF consumer tell "the advisory layer ran and found nothing" ("on", zero
           // askit/advisory results) from "the layer was switched off" ("off") - the same distinction

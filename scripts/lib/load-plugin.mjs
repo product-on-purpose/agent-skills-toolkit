@@ -27,14 +27,16 @@ export function looksLikePlugin(target) {
 /** Load one skill directory into a SkillInfo. Read failure becomes a parseError (fail-safe). */
 export function loadSkill(dir) {
   const skillMdPath = path.join(dir, "SKILL.md");
+  // Resolved first: from inside the skill's folder the path is ".", and that is not what the folder is called.
+  const name = path.basename(path.resolve(dir));
   let raw;
   try {
     raw = readFileSync(skillMdPath, "utf8");
   } catch (e) {
-    return { name: path.basename(dir), dir, skillMdPath, raw: null, frontmatter: null, body: "", parseError: e.message };
+    return { name, dir, skillMdPath, raw: null, frontmatter: null, body: "", parseError: e.message };
   }
   const { frontmatter, body, parseError } = parseFrontmatter(raw);
-  return { name: path.basename(dir), dir, skillMdPath, raw, frontmatter, body, parseError };
+  return { name, dir, skillMdPath, raw, frontmatter, body, parseError };
 }
 
 /** Load one agents/<name>.md into a SubagentInfo (parallel to loadSkill). Read failure becomes a parseError (fail-safe). */

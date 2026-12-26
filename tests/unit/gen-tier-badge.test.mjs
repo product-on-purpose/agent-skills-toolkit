@@ -5,60 +5,61 @@ import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, cpSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { buildBadgePayload, resolveGradedSha } from "../../scripts/gen-tier-badge.mjs";
+import { buildResultBadgePayload, resolveGradedSha } from "../../scripts/gen-tier-badge.mjs";
 import { mkdirSync } from "node:fs";
 
-// Proves workstream 3 of v1.11.0 ("reach"): a CI-generated, sha-pinned tier badge. The generator is a
-// pure serialization of computeTierReport()'s already-computed tier (scripts/tier-report.mjs) plus
-// three facts the caller supplies (sha, Standard pin, date) - no new grading decision is made here.
+// Proves workstream 3 of v1.11.0 ("reach"): a CI-generated, sha-pinned badge. The payload is a pure
+// serialization of an already-computed result plus the facts the caller supplies (rule counts, sha,
+// Standard pin, date) - no new grading decision is made there.
 // See the module docblock in scripts/gen-tier-badge.mjs for the shields.io endpoint-badge contract.
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SCRIPT = path.join(ROOT, "scripts", "gen-tier-badge.mjs");
 const SILVER_FIXTURE = path.join(ROOT, "tests", "fixtures", "golden", "silver-fixture");
 
-// --- buildBadgePayload: the pure function, every input pinned ---
+// --- buildResultBadgePayload: the pure function, every input pinned ---
 
-test("buildBadgePayload emits a valid shields.io endpoint-badge shape (schemaVersion 1, label, message, color)", () => {
-  const p = buildBadgePayload({ tier: "advanced", standard: "0.12", sha: "ad507e2", gradedAt: "2026-08-11" });
+const INPUT = { result: "pass", warns: 0, core: 13, house: 22, standard: "0.12", sha: "ad507e2", gradedAt: "2026-08-11" };
+
+test("buildResultBadgePayload emits a valid shields.io endpoint-badge shape (schemaVersion 1, label, message, color)", () => {
+  const p = buildResultBadgePayload(INPUT);
   assert.equal(p.schemaVersion, 1);
-  assert.equal(p.label, "tier");
+  assert.equal(p.label, "rule check");
   assert.equal(typeof p.message, "string");
   assert.equal(typeof p.color, "string");
 });
 
-test("buildBadgePayload's message names the tier, the sha, the Standard pin, and the date", () => {
-  const p = buildBadgePayload({ tier: "advanced", standard: "0.12", sha: "ad507e2", gradedAt: "2026-08-11" });
-  assert.match(p.message, /Gold/);
-  assert.match(p.message, /ad507e2/);
-  assert.match(p.message, /0\.12/);
-  assert.match(p.message, /2026-08-11/);
+test("buildResultBadgePayload's message names the result, the rules that ran, the sha, the Standard pin, and the date", () => {
+  const p = buildResultBadgePayload(INPUT);
+  assert.equal(p.message, "pass (13 core, 22 house) @ ad507e2 - Standard 0.12 - 2026-08-11");
 });
 
-test("buildBadgePayload carries the same four facts as top-level fields too, for a consumer reading the JSON directly rather than through shields.io", () => {
-  const p = buildBadgePayload({ tier: "advanced", standard: "0.12", sha: "ad507e2", gradedAt: "2026-08-11" });
-  assert.equal(p.tier, "advanced");
+test("buildResultBadgePayload carries the same facts as top-level fields too, for a consumer reading the JSON directly rather than through shields.io", () => {
+  const p = buildResultBadgePayload(INPUT);
+  assert.equal(p.result, "pass");
+  assert.equal(p.tier, "none", "readers of this file may require a string");
   assert.equal(p.sha, "ad507e2");
   assert.equal(p.standard, "0.12");
   assert.equal(p.gradedAt, "2026-08-11");
 });
 
-test("buildBadgePayload picks a distinct color per tier (gold/silver/bronze/none all differ)", () => {
-  const colors = ["advanced", "convergent", "universal", "none"].map(
-    (tier) => buildBadgePayload({ tier, standard: "0.12", sha: "abc1234", gradedAt: "2026-08-11" }).color
-  );
-  assert.equal(new Set(colors).size, colors.length, "every tier must render a visually distinct color");
+test("buildResultBadgePayload picks a distinct color per result (pass/fail/could-not-run all differ)", () => {
+  const colors = ["pass", "fail", "could-not-run"].map((result) => buildResultBadgePayload({ ...INPUT, result }).color);
+  assert.ok(colors.every((c) => /^[0-9a-f]{6}$/.test(c)), `every result has a color: ${colors.join(", ")}`);
+  assert.equal(new Set(colors).size, colors.length, "every result must render a visually distinct color");
 });
 
-test("buildBadgePayload handles a null Standard pin (no library.json standard field) without throwing", () => {
-  const p = buildBadgePayload({ tier: "universal", standard: null, sha: "abc1234", gradedAt: "2026-08-11" });
+test("buildResultBadgePayload handles a null Standard pin (no library.json standard field) without throwing", () => {
+  const p = buildResultBadgePayload({ ...INPUT, standard: null });
   assert.equal(p.standard, null);
+  assert.match(p.message, /no Standard edition claimed/);
   assert.doesNotThrow(() => JSON.stringify(p));
 });
 
-test("buildBadgePayload reads tier \"none\" (nothing satisfied) as a real, unsoftened claim, not a fabricated grade", () => {
-  const p = buildBadgePayload({ tier: "none", standard: "0.12", sha: "abc1234", gradedAt: "2026-08-11" });
-  assert.match(p.message, /none/i);
+test("buildResultBadgePayload reads a failing result as a real, unsoftened claim, not a fabricated pass", () => {
+  const p = buildResultBadgePayload({ ...INPUT, result: "fail", warns: 2 });
+  assert.match(p.message, /^fail \(/);
+  assert.doesNotMatch(p.message, /pass/);
 });
 
 // --- resolveGradedSha: environment first, git fallback, never throws ---
@@ -79,7 +80,7 @@ test("CLI gen-tier-badge.mjs prints a parseable JSON payload for this repository
   const stdout = execFileSync(process.execPath, [SCRIPT, ROOT], { encoding: "utf8" });
   const parsed = JSON.parse(stdout);
   assert.equal(parsed.schemaVersion, 1);
-  assert.equal(parsed.label, "tier");
+  assert.equal(parsed.label, "rule check");
   assert.ok(parsed.sha, "must carry a graded sha");
   assert.ok(parsed.gradedAt, "must carry a graded date");
 });
@@ -112,27 +113,35 @@ test("CLI gen-tier-badge.mjs --out creates a non-existent parent directory rathe
 });
 
 // The required "proof it is live" demonstration (W3 acceptance: "the badge reflects a real graded
-// sha, and a deliberately-broken fixture changes it"). Copies the Silver-shaped golden fixture, runs
-// the generator to get the baseline (Silver/convergent), then deliberately removes `agent-targets`
-// (S1: REQUIRED at Convergent+) and re-runs it, proving the earned tier - and therefore the badge's
-// message and color - actually moves in response to a real change on disk, not just in theory.
-test("CLI gen-tier-badge.mjs: a deliberately-broken fixture changes the badge's tier, message, and color (the required live-proof demonstration)", () => {
+// sha, and a deliberately-broken fixture changes it"). Copies the Silver-shaped golden fixture, asks for
+// S1 by name, runs the generator to get the baseline, then deliberately removes `agent-targets` and
+// re-runs it, proving the result - and therefore the badge's message and color - actually moves in
+// response to a real change on disk, not just in theory. The fixture's `tier` decides none of it.
+test("CLI gen-tier-badge.mjs: a deliberately-broken fixture changes the badge's result, message, and color (the required live-proof demonstration)", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "askit-badge-demo-"));
   try {
     cpSync(SILVER_FIXTURE, dir, { recursive: true });
     const libPath = path.join(dir, "library.json");
-    const before = JSON.parse(execFileSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" }));
-    assert.equal(before.tier, "convergent", "the unmodified Silver fixture must earn convergent (Silver)");
+    const configPath = path.join(dir, "askit.config.json");
+    const badge = () => JSON.parse(execFileSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" }));
+    writeFileSync(configPath, JSON.stringify({ rules: { S1: "error" } }), "utf8");
+    const before = badge();
+    assert.equal(before.result, "pass", "the unmodified Silver fixture must pass with S1 switched on");
 
-    // Deliberately break it: remove the S1-required agent-targets field.
+    // Deliberately break it: remove the field S1 requires.
     const lib = JSON.parse(readFileSync(libPath, "utf8"));
     delete lib["agent-targets"];
     writeFileSync(libPath, JSON.stringify(lib, null, 2), "utf8");
 
-    const after = JSON.parse(execFileSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" }));
-    assert.equal(after.tier, "universal", "removing agent-targets must drop the earned tier to universal (Bronze)");
+    const after = badge();
+    assert.equal(after.result, "fail", "removing agent-targets must fail S1");
+    assert.equal(after.tier, "none");
     assert.notEqual(after.message, before.message, "the badge message must visibly change");
     assert.notEqual(after.color, before.color, "the badge color must visibly change");
+
+    // The tier still says Silver, and S1 is no longer asked for: nothing is left to fail.
+    rmSync(configPath);
+    assert.equal(badge().result, "pass", "a tier in library.json switches no house rule on");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -140,15 +149,14 @@ test("CLI gen-tier-badge.mjs: a deliberately-broken fixture changes the badge's 
 
 // --- the badge is a PUBLISHED verdict, and its subject must not be able to raise it ---
 
-test("a subject cannot raise its own public tier badge", () => {
-  // This is the single most public artifact the project produces: a badge on a README asserting a tier to
-  // strangers. The generator called computeTierReport with no findings, which resolves through the
-  // SUBJECT'S OWN askit.config.json - so a plugin could suppress a finding about itself and publish a
+test("a subject cannot raise its own public badge", () => {
+  // This is the single most public artifact the project produces: a badge on a README stating a result to
+  // strangers. The generator once resolved it through the SUBJECT'S OWN askit.config.json - so a plugin could suppress a finding about itself and publish a
   // passing badge at a commit whose published-verdict gate fails. ADR 0044 draws exactly that boundary
   // everywhere except, until now, the one output nobody reading it can inspect.
   //
-  // The fixture isolates ONE Universal-tier error on purpose. An earlier version of this probe left U13
-  // failing beside U6, so suppressing U6 could not move the tier and the check reported "no difference"
+  // The fixture isolates ONE core-rule error on purpose. An earlier version of this probe left U13
+  // failing beside U6, so suppressing U6 could not move the result and the check reported "no difference"
   // both before and after the fix - passing for a reason that had nothing to do with the behavior.
   const dir = mkdtempSync(path.join(tmpdir(), "askit-badge-trust-"));
   try {
@@ -163,11 +171,11 @@ test("a subject cannot raise its own public tier badge", () => {
     writeFileSync(path.join(dir, "skills", "demo", "SKILL.md"),
       "---\nname: demo\ndescription: A demo skill carrying a deliberately broken reference link.\n---\n\n# demo\n\nSee [missing](./nope.md).\n");
 
-    const badgeTier = () => JSON.parse(execFileSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" })).tier;
+    const badgeResult = () => JSON.parse(execFileSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" })).result;
 
-    assert.equal(badgeTier(), "none", "the fixture really does fail on its own, with no config at all");
+    assert.equal(badgeResult(), "fail", "the fixture really does fail on its own, with no config at all");
 
-    // Every subject-owned lever that could plausibly raise a grade.
+    // Every subject-owned lever that could plausibly raise a result.
     for (const [label, cfg] of [
       ["a suppression of its own U6", { suppressions: [{ reqId: "U6", reason: "we accept this" }] }],
       ["turning U6 off outright", { rules: { U6: "off" } }],
@@ -175,7 +183,7 @@ test("a subject cannot raise its own public tier badge", () => {
       ["selecting a laxer profile", { profile: "plain-plugin" }],
     ]) {
       writeFileSync(path.join(dir, "askit.config.json"), JSON.stringify(cfg, null, 2));
-      assert.equal(badgeTier(), "none", `${label} must not raise the published badge`);
+      assert.equal(badgeResult(), "fail", `${label} must not raise the published badge`);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

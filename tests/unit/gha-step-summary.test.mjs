@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { renderStepSummary, validateReport, groupFindingsByReqId } from "../../scripts/gha-step-summary.mjs";
-import { TIER_SCOPE_SENTENCE } from "../../scripts/lib/tier-scope.mjs";
+import { RESULT_SCOPE_SENTENCE } from "../../scripts/lib/run-result.mjs";
 
 // Proves action.yml's new job-summary step (F-033): the Markdown body gha-step-summary.mjs renders from
 // the same check.mjs --json shape gha-action-outputs.mjs already validates, and the CLI's handling of
@@ -22,9 +22,9 @@ const WARNING_FIXTURE = path.join(ROOT, "tests", "fixtures", "golden", "silver-f
 // check.mjs exits non-zero on a real failing or operator-error grade by design - that is how the gate
 // reports a failure - so a FAILING fixture's --json output must be read from the caught error's own
 // stdout, not assumed to come back through a clean execFileSync return.
-function gateReport(fixture) {
+function gateReport(fixture, ...flags) {
   try {
-    const json = execFileSync(process.execPath, [CHECK_SCRIPT, fixture, "--json"], { encoding: "utf8" });
+    const json = execFileSync(process.execPath, [CHECK_SCRIPT, fixture, "--json", ...flags], { encoding: "utf8" });
     return JSON.parse(json);
   } catch (e) {
     return JSON.parse(e.stdout);
@@ -33,68 +33,53 @@ function gateReport(fixture) {
 
 // --- renderStepSummary: pure function, against real gate reports ---
 
-test("renderStepSummary headlines a PASSING report's tier and zero counts, and carries the tier-scope sentence verbatim", () => {
+test("renderStepSummary headlines a PASSING report's verdict and zero counts, and carries the result-scope sentence verbatim", () => {
   const report = gateReport(PASSING_FIXTURE);
   const md = renderStepSummary(report);
-  assert.match(md, /^## Agent Skills Toolkit Grader/m);
-  assert.match(md, /\*\*Tier: \w+\*\* - 0 error\(s\), \d+ warning\(s\), 0 operator error\(s\)/);
-  assert.ok(md.includes(TIER_SCOPE_SENTENCE), "must import the sentence, not paraphrase it");
-  assert.match(md, /No blockers reported for the next tier\.|### Blocking/);
+  assert.match(md, /^## Agent Skills Toolkit$/m);
+  assert.match(md, /^\*\*Pass: 13 core rules\. 22 house rules not run\.\*\*$/m);
+  assert.match(md, /^0 error\(s\), \d+ warning\(s\), 0 operator error\(s\)$/m);
+  assert.ok(md.includes(RESULT_SCOPE_SENTENCE), "must import the sentence, not paraphrase it");
+  assert.doesNotMatch(md, /next tier|### Blocking/);
 });
 
-test("renderStepSummary on a FAILING report names the tier none and reports at least one error", () => {
+test("renderStepSummary on a FAILING report headlines the fail verdict and reports at least one error", () => {
   const report = gateReport(FAILING_FIXTURE);
   const md = renderStepSummary(report);
-  assert.match(md, /\*\*Tier: None\*\*/);
+  assert.match(md, /^\*\*Fail: 13 core rules\. 22 house rules not run\.\*\*$/m);
   assert.match(md, /\d+ error\(s\)/);
   const errorCountInHeadline = Number(report.errorCount);
   assert.ok(errorCountInHeadline >= 1, "fixture assumption: bad-plugin-json must carry a real gate-failing error");
 });
 
-test("renderStepSummary on a report with findings above the declared tier states what blocks the next tier", () => {
+// silver-fixture still declares a tier. That used to add a "Blocking" section and to set its Gold errors
+// aside as informational; it now gets the result any plugin gets.
+test("renderStepSummary on a plugin that declares a tier states the plain result and nothing about a next tier", () => {
   const report = gateReport(WARNING_FIXTURE);
+  assert.deepEqual(report.tierReport.blocked, {});
   const md = renderStepSummary(report);
-  const [nextTier] = Object.keys(report.tierReport.blocked ?? {});
-  assert.ok(nextTier, "fixture assumption: silver-fixture must carry a blocked next tier");
-  assert.match(md, new RegExp(`### Blocking ${nextTier.charAt(0).toUpperCase()}${nextTier.slice(1)}`));
-  for (const reqLine of report.tierReport.blocked[nextTier]) {
-    const reqId = reqLine.split(":")[0];
-    assert.ok(md.includes(reqId), `blocking line for ${reqId} must appear in the rendered summary`);
-  }
+  assert.match(md, /^\*\*Pass: 13 core rules\. 22 house rules not run\.\*\*$/m);
+  assert.doesNotMatch(md, /next tier|### Blocking|declared tier/);
+  assert.ok(md.includes(`_${report.tierRetirementNotice}_`), "the one line about the tier is still said");
 });
 
-// F-033 fix round, finding 1: silver-fixture declares Convergent and carries Gold-only (G-prefix)
-// findings that are real errors but structurally cannot affect this grade - the same report whose text
-// output (check.mjs's own `format()`) prints the headline "0 error(s)" and then a SEPARATE "Above your
-// declared tier (informational...)" block for exactly these findings, never an unlabelled [error] line
-// sitting right under a clean headline (2026-09-04 audit, F-032; scripts/lib/tier.mjs's
-// isAboveDeclaredTier docblock).
-test("renderStepSummary labels above-declared-tier findings as informational, agreeing with the headline's error count", () => {
-  const report = gateReport(WARNING_FIXTURE);
-  assert.equal(report.errorCount, 0, "fixture assumption: silver-fixture's headline error count is 0");
-  const aboveTierErrorReqIds = report.findings
+test("renderStepSummary counts and lists a tiered plugin's Gold errors like any other error", () => {
+  const report = gateReport(WARNING_FIXTURE, "--profile", "house");
+  assert.equal(report.errorCount, 3, "no error is held back by the declared tier");
+  const goldErrorReqIds = report.findings
     .filter((f) => !f.suppressed && (f.effectiveSeverity ?? f.severity) === "error" && /^G/.test(f.reqId ?? ""))
     .map((f) => f.reqId);
-  assert.ok(aboveTierErrorReqIds.length > 0, "fixture assumption: silver-fixture carries Gold-only error findings");
+  assert.ok(goldErrorReqIds.length > 0, "fixture assumption: silver-fixture carries Gold-only error findings");
 
   const md = renderStepSummary(report);
-  assert.match(md, /\*\*Tier: Convergent\*\* - 0 error\(s\)/);
-  assert.match(md, /### Above your declared tier \(informational\)/);
-  for (const reqId of new Set(aboveTierErrorReqIds)) {
-    // Each above-tier reqId appears labelled with its own tier, never as a bare [error] line in the
-    // grading "Top findings" section above.
-    assert.match(md, new RegExp(`\\*\\*${reqId}\\*\\* \\[above: advanced\\]`));
-  }
-  const topFindingsSection = md.split("### Above your declared tier")[0];
-  for (const reqId of new Set(aboveTierErrorReqIds)) {
-    assert.ok(
-      !new RegExp(`\\*\\*${reqId}\\*\\* \\[error\\]`).test(topFindingsSection),
-      `${reqId} must not print as an unlabelled [error] line in the grading section`
-    );
+  assert.match(md, /^3 error\(s\), \d+ warning\(s\), 0 operator error\(s\)$/m);
+  assert.doesNotMatch(md, /Above your declared tier|\[above: /);
+  for (const reqId of new Set(goldErrorReqIds)) {
+    assert.match(md, new RegExp(`\\*\\*${reqId}\\*\\* \\[error\\]`));
   }
 });
 
-test("renderStepSummary reports an operator error in the headline without affecting the tier wording", () => {
+test("renderStepSummary reports an operator error in the headline without affecting the verdict wording", () => {
   const report = {
     tierReport: { tier: "advanced", blocked: {} },
     errorCount: 0,
@@ -102,12 +87,15 @@ test("renderStepSummary reports an operator error in the headline without affect
     operatorErrorCount: 1,
     exitCode: 2,
     result: "could-not-run",
-    findings: [],
+    verdict: "Could not run.",
+    findings: [{ check: "config", operator: true, severity: "error", effectiveSeverity: "error", message: "unknown profile 'hose'", reqId: null }],
     advisoryLayer: "on",
     advisoryFindings: [],
   };
   const md = renderStepSummary(report);
-  assert.match(md, /\*\*Tier: Advanced\*\* - 0 error\(s\), 0 warning\(s\), 1 operator error\(s\)/);
+  assert.match(md, /^\*\*Could not run\.\*\*$/m);
+  assert.match(md, /^0 error\(s\), 0 warning\(s\), 1 operator error\(s\)$/m);
+  assert.match(md, /^- unknown profile 'hose'$/m, "the reason is there: the findings list below leaves it out");
 });
 
 // --- groupFindingsByReqId: pure grouping ---
@@ -140,6 +128,7 @@ test("renderStepSummary caps the top-findings list and states how many requireme
     operatorErrorCount: 0,
     exitCode: 0,
     result: "pass",
+    verdict: "Pass.",
     findings,
     advisoryLayer: "on",
     advisoryFindings: [],
@@ -161,7 +150,7 @@ function findingsOf(n) {
   return findings;
 }
 function reportWith(findings) {
-  return { tierReport: { tier: "convergent", blocked: {} }, errorCount: 0, warnCount: findings.length, operatorErrorCount: 0, exitCode: 0, result: "pass", findings, advisoryLayer: "on", advisoryFindings: [] };
+  return { tierReport: { tier: "convergent", blocked: {} }, errorCount: 0, warnCount: findings.length, operatorErrorCount: 0, exitCode: 0, result: "pass", verdict: "Pass.", findings, advisoryLayer: "on", advisoryFindings: [] };
 }
 
 test("renderStepSummary at cap-1 (4 groups, maxFindings 5) shows everything with no omission line", () => {
@@ -195,6 +184,7 @@ test("renderStepSummary with no findings says so explicitly rather than printing
     operatorErrorCount: 0,
     exitCode: 0,
     result: "pass",
+    verdict: "Pass.",
     findings: [],
     advisoryLayer: "on",
     advisoryFindings: [],
@@ -207,7 +197,7 @@ test("renderStepSummary with no findings says so explicitly rather than printing
 
 test("validateReport accepts a fully valid report", () => {
   assert.deepEqual(
-    validateReport({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0, findings: [], advisoryLayer: "on", advisoryFindings: [] }),
+    validateReport({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", verdict: "Pass.", operatorErrorCount: 0, findings: [], advisoryLayer: "on", advisoryFindings: [] }),
     []
   );
 });
@@ -238,9 +228,9 @@ test("CLI gha-step-summary.mjs appends to an existing GITHUB_STEP_SUMMARY rather
 
     const after = readFileSync(summaryFile, "utf8");
     assert.match(after, /Some earlier step's own summary/, "the earlier content must survive");
-    assert.match(after, /## Agent Skills Toolkit Grader/, "this step's own content must be appended");
+    assert.match(after, /## Agent Skills Toolkit$/m, "this step's own content must be appended");
     assert.ok(
-      after.indexOf("Some earlier step's own summary") < after.indexOf("Agent Skills Toolkit Grader"),
+      after.indexOf("Some earlier step's own summary") < after.indexOf("## Agent Skills Toolkit"),
       "the append must land after the existing content, not before it"
     );
   } finally {
@@ -276,7 +266,7 @@ test("CLI gha-step-summary.mjs writes a real summary for a FAILING gate, proving
     });
 
     const after = readFileSync(summaryFile, "utf8");
-    assert.match(after, /\*\*Tier: None\*\*/);
+    assert.match(after, /^\*\*Fail: 13 core rules\. 22 house rules not run\.\*\*$/m);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -294,6 +284,7 @@ test("CLI gha-step-summary.mjs renders an operator-error report (exit 2 from che
       operatorErrorCount: 1,
       exitCode: 2,
       result: "could-not-run",
+      verdict: "Could not run.",
       findings: [],
       advisoryLayer: "on",
       advisoryFindings: [],

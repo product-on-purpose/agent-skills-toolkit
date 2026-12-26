@@ -135,7 +135,7 @@ test("ADR 0044: the string-shaped S4 finding resolves per PIN - held, lifted, an
   ctx.skills[0].frontmatter.metadata.chain = "sf-not-permitted";
   const raw = check(ctx).filter((f) => f.reqId === "S4" && /orphan/.test(f.message));
   assert.ok(raw.length >= 1);
-  const resolve = (pinned) => resolveFindings(raw, configFrom({}), PROV, { pinned, sinceByReq: {} })[0];
+  const resolve = (pinned) => resolveFindings(raw, configFrom({ profile: "house" }), PROV, { pinned, sinceByReq: {} })[0];
 
   // DEFAULT: pinned below the graduation, so the ceiling binds and the note is emitted.
   const held = resolve("0.12");

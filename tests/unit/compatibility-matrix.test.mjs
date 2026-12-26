@@ -61,6 +61,9 @@ function buildConfig({ mode = "local", profile, profileOwner, rules = {}, ruleOw
   return cfg;
 }
 
+// A row about a house rule selects `house`: the default profile runs the core rules only, and a rule that is
+// off would answer for the wrong reason. Row 6 needs the GRADER to select it, so that the trusted severity
+// is an error and a floor that wrongly defended house rules would show.
 // --- THE MATRIX ------------------------------------------------------------------------------------
 // `pin: undefined` IS --strict: the caller withholds the pin, which is what makes both ceiling causes go
 // inert together with no second flag to keep in sync.
@@ -71,8 +74,11 @@ const ROWS = [
   { id: "2", pin: "0.13", mode: "published-verdict", subject: "U4", profile: "plain-plugin", profileOwner: ORIGIN.GRADER,
     sev: "warn", sup: false, gate: "pass", kills: "a floor that ignores provenance" },
 
-  { id: "3", pin: "0.13", mode: "published-verdict", subject: "U4", profile: "plain-plugin", profileOwner: ORIGIN.SUBJECT,
-    sev: "error", sup: false, gate: "fail", kills: "a self-granted exemption" },
+  // The trusted severity is the default's warn. The subject's own profile would make it an error, and naming the
+  // default itself lowers nothing, so a subject can no longer exempt itself with a profile (ADR 0067).
+  { id: "3", pin: "0.13", mode: "published-verdict", subject: "U4", profile: "house", profileOwner: ORIGIN.SUBJECT,
+    rules: { U4: "off" },
+    sev: "warn", sup: false, gate: "pass", kills: "a self-granted exemption, and a trust step that measures the subject against its own profile" },
 
   { id: "4", pin: "0.13", mode: "published-verdict", subject: "U7", rules: { U7: "warn" },
     sev: "warn", sup: false, gate: "pass", kills: "a hard-coded error floor" },
@@ -80,7 +86,7 @@ const ROWS = [
   { id: "5", pin: "0.13", mode: "published-verdict", subject: "U13", suppressions: [{ reqId: "U13", reason: "waived" }],
     sev: "error", sup: false, gate: "fail", kills: "a severity-only floor" },
 
-  { id: "6", pin: "0.13", mode: "published-verdict", subject: "S4_STRING", rules: { S4: "off" },
+  { id: "6", pin: "0.13", mode: "published-verdict", subject: "S4_STRING", profile: "house", profileOwner: ORIGIN.GRADER, rules: { S4: "off" },
     sev: "off", sup: false, gate: "pass", kills: "a floor that defends house checks" },
 
   { id: "7a", pin: "0.12", subject: "U13", rules: { U13: "warn" },
@@ -125,13 +131,13 @@ const ROWS = [
   { id: "16", pin: undefined, mode: "published-verdict", subject: "U13", rules: { U13: "warn" },
     sev: "error", sup: false, gate: "fail", ceiling: null, kills: "an implementation that ignores --strict" },
 
-  { id: "17", pin: "0.14", subject: "G4_LEGACY",
+  { id: "17", pin: "0.14", subject: "G4_LEGACY", profile: "house", profileOwner: ORIGIN.SUBJECT,
     sev: "error", sup: false, gate: "fail", ceiling: null, kills: "AN INERT G4 GRADUATION" },
 
-  { id: "18", pin: "0.13", subject: "G4_LEGACY",
+  { id: "18", pin: "0.13", subject: "G4_LEGACY", profile: "house", profileOwner: ORIGIN.SUBJECT,
     sev: "warn", sup: false, gate: "pass", ceilingNonNull: true, kills: "a G4 cap that never applies" },
 
-  { id: "19", pin: "0.13", subject: "G4_OTHER",
+  { id: "19", pin: "0.13", subject: "G4_OTHER", profile: "house", profileOwner: ORIGIN.SUBJECT,
     sev: "error", sup: false, gate: "fail", ceiling: null, kills: "a cap that swallows real drift" },
 
   { id: "20a", pin: undefined, subject: "U14",
@@ -140,7 +146,8 @@ const ROWS = [
   { id: "20b", pin: "banana", subject: "U14",
     sev: "error", sup: false, gate: "fail", ceiling: null, kills: "a garbage pin parsed as a real one" },
 
-  { id: "21", pin: "0.12", mode: "published-verdict", subject: "U4", profile: "plain-plugin", profileOwner: ORIGIN.SUBJECT,
+  // The grader asked for house, where U4 is an error, and the subject lowered it.
+  { id: "21", pin: "0.12", mode: "published-verdict", subject: "U4", profile: "house", profileOwner: ORIGIN.GRADER, rules: { U4: "warn" },
     sev: "error", sup: false, gate: "fail", ceiling: null,
     kills: 'the false "no red-ward below the graduation pin" guarantee (U4 is UNCAPPED)' },
 
@@ -148,21 +155,21 @@ const ROWS = [
     sev: "error", sup: false, gate: "fail", ceiling: null,
     kills: "the claim that published-verdict is the only red-ward path" },
 
-  { id: "23a", pin: "0.12", subject: "U1_SELFVAL",
+  { id: "23a", pin: "0.12", subject: "U1_SELFVAL", profile: "house", profileOwner: ORIGIN.SUBJECT,
     sev: "warn", sup: false, gate: "pass", ceilingNonNull: true, migrationNotice: true,
     kills: "A NEW SUBRULE INHERITING ITS CHECK'S since" },
 
-  { id: "23b", pin: "0.13", subject: "U1_SELFVAL",
+  { id: "23b", pin: "0.13", subject: "U1_SELFVAL", profile: "house", profileOwner: ORIGIN.SUBJECT,
     sev: "error", sup: false, gate: "fail", ceiling: null, kills: "a cap that never lifts" },
 
-  { id: "23c", pin: undefined, subject: "U1_SELFVAL",
+  { id: "23c", pin: undefined, subject: "U1_SELFVAL", profile: "house", profileOwner: ORIGIN.SUBJECT,
     sev: "error", sup: false, gate: "fail", ceiling: null, migrationNotice: false,
     kills: "an activation-specific reason under strict" },
 
   { id: "24a", pin: "0.13", subject: "U13",
     sev: "error", sup: false, gate: "fail", kills: "an inert U13 at an adopted pin" },
 
-  { id: "24b", pin: "0.13", subject: "S4_STRING",
+  { id: "24b", pin: "0.13", subject: "S4_STRING", profile: "house", profileOwner: ORIGIN.SUBJECT,
     sev: "error", sup: false, gate: "fail",
     kills: "an inert STRING-DERIVED S4, which an array fixture would mask" },
 

@@ -10,8 +10,9 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { readJsonSafe } from "./fs-utils.mjs";
 import { finding, SEVERITY } from "./findings.mjs";
-import { canonicalProfile, isProfileName, profileNames } from "./profiles.mjs";
+import { canonicalProfile, DEFAULT_PROFILE, isProfileName, profileNames } from "./profiles.mjs";
 import { REQ_IDS } from "./registry.mjs";
+import { globToRegExp } from "./suppressions.mjs";
 import { declaresNoTier } from "./tier.mjs";
 
 export const CONFIG_FILENAME = "askit.config.json";
@@ -47,23 +48,27 @@ const operatorFinding = (severity, message) => ({
  *   default  - nobody chose it. Deliberately a third category rather than an owner: a default is not an
  *              attempt by the subject to weaken a rule, so the trust step measures the subject's own
  *              settings AGAINST it instead of overruling it. That matters since ADR 0067, because the
- *              default can now lower a finding: a plugin that declares no tier runs the core rules, where
- *              U4 is a warning. (ADR 0044 could assume that a default lowers nothing.) The
+ *              default lowers a finding: it is the core rules, where U4 is a warning. (ADR 0044 could assume
+ *              that a default lowers nothing.) The
  *              malformed-config fallback has this origin too, and so does a value the subject wrote that
  *              failed validation - we did not honour it, so the subject does not own the value in force.
  */
 export const ORIGIN = Object.freeze({ GRADER: "grader", SUBJECT: "subject", DEFAULT: "default" });
 
-// What askit.config.json supplies when it is absent. The profile here is the identity profile, and it is
-// only the starting point: withDefaultProfile() below replaces it when the target declares no tier.
-// Local mode applies every override as written (the clamp is inert). Frozen so a caller cannot mutate the
+// What askit.config.json supplies when it is absent: the core rules, for every target (ADR 0067). Local mode applies every override as written (the clamp is inert). Frozen so a caller cannot mutate the
 // shared default.
 export const DEFAULT_CONFIG = Object.freeze({
   mode: Object.freeze({ value: "local", origin: ORIGIN.DEFAULT }),
-  profile: Object.freeze({ value: "askit-library", origin: ORIGIN.DEFAULT }),
+  profile: Object.freeze({ value: DEFAULT_PROFILE, origin: ORIGIN.DEFAULT }),
   rules: Object.freeze({}),
   suppressions: Object.freeze([]),
 });
+
+/** A rejected value for a message. JSON can hold an object that no template string can print: {"toString": 1}. */
+const shown = (v) => (typeof v === "string" ? v : JSON.stringify(v));
+const printable = (v) => { try { return typeof `${v}` === "string"; } catch { return false; } };
+/** Whether Node can compile this pattern. A very long one fails only when it is used. */
+const compiles = (glob) => { try { globToRegExp(glob).test(""); return true; } catch { return false; } };
 
 /** A rule value may be a bare string ("warn") or an object ({ severity: "warn" }); extract the severity. */
 function severityOf(v) {
@@ -76,14 +81,19 @@ function severityOf(v) {
 const KNOWN_KEYS = new Set(["mode", "profile", "rules", "suppressions", "$schema"]);
 const SUPPRESSION_KEYS = new Set(["reqId", "file", "message", "reason"]);
 
-function normalize(data, findings, rejected) {
+function normalize(data, { findings, rejected, unannounced }) {
   const push = (msg) => findings.push(operatorFinding(SEVERITY.WARN, msg));
-  // A setting the tool cannot honour. It is reported twice on purpose: as the warning every target has always
-  // had, and in `rejected`, which resolveRunConfig() turns into "could not run" for a target that declares no
-  // tier. `consequence` is what the warning says happens instead, which is not true of a run that stops.
+  // A setting the tool cannot honour. It is recorded twice on purpose: as a warning that says what happens
+  // instead, for a caller that carries on with the config it gets, and in `rejected`, which resolveRunConfig()
+  // turns into "could not run".
   const reject = (what, consequence) => {
     push(`${what}; ${consequence}`);
     rejected.push(what);
+  };
+  // A setting v1.24.0 could not honour either, and said nothing about when a tier was declared.
+  const rejectNew = (what) => {
+    rejected.push(what);
+    unannounced.push(what);
   };
 
   // A rejected value keeps the DEFAULT's origin, not the subject's: the subject wrote something, but it
@@ -92,26 +102,27 @@ function normalize(data, findings, rejected) {
   let mode = DEFAULT_CONFIG.mode;
   if (data.mode !== undefined) {
     if (MODES.has(data.mode)) mode = { value: data.mode, origin: ORIGIN.SUBJECT };
-    else reject(`unknown mode '${data.mode}'`, `using 'local' (one of: ${[...MODES].join(", ")})`);
+    else reject(`unknown mode '${shown(data.mode)}'`, `using 'local' (one of: ${[...MODES].join(", ")})`);
   }
 
   let profile = DEFAULT_CONFIG.profile;
   if (data.profile !== undefined) {
     if (isProfileName(data.profile)) profile = { value: canonicalProfile(data.profile), origin: ORIGIN.SUBJECT };
-    else reject(`unknown profile '${data.profile}'`, `using the default profile (one of: ${profileNames().join(", ")})`);
+    else reject(`unknown profile '${shown(data.profile)}'`, `using the default profile (one of: ${profileNames().join(", ")})`);
   }
 
   const rules = {};
   // An empty list used to pass as "no rules", without a word.
-  if (Array.isArray(data.rules) && data.rules.length === 0) rejected.push("config.rules is a list, and it must be an object of reqId -> severity");
-  if (data.rules && typeof data.rules === "object") {
+  if (Array.isArray(data.rules) && data.rules.length === 0) rejectNew("config.rules is a list, and it must be an object of reqId -> severity");
+  else if (Array.isArray(data.rules)) reject("config.rules is a list, and it must be an object of reqId -> severity", "ignored");
+  else if (data.rules && typeof data.rules === "object") {
     for (const [key, raw] of Object.entries(data.rules)) {
       if (!REQ_IDS.has(key)) { reject(`unknown rule id '${key}' in config.rules`, "ignored"); continue; }
       const sev = severityOf(raw);
-      if (!SEVERITIES.has(sev)) { reject(`rule '${key}': '${sev}' is not error/warn/off`, "ignored"); continue; }
+      if (!SEVERITIES.has(sev)) { reject(`rule '${key}': '${shown(sev)}' is not error/warn/off`, "ignored"); continue; }
       // { "severity": "off", "file": "docs/**" } reads like a rule switched off in one folder. It would be off everywhere.
       const extra = raw && typeof raw === "object" ? Object.keys(raw).filter((k) => k !== "severity") : [];
-      if (extra.length) rejected.push(`rule '${key}' has a key it cannot use: ${extra.map((k) => `'${k}'`).join(", ")} (to waive a finding in one place, use suppressions)`);
+      if (extra.length) rejectNew(`rule '${key}' has a key it cannot use: ${extra.map((k) => `'${k}'`).join(", ")} (to waive a finding in one place, use suppressions)`);
       rules[key] = Object.freeze({ value: sev, origin: ORIGIN.SUBJECT });
     }
   } else if (data.rules !== undefined) {
@@ -126,31 +137,36 @@ function normalize(data, findings, rejected) {
         return;
       }
       // A waiver for a rule that does not exist waives nothing, and its author believes that it does.
-      if (!REQ_IDS.has(s.reqId)) rejected.push(`suppression #${i} names an unknown rule id '${s.reqId}'`);
+      if (!REQ_IDS.has(s.reqId)) rejectNew(`suppression #${i} names an unknown rule id '${s.reqId}'`);
       // The matcher reads an empty or missing limit as "no limit", so a limit it cannot read would waive MORE
-      // than the author wrote. Only in `rejected`, for the reason given at the unknown keys below.
+      // than the author wrote.
       for (const key of ["file", "message"]) {
-        if (s[key] !== undefined && (typeof s[key] !== "string" || s[key] === "")) rejected.push(`suppression #${i} (${s.reqId}) has a '${key}' that is not text`);
+        if (s[key] !== undefined && (typeof s[key] !== "string" || s[key] === "")) rejectNew(`suppression #${i} (${s.reqId}) has a '${key}' that is not text`);
       }
+      if (typeof s.file === "string" && !compiles(s.file)) rejectNew(`suppression #${i} (${s.reqId}) has a 'file' that is too long to use as a pattern`);
       for (const key of Object.keys(s)) {
-        if (!SUPPRESSION_KEYS.has(key)) rejected.push(`suppression #${i} (${s.reqId}) has an unknown key '${key}' (one of: ${[...SUPPRESSION_KEYS].join(", ")})`);
+        if (!SUPPRESSION_KEYS.has(key)) rejectNew(`suppression #${i} (${s.reqId}) has an unknown key '${key}' (one of: ${[...SUPPRESSION_KEYS].join(", ")})`);
       }
       if (typeof s.reason !== "string" || s.reason.trim() === "") {
         push(`suppression #${i} (${s.reqId}) has no reason; record why a finding is waived`);
       }
+      // Such an entry waived nothing before either: it crashed the check.
+      if (!printable(s.message)) return;
+      // An object is no pattern, and its "length" may be any number. The matcher does read a list, as 1.24.0 did.
+      if (s.file && typeof s.file === "object" && !Array.isArray(s.file)) return;
       // The origin is stamped ON THE ENTRY, at load time, because matchSuppression returns this very
       // object (suppressions.mjs) and nothing downstream can recover who owned it once matching has
       // happened. There is no second place to look it up from.
-      suppressions.push(Object.freeze({ reqId: s.reqId, file: s.file, message: s.message, reason: s.reason, origin: ORIGIN.SUBJECT }));
+      // Reports print the reason, and SARIF allows only text there.
+      const reason = typeof s.reason === "string" ? s.reason : undefined;
+      suppressions.push(Object.freeze({ reqId: s.reqId, file: s.file, message: s.message, reason, origin: ORIGIN.SUBJECT }));
     });
   } else if (data.suppressions !== undefined) {
     reject("config.suppressions must be an array", "ignored");
   }
 
-  // Only in `rejected`, never as a warning: a target that declares a tier has never been told about an
-  // unknown key, and release A changes nothing for it.
   for (const key of Object.keys(data)) {
-    if (!KNOWN_KEYS.has(key)) rejected.push(`unknown setting '${key}' (one of: ${[...KNOWN_KEYS].filter((k) => k !== "$schema").join(", ")})`);
+    if (!KNOWN_KEYS.has(key)) rejectNew(`unknown setting '${key}' (one of: ${[...KNOWN_KEYS].filter((k) => k !== "$schema").join(", ")})`);
   }
 
   return Object.freeze({ mode: Object.freeze(mode), profile: Object.freeze(profile), rules: Object.freeze(rules), suppressions: Object.freeze(suppressions) });
@@ -178,8 +194,9 @@ function repeatedKeys(text) {
 /**
  * Load and validate the optional askit.config.json. Always returns a usable, frozen config (defaults when
  * absent or fatally malformed) plus the validation findings, and `rejected`: one phrase for each setting that
- * was written and could not be honoured. Never throws.
- * @returns {{ config: object, findings: Array<object>, rejected: Array<string> }}
+ * was written and could not be honoured. `unannounced` is the part of `rejected` that v1.24.0 did not mention to
+ * a plugin with a tier. Never throws.
+ * @returns {{ config: object, findings: Array<object>, rejected: Array<string>, unannounced: Array<string> }}
  */
 export function loadConfig(root) {
   const p = path.join(root, CONFIG_FILENAME);
@@ -187,57 +204,50 @@ export function loadConfig(root) {
   const findings = [];
   if (parseError) {
     findings.push(operatorFinding(SEVERITY.ERROR, `${CONFIG_FILENAME} is present but not valid JSON: ${parseError}. Falling back to defaults.`));
-    return { config: DEFAULT_CONFIG, findings, rejected: [] };
+    return { config: DEFAULT_CONFIG, findings, rejected: [], unannounced: [] };
   }
   // An absent file is the no-op default. A file that CONTAINS null reads the same way from readJsonSafe, and is not.
-  if (data === null) return { config: DEFAULT_CONFIG, findings, rejected: existsSync(p) ? [`${CONFIG_FILENAME} contains null, and it must be a JSON object`] : [] };
+  if (data === null) {
+    const rejected = existsSync(p) ? [`${CONFIG_FILENAME} contains null, and it must be a JSON object`] : [];
+    return { config: DEFAULT_CONFIG, findings, rejected, unannounced: rejected };
+  }
   if (typeof data !== "object" || Array.isArray(data)) {
     findings.push(operatorFinding(SEVERITY.ERROR, `${CONFIG_FILENAME} must be a JSON object. Falling back to defaults.`));
-    return { config: DEFAULT_CONFIG, findings, rejected: [] };
+    return { config: DEFAULT_CONFIG, findings, rejected: [], unannounced: [] };
   }
   const rejected = repeatedKeys(readFileSync(p, "utf8")).map((key) => `'${key}' is written twice, and only the last one would count`);
-  return { config: normalize(data, findings, rejected), findings, rejected };
+  const unannounced = [...rejected];
+  return { config: normalize(data, { findings, rejected, unannounced }), findings, rejected, unannounced };
 }
 
 export { declaresNoTier };
 
 /**
- * Settle the profile when nobody chose one: the core rules for a target that declares no tier, and the full
- * ladder for one that still does (ADR 0067, release A). `defaultProfile` records what the default IS for this
- * target even when somebody chose something else, because the trust step has to compare a subject's own
- * choice with the profile that would have applied without it.
- */
-export function withDefaultProfile(config, library) {
-  const defaultProfile = declaresNoTier(library) ? "plain-plugin" : "askit-library";
-  const profile = config.profile.origin === ORIGIN.DEFAULT
-    ? Object.freeze({ value: defaultProfile, origin: ORIGIN.DEFAULT })
-    : config.profile;
-  return Object.freeze({ ...config, profile, defaultProfile });
-}
-
-/**
- * The ONE way a run gets its configuration: the target's own file, then the default profile, then what the
- * caller asked for. check.mjs, both scopes of evaluate.mjs, tier-report.mjs and gen-tier-badge.mjs all call
- * this, so they cannot pick different rules for the same plugin (ADR 0044 and ADR 0067). A caller that
- * assembles the three steps itself is the defect this function exists to prevent.
+ * The ONE way a run gets its configuration: the target's own file, then what the caller asked for. check.mjs,
+ * both scopes of evaluate.mjs, tier-report.mjs and gen-tier-badge.mjs all call this, so they cannot pick
+ * different rules for the same plugin (ADR 0044 and ADR 0067). A caller that assembles the steps itself is the
+ * defect this function exists to prevent.
  *
- * A REJECTED SETTING STOPS THE RUN when no tier is declared (ADR 0067 section 4). While the default was every
- * rule, carrying on without a mistyped setting could only make the run stricter. Now that a plugin switches
- * house rules on by naming them, carrying on would drop a check it asked for and still print "Pass". The
- * warnings those settings already produced are replaced, so one mistake is not reported twice.
+ * A REJECTED SETTING STOPS THE RUN (ADR 0067 section 4). A plugin switches house rules on by naming them, so
+ * carrying on without a mistyped setting would drop a check it asked for and still print "Pass". The warnings
+ * those settings already produced are replaced, so one mistake is not reported twice.
+ *
+ * ONE KIND ONLY WARNS, for one major version: a setting that v1.24.0 ignored without a word, in a plugin whose
+ * library.json still has a `tier`. Its author has never been told, and the first message about a mistake
+ * should not be a failed run. The next major version drops `unannounced` and stops there too.
  * @returns {{ config: object, findings: Array<object> }}
  */
 export function resolveRunConfig(root, library, options = {}) {
-  const { config, findings, rejected } = loadConfig(root);
-  const stop = declaresNoTier(library) && rejected.length > 0;
+  const { config, findings, rejected, unannounced } = loadConfig(root);
+  const warnOnly = declaresNoTier(library) ? [] : unannounced;
+  const stops = rejected.filter((what) => !warnOnly.includes(what));
   return {
-    config: withGraderOptions(withDefaultProfile(config, library), options),
-    findings: stop
-      ? [
-          ...findings.filter((f) => !rejected.some((what) => f.message.startsWith(`${what};`))),
-          ...rejected.map((what) => operatorFinding(SEVERITY.ERROR, `${what}. Correct or remove it: a setting the tool cannot honour may be a check you asked for`)),
-        ]
-      : findings,
+    config: withGraderOptions(config, options),
+    findings: [
+      ...findings.filter((f) => !stops.some((what) => f.message.startsWith(`${what};`))),
+      ...stops.map((what) => operatorFinding(SEVERITY.ERROR, `${what}. Correct or remove it: a setting the tool cannot honour may be a check you asked for`)),
+      ...warnOnly.map((what) => operatorFinding(SEVERITY.WARN, `${what}. Correct or remove it: the next major version stops the run here`)),
+    ],
   };
 }
 

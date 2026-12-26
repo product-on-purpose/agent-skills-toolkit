@@ -14,7 +14,6 @@ const FIXTURES = path.resolve(HERE, "../fixtures");
 const SF = path.join(FIXTURES, "golden/silver-fixture"); // Convergent (Silver): real tier, real Gold blockers
 const LONE = path.join(FIXTURES, "golden/lone-skill"); // a component, no tier
 const SPINE = CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.meta.tier }));
-const TIER_LABEL = { universal: "Bronze", convergent: "Silver", advanced: "Gold" };
 const EM = String.fromCharCode(0x2014);
 const EN = String.fromCharCode(0x2013);
 
@@ -26,8 +25,19 @@ function optsFor(r, target) {
     if (existsSync(p)) library = JSON.parse(readFileSync(p, "utf8"));
   }
   const forGate = r.findings.filter((f) => !f.suppressed).map((f) => ({ ...f, severity: f.effectiveSeverity ?? f.severity }));
-  const { exitCode } = gateExitFromFindings(forGate, library?.tier);
+  const { exitCode } = gateExitFromFindings(forGate);
   return { library, spine: SPINE, conditional: buildConditional(target), date: "2026-01-01", exitCode, reportType: "conformance" };
+}
+
+// The fixture checked with every rule, so the report has house findings in it to render.
+const silver = () => evaluate(SF, { profile: "house" });
+
+// The level renderer is reached only by the migration report and by a report object without `verdict`, as
+// version 1.24.0 wrote it for a plugin with a tier. The tests about that renderer build the second one.
+function levelReport() {
+  const { verdict, ...report } = silver();
+  const errors = report.findings.filter((f) => !f.suppressed && (f.effectiveSeverity ?? f.severity) === "error");
+  return { ...report, result: "pass", tier: "convergent", satisfies: ["universal", "convergent"], blocked: { advanced: errors.map((f) => `${f.reqId}: ${f.message}`) } };
 }
 
 // --- report-meta coverage (the dogfood guard for a future spine addition) ---
@@ -47,7 +57,7 @@ test("report-meta: metaFor returns a safe default for an unmapped reqId", () => 
 // --- renderer contract ---
 
 test("rendered MD and HTML contain no em-dash or en-dash", () => {
-  const r = evaluate(SF);
+  const r = silver();
   const o = optsFor(r, SF);
   const md = renderMarkdown(r, o);
   const html = renderHtml(r, o);
@@ -69,7 +79,7 @@ test("renderHtml is self-contained: no external asset, web font, or network refe
 });
 
 test("renderHtml renders all 11 IA section anchors in order", () => {
-  const r = evaluate(SF);
+  const r = levelReport();
   const html = renderHtml(r, optsFor(r, SF));
   let last = -1;
   for (let i = 1; i <= 11; i++) {
@@ -84,7 +94,7 @@ test("renderHtml renders all 11 IA section anchors in order", () => {
 // F4 (E12): a consolidated per-check glossary, rendered once per report, covering EVERY spine check
 // (including the PASS/N/A rows that surface no inline why), sourced from REPORT_META (zero model tokens).
 test("renderMarkdown emits a per-check glossary (section 11) covering every spine check with its why", () => {
-  const r = evaluate(SF);
+  const r = levelReport();
   const md = renderMarkdown(r, optsFor(r, SF));
   const gi = md.indexOf("## 11 Per-check glossary");
   assert.ok(gi >= 0, "glossary section 11 must exist");
@@ -94,7 +104,7 @@ test("renderMarkdown emits a per-check glossary (section 11) covering every spin
 });
 
 test("renderHtml emits a glossary section #s11 linked in the TOC, covering every spine check", () => {
-  const r = evaluate(SF);
+  const r = levelReport();
   const html = renderHtml(r, optsFor(r, SF));
   assert.ok(html.includes('id="s11"'), "glossary section s11 must exist");
   assert.ok(html.includes('href="#s11"'), "the TOC must link the glossary");
@@ -175,15 +185,16 @@ test("component scope renders without a tier or climb and does not throw", () =>
 });
 
 test("the renderer is a pure projection: it mutates nothing and renders the source verdict", () => {
-  const r = evaluate(SF);
+  const r = silver();
   const o = optsFor(r, SF);
-  const beforeTier = r.tier, beforeCount = r.findings.length, beforeErrors = r.summary.errors;
+  const beforeResult = r.result, beforeTier = r.tier, beforeCount = r.findings.length, beforeErrors = r.summary.errors;
   const md = renderMarkdown(r, o);
   renderHtml(r, o);
   assert.equal(r.tier, beforeTier, "tier must be unchanged after render");
+  assert.equal(r.result, beforeResult, "result must be unchanged after render");
   assert.equal(r.findings.length, beforeCount, "findings must be unchanged after render");
   assert.equal(r.summary.errors, beforeErrors, "summary must be unchanged after render");
-  assert.ok(md.includes(TIER_LABEL[r.tier]), "the rendered grade must equal the source grade");
+  assert.ok(md.includes(`**${r.verdict}**`), "the rendered verdict must equal the source verdict");
 });
 
 // --- provenance surfacing (E9/E23): resolveFindings already stamps `provenance` on every resolved
@@ -234,23 +245,23 @@ test("renderHtml surfaces provenance in the section 05 evidence ledger", () => {
 // something to show. No real ADV module ships yet, so this is exercised with a hand-built advisory
 // array spliced onto a real evaluate() report, rather than through a live fixture run.
 test("renderMarkdown and renderHtml render an Advisory section only when advisoryFindings is non-empty", () => {
-  const base = evaluate(SF);
+  const base = silver();
   const withFinding = { ...base, advisoryFindings: [{ advisoryId: "ADV1", provenance: "vendor-cited", message: "frontmatter key outside the Skills API whitelist", file: "skills/x/SKILL.md" }] };
   const withoutFinding = { ...base, advisoryFindings: [] };
 
   const mdWith = renderMarkdown(withFinding, optsFor(withFinding, SF));
   const mdWithout = renderMarkdown(withoutFinding, optsFor(withoutFinding, SF));
-  assert.match(mdWith, /## 12 Advisory \(informational\)/);
+  assert.match(mdWith, /^## 07 Advisory \(informational\)/m);
   assert.match(mdWith, /ADV1/);
-  assert.doesNotMatch(mdWithout, /## 12 Advisory/);
+  assert.doesNotMatch(mdWithout, /Advisory \(informational\)/);
 
   const htmlWith = renderHtml(withFinding, optsFor(withFinding, SF));
   const htmlWithout = renderHtml(withoutFinding, optsFor(withoutFinding, SF));
-  assert.match(htmlWith, /id="s12"/);
-  assert.match(htmlWith, /href="#s12"/, "the TOC must link to the section when it exists");
+  assert.match(htmlWith, /id="advisories"/);
+  assert.match(htmlWith, /href="#advisories"/, "the TOC must link to the section when it exists");
   assert.match(htmlWith, /ADV1/);
-  assert.doesNotMatch(htmlWithout, /id="s12"/);
-  assert.doesNotMatch(htmlWithout, /href="#s12"/);
+  assert.doesNotMatch(htmlWithout, /id="advisories"/);
+  assert.doesNotMatch(htmlWithout, /href="#advisories"/);
 });
 
 // --- golden snapshots: the byte-for-byte regression lock (regenerate with UPDATE_SNAPSHOTS=1) ---
@@ -259,7 +270,7 @@ const SNAP_DIR = path.join(FIXTURES, "golden/report-render");
 
 for (const [name, render] of [["silver-fixture.expected.md", renderMarkdown], ["silver-fixture.expected.html", renderHtml]]) {
   test(`renderer matches the committed golden snapshot: ${name}`, () => {
-    const r = evaluate(SF);
+    const r = silver();
     const out = render(r, optsFor(r, SF));
     const file = path.join(SNAP_DIR, name);
     if (process.env.UPDATE_SNAPSHOTS) {
@@ -296,8 +307,8 @@ test("a subject that declares no tier is not reported as declaring one (reading 
   assert.match(md, /no .*tier declared|not graded against the tier ladder/i, "must say plainly that no tier was declared");
 });
 
-test("a subject that DOES declare a tier still reports it (the false-FAIL guard for reading 19)", () => {
-  const r = evaluate(SF);
+test("a report an older version wrote about a plugin with a tier still names it (the false-FAIL guard for reading 19)", () => {
+  const r = levelReport();
   const md = renderMarkdown(r, optsFor(r, SF));
   assert.match(md, /silver-fixture declares the .*tier/i, "a real declaration must still be reported");
   assert.ok(!/no .*tier declared/i.test(md), "and must not be described as undeclared");
@@ -321,8 +332,8 @@ test("renderHtml: a subject that declares no tier is not reported as declaring o
   assert.match(html, /no askit tier declared|not graded against the tier ladder|none declared/i, "HTML must say plainly that no tier was declared");
 });
 
-test("renderHtml: a subject that DOES declare a tier still reports it (HTML false-FAIL guard)", () => {
-  const r = evaluate(SF);
+test("renderHtml: a report an older version wrote about a plugin with a tier still names it (HTML false-FAIL guard)", () => {
+  const r = levelReport();
   const html = renderHtml(r, optsFor(r, SF));
   assert.match(html, /silver-fixture declares the .*tier/i, "HTML: a real declaration must still be reported");
   assert.ok(!/no .*tier declared/i.test(html), "HTML: a declared tier must not be described as undeclared");

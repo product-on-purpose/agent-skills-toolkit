@@ -9,13 +9,13 @@ export const meta = { id: "anatomy", tier: "universal", reqId: "U2", since: "0.x
 export function check(ctx) {
   const out = [];
   if (!ctx.agentsMdPath) {
-    out.push(finding(meta.id, SEVERITY.ERROR, "AGENTS.md is required at the repository root at every tier (Standard sec 3.10, 2.1).", { file: "AGENTS.md", reqId: "U2" }));
+    out.push(finding(meta.id, SEVERITY.ERROR, "AGENTS.md is required at the repository root (Standard sec 3.10, 2.1).", { file: "AGENTS.md", reqId: "U2" }));
   }
   if (ctx.skills.length === 0) {
     // U2, the anatomy requirement this module owns. It carried U8 (manifest-drift, a different check's
     // requirement) from the first Bronze bootstrap, so the one anatomy warning was filed, resolved, and
     // configured under the wrong reqId.
-    out.push(finding(meta.id, SEVERITY.WARN, "No skills found under skills/. A Bronze plugin may be empty, but conformance is only meaningful once skills exist.", { file: "skills/", reqId: "U2" }));
+    out.push(finding(meta.id, SEVERITY.WARN, "No skills found under skills/. A plugin may be empty, but conformance is only meaningful once skills exist.", { file: "skills/", reqId: "U2" }));
   }
   return out;
 }

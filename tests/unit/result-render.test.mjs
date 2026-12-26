@@ -1,16 +1,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { evaluate, applyAdvisory, buildConditional } from "../../scripts/evaluate.mjs";
 import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { deriveResultModel } from "../../scripts/lib/result-render.mjs";
 import { metaFor } from "../../scripts/lib/report-meta.mjs";
-import { edited, libraryWith, pluginFiles, withFiles, withPlugin } from "./_tierless-plugin.mjs";
+import { evaluateMarketplace } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
+import { CHECKS } from "../../scripts/lib/registry.mjs";
+import { withCommandOf } from "../../scripts/lib/run-result.mjs";
+import { edited, libraryWith, pluginFiles, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
 
 // The report of a target without a tier (scripts/lib/result-render.mjs, ADR 0067).
 
 const SKILL = "skills/nb-tidy/SKILL.md";
 const opts = (dir, extra = {}) => ({ library: null, conditional: buildConditional(dir), date: "2026-12-25", exitCode: 0, ...extra });
+
+/** Run what a report prints after `npx agent-skills-toolkit`, in the folder it names, with this copy of the command. */
+const asPrinted = (command, cwd, ...more) => spawnSync(process.execPath, [path.join(ROOT, JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).bin["agent-skills-toolkit"]), ...command.split(" "), ...more], { cwd, encoding: "utf8" });
 
 test("text written by the plugin under test cannot add markup to the report about it", () => {
   // Every one of these comes from the subject: its name, a link target, a file name and a waiver's reason.
@@ -49,6 +57,120 @@ test("text written by the plugin cannot put a live image or link into the Markdo
       for (const line of lines) assert.doesNotMatch(line, /(?<!\\)(?:\\\\)*\][([:]/, line);
     });
   }
+});
+
+test("the command a report gives to repeat the run, and every fix prompt, run the same rules as the report", () => {
+  const change = { "RELEASE-NOTES.md": null, ...edited(SKILL, "references/headings.md", "references/gone.md") };
+  const renamed = edited(SKILL, "name: nb-tidy\n", "name: nb-other\n");
+  // The last three chose their own rules. A command that names those rules as a flag would make them the caller's,
+  // and published-verdict mode trusts the caller: U4 would then be an error where the report has a warning.
+  const lowered = { profile: "house", rules: { U4: "warn", U5: "off", G4: "off", S3: "off", S8: "off" } };
+  for (const [files, config, options, command, fixes] of [
+    [change, undefined, {}, "check .", 1],
+    [change, undefined, { profile: "house" }, "check . --profile house", 2],
+    [change, undefined, { profile: "house", mode: "published-verdict" }, "check . --profile house --mode published-verdict", 2],
+    [change, { profile: "house" }, { profile: "plain-plugin" }, "check . --profile core", 1],
+    [change, { profile: "house" }, {}, "check .", 2],
+    [renamed, lowered, {}, "check .", 1],
+    [renamed, lowered, { mode: "published-verdict" }, "check . --mode published-verdict", 1],
+  ]) {
+    withPlugin({ change: files, config, reindex: true }, (dir) => {
+      const report = evaluate(dir, options);
+      const md = renderMarkdown(report, opts(dir, { exitCode: 1 }));
+      assert.ok(md.includes(`To repeat it, run \`npx agent-skills-toolkit ${command}\` in the folder of this plugin.`), command);
+      const prompts = deriveResultModel(report, opts(dir)).toFix.map((r) => r.fixPrompt);
+      assert.equal(prompts.length, fixes, JSON.stringify([config, options, prompts]));
+      for (const prompt of prompts) assert.ok(prompt.includes(`Then, in the folder of this plugin, run npx agent-skills-toolkit ${command} and confirm`), prompt);
+      const page = renderHtml(report, opts(dir));
+      assert.ok(page.includes(`run <code>npx agent-skills-toolkit ${command}</code> in the folder of this plugin`), "the page too");
+      assert.ok(!md.includes(dir) && !page.includes(dir), "and neither shows where the folder is");
+      // And the command does what the report says, word for word and in that folder.
+      const again = asPrinted(command, dir, "--json");
+      const live = (list) => [...new Set(list.filter((f) => f.effectiveSeverity !== "off" && !f.suppressed).map((f) => `${f.reqId} ${f.effectiveSeverity}`))].sort();
+      assert.deepEqual(live(JSON.parse(again.stdout).findings), live(report.findings), command);
+      assert.equal(JSON.parse(again.stdout).result, report.result, command);
+      assert.equal(again.status, report.result === "pass" ? 0 : 1, command);
+    });
+  }
+});
+
+test("a severity that the Standard still holds back is explained in both reports, whichever finding leads, and once", () => {
+  const real = evaluate(path.join(ROOT, "tests/fixtures/anti/chain-string-orphan-rules-error"));
+  const held = real.findings.find((f) => f.migrationNotice);
+  assert.equal(held.reqId, "S4", "the fixture asks for S4 as an error, and the check holds it back");
+  const failing = { ...held, severity: "error", effectiveSeverity: "error", migrationNotice: null, message: "another one" };
+  const also = { ...held, file: "skills/other/SKILL.md" };
+  for (const [what, list] of Object.entries({ alone: [held], "behind an error": [failing, held], twice: [held, also] })) {
+    const report = { ...real, findings: list, byRule: { S4: list } };
+    const md = renderMarkdown(report, {}), html = renderHtml(report, {});
+    assert.equal(md.split("> Severity held back for S4: ").length, 2, `${what}: once in Markdown`);
+    assert.equal(html.split("<b>Severity held back</b>").length, 2, `${what}: once in HTML`);
+    for (const page of [md, html]) assert.match(page, /capped at warn until Standard 0\.\d+/, `${what}: with the reason`);
+  }
+  const none = { ...real, findings: [failing], byRule: { S4: [failing] } };
+  assert.doesNotMatch(renderMarkdown(none, {}) + renderHtml(none, {}), /Severity held back/, "the control");
+});
+
+test("a report is never titled '.', whatever the plugin leaves out", () => {
+  // The two kinds of report record their folder in two places.
+  for (const [scope, fixture] of [["unknown", "golden/hook-documented"], ["plugin", "audit-corpus-labelled/02-excellent-orphan"]]) {
+    const folder = path.join(ROOT, "tests/fixtures", fixture), before = process.cwd();
+    process.chdir(folder);
+    try {
+      const report = evaluate(".");
+      assert.deepEqual([report.scope, report.library?.name ?? null, report.target], [scope, null, "."], "the control: only the folder has a name");
+      const titled = (when) => {
+        assert.match(renderMarkdown(report, {}), new RegExp(`^# ${path.basename(folder)} - `), when);
+        assert.match(renderHtml(report, {}), new RegExp(`<title>${path.basename(folder)} - `), when);
+      };
+      titled("in the folder itself");
+      process.chdir(before);
+      titled("and from another folder, for a report that was saved");
+    } finally { process.chdir(before); }
+  }
+});
+
+test("a report about a folder that is neither a plugin nor a skill repeats its own run, not a check", () => {
+  // `check` can pass such a folder, for example one that holds only hooks.
+  const report = evaluate(path.join(ROOT, "tests/fixtures/golden/hook-documented"), { profile: "house", mode: "published-verdict" });
+  assert.deepEqual([report.scope, report.result], ["unknown", "could-not-run"]);
+  assert.ok(renderMarkdown(report, {}).includes("run `npx agent-skills-toolkit evaluate . --profile house --mode published-verdict` in the folder that was checked."));
+});
+
+test("no fix prompt sends its reader to a script that only the toolkit's own repository has", () => {
+  for (const { meta } of CHECKS) assert.doesNotMatch(withCommandOf(metaFor(meta.reqId).fixPrompt, {}), /node scripts\//, meta.reqId);
+});
+
+test("the command in a marketplace report repeats that report", () => {
+  const files = { ".claude-plugin/marketplace.json": JSON.stringify({ name: "c", plugins: [{ name: "notebook-tools", version: "1.2.0", source: "./m" }] }) };
+  withPlugin({}, (member) => withFiles({ ...files, "askit.marketplace.json": JSON.stringify({ members: { "notebook-tools": member } }) }, (root) => {
+    for (const [given, command] of [[{}, "evaluate ."], [{ profile: "house", mode: "published-verdict" }, "evaluate . --profile house --mode published-verdict"]]) {
+      const report = evaluateMarketplace(root, given);
+      assert.ok(renderHtml(report, {}).includes(`run <code>npx agent-skills-toolkit ${command}</code> in the folder of this catalogue`), command);
+      const again = JSON.parse(asPrinted(command, root, "--json").stdout);
+      const said = (r) => r.members.map((m) => `${m.result}: ${m.rules}`);
+      assert.deepEqual(said(again), said(report));
+      assert.match(said(report)[0], given.profile ? /^pass: .*all 22 house rules/ : /^pass: 13 core rules\. 22 house rules not run/, "the control: the options change the rules");
+    }
+    assert.match(evaluateMarketplace(root, { searchRoots: [path.dirname(member)] }).run.command, /^npx agent-skills-toolkit evaluate \. --members <dir>$/, "it says that a folder was given, and not which");
+  }));
+});
+
+test("the command for a single skill runs evaluate, because check reads plugins only", () => {
+  withPlugin({ change: edited(SKILL, "references/headings.md", "references/gone.md") }, (dir) => {
+    const skill = path.join(dir, path.dirname(SKILL));
+    const report = evaluate(skill, { profile: "house" });
+    const command = "evaluate . --profile house";
+    assert.ok(renderMarkdown(report, {}).includes(`To repeat it, run \`npx agent-skills-toolkit ${command}\` in the folder of this skill.`));
+    assert.ok(deriveResultModel(report, {}).toFix[0].fixPrompt.includes(`Then, in the folder of this skill, run npx agent-skills-toolkit ${command} and confirm`));
+    const again = asPrinted(command, skill, "--json"), live = (list) => list.filter((f) => f.effectiveSeverity !== "off").map((f) => `${f.reqId} ${f.effectiveSeverity} ${f.message}`);
+    assert.deepEqual(live(JSON.parse(again.stdout).findings), live(report.findings), "the same findings from inside the folder");
+    assert.equal(again.status, 1);
+    const title = (r) => renderMarkdown(r, {}).match(/^# .*$/m)[0];
+    assert.equal(title(JSON.parse(again.stdout)), title(report), "and the same title, not one that says \".\"");
+    assert.ok(title(report).includes(path.basename(skill)));
+    assert.equal(asPrinted("check .", skill).status, 2, "the control: check cannot run on it");
+  });
 });
 
 test("a file name with line breaks cannot close the code fence around a fix prompt", () => {

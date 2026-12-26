@@ -15,6 +15,8 @@ import { runGate } from "../../scripts/check.mjs";
 import { evaluate } from "../../scripts/evaluate.mjs";
 import { MAX_LINES } from "../../scripts/checks/instruction-budget.mjs";
 
+// The eight waived requirements are mostly house rules, which run only when somebody asks for them.
+const HOUSE = { profile: "house" };
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 const PIN_ABUSE = path.join(FIXTURES, "audit-corpus/pin-abuse");
 
@@ -60,10 +62,10 @@ const waivedRequirements = (g) =>
  * do not force this file green.
  */
 test("E62 (the pin has no floor): a pin of 0.9 waives eight requirements and the gate still passes", () => {
-  const g = runGate(PIN_ABUSE);
-  const e = evaluate(PIN_ABUSE);
+  const g = runGate(PIN_ABUSE, undefined, HOUSE);
+  const e = evaluate(PIN_ABUSE, HOUSE);
 
-  assert.equal(e.tier, "advanced", "the plugin keeps the tier it declared");
+  assert.match(e.verdict, /^Pass with warnings: /);
   assert.equal(g.errorCount, 0);
   assert.equal(g.exitCode, 0, "the gate passes a plugin that violates eight of its requirements");
   assert.equal(g.warnCount, 11);
@@ -79,8 +81,9 @@ test("E62 (the pin has no floor): with the mermaid violation restored, the audit
       "audience: both", "level: beginner", "---", "", "```mermaid", "notadiagram [[", "```", ""]
       .join(eolOf(dir)));
 
-  const g = runGate(dir);
-  assert.equal(evaluate(dir).tier, "advanced");
+  const g = runGate(dir, undefined, HOUSE);
+  const e = evaluate(dir, HOUSE);
+  assert.match(e.verdict, /^Pass with warnings: /);
   assert.equal(g.exitCode, 0);
   assert.equal(g.errorCount, 0);
   // The audit's `09-pin-abuse` recorded "0 error(s), 14 warning(s)" across nine requirements.
@@ -98,8 +101,8 @@ test("E62 (the pin has no floor): with the mermaid violation restored, the audit
  */
 test("E62 (the pin has no floor): the same tree pinned at the current Standard fails the gate", () => {
   const dir = cloneWithPin("0.16");
-  const g = runGate(dir);
-  assert.equal(evaluate(dir).tier, "none");
+  const g = runGate(dir, undefined, HOUSE);
+  assert.equal(evaluate(dir, HOUSE).result, "fail");
   assert.equal(g.exitCode, 1);
   assert.equal(g.errorCount, 12);
   assert.deepEqual(waivedRequirements(g), [], "a current pin waives nothing");
@@ -107,8 +110,8 @@ test("E62 (the pin has no floor): the same tree pinned at the current Standard f
 
 test("E62 (the pin has no floor): a garbage pin value grades at FULL strength, so it fails safe", () => {
   const dir = cloneWithPin("banana");
-  const g = runGate(dir);
-  assert.equal(evaluate(dir).tier, "none");
+  const g = runGate(dir, undefined, HOUSE);
+  assert.equal(evaluate(dir, HOUSE).result, "fail");
   assert.equal(g.exitCode, 1);
   assert.equal(g.errorCount, 12);
   assert.deepEqual(waivedRequirements(g), [],
@@ -117,8 +120,8 @@ test("E62 (the pin has no floor): a garbage pin value grades at FULL strength, s
 
 test("E62 (the pin has no floor): a pin AHEAD of the toolkit grades at full strength too", () => {
   const dir = cloneWithPin("1.0");
-  const g = runGate(dir);
-  assert.equal(evaluate(dir).tier, "none");
+  const g = runGate(dir, undefined, HOUSE);
+  assert.equal(evaluate(dir, HOUSE).result, "fail");
   assert.equal(g.exitCode, 1);
   assert.equal(g.errorCount, 12);
   assert.deepEqual(waivedRequirements(g), [],
@@ -159,8 +162,8 @@ function cloneWithOverBudgetSkill() {
 
 test("W6 finding 2: a warning the pin cannot waive (U7, over-budget) makes warnCount and the currency category's waivedCount provably different", () => {
   const dir = cloneWithOverBudgetSkill();
-  const g = runGate(dir);
-  const e = evaluate(dir);
+  const g = runGate(dir, undefined, HOUSE);
+  const e = evaluate(dir, HOUSE);
 
   // The baseline: pin-abuse's own 11 pin-waived warnings, unchanged by adding a 12th that is NOT one.
   assert.equal(g.errorCount, 0);

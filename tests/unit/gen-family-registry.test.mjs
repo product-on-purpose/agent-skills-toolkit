@@ -1,14 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { readFileSync, mkdtempSync, existsSync } from "node:fs";
+import { cpSync, readFileSync, mkdirSync, mkdtempSync, existsSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 
 import { pinnedTargets, fetchMembers } from "../../scripts/lib/fetch-members.mjs";
 import { main, parseArgs, renderBanner, renderUnmeasurable, withBanner, NARRATIVE_URL } from "../../scripts/gen-family-registry.mjs";
-import { TIER_SCOPE_SENTENCE } from "../../scripts/gen-site-reports.mjs";
+import { RESULT_SCOPE_SENTENCE, RULES_URL } from "../../scripts/lib/run-result.mjs";
+import { edited, withPlugin } from "./_tierless-plugin.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "../..");
@@ -66,12 +68,38 @@ test("an unreachable catalogue writes a DATED could-not-measure page and exits 0
   assert.match(html, /could not measure/i);
   assert.match(html, /2026-09-02/, "the attempt must be dated, or it is indistinguishable from a stale page");
   assert.match(html, /Repository not found/, "the reason belongs on the page, not only in a build log");
-  assert.ok(!/in sync|FAILS OWN CLAIM/.test(html), "it must not show a table it did not measure");
+  assert.ok(!/in sync|FAILS|<table/.test(html), "it must not show a table it did not measure");
 });
 
-test("the could-not-measure page still carries the tier-scope sentence and the narrative link", () => {
+test("a member cannot waive a core rule for itself in the registry", () => {
+  const BROKEN_LINK = edited("skills/nb-tidy/SKILL.md", "references/headings.md", "references/gone.md");
+  const url = "https://example.invalid/notebook-tools.git";
+  const page = (config) => withPlugin({ change: BROKEN_LINK, config }, (plugin) => {
+    const out = path.join(scratch(), "registry.html");
+    const fetchAtSha = ({ url: from, dir }) => {
+      if (from === url) cpSync(plugin, dir, { recursive: true });
+      else {
+        mkdirSync(path.join(dir, ".claude-plugin"), { recursive: true });
+        writeFileSync(path.join(dir, ".claude-plugin/marketplace.json"), JSON.stringify({ name: "c", plugins: [{ name: "notebook-tools", version: "1.2.0", source: { source: "url", url, sha: "1" } }] }));
+      }
+      for (const args of [["init", "-q"], ["remote", "add", "origin", from]]) execFileSync("git", args, { cwd: dir });
+      return { ok: true };
+    };
+    assert.equal(main(["--out", out, "--work-dir", scratch()], { fetchAtSha }), 0);
+    return readFileSync(out, "utf8");
+  });
+  const waived = page({ suppressions: [{ reqId: "U6", reason: "not now" }] }), lowered = page({ rules: { U6: "off" } });
+  for (const html of [waived, lowered]) {
+    assert.match(html, />FAILS</, "the row of the member");
+    assert.match(html, /--mode published-verdict/, "and the page says how to repeat it");
+    assert.match(html, /A member's own waivers of core rules do not count on this page\./, "and why its own check may differ");
+  }
+});
+
+test("the could-not-measure page still carries the result-scope sentence and the narrative link", () => {
   const html = renderUnmeasurable({ measuredAt: "2026-09-02", why: "timeout" });
-  assert.ok(html.includes(TIER_SCOPE_SENTENCE));
+  assert.ok(html.includes(RESULT_SCOPE_SENTENCE));
+  assert.ok(html.includes(RULES_URL));
   assert.ok(html.includes(NARRATIVE_URL));
 });
 

@@ -19,7 +19,7 @@ function isFile(p) { return existsSync(p) && statSync(p).isFile(); }
 export function check(ctx) {
   const rn = path.join(ctx.root, "RELEASE-NOTES.md");
   if (!isFile(rn)) {
-    return [finding(meta.id, SEVERITY.ERROR, "RELEASE-NOTES.md is missing at the repository root; Gold requires a curated, user-facing RELEASE-NOTES.md distinct from CHANGELOG.md (Standard sec 2.6 G5, sec 10.6).", { file: "RELEASE-NOTES.md", reqId: meta.reqId })];
+    return [finding(meta.id, SEVERITY.ERROR, "RELEASE-NOTES.md is missing at the repository root; this rule requires a curated, user-facing RELEASE-NOTES.md distinct from CHANGELOG.md (Standard sec 2.6 G5, sec 10.6).", { file: "RELEASE-NOTES.md", reqId: meta.reqId })];
   }
   let notes;
   try {
@@ -28,7 +28,7 @@ export function check(ctx) {
     return [finding(meta.id, SEVERITY.ERROR, `RELEASE-NOTES.md could not be read: ${e.message}`, { file: "RELEASE-NOTES.md", reqId: meta.reqId })];
   }
   if (notes.trim().length === 0) {
-    return [finding(meta.id, SEVERITY.ERROR, "RELEASE-NOTES.md is empty; Gold requires a curated, user-facing RELEASE-NOTES.md (Standard sec 2.6 G5, sec 10.6).", { file: "RELEASE-NOTES.md", reqId: meta.reqId })];
+    return [finding(meta.id, SEVERITY.ERROR, "RELEASE-NOTES.md is empty; this rule requires a curated, user-facing RELEASE-NOTES.md (Standard sec 2.6 G5, sec 10.6).", { file: "RELEASE-NOTES.md", reqId: meta.reqId })];
   }
   const cl = path.join(ctx.root, "CHANGELOG.md");
   if (isFile(cl)) {

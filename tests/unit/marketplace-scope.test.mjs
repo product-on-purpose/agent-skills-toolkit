@@ -69,8 +69,8 @@ function writeCatalogue(root, plugins, extra = {}) {
 }
 
 /**
- * A member that is a REAL, gate-clean plugin: a copy of templates/seed-plugin, which grades exit 0 at
- * its declared universal tier. Copying the seed rather than hand-rolling a directory is deliberate -
+ * A member that is a REAL, gate-clean plugin: a copy of templates/seed-plugin, which exits 0 under the
+ * core rules. Copying the seed rather than hand-rolling a directory is deliberate -
  * a hand-rolled "plugin" would be graded against the same 30 checks and fail for reasons that have
  * nothing to do with what these tests are about.
  */
@@ -622,15 +622,19 @@ test("aggregation: GREEN when every graded member satisfies its own claim, with 
   }
 });
 
-test("aggregation: RED when one member fails ITS OWN claim, and the report names it", () => {
+test("aggregation: RED when one member fails the rules IT CHOSE, and the report names it", () => {
   const root = tmp();
   const siblings = tmp();
   try {
     writeMember(path.join(siblings, "alpha"), { name: "alpha", version: "0.1.0", tier: "universal" });
-    // Same tree, but declaring Gold: it now fails its OWN claim without anything about it changing.
-    writeMember(path.join(siblings, "overclaimer"), { name: "overclaimer", version: "0.1.0", tier: "advanced" });
+    // Same tree and a Gold tier, but no config: the tier asks for nothing, so this member passes.
+    writeMember(path.join(siblings, "tiered"), { name: "tiered", version: "0.1.0", tier: "advanced" });
+    // Same again, and its own config asks for the house rules, which the seed does not satisfy.
+    const overclaimer = writeMember(path.join(siblings, "overclaimer"), { name: "overclaimer", version: "0.1.0", tier: "advanced" });
+    writeFileSync(path.join(overclaimer, "askit.config.json"), JSON.stringify({ profile: "house" }));
     writeCatalogue(root, [
       { name: "alpha", version: "0.1.0", source: "./../" + path.basename(siblings) + "/alpha" },
+      { name: "tiered", version: "0.1.0", source: { source: "url", url: "https://x/tiered.git", sha: "p" } },
       { name: "overclaimer", version: "0.1.0", source: { source: "url", url: "https://x/overclaimer.git", sha: "p" } },
     ]);
     const r = evaluateMarketplace(root, { searchRoots: [siblings] });
@@ -640,7 +644,8 @@ test("aggregation: RED when one member fails ITS OWN claim, and the report names
     // No COLLECTION-level error was raised: the red comes purely from a member's own verdict, which is
     // what "self-consistency worst-member" means and is why the report must make the source obvious.
     assert.equal(r.summary.errors, 0);
-    assert.match(formatMarketplaceReport(r), /FAILS OWN CLAIM] overclaimer/);
+    assert.match(formatMarketplaceReport(r), /\[FAILS] overclaimer/);
+    assert.match(formatMarketplaceReport(r), /\[ok] tiered/);
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(siblings, { recursive: true, force: true });
@@ -984,24 +989,27 @@ test("a member's own verdict is IDENTICAL whether it is graded alone or as part 
   // The governing invariant of the release, asserted rather than asserted-in-prose: marketplace scope
   // aggregates verdicts the gate already computes and introduces no new per-member semantics.
   //
-  // The comparison is against runGate + computeTierReport, which is exactly what `check.mjs` runs for a
-  // plugin graded on its own, and against evaluate()'s independently-computed tier. It is deliberately
-  // NOT against evaluate().summary.errors: that count is every error finding, while a GATE error count
-  // is filtered by the declared-tier ceiling. Both are correct for their own question, and asserting
-  // they are equal would be comparing two different counting conventions rather than testing anything.
+  // The comparison is against runGate, which is exactly what `check.mjs` runs for a plugin graded on its
+  // own, and against evaluate()'s independently-computed result.
   const root = tmp();
   const siblings = tmp();
   try {
     const member = writeMember(path.join(siblings, "alpha"), { name: "alpha", version: "0.1.0" });
+    // With the house rules chosen the seed has errors, so the two sides have something to disagree about.
+    writeFileSync(path.join(member, "askit.config.json"), JSON.stringify({ profile: "house" }));
     writeCatalogue(root, [{ name: "alpha", version: "0.1.0", source: { source: "url", url: "https://x/alpha.git", sha: "p" } }]);
 
     const ctx = loadPlugin(member);
     const aloneGate = runGate(member, ctx);
     const aloneTier = computeTierReport(member, ctx, aloneGate.findings);
+    assert.ok(aloneGate.errorCount > 0, "the member must have errors for the parity below to mean anything");
     const asMember = evaluateMarketplace(root, { searchRoots: [siblings] }).members[0];
 
     assert.equal(asMember.earnedTier, aloneTier.tier);
-    assert.equal(asMember.declaredTier, ctx.library.data.tier);
+    assert.equal(asMember.declaredTier, null, "the tier in library.json is not carried into the report");
+    assert.equal(asMember.result, aloneGate.result);
+    assert.equal(asMember.tierRetirementNotice, aloneGate.tierRetirementNotice);
+    assert.ok(asMember.tierRetirementNotice, "and both say that the tier does nothing");
     assert.equal(asMember.errors, aloneGate.errorCount);
     assert.equal(asMember.warns, aloneGate.warnCount);
     assert.equal(asMember.exitCode, aloneGate.exitCode);
@@ -1009,6 +1017,7 @@ test("a member's own verdict is IDENTICAL whether it is graded alone or as part 
     // The independently-computed tier from evaluate()'s own pipeline agrees too, so the equality is not
     // an artifact of both sides calling the same function.
     assert.equal(asMember.earnedTier, evaluate(member).tier);
+    assert.equal(asMember.result, evaluate(member).result);
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(siblings, { recursive: true, force: true });
@@ -1026,9 +1035,15 @@ test("a member's health is IDENTICAL whether it is graded alone or as part of a 
     const member = writeMember(path.join(siblings, "alpha"), { name: "alpha", version: "0.1.0" });
     writeCatalogue(root, [{ name: "alpha", version: "0.1.0", source: { source: "url", url: "https://x/alpha.git", sha: "p" } }]);
 
+    // Under the core rules two of the categories are switched off, and "off" on both sides compares nothing.
+    writeFileSync(path.join(member, "askit.config.json"), JSON.stringify({ profile: "house" }));
+    // The seed has no skill, and then "substance" has nothing to score.
+    mkdirSync(path.join(member, "skills/alpha-note"), { recursive: true });
+    writeFileSync(path.join(member, "skills/alpha-note/SKILL.md"), "---\nname: alpha-note\ndescription: Files a note. Use when a note has no folder.\n---\n\nPut the note in the folder that its first heading names.\n");
     const alone = evaluate(member);
     const asMember = evaluateMarketplace(root, { searchRoots: [siblings] }).members[0];
 
+    assert.deepEqual([alone.health.categories.currency.state, alone.health.categories.substance.state], ["scored", "scored"]);
     assert.ok(alone.health, "the member graded alone must produce a health number (advisoryLayer defaults to on)");
     assert.deepEqual(
       asMember.health,

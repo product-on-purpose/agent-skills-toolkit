@@ -2,10 +2,9 @@
 // what-it-does: decorates the evaluate() conformance object with a staged current-to-target bring-to-conformance plan
 // why:          askit-migrate needs a shareable migration assessment; it reuses the one report renderer via reportType "migration" (E1)
 // used-by:      scripts/evaluate.mjs (--report=migration) and the askit-migrate skill
-import path from "node:path";
 import { evaluate } from "../evaluate.mjs";
-import { declaresNoTier } from "./config.mjs";
-import { readJsonSafe } from "./fs-utils.mjs";
+import { loadConfig, ORIGIN } from "./config.mjs";
+import { RESULT, withCommandOf } from "./run-result.mjs";
 import { TIER_ORDER, tierForReq } from "./tier.mjs";
 import { metaFor } from "./report-meta.mjs";
 
@@ -18,10 +17,11 @@ const effSev = (f) => f.effectiveSeverity ?? f.severity;
  * not enough; it only carries the immediate next tier).
  */
 export function migrateReport(target, opts = {}) {
-  // A target without a tier runs the core rules, so every stage above the first would come back empty and
-  // read "nothing blocks this". Whoever names a level is asking about all of its rules (ADR 0067).
-  const noTier = declaresNoTier(readJsonSafe(path.join(target, "library.json")));
-  const base = evaluate(target, noTier && opts.profile === undefined ? { ...opts, profile: "house" } : opts);
+  // The default is the core rules, so every stage above the first would come back empty and read "nothing
+  // blocks this". Whoever names a level is asking about all of its rules (ADR 0067), unless somebody already
+  // chose which rules this plugin is held to.
+  const nobodyChose = opts.profile === undefined && loadConfig(target).config.profile.origin === ORIGIN.DEFAULT;
+  const base = evaluate(target, nobodyChose ? { ...opts, profile: "house" } : opts);
   const currentTier = base.tier ?? "none";
   const targetTier = opts.targetTier ?? "advanced";
   if (!TIER_ORDER.includes(targetTier)) {
@@ -37,14 +37,16 @@ export function migrateReport(target, opts = {}) {
   const curIdx = currentTier === "none" ? -1 : TIER_ORDER.indexOf(currentTier);
   const tgtIdx = TIER_ORDER.indexOf(targetTier);
   const stages = [];
-  for (let i = curIdx + 1; i <= tgtIdx; i++) {
+  // A run that stopped has no answer for any level, so it has no plan. "Nothing to fix" would be one.
+  const stopped = base.result === RESULT.COULD_NOT_RUN;
+  for (let i = curIdx + 1; !stopped && i <= tgtIdx; i++) {
     const tier = TIER_ORDER[i];
     const blockers = (errorsByTier[tier] ?? []).map((f) => {
       const m = metaFor(f.reqId);
       return {
         reqId: f.reqId,
         message: f.message,
-        fixPrompt: f.file ? m.fixPrompt.replace(/<component>/g, f.file) : m.fixPrompt,
+        fixPrompt: withCommandOf(f.file ? m.fixPrompt.replace(/<component>/g, () => f.file) : m.fixPrompt, base),
         effort: m.effort,
       };
     });

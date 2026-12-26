@@ -4,9 +4,9 @@
 // used-by:      scripts/evaluate.mjs (--format), the askit-evaluate skill
 import { metaFor } from "./report-meta.mjs";
 import { renderResultHtml, renderResultMarkdown } from "./result-render.mjs";
-import { resultWord } from "./run-result.mjs";
+import { commandFolder, commandOf, resultWord } from "./run-result.mjs";
 import { mdCodeSpan } from "./md-escape.mjs";
-import { effSev, escapeHtml, escapeMd, basename, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand } from "./report-shared.mjs";
+import { effSev, escapeHtml, escapeMd, inert, inertTable, folderOf, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand } from "./report-shared.mjs";
 import { TIER_NAME, TIER_SUB, TIER_ORDER } from "./tier.mjs";
 
 // --- tier display vocabulary (universal/convergent/advanced -> Bronze/Silver/Gold) ---
@@ -32,9 +32,9 @@ function statusFor(reqId, report, conditional) {
 }
 
 
-// A report with a `verdict` is about a target that declares no tier (ADR 0067), and it has its own renderer.
-// The migration report is the exception: it exists only because somebody asked for a level by name.
-const hasNoLevels = (report) => report?.verdict !== undefined && report.reportType !== "migration";
+// Every report this toolkit writes now has a `verdict` (ADR 0067), and lib/result-render.mjs draws it. What is
+// left for the renderer below is a report file that an older version wrote about a plugin with a tier.
+const hasNoLevels = (report) => report?.verdict !== undefined;
 
 // Build one view-model from the report object + opts, so both renderers project the same numbers.
 function deriveModel(report, opts = {}) {
@@ -131,7 +131,7 @@ function deriveModel(report, opts = {}) {
 
   return {
     scope: report.scope, isPlugin,
-    subject: lib?.name ?? basename(report.target),
+    subject: lib?.name ?? folderOf(report),
     version: lib?.version ?? null,
     // NEVER fall back to report.tier here. That is the EARNED tier, and using it as the DECLARED tier
     // made a subject with no library.json render "declares the Gold (Advanced) tier and earns Gold",
@@ -896,16 +896,18 @@ function deriveCollectionModel(report, opts = {}) {
     label: m.name ?? `plugins[${m.index}]`,
     // A member without a tier has no level to declare or to earn, so its cells carry its result instead.
     declaredName: m.noTier ? "no tier" : m.declaredTier ? (TIER_SUB[m.declaredTier] ?? m.declaredTier) : "none declared",
-    earnedName: m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause}` : m.noTier ? resultWord(m.result, m.warns) : m.earnedTier ? (TIER_SUB[m.earnedTier] ?? m.earnedTier) : "-",
-    statusLabel: m.status === "resolved" ? (m.failsOwnClaim ? "FAILS OWN CLAIM" : "OK") : m.status === "not-graded" ? "NOT GRADED" : "UNRESOLVABLE",
+    earnedName: m.gradingError ? `No result: ${m.gradingError}` : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause}` : m.noTier ? resultWord(m.result, m.warns) : m.earnedTier ? (TIER_SUB[m.earnedTier] ?? m.earnedTier) : "-",
+    statusLabel: m.gradingError ? "NOT CHECKED" : m.status === "resolved" ? (m.failsOwnClaim ? "FAILS" : "OK") : m.status === "not-graded" ? "NOT GRADED" : "UNRESOLVABLE",
+    // A member whose check threw has no counts. Three zeros would read as a clean member.
+    counts: m.status === "resolved" && !m.gradingError ? [m.errors, m.warns, m.standardDebt].map(String) : ["-", "-", "-"],
   }));
-  // True when at least one graded member still declares a tier. Without one, the two tier columns and the
-  // sentences about levels have nothing to describe.
-  const resolved = members.filter((m) => m.status === "resolved");
   return {
-    anyTier: resolved.length === 0 || resolved.some((m) => !m.noTier),
+    // No member has a tier any more (ADR 0067), so the tier columns and the sentences about levels never print.
+    anyTier: false,
     scope: "marketplace",
-    subject: report.catalogue?.name ?? basename(report.target),
+    command: commandOf(report),
+    commandFolder: commandFolder(report),
+    subject: report.catalogue?.name ?? folderOf(report),
     version: report.catalogue?.version ?? null,
     owner: report.catalogue?.owner ?? null,
     target: report.target,
@@ -939,9 +941,9 @@ const COLLECTION_LIMIT_NOTE =
 function renderCollectionMarkdown(report, opts = {}) {
   const m = deriveCollectionModel(report, opts);
   const out = [];
-  out.push(`# ${m.subject} - Collection Evaluation`);
+  out.push(`# ${inert(m.subject)} - Collection Evaluation`);
   out.push("");
-  out.push(`> Marketplace-scope evaluation of the ${m.coverage.total}-member catalogue${m.version ? ` (catalogue v${m.version})` : ""}. ${m.anyTier ? "Each member is graded at ITS OWN declared tier and ITS OWN Standard pin; the collection is red if any member fails its own claim, or if the catalogue itself is broken." : "Each member is checked with the core rules and the house rules IT CHOSE, at ITS OWN Standard pin; the collection is red if any member fails, or if the catalogue itself is broken."}`);
+  out.push(`> Marketplace-scope evaluation of the ${m.coverage.total}-member catalogue${m.version ? ` (catalogue v${inert(m.version)})` : ""}. ${m.anyTier ? "Each member is graded at ITS OWN declared tier and ITS OWN Standard pin; the collection is red if any member fails its own claim, or if the catalogue itself is broken." : "Each member is checked with the core rules and the house rules IT CHOSE, at ITS OWN Standard pin; the collection is red if any member fails, or if the catalogue itself is broken."}`);
   out.push("");
 
   out.push("## 01 Verdict");
@@ -954,8 +956,8 @@ function renderCollectionMarkdown(report, opts = {}) {
   }
   if (m.summary.failingMembers?.length) {
     out.push(m.anyTier
-      ? `Members failing their own declared claim: **${m.summary.failingMembers.map((n) => escapeMd(n)).join(", ")}**. A member fails its own claim when its own gate would fail; no collection-level tier expectation is invented for anybody.`
-      : `Members that fail: **${m.summary.failingMembers.map((n) => escapeMd(n)).join(", ")}**. A member fails here exactly when its own check would fail.`);
+      ? `Members failing their own declared claim: **${m.summary.failingMembers.map((n) => inert(n)).join(", ")}**. A member fails its own claim when its own gate would fail; no collection-level tier expectation is invented for anybody.`
+      : `Members that fail: **${m.summary.failingMembers.map((n) => inert(n)).join(", ")}**. A graded member is listed here exactly when its own check, run with the same options, would not pass.${m.mode === "published-verdict" ? " In the published-verdict mode, a member's own waivers of core rules do not count." : ""}`);
     out.push("");
   }
   out.push(`> ${COLLECTION_LIMIT_NOTE}`);
@@ -963,15 +965,13 @@ function renderCollectionMarkdown(report, opts = {}) {
 
   out.push("## 02 Member ledger");
   out.push("");
-  out.push(mdTable(
+  out.push(inertTable(
     ["Member", "Status", ...(m.anyTier ? ["Declares", "Earns"] : ["Result"]), "Errors", "Warns", "Standard debt", "Entry version", "Pin", "Graded sha", "Divergence"],
     m.members.map((x) => [
       x.label, x.statusLabel,
       ...(m.anyTier ? [x.status === "resolved" ? x.declaredName : "-"] : []),
       x.status === "resolved" ? x.earnedName : "-",
-      x.status === "resolved" ? String(x.errors) : "-",
-      x.status === "resolved" ? String(x.warns) : "-",
-      x.status === "resolved" ? String(x.standardDebt) : "-",
+      ...x.counts,
       x.entryVersion ?? "-",
       shortSha(x.pinSha), shortSha(x.gradedSha),
       x.status !== "resolved" ? "-" : x.diverged ? "DIVERGED" : x.pinSha && x.gradedSha ? "in sync" : "not comparable",
@@ -980,13 +980,29 @@ function renderCollectionMarkdown(report, opts = {}) {
   out.push("");
   out.push("**Standard debt** counts the findings held below their severity by that member's own Standard pin - either because the check did not exist at that pin, or because a tightening has not reached it yet. It is what makes green-by-an-old-pin visible rather than flattering.");
   out.push("");
+  const retired = m.members.filter((x) => x.tierRetirementNotice);
+  if (retired.length) {
+    out.push("### Members that still have a `tier`");
+    out.push("");
+    for (const x of retired) out.push(`- **${inert(x.label)}**: ${x.tierRetirementNotice}`);
+    out.push("");
+  }
+  const warned = m.members.filter((x) => x.settingWarnings);
+  if (warned.length) {
+    out.push("### Warnings about a member's `askit.config.json`");
+    out.push("");
+    out.push("They are about the configuration and not about the plugin, and the result above does not count them.");
+    out.push("");
+    for (const x of warned) for (const w of x.settingWarnings) out.push(`- **${inert(x.label)}**: ${inert(w)}`);
+    out.push("");
+  }
   const notResolved = m.members.filter((x) => x.status !== "resolved");
   if (notResolved.length) {
     out.push("### Members not graded, and why");
     out.push("");
     out.push("An **unresolvable** entry is a defect in the catalogue and reds the collection: an installer following it receives nothing. A member **not graded** is a gap in this machine, not in the artifact, and never reds.");
     out.push("");
-    for (const x of notResolved) out.push(`- **${escapeMd(x.label)}** (${x.statusLabel}, source kind ${escapeMd(x.sourceKind ?? "unrecognized")}): ${escapeMd(x.reason ?? "")}`);
+    for (const x of notResolved) out.push(`- **${inert(x.label)}** (${x.statusLabel}, source kind ${inert(x.sourceKind ?? "unrecognized")}): ${inert(x.reason ?? "")}`);
     out.push("");
   }
 
@@ -997,7 +1013,7 @@ function renderCollectionMarkdown(report, opts = {}) {
   } else {
     out.push("These are the defects that exist only BETWEEN members. No member's own gate reports any of them.");
     out.push("");
-    out.push(mdTable(["Severity", "Class", "Finding"], m.findings.map((f) => [f.severity, f.check, f.message])));
+    out.push(inertTable(["Severity", "Class", "Finding"], m.findings.map((f) => [f.severity, f.check, f.message])));
   }
   out.push("");
 
@@ -1005,14 +1021,14 @@ function renderCollectionMarkdown(report, opts = {}) {
   out.push("");
   out.push("Deterministic, but not conformance facts. Nothing in this section can move the collection verdict or the exit code.");
   out.push("");
-  out.push(`- **Cross-member trigger-surface overlap:** ${m.advisory.triggerSurface.length ? m.advisory.triggerSurface.map((r) => `${escapeMd(r.a)} / ${escapeMd(r.b)} (${r.similarity})`).join("; ") : "none above threshold"}`);
-  out.push(`- **Command-versus-skill divergence:** ${m.advisory.commandSkillDivergence.length ? m.advisory.commandSkillDivergence.map((r) => `${escapeMd(r.member)}: ${escapeMd(r.name)}`).join("; ") : "none"}`);
-  out.push(`- **Content lineage between members:** ${m.advisory.contentLineage.length ? m.advisory.contentLineage.map((r) => escapeMd(r.copies.join(" = "))).join("; ") : "none"}`);
+  out.push(`- **Cross-member trigger-surface overlap:** ${m.advisory.triggerSurface.length ? m.advisory.triggerSurface.map((r) => `${inert(r.a)} / ${inert(r.b)} (${r.similarity})`).join("; ") : "none above threshold"}`);
+  out.push(`- **Command-versus-skill divergence:** ${m.advisory.commandSkillDivergence.length ? m.advisory.commandSkillDivergence.map((r) => `${inert(r.member)}: ${inert(r.name)}`).join("; ") : "none"}`);
+  out.push(`- **Content lineage between members:** ${m.advisory.contentLineage.length ? m.advisory.contentLineage.map((r) => inert(r.copies.join(" = "))).join("; ") : "none"}`);
   out.push("");
 
   out.push("## 05 Report metadata");
   out.push("");
-  out.push(mdTable(["Field", "Value"], [
+  out.push(inertTable(["Field", "Value"], [
     ["Catalogue", m.subject],
     ["Catalogue version", m.version ?? "(unspecified)"],
     ["Owner", m.owner ?? "(unspecified)"],
@@ -1025,6 +1041,8 @@ function renderCollectionMarkdown(report, opts = {}) {
     ["Evaluated", m.date],
     ["Exit code", String(m.exitCode)],
   ]));
+  out.push("");
+  out.push(`To repeat the run on the same checkouts, run \`${m.command}\` in ${m.commandFolder}.`);
   out.push("");
   return out.join("\n");
 }
@@ -1045,14 +1063,14 @@ function renderCollectionHtml(report, opts = {}) {
   const kpis = `<div class="kpis">
     <div class="kpi ${red ? "accent-fail" : "accent-pass"}"><div class="k">Collection verdict</div><div class="v">${escapeHtml(m.verdict.toUpperCase())}</div><div class="n">${m.verdict === "unknown" ? "no member could be graded" : "self-consistency worst-member"}</div></div>
     <div class="kpi"><div class="k">Coverage</div><div class="v">${m.coverage.graded}<small>/${m.coverage.total}</small></div><div class="n">members graded</div></div>
-    <div class="kpi accent-fail"><div class="k">Failing own claim</div><div class="v">${m.summary.failingMembers?.length ?? 0}</div><div class="n">${(m.summary.failingMembers ?? []).map((n) => escapeHtml(n)).join(", ") || "none"}</div></div>
+    <div class="kpi accent-fail"><div class="k">Members that fail</div><div class="v">${m.summary.failingMembers?.length ?? 0}</div><div class="n">${(m.summary.failingMembers ?? []).map((n) => escapeHtml(n)).join(", ") || "none"}</div></div>
     <div class="kpi accent-warn"><div class="k">Collection findings</div><div class="v">${m.summary.errors + m.summary.warns}</div><div class="n">${m.summary.errors} error, ${m.summary.warns} warn</div></div>
     <div class="kpi"><div class="k">Unresolvable entries</div><div class="v">${m.coverage.unresolvable}</div><div class="n">broken catalogue entries</div></div>
   </div>`;
 
   const verdictCard = `<div class="verdictcard">
     <div class="lockup"><div class="seal ${red ? "" : "gold"}"><div><div class="tier" style="font-size:15px">${escapeHtml(m.verdict.toUpperCase())}</div><div class="tlbl">collection</div></div></div>
-    <div class="vtext"><div class="ve">Verdict</div><div class="vg">${m.verdict === "unknown" ? "No member could be graded, so this run has no evidence to pass or fail on. This is not a green." : m.verdict === "red" ? "At least one member fails its own claim, or the catalogue is broken" : "Every graded member satisfies its own claim"}</div>
+    <div class="vtext"><div class="ve">Verdict</div><div class="vg">${m.verdict === "unknown" ? "No member could be graded, so this run has no evidence to pass or fail on. This is not a green." : m.verdict === "red" ? "At least one member fails, or the catalogue is broken" : "Every graded member passes"}</div>
     <div class="vsub">Graded ${m.coverage.graded} of ${m.coverage.total} member(s)${m.coverage.notGraded ? `; ${m.coverage.notGraded} not graded (absent locally or remote-only source)` : ""}${m.coverage.unresolvable ? `; ${m.coverage.unresolvable} unresolvable entr${m.coverage.unresolvable === 1 ? "y" : "ies"}` : ""}.</div></div></div></div>`;
 
   const masthead = `<header class="masthead" id="s01"><div class="wrap">
@@ -1070,9 +1088,7 @@ function renderCollectionHtml(report, opts = {}) {
       <td><span class="badge ${x.statusLabel === "OK" ? "b-pass" : x.statusLabel === "NOT GRADED" ? "b-na" : "b-fail"}">${escapeHtml(x.statusLabel)}</span></td>${m.anyTier ? `
       <td>${escapeHtml(x.status === "resolved" ? x.declaredName : "-")}</td>` : ""}
       <td>${escapeHtml(x.status === "resolved" ? x.earnedName : "-")}</td>
-      <td>${escapeHtml(x.status === "resolved" ? String(x.errors) : "-")}</td>
-      <td>${escapeHtml(x.status === "resolved" ? String(x.warns) : "-")}</td>
-      <td>${escapeHtml(x.status === "resolved" ? String(x.standardDebt) : "-")}</td>
+      ${x.counts.map((c) => `<td>${escapeHtml(c)}</td>`).join("\n      ")}
       <td>${escapeHtml(x.entryVersion ?? "-")}</td>
       <td><code>${escapeHtml(shortSha(x.pinSha))}</code></td>
       <td><code>${escapeHtml(shortSha(x.gradedSha))}</code></td>
@@ -1080,6 +1096,14 @@ function renderCollectionHtml(report, opts = {}) {
     </tr>`).join("")}</tbody></table></div>
     <div class="aside" style="margin-top:14px"><h4>What the columns mean</h4><p><b>Standard debt</b> counts findings held below their severity by that member's own Standard pin, whether the check postdates the pin or a tightening has not reached it yet: green-by-an-old-pin, made visible. <b>Pin</b> is what the catalogue advertises; <b>Graded</b> is the checkout this run actually read. They are shown for every member, including the ones where they agree.</p></div>`;
 
+  const retired = m.members.filter((x) => x.tierRetirementNotice);
+  const retiredBody = retired.length
+    ? `<div class="aside" style="margin-top:14px"><h4>Members that still have a <code>tier</code></h4><ul class="refs">${retired.map((x) => `<li><span class="tag">TIER</span><span><span class="ck">${escapeHtml(x.label)}</span> - ${escapeHtml(x.tierRetirementNotice)}</span></li>`).join("")}</ul></div>`
+    : "";
+  const warned = m.members.filter((x) => x.settingWarnings);
+  const warnedBody = warned.length
+    ? `<div class="aside" style="margin-top:14px"><h4>Warnings about a member's <code>askit.config.json</code></h4><p>They are about the configuration and not about the plugin, and the result above does not count them.</p><ul class="refs">${warned.flatMap((x) => x.settingWarnings.map((w) => `<li><span class="tag">SETTING</span><span><span class="ck">${escapeHtml(x.label)}</span> - ${escapeHtml(w)}</span></li>`)).join("")}</ul></div>`
+    : "";
   const notResolved = m.members.filter((x) => x.status !== "resolved");
   const notResolvedBody = notResolved.length
     ? `<div class="aside"><h4>Two failures wear the word "unresolved", and only one is a red</h4><p>An <b>unresolvable</b> entry is a defect in the catalogue: an installer following it receives nothing, so it reds the collection. A member <b>not graded</b> is a gap in this machine rather than in the artifact, and never reds.</p></div>
@@ -1109,7 +1133,7 @@ function renderCollectionHtml(report, opts = {}) {
     ["Exit code", String(m.exitCode)],
   ];
   const metaBody = `<div class="panel"><div class="meta-grid">${metaItems.map(([k, v]) => `<div><span class="mk">${escapeHtml(k)}</span><span class="mv">${escapeHtml(v)}</span></div>`).join("")}</div></div>
-    <p class="footnote">Generated by the askit-evaluate collection renderer. Every number here is reproducible: re-run <code>node scripts/evaluate.mjs &lt;catalogue&gt;</code>. This renderer adds no judgment and does not change the verdict.</p>`;
+    <p class="footnote">Generated by the askit-evaluate collection renderer. To repeat the run on the same checkouts, run <code>${escapeHtml(m.command)}</code> in ${m.commandFolder}. This renderer adds no judgment and does not change the verdict.</p>`;
 
   const toc = `<nav id="toc">
     <a href="#s01"><span class="ix">01</span><span>Verdict</span></a>
@@ -1141,7 +1165,7 @@ function renderCollectionHtml(report, opts = {}) {
     ${masthead}
     <div class="wrap">
       ${htmlSection("s01b", "--", "What this run actually graded", "Stated in words, not left to the pin columns alone.", `<div class="aside"><h4>Scope of this verdict</h4><p>${escapeHtml(COLLECTION_LIMIT_NOTE)}</p></div>`)}
-      ${htmlSection("s02", "02", "Member ledger", "One row per catalogue entry, with the pin columns shown unconditionally.", ledger)}
+      ${htmlSection("s02", "02", "Member ledger", "One row per catalogue entry, with the pin columns shown unconditionally.", ledger + warnedBody + retiredBody)}
       ${htmlSection("s03", "03", "Not graded, and why", "The difference between a broken artifact and an incomplete workstation.", notResolvedBody)}
       ${htmlSection("s04", "04", "Collection findings", "Defects that exist only between members; no member's own gate reports these.", findingsBody)}
       ${htmlSection("s05", "05", "Advisory", "Deterministic, and structurally unable to move the verdict.", advisoryBody)}

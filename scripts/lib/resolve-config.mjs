@@ -7,7 +7,7 @@
 //               the gate deterministic (a pure data transform over the finding array, no model, no I/O)
 // used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/tier-report.mjs
 import { ORIGIN } from "./config.mjs";
-import { PROFILES } from "./profiles.mjs";
+import { DEFAULT_PROFILE, PROFILES } from "./profiles.mjs";
 import { matchSuppression } from "./suppressions.mjs";
 import { activeConstraints, latestDue, lowerSeverity, SEVERITY_RANK } from "./standard-ceiling.mjs";
 import { BASELINE } from "./standard-version.mjs";
@@ -181,7 +181,7 @@ export function resolveFindings(findings, config, provenanceByReq, { pinned, sin
   // trust step can tell a rubric the grader chose from one the subject wrote about itself.
   const profileRules = (PROFILES[config.profile.value] ?? PROFILES["askit-library"]).rules;
   const published = config.mode.value === "published-verdict";
-  return findings.map((f) => {
+  return findings.map(({ formerMessage, ...f }) => {
     const declared = f.severity;
     // Provenance and `since` are LOOKED UP, never read off the finding: a finding carries
     // { check, severity, message, file, reqId, migration, line } and neither `provenance` nor `meta`.
@@ -193,7 +193,7 @@ export function resolveFindings(findings, config, provenanceByReq, { pinned, sin
     const profiled = profileRules[f.reqId];
     const subjectResolved = overridden ?? profiled ?? declared;
     let effectiveSeverity = subjectResolved;
-    let sup = matchSuppression(f, config.suppressions);
+    let sup = matchSuppression(f, config.suppressions, formerMessage);
     const subjectSuppression = sup;
 
     // STEP 3: THE TRUST STEP (E38). Runs only in published-verdict mode and only for objective and
@@ -218,12 +218,12 @@ export function resolveFindings(findings, config, provenanceByReq, { pinned, sin
     let trust = null;
     if (published && provenance !== "house") {
       // The profile that would be in force had the SUBJECT chosen nothing: the one in force when the
-      // grader or the default supplied it, and otherwise this target's default. ADR 0044 defined the
-      // trusted resolution that way from the start; reading only grader-owned profiles was equivalent
-      // while the default profile was always the identity one. Since ADR 0067 a target without a tier
-      // defaults to the core rules, where U4 is a warning, and overruling that as if the subject had
-      // lowered it would fail a published verdict over a setting nobody made.
-      const trustedProfile = config.profile.origin === ORIGIN.SUBJECT ? config.defaultProfile : config.profile.value;
+      // grader or the default supplied it, and otherwise the default. ADR 0044 defined the trusted
+      // resolution that way from the start; reading only grader-owned profiles was equivalent while the
+      // default was the identity profile. Since ADR 0067 the default is the core rules, where U4 is a
+      // warning, and overruling that as if the subject had lowered it would fail a published verdict over
+      // a setting nobody made.
+      const trustedProfile = config.profile.origin === ORIGIN.SUBJECT ? DEFAULT_PROFILE : config.profile.value;
       const trustedProfileRules = (PROFILES[trustedProfile] ?? PROFILES["askit-library"]).rules;
       const graderRule = config.rules[f.reqId]?.origin === ORIGIN.GRADER ? config.rules[f.reqId].value : undefined;
       // A grader rule beats a grader profile, the same precedence as steps 1-2.

@@ -1,6 +1,6 @@
 // what-it-is:   the marketplace scope orchestrator (ADR 0039), the third branch of evaluate()
-// what-it-does: grades every locally-resolvable member of a .claude-plugin/marketplace.json catalogue at
-//               ITS OWN declared tier and ITS OWN Standard pin, runs the cross-member analyses, and
+// what-it-does: checks every locally-resolvable member of a .claude-plugin/marketplace.json catalogue with
+//               the core rules and the house rules IT CHOSE, at ITS OWN Standard pin, runs the cross-member analyses, and
 //               aggregates the result as self-consistency worst-member into one collection report object
 // why:          a catalogue is graded by hand today, one member at a time, so a collection can read
 //               healthy while it is undeliverable. The verdict here is a pure function of per-member
@@ -18,8 +18,7 @@ import { computeTierReport } from "../../tier-report.mjs";
 // already but never health. Reuses the SAME computeHealth() every other scope calls, fed from this
 // member's own runGate() result (gate.advisoryFindings / gate.adv4Measurement), never recomputed.
 import { computeHealth } from "../health-score.mjs";
-import { declaresNoTier } from "../config.mjs";
-import { RESULT, resultWord, rulesSentence } from "../run-result.mjs";
+import { repeatCommand, RESULT, resultWord, rulesSentence } from "../run-result.mjs";
 import { shippedStandardEdition } from "../shipped-standard.mjs";
 import { finding, isOperatorFinding, SEVERITY } from "../findings.mjs";
 import { readMarketplaceManifest, looksLikeMarketplaceOfSkills, MANIFEST_REL } from "./manifest.mjs";
@@ -118,7 +117,7 @@ const mkFinding = (check, severity, message, file) => finding(check, severity, m
 
 /**
  * Grade one resolved member exactly as it would be graded alone: `runGate` reads that member's own
- * `library.json` tier and `standard` pin, and `loadConfig` runs rooted at that member's own directory,
+ * `library.json` `standard` pin, and `loadConfig` runs rooted at that member's own directory,
  * which is ADR 0034's invariant ("a flag that is validated must be honored in every scope") extended to
  * a third scope. Nothing here re-decides anything the gate already decided.
  *
@@ -132,14 +131,15 @@ function gradeMember(resolution, opts) {
     // other scope uses, so --no-advisory and advisoryModules (the partition test's injection seam)
     // reach a member's grade exactly as they reach a plugin graded alone - no second implementation.
     const gate = runGate(resolution.dir, ctx, { mode: opts.mode, profile: opts.profile, noAdvisory: opts.noAdvisory, advisoryModules: opts.advisoryModules });
-    const tierReport = computeTierReport(resolution.dir, ctx, gate.findings);
     const live = gate.findings.filter((f) => !f.suppressed);
+    // They quote the member's file: keep each on one line.
+    const operatorMessages = (severity) => live.filter((f) => isOperatorFinding(f) && f.effectiveSeverity === severity).map((f) => f.message.replace(/[\s\p{Cc}]+/gu, " "));
     // W6 finding 5: the DECLARED pin (library.json's own standard field), exactly as evaluate.mjs's
     // plugin branch reads it for the same category - never the ceiling-only `pinned` resolveFindings
     // was given, which currencyCategory() does not take as an input at all.
     const health = computeHealth(ctx, {
-      // The profile this member was graded under, never the caller's raw option: a member without a tier runs
-      // the core rules, and health has to know that the house signals were off (ADR 0067).
+      // The profile this member was graded under, never the caller's raw option: the default is the core rules,
+      // and health has to know that the house signals were off (ADR 0067).
       advisoryLayer: gate.advisoryLayer, profile: gate.config.profile, pinned: ctx.library?.data?.standard,
       shipped: shippedStandardEdition(), resolved: gate.findings,
       advisoryFindings: gate.advisoryFindings, adv4Measurement: gate.adv4Measurement,
@@ -153,16 +153,19 @@ function gradeMember(resolution, opts) {
       advisoryLayer: gate.advisoryLayer,
       advisoryFindings: gate.advisoryFindings,
       health,
-      declaredTier: ctx.library?.data?.tier ?? null,
-      earnedTier: tierReport.tier,
-      // ADR 0067. `noTier` is what separates "declares none" from a manifest nobody could read.
-      noTier: declaresNoTier(ctx.library),
+      // ADR 0067: no member has a tier. The three fields stay for readers of report format 1.
+      declaredTier: null,
+      earnedTier: computeTierReport().tier,
+      noTier: true,
+      ...(gate.tierRetirementNotice ? { tierRetirementNotice: gate.tierRetirementNotice } : {}),
       result: gate.result,
       rules: rulesSentence(gate.described),
       // Without the reason, a reader of the collection report learns that a member stopped and not what to correct.
       ...(gate.result === RESULT.COULD_NOT_RUN
-        ? { couldNotRunBecause: live.filter((f) => isOperatorFinding(f) && f.effectiveSeverity === "error").map((f) => f.message).join("; ").replace(/[\s\p{Cc}]+/gu, " ") } // it quotes the member's file: keep it on one line
+        ? { couldNotRunBecause: operatorMessages("error").join("; ") }
         : {}),
+      // A setting that was ignored leaves the result as it is, so nothing else in this report would name it.
+      ...(operatorMessages("warn").length > 0 ? { settingWarnings: operatorMessages("warn") } : {}),
       standardPin: ctx.library?.data?.standard ?? null,
       errors: gate.errorCount,
       warns: gate.warnCount,
@@ -333,6 +336,8 @@ export function evaluateMarketplace(target, opts = {}) {
   return {
     scope: "marketplace",
     target: root,
+    // Where the members were looked for is shown further down in the report, so the command names no folder.
+    run: { command: repeatCommand("marketplace", opts) + " --members <dir>".repeat(opts.searchRoots?.length ?? 0), folder: path.basename(path.resolve(root)) },
     catalogue: {
       name: manifest.data?.name ?? null,
       version: manifest.data?.metadata?.version ?? null,
@@ -393,9 +398,10 @@ export function formatMarketplaceReport(r) {
       lines.push(`  [${m.status}] ${label} (${m.sourceKind ?? "unknown source"}): ${m.reason}`);
       continue;
     }
-    const claim = m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause.replace(/\.$/, "")}` : m.noTier ? `${resultWord(m.result, m.warns)}: ${m.rules.replace(/\.$/, "")}` : m.declaredTier ? `declares ${m.declaredTier}, earns ${m.earnedTier}` : `undeclared, earns ${m.earnedTier}`;
+    // A member whose check threw has no result. The collection findings below say why.
+    const claim = m.gradingError ? "no result" : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause.replace(/\.$/, "")}` : `${resultWord(m.result, m.warns)}: ${m.rules.replace(/\.$/, "")}`;
     lines.push(
-      `  [${m.failsOwnClaim ? (m.noTier ? "FAILS" : "FAILS OWN CLAIM") : "ok"}] ${label}: ${claim}; ${m.errors} error(s), ${m.warns} warning(s), Standard debt ${m.standardDebt}` +
+      `  [${m.gradingError ? "not checked" : m.failsOwnClaim ? "FAILS" : "ok"}] ${label}: ${claim}${m.gradingError ? "" : `; ${m.errors} error(s), ${m.warns} warning(s), Standard debt ${m.standardDebt}`}` +
       ` | pin ${short(m.pinSha)} entry ${m.entryVersion ?? "-"} graded ${short(m.gradedSha)}${m.diverged ? " DIVERGED" : ""}`
     );
     // ADR 0063: the member's own advisory findings, the same "section of its own" check.mjs and
@@ -403,8 +409,10 @@ export function formatMarketplaceReport(r) {
     // the layer just because it is grading several plugins at once. "" (nothing printed) when the
     // member's own gate never ran (an unresolved/errored member: advisoryFindings is null) or ran and
     // found nothing.
-    const memberAdvisory = formatAdvisorySection(m.advisoryFindings, { noTier: m.noTier });
+    const memberAdvisory = formatAdvisorySection(m.advisoryFindings);
     if (memberAdvisory) lines.push(memberAdvisory);
+    for (const w of m.settingWarnings ?? []) lines.push(`    [warn] its askit.config.json: ${w}`);
+    if (m.tierRetirementNotice) lines.push(`    ${m.tierRetirementNotice}`);
   }
   if (r.findings.length) {
     lines.push("");
@@ -422,8 +430,7 @@ export function formatMarketplaceReport(r) {
     `${r.coverage.unresolvable ? `, ${r.coverage.unresolvable} unresolvable entr${r.coverage.unresolvable === 1 ? "y" : "ies"}` : ""}.`);
   lines.push(`${r.summary.errors} collection error(s), ${r.summary.warns} collection warning(s).`);
   if (r.summary.failingMembers.length) {
-    const anyTier = r.members.some((m) => m.status === "resolved" && !m.noTier);
-    lines.push(`${anyTier ? "Members failing their own declared claim" : "Members that fail"}: ${r.summary.failingMembers.join(", ")}`);
+    lines.push(`Members that fail: ${r.summary.failingMembers.join(", ")}`);
   }
   return lines.join("\n");
 }

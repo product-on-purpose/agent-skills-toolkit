@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { evaluate } from "../../scripts/evaluate.mjs";
 import { runGate } from "../../scripts/check.mjs";
 import { evaluateMarketplace } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { CHECKS, provenanceByReq } from "../../scripts/lib/registry.mjs";
-import { describeRules, errorsTheTierHoldsBack, tierRetirementNotice } from "../../scripts/lib/run-result.mjs";
+import { describeRules, tierRetirementNotice } from "../../scripts/lib/run-result.mjs";
 import { configFrom } from "../../scripts/lib/config.mjs";
 import { renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { buildConditional } from "../../scripts/evaluate.mjs";
@@ -105,9 +105,13 @@ test("AC-1.9: a report about a plugin that declares a tier does not call a switc
   withPlugin({ change: { ...BROKEN_LINK, ...declaring }, config: { rules: { U6: "off" } } }, (dir) => {
     for (const format of ["md", "html"]) {
       const { out } = cli("evaluate.mjs", dir, "--format", format);
-      assert.equal(out.match(/Not run: this configuration switches the rule off\./g)?.length, 1, format);
+      if (format === "md") {
+        assert.match(out, /^### Rules not run \(23\)\n\n.*\bU6 \(reference-links\)/m);
+        assert.doesNotMatch(out, /^\| U6 [^|]*\| (?:PASS|WARN|FAIL|N\/A) \|/m, "U6 has no row among the rules that ran");
+      } else {
+        assert.match(out, /id="row-U6">(?:(?!class="lrow)[\s\S])*?This rule did not run\./);
+      }
     }
-    assert.match(cli("evaluate.mjs", dir, "--format", "md").out, /^\| U6 .*\| N\/A \|/m);
   });
 });
 
@@ -170,7 +174,7 @@ test("AC-1.17: a folder with nothing to check could not be run, and is never a p
   for (const [files, says] of [
     [{}, /found nothing to check/],
     [{ "AGENTS.md": "# Notes\n" }, /found nothing to check/],
-    [{ "SKILL.md": pluginFiles()[SKILL] }, /agent-skills-toolkit evaluate/],
+    [{ "SKILL.md": pluginFiles()[SKILL] }, /with `npx agent-skills-toolkit evaluate \.` in this folder/],
   ]) {
     withFiles(files, (dir) => {
       const { code, out } = cli("check.mjs", dir);
@@ -232,6 +236,17 @@ test("tier-report runs the rules its --mode and --profile name, and refuses a na
   });
 });
 
+test("tier-report says why it could not run, in both of its outputs", () => {
+  withFiles({ "notes.txt": "x" }, (empty) => {
+    const run = (...args) => spawnSync(process.execPath, [path.join(ROOT, "scripts/tier-report.mjs"), empty, ...args], { encoding: "utf8" });
+    const text = run(), json = run("--json");
+    assert.deepEqual([text.status, json.status], [2, 2]);
+    assert.equal(text.stdout.split("nothing to check").length, 2, "once");
+    assert.match(JSON.parse(json.stdout).operatorFindings[0].message, /nothing to check/);
+    assert.match(json.stderr, /nothing to check/, "and where a person who pipes the JSON sees it");
+  });
+});
+
 test("tier-report never checks the current folder in place of a path it was given", () => {
   withPlugin({}, (dir) => {
     const here = (...args) => cliIn(dir, "tier-report.mjs", ...args);
@@ -245,29 +260,40 @@ test("tier-report never checks the current folder in place of a path it was give
   });
 });
 
-test("tier-report gives a plugin that declares a tier the grade it always gave, whatever the flags", () => {
+/** What tier-report printed, without the line about the retired field, and how many such lines there were. */
+const withoutNotice = ({ code, out }) => ({ code, out: out.replace(/^Tiers are retired .*\n/gm, ""), notices: out.match(/^Tiers are retired /gm)?.length ?? 0 });
+
+test("tier-report gives a plugin that declares a tier the result of the same plugin without one, plus one line, whatever the flags", () => {
   const change = { "library.json": libraryWith((d) => { d.tier = "universal"; }), "AGENTS.md": null };
-  withPlugin({ change }, (dir) => {
-    const plain = cli("tier-report.mjs", dir);
-    assert.match(plain.out, /^Tier: None \(Universal blocked/m, "AGENTS.md is missing, and that blocks the first tier");
-    for (const flags of [["--profile", "core"], ["--mode", "published-verdict"], ["--profile", "hosue"]]) assert.deepEqual(cli("tier-report.mjs", dir, ...flags), plain, flags.join(" "));
+  withPlugin({ change: { "AGENTS.md": null } }, (without) => {
+    withPlugin({ change }, (dir) => {
+      for (const [flags, code] of [[[], 0], [["--profile", "core"], 0], [["--mode", "published-verdict"], 0], [["--profile", "house"], 1], [["--profile", "hosue"], 2]]) {
+        const plain = cli("tier-report.mjs", without, ...flags);
+        assert.equal(plain.code, code, flags.join(" "));
+        assert.deepEqual(withoutNotice(cli("tier-report.mjs", dir, ...flags)), { ...plain, notices: code === 2 ? 0 : 1 }, flags.join(" "));
+      }
+    });
   });
 });
 
-test("tier-report started in a folder with a tier still grades the path it was given, whatever stands before it", () => {
+test("tier-report started in a folder with a tier gives the result of the path it was given, and stops on a flag it cannot use", () => {
   const tiered = libraryWith((d) => { d.tier = "universal"; });
   withPlugin({ change: { "library.json": tiered } }, (here) => {
     const run = (...args) => cliIn(here, "tier-report.mjs", ...args);
-    assert.match(run().out, /^Tier: Universal/m, "the control: the current folder has another grade");
-    withPlugin({ change: { "library.json": tiered, "AGENTS.md": null } }, (there) => {
-      for (const args of [["--profile", there], ["--mode", there], ["--profile", "core", there], [there, "--profile"], [there, "--profile", "hosue"]]) {
+    assert.match(run().out, /^Pass: /m, "the control: the current folder has another result");
+    withPlugin({ change: { ...BROKEN_LINK, "library.json": tiered } }, (there) => {
+      for (const args of [[there], ["--profile", "core", there], [there, "--profile=core"]]) {
         const got = run(...args);
-        assert.match(got.out, /^Tier: None \(Universal blocked/m, args.join(" "));
-        assert.equal(got.code, 0, args.join(" "));
+        assert.match(got.out, /^Fail: /m, args.join(" "));
+        assert.equal(got.code, 1, args.join(" "));
       }
-      // The word after the flag can be a folder that exists. The folder the command names comes after it.
-      for (const wrong of ["hosue", here]) assert.match(run("--profile", wrong, there).out, /^Tier: None \(Universal blocked/m, `--profile ${wrong}`);
-      assert.equal(run("--profile", "hosue").code, 2, "a misspelled profile is not a reason to grade the current folder");
+      // A missing or misspelled value stops the run, as in check. The word after the flag can be a folder that exists.
+      for (const args of [["--profile", there], ["--mode", there], [there, "--profile"], [there, "--profile", "hosue"], ["--profile", "hosue", there], ["--profile", here, there]]) {
+        const got = run(...args);
+        assert.equal(got.code, 2, args.join(" "));
+        assert.doesNotMatch(got.out, /\bPass\b|\bFail\b/, args.join(" "));
+      }
+      assert.equal(run("--profile", "hosue").code, 2, "a misspelled profile is not a reason to check the current folder");
       assert.equal(run("").code, 2, "nor is an empty path");
     });
     withPlugin({}, (there) => {
@@ -301,11 +327,15 @@ test("evaluate refuses a flag it does not know, as check does, instead of runnin
 });
 
 test("a report about a plugin that declares a tier does not say that a switched-off rule had nothing to validate", () => {
-  const change = { "library.json": libraryWith((d) => { d.tier = "universal"; }), "AGENTS.md": null };
+  const change = { "library.json": libraryWith((d) => { d.tier = "universal"; }), "hooks/hooks.json": null };
   withPlugin({ change, config: { profile: "core" } }, (dir) => {
-    for (const [format, sentence] of [["md", /Vacuous passes here: ([^.]*)\./], ["html", /Vacuous passes \(([^)]*)\)/]]) {
-      const listed = sentence.exec(cli("evaluate.mjs", dir, "--format", format).out)?.[1].split(", ");
-      assert.deepEqual(listed?.filter((id) => !CORE.includes(id)), [], format);
+    const listedAs = {
+      md: (out) => [...out.matchAll(/^\| (\w+) [\w-]+ \| N\/A \|/gm)].map((m) => m[1]),
+      html: (out) => out.split('class="lrow').filter((row) => row.includes("Nothing here to check.")).map((row) => /id="row-(\w+)"/.exec(row)[1]),
+    };
+    for (const [format, list] of Object.entries(listedAs)) {
+      const listed = list(cli("evaluate.mjs", dir, "--format", format).out);
+      assert.deepEqual(listed.filter((id) => !CORE.includes(id)), [], format);
       assert.ok(listed.includes("U11"), `${format}: the control, a rule that ran and found no MCP file`);
     }
   });
@@ -347,6 +377,9 @@ test("AC-1.18: a setting the tool cannot honour stops the run of a plugin withou
     "a list of rules written twice": ["{ \"rules\": { \"G5\": \"error\" }, \"rules\": {} }", /'rules' is written twice/],
     "one rule written twice": ["{ \"rules\": { \"G5\": \"error\", \"\\u0047\\u0035\": \"off\" } }", /'G5' is written twice/] };
   const tiered = { "library.json": libraryWith((d) => { d.tier = "universal"; }) };
+  // v1.24.0 said something about these, so they stop the run of a plugin with a tier too. It ignored the others without
+  // a word, and there they only warn.
+  const announced = new Set(["an unknown profile", "an unknown rule", "an unknown severity", "a waiver without a rule"]);
   // The control: two waivers have the same keys, and that is not a key written twice.
   withPlugin({ config: { suppressions: ["U6", "U7"].map((reqId) => ({ reqId, reason: "r" })) } }, (dir) => assert.equal(cli("check.mjs", dir).code, 0, "two waivers"));
   for (const [what, [config, says]] of Object.entries(bad)) {
@@ -359,33 +392,48 @@ test("AC-1.18: a setting the tool cannot honour stops the run of a plugin withou
       assert.equal(evaluate(dir).result, "could-not-run", what);
     });
     if (what === "broken JSON") continue; // this one stopped a run before ADR 0067 too, tier or not
-    withPlugin({ change: tiered, config }, (dir) => assert.notEqual(cli("check.mjs", dir).code, 2, `${what}: a plugin that declares a tier keeps its warning`));
+    withPlugin({ change: tiered, config }, (dir) => {
+      const { code, out } = cli("check.mjs", dir);
+      assert.equal(code, announced.has(what) ? 2 : 0, `${what}, with a tier`);
+      assert.match(out, announced.has(what) ? /\[operator\/error\]/ : /\[operator\/warn\]/, `${what}, with a tier`);
+    });
   }
 });
 
-test("a plugin that still declares a tier gets one line about it, with the errors that line holds back", () => {
+test("a plugin that still declares a tier gets one line about it, and no error is held back", () => {
   const library = libraryWith((d) => { d.tier = "universal"; });
-  const change = { "library.json": library, "RELEASE-NOTES.md": null };
+  const missing = { "RELEASE-NOTES.md": null };
+  const change = { ...missing, "library.json": library };
   withPlugin({ change }, (dir) => {
     const { code, out } = cli("check.mjs", dir);
     assert.equal(code, 0);
     assert.match(out, /^Tiers are retired \(ADR 0067\)\..*drop-the-tier\/$/m);
-    assert.doesNotMatch(out, /will start to count/, "nobody asked for G5, so dropping the tier switches it off");
+    assert.match(out, /This run used the core rules/);
   });
-  withPlugin({ change, config: { rules: { G5: "error" } } }, (dir) => {
-    assert.match(cli("check.mjs", dir).out, /and 1 error from them will start to count/);
-    assert.equal(runGate(dir).exitCode, 0, "the line changes no exit code");
+  const config = { rules: { G5: "error" } };
+  withPlugin({ change: missing, config }, (without) => {
+    withPlugin({ change, config }, (dir) => {
+      const [plain, tiered] = [without, dir].map((root) => JSON.parse(cli("check.mjs", root, "--json").out));
+      assert.match(plain.verdict, /^Fail: /, "the control: there is a verdict to compare");
+      assert.equal(tiered.exitCode, 1, "the error counts");
+      assert.deepEqual([tiered.exitCode, tiered.errorCount, tiered.verdict, tiered.result], [plain.exitCode, plain.errorCount, plain.verdict, plain.result]);
+      const out = cli("check.mjs", dir).out;
+      assert.equal(out.match(/^Tiers are retired /gm)?.length, 1);
+      assert.doesNotMatch(out, /This run used the core rules|will start to count/, "somebody chose a rule, and nothing waits");
+    });
   });
-  assert.equal(errorsTheTierHoldsBack([], configFrom({}), { data: {} }), 0);
-  assert.match(tierRetirementNotice(2), /2 errors from them/);
+  assert.equal(tierRetirementNotice({ data: {} }, configFrom({})), "");
 });
 
-test("tier-report exits like check for a plugin without a tier, and still exits 0 for one that declares a tier", () => {
+test("tier-report exits like check, whether or not the plugin declares a tier", () => {
   const broken = edited("skills/nb-tidy/SKILL.md", "references/headings.md", "references/gone.md");
   withPlugin({}, (dir) => assert.equal(cli("tier-report.mjs", dir, "--json").code, 0));
   withPlugin({ change: broken }, (dir) => assert.equal(cli("tier-report.mjs", dir, "--json").code, 1));
   withPlugin({ config: { profile: "hosue" } }, (dir) => assert.equal(cli("tier-report.mjs", dir).code, 2));
-  withPlugin({ change: { ...broken, "library.json": libraryWith((d) => { d.tier = "universal"; }) } }, (dir) => assert.equal(cli("tier-report.mjs", dir, "--json").code, 0));
+  withPlugin({ change: { ...broken, "library.json": libraryWith((d) => { d.tier = "universal"; }) } }, (dir) => {
+    assert.equal(cli("tier-report.mjs", dir, "--json").code, 1);
+    assert.equal(cli("check.mjs", dir).code, 1);
+  });
 });
 
 test("a description U5 could not read is mentioned only where U5 ran", () => {
