@@ -2,19 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, cpSync, rmSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, cpSync, readdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { buildResultBadgePayload, resolveGradedSha } from "../../scripts/gen-tier-badge.mjs";
+import { parse as parseYaml } from "yaml";
+import { buildResultBadgePayload, resolveGradedSha } from "../../scripts/gen-result-badge.mjs";
 import { mkdirSync } from "node:fs";
 
 // Proves workstream 3 of v1.11.0 ("reach"): a CI-generated, sha-pinned badge. The payload is a pure
 // serialization of an already-computed result plus the facts the caller supplies (rule counts, sha,
 // Standard pin, date) - no new grading decision is made there.
-// See the module docblock in scripts/gen-tier-badge.mjs for the shields.io endpoint-badge contract.
+// See the module docblock in scripts/gen-result-badge.mjs for the shields.io endpoint-badge contract.
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const SCRIPT = path.join(ROOT, "scripts", "gen-tier-badge.mjs");
+const SCRIPT = path.join(ROOT, "scripts", "gen-result-badge.mjs");
 const SILVER_FIXTURE = path.join(ROOT, "tests", "fixtures", "golden", "silver-fixture");
 
 // --- buildResultBadgePayload: the pure function, every input pinned ---
@@ -37,10 +38,11 @@ test("buildResultBadgePayload's message names the result, the rules that ran, th
 test("buildResultBadgePayload carries the same facts as top-level fields too, for a consumer reading the JSON directly rather than through shields.io", () => {
   const p = buildResultBadgePayload(INPUT);
   assert.equal(p.result, "pass");
-  assert.equal(p.tier, "none", "readers of this file may require a string");
   assert.equal(p.sha, "ad507e2");
   assert.equal(p.standard, "0.12");
   assert.equal(p.gradedAt, "2026-08-11");
+  // The whole list, so that a field about tiers cannot come back, and the index page may go on saying that there are 8.
+  assert.deepEqual(Object.keys(p).sort(), ["color", "gradedAt", "label", "message", "result", "schemaVersion", "sha", "standard"]);
 });
 
 test("buildResultBadgePayload picks a distinct color per result (pass/fail/could-not-run all differ)", () => {
@@ -76,7 +78,7 @@ test("resolveGradedSha falls back to `git rev-parse` when GITHUB_SHA is not set"
 
 // --- CLI: real output for this repository, and the required broken-input demonstration ---
 
-test("CLI gen-tier-badge.mjs prints a parseable JSON payload for this repository's own root", () => {
+test("CLI gen-result-badge.mjs prints a parseable JSON payload for this repository's own root", () => {
   const stdout = execFileSync(process.execPath, [SCRIPT, ROOT], { encoding: "utf8" });
   const parsed = JSON.parse(stdout);
   assert.equal(parsed.schemaVersion, 1);
@@ -85,10 +87,10 @@ test("CLI gen-tier-badge.mjs prints a parseable JSON payload for this repository
   assert.ok(parsed.gradedAt, "must carry a graded date");
 });
 
-test("CLI gen-tier-badge.mjs --out writes the payload to a file instead of stdout", () => {
+test("CLI gen-result-badge.mjs --out writes the payload to a file instead of stdout", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "askit-badge-out-"));
   try {
-    const outFile = path.join(dir, "tier.json");
+    const outFile = path.join(dir, "result.json");
     execFileSync(process.execPath, [SCRIPT, ROOT, "--out", outFile], { encoding: "utf8" });
     const parsed = JSON.parse(readFileSync(outFile, "utf8"));
     assert.equal(parsed.schemaVersion, 1);
@@ -97,16 +99,79 @@ test("CLI gen-tier-badge.mjs --out writes the payload to a file instead of stdou
   }
 });
 
-// deploy-pages.yml writes into site/dist/badges/tier.json, a subdirectory `astro build` does not
+// deploy-pages.yml writes into site/dist/badges/, a subdirectory `astro build` does not
 // create on its own - the generator must make the parent directory itself rather than assume it
 // exists, the same way this repository's other generators (gen-index.mjs, gen-manifest.mjs) do.
-test("CLI gen-tier-badge.mjs --out creates a non-existent parent directory rather than failing", () => {
+test("CLI gen-result-badge.mjs --out creates a non-existent parent directory rather than failing", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "askit-badge-nested-"));
   try {
-    const outFile = path.join(dir, "dist", "badges", "tier.json");
+    const outFile = path.join(dir, "dist", "badges", "result.json");
     execFileSync(process.execPath, [SCRIPT, ROOT, "--out", outFile], { encoding: "utf8" });
     const parsed = JSON.parse(readFileSync(outFile, "utf8"));
     assert.equal(parsed.schemaVersion, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/** The step of the deploy that writes the badge. */
+function badgeStep() {
+  const doc = parseYaml(readFileSync(path.join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8"));
+  const steps = doc.jobs.build.steps.filter((s) => /^node \.\.\/scripts\/gen-result-badge\.mjs /.test(String(s.run ?? "")));
+  assert.equal(steps.length, 1, "one step, and one run of the generator, writes the badge");
+  return steps[0].run.trim().split(/\s+/);
+}
+
+test("the deploy publishes the badge at both of its addresses, with the same bytes", () => {
+  const words = badgeStep();
+  const files = words.filter((_, i) => words[i - 1] === "--out");
+  // badges/result.json is the address that this repository's README uses.
+  // badges/tier.json is the old address, and it is NOT a leftover. The README inside every npm package from v1.11.0 to
+  // v1.24.0 shows its badge from there, and a published package cannot be edited. GitHub Pages cannot redirect, so
+  // without the second file each of those badges would be an error (ADR 0067).
+  assert.deepEqual(files, ["dist/badges/result.json", "dist/badges/tier.json"]);
+
+  // Run the step as it is written, from a folder in the place of site/, on a small plugin in the place of this one.
+  const dir = mkdtempSync(path.join(tmpdir(), "askit-badge-deploy-"));
+  try {
+    cpSync(SILVER_FIXTURE, dir, { recursive: true });
+    mkdirSync(path.join(dir, "site"));
+    execFileSync(process.execPath, [SCRIPT, ...words.slice(2)], { cwd: path.join(dir, "site"), encoding: "utf8" });
+    assert.deepEqual(readdirSync(path.join(dir, "site/dist/badges")).sort(), ["result.json", "tier.json"]);
+    const [current, old] = files.map((f) => readFileSync(path.join(dir, "site", f), "utf8"));
+    assert.equal(JSON.parse(current).result, "pass");
+    assert.equal(old, current);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the README shows the badge from an address that the deploy writes, and its text names no tier", () => {
+  const readme = readFileSync(path.join(ROOT, "README.md"), "utf8");
+  const tag = /<a href="([^"]+)"><img src="https:\/\/img\.shields\.io\/endpoint\?url=([^"&]+)&[^"]*" alt="([^"]*)">/.exec(readme);
+  assert.ok(tag, "the README has the badge");
+  const address = "https://product-on-purpose.github.io/agent-skills-toolkit/badges/result.json";
+  assert.deepEqual([tag[1], decodeURIComponent(tag[2])], [address, address]);
+  assert.ok(badgeStep().includes("dist/badges/result.json"));
+  assert.doesNotMatch(tag[3], /\btiers?\b/i);
+});
+
+test("the old script is gone, so a clone that still runs it stops instead of writing an old badge", () => {
+  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts/gen-tier-badge.mjs"), ROOT], { encoding: "utf8" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /Cannot find module .*gen-tier-badge\.mjs/);
+});
+
+test("CLI gen-result-badge.mjs refuses --out without a file name, and writes nothing", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "askit-badge-noname-"));
+  try {
+    for (const args of [["--out"], ["--out="], ["--out", path.join(dir, "result.json"), "--out"]]) {
+      const r = spawnSync(process.execPath, [SCRIPT, SILVER_FIXTURE, ...args], { cwd: dir, encoding: "utf8" });
+      assert.equal(r.status, 2, args.join(" "));
+      assert.match(r.stderr, /--out needs a file name/);
+      assert.equal(r.stdout, "", "a payload on the screen and exit 0 would let a deploy go on without the file");
+    }
+    assert.deepEqual(readdirSync(dir), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -117,7 +182,7 @@ test("CLI gen-tier-badge.mjs --out creates a non-existent parent directory rathe
 // S1 by name, runs the generator to get the baseline, then deliberately removes `agent-targets` and
 // re-runs it, proving the result - and therefore the badge's message and color - actually moves in
 // response to a real change on disk, not just in theory. The fixture's `tier` decides none of it.
-test("CLI gen-tier-badge.mjs: a deliberately-broken fixture changes the badge's result, message, and color (the required live-proof demonstration)", () => {
+test("CLI gen-result-badge.mjs: a deliberately-broken fixture changes the badge's result, message, and color (the required live-proof demonstration)", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "askit-badge-demo-"));
   try {
     cpSync(SILVER_FIXTURE, dir, { recursive: true });
@@ -135,7 +200,6 @@ test("CLI gen-tier-badge.mjs: a deliberately-broken fixture changes the badge's 
 
     const after = badge();
     assert.equal(after.result, "fail", "removing agent-targets must fail S1");
-    assert.equal(after.tier, "none");
     assert.notEqual(after.message, before.message, "the badge message must visibly change");
     assert.notEqual(after.color, before.color, "the badge color must visibly change");
 

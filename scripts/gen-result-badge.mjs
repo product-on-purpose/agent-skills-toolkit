@@ -1,16 +1,17 @@
-// what-it-is:   the tier badge generator
-// what-it-does: computes the tier a plugin earns right now (via tier-report.mjs's computeTierReport,
-//               the same data check.mjs already grades against), then serializes it plus the graded
-//               commit sha, the plugin's pinned Standard, and today's date into a shields.io
-//               "endpoint badge" JSON document (https://shields.io/badges/endpoint-badge)
-// why:          a hand-maintained README badge goes stale the moment the tier changes and nobody
+// what-it-is:   the result badge generator
+// what-it-does: checks a plugin with the rules that check.mjs would run in published-verdict mode, then
+//               serializes the result plus the checked commit sha, the plugin's pinned Standard, and
+//               today's date into a shields.io "endpoint badge" JSON document
+//               (https://shields.io/badges/endpoint-badge), and writes it to each file it is given
+// why:          a hand-maintained README badge goes stale the moment the result changes and nobody
 //               remembers to edit it - this repository's own README badge did exactly that, twice,
 //               across two releases (v1.10.0's index-drift migration and its remediation). A badge
 //               COMPUTED IN CI AT A KNOWN SHA cannot go stale the same way: it is regenerated every
 //               time the graded sha changes, and the payload names the sha and date it was computed
 //               at so a reader can tell whether it is current rather than trusting it blindly
 // used-by:      .github/workflows/deploy-pages.yml (writes the JSON into the published Pages site so
-//               README's tier badge can point `https://img.shields.io/endpoint?url=...` at it)
+//               README's badge can point `https://img.shields.io/endpoint?url=...` at it), and
+//               scripts/gen-site-reports.mjs, which names the commit the same way
 import { spawnSync } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -30,7 +31,9 @@ export const RESULT_COLOR = { pass: "3a9a68", fail: "e05d44", "could-not-run": "
  * Pure serialization: takes the ALREADY-COMPUTED result plus the facts the caller supplies (sha, Standard pin,
  * date) and returns a shields.io endpoint-badge object. It makes no decision of its own, so a test can pin every
  * input and assert the exact payload. It states the result and how many rules of each kind ran, so the badge
- * cannot read as an award. `tier` stays, as "none", because readers of this file may require a string.
+ * cannot read as an award.
+ *
+ * `schemaVersion` belongs to shields.io and not to this toolkit's report format, so it stays 1.
  *
  * Fields beyond schemaVersion/label/message/color are extraneous to the shields.io contract (safely
  * ignored by its renderer) but let a consumer reading the JSON directly, without going through
@@ -43,7 +46,6 @@ export function buildResultBadgePayload({ result, warns = 0, core, house, standa
     label: "rule check",
     message: `${resultWord(result, warns).toLowerCase()}${rules} @ ${sha} - ${standard ? `Standard ${standard}` : "no Standard edition claimed"} - ${gradedAt}`,
     color: RESULT_COLOR[result],
-    tier: "none",
     result,
     sha,
     standard: standard ?? null,
@@ -66,21 +68,28 @@ export function resolveGradedSha(root, env = process.env) {
 }
 
 /** Parse the CLI: the first non-flag token is the root; `--out <path>` (or `--out=<path>`) writes the
- *  payload to a file instead of stdout. Root is normalized through normalizeArgPath, the same
+ *  payload to a file instead of stdout. It may be given more than once, and every file then gets the same
+ *  bytes: two runs could name two dates. Root is normalized through normalizeArgPath, the same
  *  Windows-backslash guard every other CLI entry point in this repo applies. */
 export function parseArgs(argv) {
-  let root, out;
+  let root;
+  const outs = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--out") out = argv[++i];
-    else if (a.startsWith("--out=")) out = a.slice("--out=".length);
+    if (a === "--out") outs.push(argv[++i] ?? "");
+    else if (a.startsWith("--out=")) outs.push(a.slice("--out=".length));
     else if (!a.startsWith("--") && root === undefined) root = normalizeArgPath(a);
   }
-  return { root: root ?? process.cwd(), out };
+  return { root: root ?? process.cwd(), outs };
 }
 
-if (process.argv[1]?.endsWith("gen-tier-badge.mjs")) {
-  const { root, out } = parseArgs(process.argv.slice(2));
+if (process.argv[1]?.endsWith("gen-result-badge.mjs")) {
+  const { root, outs } = parseArgs(process.argv.slice(2));
+  if (outs.includes("")) {
+    // Printing the payload instead would exit 0, and a deploy would go on without the file.
+    console.error("gen-result-badge: --out needs a file name");
+    process.exit(2);
+  }
   const ctx = loadPlugin(root);
   // PUBLISHED-VERDICT, forced, and grader-owned. This is the single most public artifact this project
   // produces: a badge on a README stating a result to strangers.
@@ -111,15 +120,14 @@ if (process.argv[1]?.endsWith("gen-tier-badge.mjs")) {
     standard, sha, gradedAt,
   });
   const json = JSON.stringify(payload, null, 2);
-  if (out) {
+  for (const out of outs) {
     const resolved = path.resolve(out);
     // The output's parent directory is not assumed to exist (deploy-pages.yml writes into
     // site/dist/badges/, a subdirectory `astro build` never creates on its own), so it is created
     // here the same way this repository's other generators (gen-index.mjs, gen-manifest.mjs) do.
     mkdirSync(path.dirname(resolved), { recursive: true });
     writeFileSync(resolved, json + "\n", "utf8");
-    console.log(`gen-tier-badge: wrote ${out} (${payload.result} @ ${sha})`);
-  } else {
-    console.log(json);
+    console.log(`gen-result-badge: wrote ${out} (${payload.result} @ ${sha})`);
   }
+  if (outs.length === 0) console.log(json);
 }

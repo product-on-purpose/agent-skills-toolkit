@@ -126,7 +126,7 @@ async function main() {
   return exitCodeFor(report);
 }
 
-// Guarded like every other CLI entry point (check.mjs, evaluate.mjs, tier-report.mjs, eval-run.mjs, the
+// Guarded like every other CLI entry point (check.mjs, evaluate.mjs, eval-run.mjs, the
 // generators): running main() only when invoked as a script, never on import, means a test can import
 // parseArgs() in isolation without triggering a live network fetch.
 if (process.argv[1]?.endsWith("standards-watch.mjs")) {

@@ -152,18 +152,18 @@ test("W1a: configFrom and publicConfig round-trip", () => {
 
 // --- ownership PARITY across the entry points ------------------------------------------------------
 
-test("W1a: no entry point hand-rolls the grader merge, so the five paths cannot drift apart", () => {
+test("W1a: no entry point hand-rolls the grader merge, so the paths cannot drift apart", () => {
   // ADR 0044 makes ownership parity a REQUIREMENT, not an expectation: an implementation that threads
   // origin through one entry point passes a gate test while publishing a different verdict from
   // `evaluate`. Until the trust step lands there is no behavioural difference to observe, so the guard
   // is structural - and structural is what actually prevents the drift, because the failure mode is a
-  // fifth path being added later with the old spread copied into it.
+  // new path being added later with the old spread copied into it.
   //
   // The marketplace per-member path is deliberately absent from this list: gradeMember() calls runGate(),
   // so it inherits check.mjs's ownership rather than building config of its own. That is the property
   // ADR 0034's rooted-per-member invariant was built to give, and a separate merge there would be a
   // second place for the answer to differ.
-  const entryPoints = ["scripts/check.mjs", "scripts/evaluate.mjs", "scripts/tier-report.mjs", "scripts/gen-tier-badge.mjs"];
+  const entryPoints = ["scripts/check.mjs", "scripts/evaluate.mjs", "scripts/gen-result-badge.mjs"];
   for (const rel of entryPoints) {
     const src = readFileSync(path.join(REPO, rel), "utf8");
     assert.ok(src.includes("resolveRunConfig("), `${rel} must take its configuration from resolveRunConfig`);
@@ -178,15 +178,8 @@ test("W1a: no entry point hand-rolls the grader merge, so the five paths cannot 
       !/\.\.\.\s*\(\s*(opts\.)?profile\s*\?/.test(src),
       `${rel} still spreads a raw profile option over config, which erases its origin`
     );
+    assert.ok(!/profile:\s*"askit-library"/.test(src), `${rel} must not rebuild the config shape by hand`);
   }
-
-  // tier-report.mjs has no caller options at all, so it has nothing to stamp grader-owned; what it must
-  // not do is rebuild the config shape by hand.
-  const tierReport = readFileSync(path.join(REPO, "scripts/tier-report.mjs"), "utf8");
-  assert.ok(
-    !/profile:\s*"askit-library"/.test(tierReport),
-    "tier-report.mjs must take its config from resolveRunConfig, never assemble one"
-  );
 });
 
 test("W1a: the marketplace per-member path routes through runGate, so member configs stay subject-owned", () => {

@@ -29,7 +29,7 @@ import { renderSarif } from "./lib/sarif-render.mjs";
 // introduced to avoid. If a second check ever declines, generalise this into the registry.
 import { notScoredCount } from "./checks/description-score.mjs";
 
-// They moved to lib/ so that tier-report.mjs can use them without importing this command. Callers of this module keep them.
+// They live in lib/, where other modules use them without importing this command. Callers of this module keep them.
 export { formatOperatorBlock, parseArgs };
 
 /** The number of errors, and the exit code they lead to. Exported for unit testing. */

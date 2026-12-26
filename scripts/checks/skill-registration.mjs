@@ -5,7 +5,7 @@
 //               registered but missing on disk is undeliverable
 // why:          a well-formed catalog must enumerate every skill it ships - objective and portable, so
 //               a Universal requirement. Distinct from U8 manifest-drift (generated-manifest-vs-library.json). ADR 0035.
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { finding, SEVERITY } from "../lib/findings.mjs";

@@ -10,7 +10,7 @@ import { evaluateMarketplace, formatMarketplaceReport } from "../../scripts/lib/
 import { renderStepSummary } from "../../scripts/gha-step-summary.mjs";
 import { renderBanner, withBanner } from "../../scripts/gen-family-registry.mjs";
 import { RETIRED_OPTIONS } from "../../scripts/lib/gate-args.mjs";
-import { buildResultBadgePayload } from "../../scripts/gen-tier-badge.mjs";
+import { buildResultBadgePayload } from "../../scripts/gen-result-badge.mjs";
 import { renderIndex } from "../../scripts/gen-site-reports.mjs";
 import { edited, libraryWith, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
 

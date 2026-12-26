@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // what-it-is:   the agent-skills-toolkit CLI entry point (npm "bin")
-// what-it-does: dispatches to the check (gate), evaluate, or tier-report script by subcommand, or
+// what-it-does: dispatches to the check (gate), evaluate, or generator script by subcommand, or
 //               defaults to the gate when the first argument is a plugin path rather than a subcommand
 // why:          the package name is the toolkit, not any one tool, so `npx agent-skills-toolkit <path>`
 //               (the one-minute experience the v1.11.0 "reach" release is built around) must grade a
 //               plugin without requiring a subcommand first, while still giving `evaluate` and
-//               `tier-report` a real entry point under the same installed name
+//               the generators a real entry point under the same installed name
 // used-by:      the "bin" field in package.json; installed by `npm install -g` or run via `npx`
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,13 +19,12 @@ const PKG_ROOT = path.resolve(SCRIPT_DIR, "..");
 // imported, because each target script's own CLI block is guarded by
 // `process.argv[1]?.endsWith("<name>.mjs")` - a plain `import()` would run inside THIS file's
 // process, so argv[1] would still be this wrapper and every one of those guards would stay false,
-// silently running nothing. Spawning also means this wrapper never has to duplicate check.mjs,
-// evaluate.mjs, or tier-report.mjs's own argv parsing, flag validation, or exit-code logic - it is a
-// thin dispatcher, not a second implementation of any of the three CLIs.
+// silently running nothing. Spawning also means this wrapper never has to duplicate check.mjs's or
+// evaluate.mjs's own argv parsing, flag validation, or exit-code logic - it is a
+// thin dispatcher, not a second implementation of either CLI.
 const SUBCOMMANDS = {
   check: path.join(PKG_ROOT, "scripts", "check.mjs"),
   evaluate: path.join(PKG_ROOT, "scripts", "evaluate.mjs"),
-  "tier-report": path.join(PKG_ROOT, "scripts", "tier-report.mjs"),
   // Added at v1.13.0 because `G4`'s E35 migration finding has to tell a consumer how to regenerate
   // their INDEX.md, and a consumer who does not vendor this toolkit has no `scripts/` directory to run.
   // The first version of that message named the generator as a HYPHENATED STANDALONE PACKAGE rather than
@@ -45,6 +44,13 @@ const SUBCOMMANDS = {
   "gen-manifest": path.join(PKG_ROOT, "scripts", "generators", "gen-manifest.mjs"),
 };
 
+// Subcommands that are gone, each with the script that says what to run instead. They are not in the help. They are
+// still dispatched, because the word would otherwise be read as a folder: the message would be about a missing
+// folder, and a folder with that name would be checked (ADR 0067).
+const RETIRED = {
+  "tier-report": path.join(PKG_ROOT, "scripts", "tier-report.mjs"),
+};
+
 // Deliberately no "askit" alias here. "askit" is a real, unrelated package already published on the
 // npm registry; adding it as a second bin name would mean `npx askit` on a clean machine (nothing of
 // ours installed) fetches and executes THEIR code instead, and the resulting failure would look like
@@ -62,7 +68,6 @@ Usage:
   agent-skills-toolkit [path] [flags]              check a plugin (the default)
   agent-skills-toolkit check [path] [flags]         same as above, explicit subcommand
   agent-skills-toolkit evaluate [path] [flags]      the structured evaluator (--format, --report, --mode, --profile, ...)
-  agent-skills-toolkit tier-report [path] [--json]  the result in one line; retiring, use check instead
   agent-skills-toolkit gen-index [path] [--write]   regenerate INDEX.md from library.json + frontmatter
   agent-skills-toolkit gen-manifest [path] [--write] [--target=<resolved|claude|codex|all>] [--allow-field-loss]  regenerate the native manifests from library.json
   agent-skills-toolkit --help, -h                   show this help
@@ -78,7 +83,7 @@ how-to page on the published docs site for --strict, --mode, --profile, --format
 
 Exit code, PER SUBCOMMAND. For the default, check and evaluate: 0 means Pass, with or without warnings,
 1 means Fail, and 2 means the check could not run, because the command, the folder or askit.config.json has
-to be corrected first. tier-report exits the same way. **gen-index and gen-manifest NEVER CHECK A PLUGIN.** They exit 0 when
+to be corrected first. **gen-index and gen-manifest NEVER CHECK A PLUGIN.** They exit 0 when
 generation succeeded, so a CI step that runs one of them and trusts the exit code has checked nothing. Run the
 check separately. A subcommand name always wins over a directory of the same name, so if your plugin
 directory is literally named ${Object.keys(SUBCOMMANDS).map((s) => JSON.stringify(s)).join(", ")},
@@ -105,7 +110,10 @@ if (first === "--version" || first === "-v") {
 
 let script;
 let rest;
-if (first !== undefined && Object.prototype.hasOwnProperty.call(SUBCOMMANDS, first)) {
+if (first !== undefined && Object.hasOwn(RETIRED, first)) {
+  script = RETIRED[first];
+  rest = restRaw;
+} else if (first !== undefined && Object.prototype.hasOwnProperty.call(SUBCOMMANDS, first)) {
   // A subcommand name wins over a same-named directory, which is the documented contract and is not
   // changed here. What IS new: say so out loud when both readings exist. Adding `gen-index` created a
   // collision where `agent-skills-toolkit gen-index` beside a plugin directory of that name runs the

@@ -13,7 +13,6 @@ import {
   formatGithubAnnotations,
   hintsFor,
 } from "../../scripts/check.mjs";
-import { computeTierReport } from "../../scripts/tier-report.mjs";
 import { loadConfig, CONFIG_FILENAME, configFrom, ORIGIN, withGraderOptions } from "../../scripts/lib/config.mjs";
 import { isOperatorFinding } from "../../scripts/lib/findings.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
@@ -132,10 +131,6 @@ function runGateWarnCountWithoutConfig(dir) {
   return withMinimalPlugin((clean) => runGate(clean).warnCount);
 }
 
-test("F-011: the tier block that report format 1 still carries names no tier and blocks nothing", () => {
-  assert.deepEqual(computeTierReport(), { tier: "none", satisfies: [], blocked: {}, declaredTier: null, declaredTierValid: true });
-});
-
 test("F-011: the operator block prints first, in its own vocabulary, and the finding sections exclude it", () => {
   withMinimalPlugin((dir) => {
     writeFileSync(path.join(dir, CONFIG_FILENAME), BROKEN_JSON);
@@ -245,7 +240,7 @@ test("F-011: evaluate.mjs returns the SAME exit code as check.mjs for the same d
     const broken = { check: runCliScript("scripts/check.mjs", [dir]).code, evaluate: runCliScript("scripts/evaluate.mjs", [dir]).code };
     // Two CLIs describing one directory in contradictory terms is the defect ADR 0036 / F-032 exists to
     // prevent. Leaving the operator finding in evaluate's gate filter produced it outright: evaluate
-    // printed "Tier: universal" (its tier comes through the fixed computeTierReport) beside exit 1, with
+    // printed "Tier: universal" (its tier came from another function, already fixed) beside exit 1, with
     // no universal conformance error in its own list to justify that exit.
     assert.deepEqual(broken, { check: 2, evaluate: 2 }, "a broken rubric is an operator error in BOTH");
   });

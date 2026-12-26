@@ -36,7 +36,6 @@
   "exports": {
     ".": "./scripts/check.mjs",
     "./evaluate": "./scripts/evaluate.mjs",
-    "./tier-report": "./scripts/tier-report.mjs",
     "./package.json": "./package.json"
   },
   "files": [
@@ -68,7 +67,6 @@
   "scripts": {
     "test": "node scripts/check-readme-version.mjs . && node scripts/check-doc-enumerations.mjs . && node scripts/check-claim-citations.mjs . && node scripts/check-stale-state.mjs . && node scripts/check-self-consistency.mjs . && node --test",
     "check": "node scripts/check.mjs",
-    "tier-report": "node scripts/tier-report.mjs",
     "evaluate": "node scripts/evaluate.mjs",
     "eval-run": "node scripts/eval-run.mjs",
     "standards-watch": "node scripts/standards-watch.mjs .",

@@ -41,11 +41,10 @@ export const PROVENANCE = Object.freeze({ OBJECTIVE: "objective", VENDOR: "vendo
  * sets the flag; `scripts/lib/config.mjs` is its only producer.
  *
  * The predicate lives here, next to the finding shape, because three surfaces have to agree on it and
- * disagreement is the defect: the tier report (scripts/tier-report.mjs), the gate exit and counts, and
- * the terminal/annotation output (scripts/check.mjs). A finding with a null `reqId` buckets as
- * `universal` under tierForReq, so before the flag existed a trailing comma in an operator's config
- * took a conforming Bronze plugin to "Tier: None" with exit 1 - a confident conformance verdict about
- * a file the plugin does not own.
+ * disagreement is the defect: the report of evaluate.mjs, the gate exit and counts, and
+ * the terminal/annotation output (scripts/check.mjs). Before the flag existed, a trailing comma in an
+ * operator's config was counted as an error of the plugin, and a sound plugin failed with exit 1 - a
+ * confident verdict about a file the plugin does not own.
  *
  * The flag is ADDITIVE and changes no severity: it moves where a finding is counted, printed and
  * exited on, never what it says or how loud it is. `resolveFindings` spreads `...f`, so it survives

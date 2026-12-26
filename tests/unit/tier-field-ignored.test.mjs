@@ -9,8 +9,8 @@ import { evaluateMarketplace, formatMarketplaceReport } from "../../scripts/lib/
 import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { renderStepSummary } from "../../scripts/gha-step-summary.mjs";
 import { matchSuppression } from "../../scripts/lib/suppressions.mjs";
-import { describeRules } from "../../scripts/lib/run-result.mjs";
-import { resolveRunConfig } from "../../scripts/lib/config.mjs";
+import { describeRules, tierRetirementNotice } from "../../scripts/lib/run-result.mjs";
+import { configFrom, resolveRunConfig } from "../../scripts/lib/config.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { renderLegacyIndex } from "../../scripts/generators/gen-index.mjs";
 import { edited, libraryWith, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
@@ -30,7 +30,7 @@ const messages = (dir, id) => runGate(dir).findings.filter((f) => f.reqId === id
 
 test("AC-4.3: a plugin marked advanced runs the core rules, passes, names no level, and is told how to keep the house rules", () => {
   withPlugin({ change: withTier("advanced"), reindex: true }, (dir) => {
-    for (const script of ["check.mjs", "evaluate.mjs", "tier-report.mjs"]) {
+    for (const script of ["check.mjs", "evaluate.mjs"]) {
       const { code, out } = cli(script, dir);
       assert.equal(code, 0, script);
       assert.match(out, /^Pass: 13 core rules\. 22 house rules not run\.$/m, script);
@@ -92,12 +92,11 @@ test("a warning about a setting reaches every report, because the result does no
       "check text": cli("check.mjs", dir).out, "check --json": cli("check.mjs", dir, "--json").out, "annotations": cli("check.mjs", dir, "--gha").out,
       "job summary": renderStepSummary(JSON.parse(cli("check.mjs", dir, "--json").out)),
       "evaluate text": cli("evaluate.mjs", dir).out, "Markdown report": renderMarkdown(report, date), "HTML report": renderHtml(report, date),
-      "tier-report text": cli("tier-report.mjs", dir).out, "tier-report --json": cli("tier-report.mjs", dir, "--json").out,
       "marketplace text": formatMarketplaceReport(market), "marketplace JSON": JSON.stringify(market),
       "marketplace Markdown": renderMarkdown(market, date), "marketplace HTML": renderHtml(market, date),
     };
     for (const [name, text] of Object.entries(surfaces)) assert.match(text, /unknown setting (?:'|&#39;|&apos;)profil(?:'|&#39;|&apos;)/, name);
-    assert.equal(cli("tier-report.mjs", dir).code, 0, "and it stays a warning");
+    assert.equal(cli("check.mjs", dir).code, 0, "and it stays a warning");
     assert.equal(market.members[0].warns, 0, "it is not a warning about the plugin");
   });
 });
@@ -236,6 +235,32 @@ test("a plugin that chose its rules is not told to choose them, and one without 
   withPlugin({}, (dir) => assert.equal("tierRetirementNotice" in runGate(dir), false));
 });
 
+test("the line about the field is the same whatever the field holds, and quotes nothing back", () => {
+  const library = (data) => ({ data, parseError: null });
+  const line = tierRetirementNotice(library({ tier: "universal" }), configFrom({}));
+  assert.match(line, /^Tiers are retired/);
+  // Presence is the question, not nullishness: `null` and "" are fields somebody wrote.
+  for (const tier of ["advanced", "banana", "ADVANCED", "Gold", "", null, 3]) {
+    assert.equal(tierRetirementNotice(library({ tier }), configFrom({})), line, JSON.stringify(tier));
+  }
+  assert.equal(tierRetirementNotice(library({}), configFrom({})), "", "a MISSING field gets no line");
+});
+
+test("a declared tier holds no house rule back and asks for none, whether it is too low or too high", () => {
+  const gate = (fixture, opts) => {
+    const r = runGate(path.join(ROOT, "tests/fixtures", fixture), undefined, opts);
+    return { exitCode: r.exitCode, errors: r.findings.filter((f) => f.effectiveSeverity === "error").map((f) => f.reqId) };
+  };
+  // This one declares the lowest tier and has no agent-targets, prefix or components. That tier used to hold those back.
+  const low = gate("golden/minimal-skill", { profile: "house" });
+  for (const reqId of ["S1", "S2", "S3"]) assert.ok(low.errors.includes(reqId), `${reqId} expected`);
+  assert.equal(low.exitCode, 1);
+  assert.equal(gate("golden/minimal-skill").exitCode, 0, "and nobody who did not ask hears of them");
+  // This one declares the highest tier and fails U2, a house rule.
+  assert.ok(gate("anti/overclaim-advanced", { profile: "house" }).errors.includes("U2"));
+  assert.ok(!gate("anti/overclaim-advanced").errors.includes("U2"));
+});
+
 test("a run that stopped does not claim that it used the core rules, or tell the author to choose a profile", () => {
   // The rejected setting may be the very profile the author chose.
   for (const config of [{ profile: "hose" }, { rules: { S99: "error" } }, "{ nope"]) {
@@ -245,7 +270,7 @@ test("a run that stopped does not claim that it used the core rules, or tell the
       const report = evaluate(dir);
       assert.deepEqual([...new Set(report.checks.map((c) => c.outcome))], ["not-run"], "no rule has an outcome");
       for (const page of [renderMarkdown(report, {}), renderHtml(report, {})]) assert.doesNotMatch(page, /Nothing failed or warned|\d+ passed/, JSON.stringify(config));
-      for (const notice of [r.tierRetirementNotice, evaluate(dir).tierRetirementNotice, JSON.parse(cli("tier-report.mjs", dir, "--json").out).tierRetirementNotice]) {
+      for (const notice of [r.tierRetirementNotice, evaluate(dir).tierRetirementNotice, JSON.parse(cli("check.mjs", dir, "--json").out).tierRetirementNotice]) {
         assert.match(notice, /^Tiers are retired/);
         assert.doesNotMatch(notice, /This run used|"profile"/, JSON.stringify(config));
       }

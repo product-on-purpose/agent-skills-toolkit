@@ -22,7 +22,7 @@ function subcommandKeys() {
   assert.ok(start >= 0, "the bin must still declare its dispatch table as `const SUBCOMMANDS = {`");
   const end = src.indexOf("\n};", start);
   const block = src.slice(start, end);
-  // One entry per line: `  check: path.join(...)` or `  "tier-report": path.join(...)`.
+  // One entry per line: `  check: path.join(...)` or `  "gen-index": path.join(...)`.
   const keys = [...block.matchAll(/^\s+"?([\w-]+)"?:\s*path\.join\(/gm)].map((m) => m[1]);
   assert.ok(keys.includes("check") && keys.includes("gen-manifest"), `the parser must see the real table, got: ${keys.join(", ")}`);
   return keys;
@@ -32,10 +32,20 @@ test("--help lists a usage line for every subcommand in the dispatch table", () 
   const r = spawnSync(process.execPath, [BIN, "--help"], { encoding: "utf8" });
   assert.equal(r.status, 0, `--help must exit 0, stderr: ${r.stderr}`);
   const keys = subcommandKeys();
-  assert.ok(keys.length >= 5, `expected the full dispatch table, got ${keys.length} keys`);
+  assert.ok(keys.length >= 4, `expected the full dispatch table, got ${keys.length} keys`);
   for (const key of keys) {
     assert.match(r.stdout, new RegExp(`^  agent-skills-toolkit ${key} `, "m"), `--help has no usage line for the "${key}" subcommand`);
   }
+});
+
+test("--help does not mention a retired subcommand, although it is still dispatched", () => {
+  const r = spawnSync(process.execPath, [BIN, "--help"], { encoding: "utf8" });
+  assert.match(r.stdout, /gen-manifest/, "the control: this is the help");
+  assert.doesNotMatch(r.stdout, /tier-report/);
+  // What the word does is tested in tier-report.test.mjs. This one says that it is not read as a folder.
+  const retired = spawnSync(process.execPath, [BIN, "tier-report"], { encoding: "utf8" });
+  assert.equal(retired.status, 2);
+  assert.match(retired.stderr, /^tier-report is retired/);
 });
 
 test("the gen-manifest usage line names the flags the generator actually accepts", () => {

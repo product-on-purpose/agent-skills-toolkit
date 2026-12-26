@@ -1,7 +1,7 @@
 // what-it-is:   the workflow-skills check (S5)
 // what-it-does: asserts every skill a workflow references actually exists
 // why:          enforces the Standard requirement S5 deterministically, one module per reqId, so the gate stays model-free
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 
 export const meta = { id: "workflow-skills", tier: "convergent", reqId: "S5", since: "0.x", provenance: "house" };

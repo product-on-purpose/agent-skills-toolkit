@@ -3,8 +3,8 @@
 //               ask when each check was introduced without importing the registry itself
 // why:          ADR 0027 - a plugin pinning an older Standard must be graded against the ruleset that
 //               existed at its pin, not silently re-graded against the newest spine; a leaf module (not
-//               check.mjs) owns this so tier-report.mjs and evaluate.mjs can import it without a cycle
-// used-by:      scripts/check.mjs, scripts/tier-report.mjs, scripts/evaluate.mjs; covered by tests/unit/standard-gate.test.mjs
+//               check.mjs) owns this so evaluate.mjs and gen-result-badge.mjs can import it without a cycle
+// used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/gen-result-badge.mjs; covered by tests/unit/standard-gate.test.mjs
 import { CHECKS } from "./registry.mjs";
 import { BASELINE } from "./standard-version.mjs";
 

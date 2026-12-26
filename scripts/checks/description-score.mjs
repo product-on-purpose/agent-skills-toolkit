@@ -4,7 +4,7 @@
 // why:          enforces the Standard requirement U5 deterministically, one module per reqId, so the gate stays
 //               model-free; declining is what keeps a low score a claim about the DESCRIPTION rather than a claim
 //               about the scorer's vocabulary
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs. check.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs. check.mjs
 //               additionally imports notScoredCount directly - the one check-specific import it makes - because
 //               this is the only check that can decline, and a decline must not look like a pass
 import { finding, SEVERITY } from "../lib/findings.mjs";

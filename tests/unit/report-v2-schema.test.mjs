@@ -106,6 +106,7 @@ test("evaluate --json for a folder that is neither: could not run, and no plugin
       const report = hold("evaluation", "could-not-run", "evaluate", dir, ...type);
       assert.equal(report.scope, "unknown");
       assert.deepEqual(report.summary, { errors: 0, warns: 0, operatorErrors: 1, operatorWarns: 0 });
+      if (type.length) assert.equal(report.release.gateExit, 2, "the release card says what the command exits with");
     }
   });
 });

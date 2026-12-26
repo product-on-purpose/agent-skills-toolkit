@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 
-import { renderIndex, parseArgs } from "../../scripts/gen-site-reports.mjs";
+import { renderIndex, parseArgs, publishedResult, RESULT_FILES } from "../../scripts/gen-site-reports.mjs";
 import { renderBanner } from "../../scripts/gen-family-registry.mjs";
 import { runGate } from "../../scripts/check.mjs";
 import { edited, withFiles, withPlugin } from "./_tierless-plugin.mjs";
@@ -34,18 +34,22 @@ const outDir = () => mkdtempSync(path.join(tmpdir(), "askit-reports-"));
  * RS-D3: the verdict behind the badge gets published, not just the 8 fields.
  * ---------------------------------------------------------------------- */
 
-test("RS-D3: the generator writes all three artifacts and stamps provenance on the JSON", () => {
+test("RS-D3: the generator writes every artifact and stamps provenance on the JSON", () => {
   const dir = outDir();
   const { code, out } = run([FAILING_FIXTURE, "--out-dir", dir]);
   assert.equal(code, 0, out);
 
-  for (const f of ["tier-report.json", "report.html", "index.html"]) {
+  for (const f of ["result.json", "tier-report.json", "report.html", "index.html"]) {
     assert.ok(existsSync(path.join(dir, f)), `${f} was not written`);
   }
 
-  const j = JSON.parse(readFileSync(path.join(dir, "tier-report.json"), "utf8"));
-  assert.ok(typeof j.tier === "string" && j.tier.length > 0, "the tier must survive into the published JSON");
-  // Provenance is ADDED by this generator rather than expected from tier-report.mjs, whose --json output
+  const j = JSON.parse(readFileSync(path.join(dir, "result.json"), "utf8"));
+  // The whole list. The report of the check also has every finding and the settings of the plugin, and no field about
+  // tiers may come back.
+  assert.deepEqual(Object.keys(j).sort(), ["errors", "gradedAt", "result", "schemaVersion", "sha", "standard", "verdict", "warnings"]);
+  assert.deepEqual([j.schemaVersion, j.result, j.errors, j.warnings], [2, "pass", 0, 0]);
+  assert.match(j.verdict, /^Pass: 13 core rules\./);
+  // Provenance is ADDED by this generator rather than expected from check.mjs, whose --json output
   // is a consumer-facing contract. Asserted so a later "tidy-up" cannot drop it: a published verdict that
   // does not say WHICH COMMIT it graded is the stale-front-door defect the badge exists to retire.
   assert.match(j.gradedAt, /^\d{4}-\d{2}-\d{2}$/, "the published verdict must say when it was graded");
@@ -53,14 +57,42 @@ test("RS-D3: the generator writes all three artifacts and stamps provenance on t
   assert.ok("standard" in j, "the published verdict must say which Standard it graded against");
 });
 
+test("the machine-readable result has two public addresses with the same content, and the index links the new one", () => {
+  // result.json is the address to use. tier-report.json is the old one, and it is NOT a leftover: the release notes of
+  // v1.18.0 offer it "if you want to script against it", nobody can tell which scripts do, and GitHub Pages cannot
+  // redirect. A script that reads it finds the result and no tier (ADR 0067).
+  assert.deepEqual(RESULT_FILES, ["result.json", "tier-report.json"]);
+  const dir = outDir();
+  const { code, out } = run([FAILING_FIXTURE, "--out-dir", dir]);
+  assert.equal(code, 0, out);
+  const [current, old] = ["result.json", "tier-report.json"].map((f) => readFileSync(path.join(dir, f), "utf8"));
+  assert.equal(old, current);
+  const links = [...readFileSync(path.join(dir, "index.html"), "utf8").matchAll(/<li><a href="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(links, ["report.html", "result.json", "../badges/result.json"]);
+  assert.match(readFileSync(path.join(REPO, "RELEASE-NOTES.md"), "utf8"), /\/reports\/tier-report\.json\b/, "the reason for the second file still holds");
+});
+
+test("a report that is not the one this script reads is refused, and not published with a field missing", () => {
+  const where = { sha: "abc1234", gradedAt: "2026-12-26", standard: null };
+  const good = { schemaVersion: 2, result: "fail", verdict: "Fail: 13 core rules.", errorCount: 1, warnCount: 2, findings: [{}], config: {} };
+  assert.deepEqual(publishedResult(good, where), { schemaVersion: 2, result: "fail", verdict: "Fail: 13 core rules.", errors: 1, warnings: 2, ...where });
+  assert.throws(() => publishedResult({ ...good, schemaVersion: 1 }, where), /expected a report of format 2, and got 1/);
+  assert.throws(() => publishedResult(null, where), /format 2/);
+  for (const field of ["result", "verdict", "errorCount", "warnCount"]) {
+    const { [field]: gone, ...rest } = good;
+    assert.throws(() => publishedResult(rest, where), /no result, no verdict, or no number/, field);
+  }
+  assert.throws(() => publishedResult({ ...good, result: "green" }, where), /no result/);
+});
+
 test("RS-D3: a FAILING grade is still published - that is the grade a reader most needs", () => {
-  // The trap this guards. `tier-report.mjs` and `evaluate.mjs` exit NON-ZERO to report a failing grade.
+  // The trap this guards. `check.mjs` and `evaluate.mjs` exit NON-ZERO to report a failing grade.
   // A generator that treated a non-zero child exit as its own failure would publish reports only while
   // the repository was green, which is exactly backwards, and it would fail the site build for the
-  // ordinary, correct case of a plugin that does not meet its declared tier.
+  // ordinary, correct case of a plugin that fails.
   //
   // This was demonstrated accidentally before it was asserted: mid-change, this repository briefly failed
-  // G8 (a new script not yet in its folder README), and the generator published `tier: convergent` rather
+  // G8 (a new script not yet in its folder README), and the generator published that result rather
   // than refusing or crashing. The fixture makes that repeatable.
   // A copy that asks for the house rules: the fixture itself passes the core rules, and others use it.
   const failing = outDir();
@@ -70,10 +102,9 @@ test("RS-D3: a FAILING grade is still published - that is the grade a reader mos
   const { code, out } = run([failing, "--out-dir", dir]);
   assert.equal(code, 0, `a failing GRADE must not be a failing RUN\n${out}`);
 
-  const j = JSON.parse(readFileSync(path.join(dir, "tier-report.json"), "utf8"));
+  const j = JSON.parse(readFileSync(path.join(dir, "result.json"), "utf8"));
   assert.equal(j.result, "fail", "the fixture is chosen because it fails; if it stopped failing this test proves nothing");
-  assert.equal(j.tier, "none");
-  assert.equal(j.declaredTier, null, "the tier in its library.json is not what it fails against");
+  assert.ok(j.errors > 0, "and it says how many errors there are");
 
   const html = readFileSync(path.join(dir, "report.html"), "utf8");
   assert.ok(html.length > 1000, "the rendered report must be a real document, not an empty shell");
@@ -94,7 +125,7 @@ test("no page is written when the two commands did not check the same thing", ()
 test("a waiver that quotes the other result does not hide that the two commands disagree", () => {
   const skill = (link) => `---\nname: a-note\ndescription: Files a note. Use when a note has no folder.\n---\n\nText${link}.\n`;
   const files = { ".claude-plugin/plugin.json": '{ "name": "two-things", "version": "1.0.0" }', "SKILL.md": skill(" [gone](gone.md)"), "skills/a-note/SKILL.md": skill("") };
-  const { verdict } = withFiles(files, (both) => JSON.parse(spawnSync(process.execPath, [path.join(REPO, "scripts/tier-report.mjs"), both, "--json"], { encoding: "utf8" }).stdout));
+  const { verdict } = withFiles(files, (both) => JSON.parse(spawnSync(process.execPath, [path.join(REPO, "scripts/check.mjs"), both, "--json"], { encoding: "utf8" }).stdout));
   assert.match(verdict, /^Pass: /, "the control: the plugin passes, and the skill at its root does not");
   withFiles({ ...files, "askit.config.json": JSON.stringify({ suppressions: [{ reqId: "U6", reason: verdict }] }) }, (both) => {
     const dir = outDir(), { code, out } = run([both, "--out-dir", dir]);
@@ -110,7 +141,7 @@ test("a plugin cannot waive a core rule for itself on its public pages, as it ca
     const dir = outDir();
     const { code, out } = run([plugin, "--out-dir", dir]);
     assert.equal(code, 0, out);
-    const [json, report, index] = ["tier-report.json", "report.html", "index.html"].map((f) => readFileSync(path.join(dir, f), "utf8"));
+    const [json, report, index] = ["result.json", "report.html", "index.html"].map((f) => readFileSync(path.join(dir, f), "utf8"));
     assert.equal(JSON.parse(json).result, "fail");
     for (const [name, page] of Object.entries({ report, index })) assert.match(page, /<(?:strong|h1|p|div)[^>]*>Fail: /, name);
     assert.match(report, /suppression was cleared/, "and the report says why");
@@ -208,12 +239,12 @@ test("RS-D3: the deploy publishes the reports, in the same job and after the bui
   const doc = parseYaml(readFileSync(path.join(REPO, ".github/workflows/deploy-pages.yml"), "utf8"));
   const steps = doc.jobs.build.steps;
   // Matched on the RUN COMMAND, never on the bare script name. The install step's own NAME mentions
-  // `gen-tier-badge.mjs`, so a name-substring match finds that step instead and the ordering assertion
+  // the badge generator, so a name-substring match finds that step instead and the ordering assertion
   // reads three steps too early - which is exactly how this test first failed against a correct
   // workflow. Same class as E56, where G2 counted a workflow that only mentioned the gate in a string.
   const idx = (needle) => steps.findIndex((s) => String(s.run ?? "").includes(needle));
   const build = idx("npm run build");
-  const badge = idx("../scripts/gen-tier-badge.mjs");
+  const badge = idx("../scripts/gen-result-badge.mjs");
   const reports = idx("../scripts/gen-site-reports.mjs");
   const upload = steps.findIndex((s) => String(s.uses ?? "").includes("upload-pages-artifact"));
   assert.ok(reports !== -1, "nothing publishes the reports");

@@ -5,7 +5,7 @@
 //               2026-09-18). "status"/"tier" agreement with frontmatter is S8's; the path/version-agreement
 //               rule is ADR 0059's sec 5.1 ruling and is not written
 // why:          enforces the Standard requirement S3 deterministically, one module per reqId, so the gate stays model-free
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 
 export const meta = { id: "components-index", tier: "convergent", reqId: "S3", since: "0.x", provenance: "house" };

@@ -8,7 +8,7 @@
 //               no plugin passing S4 today can newly gate-fail from upgrading the toolkit alone (ADR 0041); the two
 //               string-derived findings also carry migration cap metadata so a consumer's own askit.config.json cannot
 //               promote the warn back to error either (round-2 adversarial review, ADR 0041 addendum)
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";

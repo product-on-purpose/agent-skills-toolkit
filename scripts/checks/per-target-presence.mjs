@@ -3,7 +3,7 @@
 //               .mcp.json - that each of those manifests carries the "mcpServers" pointer. It does NOT check that
 //               any other convergent component (subagent, command, workflow) is emitted for a target
 // why:          enforces the Standard requirement S6 deterministically, one module per reqId, so the gate stays model-free
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import path from "node:path";
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { fileExists } from "../lib/fs-utils.mjs";

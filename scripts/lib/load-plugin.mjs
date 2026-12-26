@@ -1,7 +1,7 @@
 // what-it-is:   the plugin loader
 // what-it-does: builds the check context (root, library, skills, subagents, agentDocs, commands, workflows, manifests) that every check reads
 // why:          loading once into a shared context keeps each check synchronous and free of its own I/O setup
-// used-by:      imported by scripts/check.mjs, tier-report.mjs, evaluate.mjs, and the unit tests
+// used-by:      imported by scripts/check.mjs, evaluate.mjs, gen-result-badge.mjs, and the unit tests
 import { readFileSync, existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { readJsonSafe, fileExists, listSkillDirs, listAgentFilesNamed, listRuntimeAgentDocsNamed, listCommandFiles, listWorkflowFiles } from "./fs-utils.mjs";

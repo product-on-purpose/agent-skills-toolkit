@@ -1,7 +1,7 @@
 // what-it-is:   the anatomy check (U2)
 // what-it-does: asserts the repo-root AGENTS.md exists (U2, a house anatomy convention) and warns when no skills are present yet (also U2)
 // why:          enforces the Standard requirement U2 deterministically, one module per reqId, so the gate stays model-free
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 
 export const meta = { id: "anatomy", tier: "universal", reqId: "U2", since: "0.x", provenance: "house" };

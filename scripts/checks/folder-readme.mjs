@@ -3,7 +3,7 @@
 //               inventory section whose listed immediate children set-equal the folder's actual ones
 // why:          folder docs that silently drift from their contents are the rot ADR 0024 D1 closes;
 //               the inventory set-match is the anti-rot guard (a new or removed child fails until listed)
-// used-by:      scripts/lib/registry.mjs (the CHECKS array), via scripts/check.mjs and tier-report.mjs
+// used-by:      scripts/lib/registry.mjs (the CHECKS array), via scripts/check.mjs and evaluate.mjs
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
 import { relPath, SKIP_DIRS, isInsideRoot } from "../lib/fs-utils.mjs";

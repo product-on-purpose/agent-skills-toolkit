@@ -534,18 +534,19 @@ test("the help's exit-code contract is checked against what the subcommands actu
       writeFileSync(path.join(dir, "askit.config.json"), JSON.stringify({ profile: "house" }));
     },
     (dir) => {
-      const ran = spawnSync(process.execPath, [path.join(REPO, "scripts", "tier-report.mjs"), dir], { encoding: "utf8" });
-      assert.match(ran.stdout, /^Fail:/, `the fixture must actually fail, got: ${ran.stdout.slice(0, 200)}`);
-      assert.equal(ran.status, 1, "tier-report exits the way check does");
+      for (const script of ["check.mjs", "evaluate.mjs"]) {
+        const ran = spawnSync(process.execPath, [path.join(REPO, "scripts", script), dir], { encoding: "utf8" });
+        assert.match(ran.stdout, /^Fail:/m, `the fixture must actually fail, got: ${ran.stdout.slice(0, 200)}`);
+        assert.equal(ran.status, 1, `${script}: a plugin that fails exits 1`);
+      }
 
       const help = spawnSync(process.execPath, [path.join(REPO, "bin", "agent-skills-toolkit.mjs"), "--help"], { encoding: "utf8" }).stdout;
-      assert.match(help, /tier-report exits the same way/, "and the help says exactly that");
-      assert.match(help, /gen-index and gen-manifest NEVER CHECK A PLUGIN/, "while the generators are not grouped with it");
+      assert.match(help.replace(/\s+/g, " "), /For the default, check and evaluate: 0 means Pass, with or without warnings, 1 means Fail,/, "and the help says exactly that");
+      assert.match(help, /gen-index and gen-manifest NEVER CHECK A PLUGIN/, "while the generators are not grouped with them");
 
-      // The other half of the claim, verified rather than assumed: check really does return the same
-      // code on the same fixture.
-      const gate = spawnSync(process.execPath, [path.join(REPO, "scripts", "check.mjs"), dir], { encoding: "utf8" });
-      assert.equal(gate.status, 1, "check returns the gate exit on a plugin that fails");
+      // The other half of the claim, verified rather than assumed: a generator exits 0 on the same fixture.
+      const generated = spawnSync(process.execPath, [path.join(REPO, "scripts", "generators", "gen-index.mjs"), dir], { encoding: "utf8" });
+      assert.equal(generated.status, 0, "a generator says nothing about a plugin that fails");
     }
   );
 });

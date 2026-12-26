@@ -1,9 +1,8 @@
 // what-it-is:   the command line of the gate
 // what-it-does: parseArgs() reads the folder and the flags, and argsProblems() says why a run with them cannot start
-// why:          check.mjs and tier-report.mjs state the same result with the same exit code, so they have to read a
-//               command line the same way. Two parsers disagreed as soon as somebody mistyped a flag
-// used-by:      scripts/check.mjs and scripts/tier-report.mjs; scripts/evaluate.mjs has more flags and its own reader,
-//               and shares the messages
+// why:          a mistyped flag must stop a run and never be dropped, so the rules for that are in one place that a
+//               test can call without starting a check
+// used-by:      scripts/check.mjs; scripts/evaluate.mjs has more flags and its own reader, and shares the messages
 import { statSync } from "node:fs";
 import { normalizeArgPath } from "./fs-utils.mjs";
 import { isProfileName, profileNames } from "./profiles.mjs";
