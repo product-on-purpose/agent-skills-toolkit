@@ -1,16 +1,16 @@
 // what-it-is:   the evaluation-report renderer (ADR 0067)
 // what-it-does: turns the one evaluate.mjs report object into Markdown or a self-contained HTML page that states
 //               a result, the core and house rules behind it, and every rule that did not run
-// why:          the older renderer is built around a ladder of levels, and it now draws only a report file that an
-//               older version wrote. Every report this toolkit writes comes here
-// used-by:      scripts/lib/report-render.mjs (renderMarkdown and renderHtml dispatch here on `verdict`)
+// why:          a result covers the rules that ran and nothing else, so the page shows every rule and what became of it
+// used-by:      scripts/lib/report-render.mjs (renderMarkdown and renderHtml send every report here, except one about a
+//               marketplace)
 import { mdCodeSpan } from "./md-escape.mjs";
 import { metaFor } from "./report-meta.mjs";
-import { provenanceByReq } from "./registry.mjs";
-import { claimsEdition, commandFolder, commandOf, NO_EDITION_CLAIMED, RESULT, RESULT_SCOPE_SENTENCE, resultWord, RULES_URL, SHORT_PROFILE_NAMES, withCommandOf } from "./run-result.mjs";
+import { provenanceByReq, ruleKind } from "./registry.mjs";
+import { claimsEdition, commandFolder, commandOf, exitCodeOf, NO_EDITION_CLAIMED, RESULT, RESULT_SCOPE_SENTENCE, resultWord, RULES_URL, SHORT_PROFILE_NAMES, withCommandOf } from "./run-result.mjs";
 import {
   folderOf, componentInventory, effSev, escapeHtml, healthBandText, healthMeasurementText,
-  htmlAdvisoryBand, htmlReleaseReadiness, htmlSection, inert, inertTable, mdTable, SCRIPT, STYLE,
+  htmlAdvisoryBand, htmlReleaseReadiness, htmlSeal, htmlSection, inert, mdTable, SCRIPT, STYLE,
 } from "./report-shared.mjs";
 
 // One row per possible outcome of a rule, in the order a reader cares about. `css` names the badge and matrix
@@ -39,8 +39,17 @@ function inventoryOf(lib, details) {
   return componentInventory(byKind, details);
 }
 
-/** Build one view-model from the report object and opts, so both formats project the same numbers. Pure. */
+/**
+ * Build one view-model from the report object and opts, so both formats project the same numbers. Pure.
+ *
+ * A report without a verdict is refused. No command writes one now. Version 1.23.0 and older did for everything, without a
+ * result, so every word for it would be a guess and "Pass" the worst one. Version 1.24.0 did for a plugin with a tier, and
+ * its "pass" could stand beside rules that failed above that tier, which this page has no way to explain.
+ */
 export function deriveResultModel(report, opts = {}) {
+  if (!Object.values(RESULT).includes(report.result) || typeof report.verdict !== "string") {
+    throw new Error("this report has no verdict, so it cannot be rendered. Version 1.24.0 or an older one wrote it. Run evaluate again on the same folder.");
+  }
   const lib = opts.library ?? null;
   const provenance = provenanceByReq();
   const waived = [];
@@ -51,9 +60,9 @@ export function deriveResultModel(report, opts = {}) {
     if (outcome !== "not-run") for (const f of findings) if (f.suppressed) waived.push({ reqId, message: f.message, file: f.file ?? null, reason: f.suppressionReason });
     const lead = live.find((f) => effSev(f) === "error") ?? live.find((f) => effSev(f) === "warn") ?? null;
     const notices = (key) => [...new Set(live.map((f) => f[key]).filter(Boolean))];
-    const meta = metaFor(reqId, { noTier: true });
+    const meta = metaFor(reqId);
     return {
-      ...byOutcome.get(outcome), reqId, id, house: provenance.get(reqId) === "house",
+      ...byOutcome.get(outcome), reqId, id, house: ruleKind(reqId, provenance) === "house",
       message: lead?.message ?? null, file: lead?.file ?? null, count: live.length,
       module: `checks/${lead?.check ?? id}.mjs`,
       capNotices: notices("migrationNotice"), trustNotices: notices("trustNotice"),
@@ -97,7 +106,7 @@ export function deriveResultModel(report, opts = {}) {
     profile: SHORT_PROFILE_NAMES[report.profile] ?? report.profile ?? null,
     mode: report.mode ?? null,
     date: opts.date ?? "",
-    exitCode: opts.exitCode ?? 0,
+    exitCode: opts.exitCode ?? report.exitCode ?? exitCodeOf(report.result),
     reportType: report.reportType ?? opts.reportType ?? "conformance",
     release: report.release ?? null,
     // The advisory blocks come from a model, so an incomplete one must degrade and not crash the render.
@@ -161,7 +170,7 @@ export function renderResultMarkdown(report, opts = {}) {
 
   if (m.reportType === "release" && m.release) {
     const rel = m.release;
-    add("## Release readiness", `**Verdict: ${rel.goNoGo.toUpperCase()} for release.**`, inertTable(["Gate", "Result"], [
+    add("## Release readiness", `**Verdict: ${rel.goNoGo.toUpperCase()} for release.**`, mdTable(["Gate", "Result"], [
       ["Go / no-go", rel.goNoGo.toUpperCase()],
       ["Gate exit code", `${rel.gateExit}${rel.gateExit === 0 ? " (clean)" : " (fails)"}`],
       ["Version consistency", `${rel.versionConsistency.ok ? "OK" : "MISMATCH"}: ${rel.versionConsistency.detail}`],
@@ -173,27 +182,27 @@ export function renderResultMarkdown(report, opts = {}) {
     const rev = m.review;
     add("## Review (advisory)",
       `**Advisory layer, generated by ${inert(rev.model)} (effort ${inert(rev.effort)}, ${inert(rev.date)}). This is judgment over sampled inputs. It never changes the result or the exit code.**`,
-      inertTable(["Area", "Severity", "Provenance", "Finding"], rev.findings.map((f) => [f.area, f.severity, f.provenance, f.message])));
+      mdTable(["Area", "Severity", "Provenance", "Finding"], rev.findings.map((f) => [f.area, f.severity, f.provenance, f.message])));
   } else if (m.reportType === "behavioral" && m.behavioral) {
     const bh = m.behavioral;
     add("## Behavioral evidence (advisory)",
       `**Advisory layer, generated by ${inert(bh.model)} (effort ${inert(bh.effort)}, ${inert(bh.date)}). This is evidence over sampled cases. It never changes the result or the exit code.**`,
       `Summary: ${inert(bh.summary.fired)} fired, ${inert(bh.summary.missed)} missed, ${inert(bh.summary.behaviorPass)} behavior pass, ${inert(bh.summary.behaviorFail)} behavior fail.`,
-      inertTable(["Kind", "Case", "Expected", "Observed", "Verdict"], bh.cases.map((c) => [c.kind, c.id, c.expected, c.observed, c.verdict])));
+      mdTable(["Kind", "Case", "Expected", "Observed", "Verdict"], bh.cases.map((c) => [c.kind, c.id, c.expected, c.observed, c.verdict])));
   }
 
   section("Summary", countsSentence(m));
-  if (m.toFix.length) add(inertTable(["Rule", "Outcome", "Finding"], m.toFix.map((r) => [`${r.reqId} ${r.id}`, r.label, evidence(r)])));
+  if (m.toFix.length) add(mdTable(["Rule", "Outcome", "Finding"], m.toFix.map((r) => [`${r.reqId} ${r.id}`, r.label, evidence(r)])));
 
-  section("What was checked", inertTable(["Property", "Value"], detailRows(m)));
+  section("What was checked", mdTable(["Property", "Value"], detailRows(m)));
   if (m.inventory.length) {
-    add(inertTable(["Component", "Type", "Version", "Size", "Budget (lines/max)", "Emission targets"],
+    add(mdTable(["Component", "Type", "Version", "Size", "Budget (lines/max)", "Emission targets"],
       m.inventory.map((c) => [c.name, c.type, c.version ?? "", c.sizeBytes != null ? `${c.sizeBytes} B` : "", c.budget, c.emissionTargets])));
   }
 
   section("The rules");
   for (const g of m.groups) {
-    add(`### ${g.title} (${g.rows.length})`, inertTable(["Rule", "Outcome", "Evidence"], g.rows.map((r) => [`${r.reqId} ${r.id}`, r.label, `${evidence(r)} Module: ${r.module}.`])));
+    add(`### ${g.title} (${g.rows.length})`, mdTable(["Rule", "Outcome", "Evidence"], g.rows.map((r) => [`${r.reqId} ${r.id}`, r.label, `${evidence(r)} Module: ${r.module}.`])));
     for (const r of g.rows) {
       for (const n of r.capNotices) add(`> Severity held back for ${r.reqId}: ${inert(n)}`);
       // A code span and not an escape pass: the notice quotes the subject's own words into a report about it.
@@ -203,7 +212,7 @@ export function renderResultMarkdown(report, opts = {}) {
   if (m.notRun.length) add(`### Rules not run (${m.notRun.length})`, `${listRules(m.notRun)}.`);
   if (m.waived.length) {
     add(`### Waived findings (${m.waived.length})`, "This plugin's own configuration waived these. They do not count as errors or warnings.",
-      inertTable(["Rule", "Finding", "File", "Reason given"], m.waived.map((w) => [w.reqId, w.message, w.file ?? "", w.reason ?? "no reason given"])));
+      mdTable(["Rule", "Finding", "File", "Reason given"], m.waived.map((w) => [w.reqId, w.message, w.file ?? "", w.reason ?? "no reason given"])));
   }
 
   section("What to fix");
@@ -223,7 +232,7 @@ export function renderResultMarkdown(report, opts = {}) {
 
   if (m.advisoryFindings.length) {
     section("Advisory (informational)", `**${m.advisoryFindings.length} deterministic advisory finding(s) (ADV1 to ADV4). They never change the result, the error count or the exit code.**`,
-      inertTable(["ADV ID", "Provenance", "Finding", "File"], m.advisoryFindings.map((f) => [f.advisoryId ?? "", f.provenance ?? "", f.message ?? "", f.file ?? ""])));
+      mdTable(["ADV ID", "Provenance", "Finding", "File"], m.advisoryFindings.map((f) => [f.advisoryId ?? "", f.provenance ?? "", f.message ?? "", f.file ?? ""])));
   }
   if (m.health) {
     section("Health (informational)", "**Five categories computed from measured signals only, never from a model. They sit beside the result and never change it (ADR 0063). A band is shown only once its category is calibrated.**",
@@ -240,7 +249,7 @@ const card = (head, rows) => `<div class="tablecard"><table><thead><tr>${head.ma
 function matrix(m) {
   const cells = (rows) => rows.map((r) => `<a class="cell s-${r.css}" href="#row-${r.reqId}"><span class="cst"></span><span class="cid">${escapeHtml(r.reqId)}</span><span class="cnm">${escapeHtml(r.id)}</span></a>`).join("\n");
   const groups = [...m.groups, ...(m.notRun.length ? [{ title: "Rules not run", rows: m.notRun }] : [])]
-    .map((g) => `<div class="mx-tier"><div class="th"><span class="tname">${escapeHtml(g.title)}</span><span class="tcount">${g.rows.length}</span></div><div class="mx-grid">${cells(g.rows)}</div></div>`).join("\n");
+    .map((g) => `<div class="mx-group"><div class="th"><span class="tname">${escapeHtml(g.title)}</span><span class="tcount">${g.rows.length}</span></div><div class="mx-grid">${cells(g.rows)}</div></div>`).join("\n");
   const legend = m.counts.map((c) => `<span><i class="swatch sw-${c.css}"></i> ${escapeHtml(c.label)} ${c.count}</span>`).join("");
   return `<section class="matrixzone" id="matrix"><div class="wrap"><div class="barhead"><h2>All ${m.rows.length} rules</h2><span class="hint">${escapeHtml(countsSentence(m))}</span></div>
   <div class="mx-legend">${legend}</div>
@@ -261,8 +270,6 @@ function ruleRows(rows) {
 
 export function renderResultHtml(report, opts = {}) {
   const m = deriveResultModel(report, opts);
-  const tone = m.result === RESULT.PASS ? (m.word === "Pass" ? "pass" : "warn") : "fail";
-  const seal = { pass: "#3a9a68,#1f6f47", warn: "#d3a034,#96690f", fail: "#c4574f,#8d2b25" }[tone];
 
   const chips = [
     `<span class="chip">Rule Check</span>`,
@@ -280,7 +287,7 @@ export function renderResultHtml(report, opts = {}) {
     <div class="mh-grid">
       <div class="mh-id"><h1>${escapeHtml(m.subject)}</h1><div class="vv">${m.version ? "version " + escapeHtml(m.version) : m.isSkill ? "a single skill" : "version not stated"}</div>
       <p class="desc">${escapeHtml(RESULT_SCOPE_SENTENCE)}</p>${m.notice ? `<p class="desc">${escapeHtml(m.notice)}</p>` : ""}${kpis}</div>
-      <div class="verdictcard"><div class="lockup"><div class="seal" style="background:linear-gradient(160deg,${seal})"><div><div class="tier" style="font-size:15px">${escapeHtml(m.word)}</div></div></div>
+      <div class="verdictcard"><div class="lockup">${htmlSeal(m.word)}
       <div class="vtext"><div class="ve">Result</div><div class="vg">${escapeHtml(m.word)}</div><div class="vsub">${escapeHtml(m.verdict)}</div></div></div></div>
     </div></div></header>`;
 
@@ -356,7 +363,7 @@ export function renderResultHtml(report, opts = {}) {
   </aside>
   <main class="content">
     ${masthead}
-    ${m.reportType === "release" && m.release ? htmlReleaseReadiness(m) : ""}${htmlAdvisoryBand(m, { word: "result" })}${m.rows.length ? matrix(m) : ""}
+    ${m.reportType === "release" && m.release ? htmlReleaseReadiness(m) : ""}${htmlAdvisoryBand(m)}${m.rows.length ? matrix(m) : ""}
     <div class="wrap">
       ${sections.map((s) => s.html).join("\n      ")}
     </div>

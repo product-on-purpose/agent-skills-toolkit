@@ -9,7 +9,6 @@ import { CHECKS, provenanceByReq } from "../../scripts/lib/registry.mjs";
 import { describeRules, tierRetirementNotice } from "../../scripts/lib/run-result.mjs";
 import { configFrom } from "../../scripts/lib/config.mjs";
 import { renderMarkdown } from "../../scripts/lib/report-render.mjs";
-import { buildConditional } from "../../scripts/evaluate.mjs";
 import { edited, libraryWith, pluginFiles, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
 
 // ADR 0067: what a plugin gets when it declares no tier. The criteria named here are in
@@ -90,7 +89,7 @@ test("AC-1.9: every rule has exactly one outcome, and the counts a report shows 
       assert.equal(new Set(r.checks.map((c) => c.reqId)).size, 35);
       const counts = {};
       for (const c of r.checks) { counts[c.outcome] = (counts[c.outcome] ?? 0) + 1; seen.add(c.outcome); }
-      const md = renderMarkdown(r, { library: null, conditional: buildConditional(dir), date: "2026-12-25", exitCode: 0 });
+      const md = renderMarkdown(r, { library: null, date: "2026-12-25", exitCode: 0 });
       const stated = /^Of 35 rules: (.*)\.$/m.exec(md)[1].split(", ").map((part) => Number(part.split(" ")[0]));
       assert.equal(stated.reduce((a, b) => a + b, 0), 35);
       assert.deepEqual(stated.sort(), Object.values(counts).sort(), "each outcome that occurs is shown, and no other");

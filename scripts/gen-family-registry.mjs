@@ -11,13 +11,13 @@
 //
 // IT NEVER FAILS THE SITE BUILD. Every network failure is a PAGE STATE, not an exit state: an unreachable
 // catalogue produces a dated "could not measure this deploy" page, and an unreachable member degrades one
-// row because the marketplace scope already reports an absent member as not-graded rather than red
+// row because the marketplace scope already reports an absent member as not-graded rather than failed
 // (resolve.mjs's environment-gap split). Somebody else's outage is not a fact about this repository, and
 // it must not be able to take the documentation site down. The ONLY exit-1 case is being unable to write
 // the page at all, because a deploy that silently serves nothing is the staleness this exists to retire.
 //
 // IT DOES NOT CARRY THE PAGE'S REASONING, AND MUST NOT. docs/reference/family-registry.md holds what the
-// columns mean, why the collection is red, what would turn it green, and the correction-to-the-record
+// columns mean, why the collection fails, what would make it pass, and the correction-to-the-record
 // naming the episode where the page carried a false verdict. None of that is derivable from a run, and a
 // generator that overwrote it would delete the record at the first deploy. This writes the MEASUREMENT
 // and links the MEANING; RS-D3's fourth acceptance criterion is satisfied by the note living on the page
@@ -82,7 +82,7 @@ export function renderBanner({ measuredAt, catalogueSha, failures }) {
   return `<h1>The family registry</h1>
 <p class="meta">Measured <strong>${esc(measuredAt)}</strong>${catalogueSha ? ` &middot; catalogue <code>${esc(catalogueSha)}</code>` : ""} &middot; every member checked at the sha the catalogue pins</p>
 <p class="scope">${esc(RESULT_SCOPE_SENTENCE)} <a href="${RULES_URL}">What each rule checks</a>. A member's own waivers of core rules do not count on this page.</p>
-<p>This page is the <strong>measurement</strong>, regenerated on every deploy so its date cannot drift from its numbers. What the columns mean, why the collection reads as it does, what would turn it green, and the record of the episode in which an earlier hand-run version of this page carried a false verdict all live on <a href="${NARRATIVE_URL}">the family registry reference page</a>, which no generator overwrites.</p>
+<p>This page is the <strong>measurement</strong>, regenerated on every deploy so its date cannot drift from its numbers. What the columns mean, why the collection reads as it does, what would make it pass, and the record of the episode in which an earlier hand-run version of this page carried a false verdict all live on <a href="${NARRATIVE_URL}">the family registry reference page</a>, which no generator overwrites.</p>
 ${notMeasured}`;
 }
 
@@ -190,8 +190,8 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     [path.join(REPO, "scripts/evaluate.mjs"), catDir, "--members", memDir, "--mode", "published-verdict", "--format", "html", "--out", evalOut],
     { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
-  // A non-zero exit is the COLLECTION VERDICT, not a failure of this generator: the family is red today
-  // and publishing that is the point. Only a missing output file means nothing was rendered.
+  // A non-zero exit is the COLLECTION VERDICT, not a failure of this generator: publishing a
+  // family that fails is the point. Only a missing output file means nothing was rendered.
   if (!existsSync(evalOut)) {
     const why = `the evaluator wrote no report (exit ${r.status})${r.stderr ? `: ${String(r.stderr).trim().slice(0, 300)}` : ""}`;
     write(renderUnmeasurable({ measuredAt, why }));

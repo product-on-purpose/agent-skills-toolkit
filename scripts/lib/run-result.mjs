@@ -7,7 +7,7 @@
 //               so none of them can claim more than the rules that ran
 // used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/tier-report.mjs, scripts/gen-tier-badge.mjs,
 //               scripts/gen-site-reports.mjs, scripts/gha-step-summary.mjs, scripts/lib/result-render.mjs,
-//               scripts/lib/sarif-render.mjs and scripts/lib/marketplace/evaluate-marketplace.mjs
+//               scripts/lib/report-render.mjs, scripts/lib/sarif-render.mjs and scripts/lib/marketplace/evaluate-marketplace.mjs
 import { CHECKS, provenanceByReq, ruleKind } from "./registry.mjs";
 import { ORIGIN } from "./config.mjs";
 import { resolveFindings } from "./resolve-config.mjs";
@@ -119,9 +119,6 @@ export function resultWord(result, warns = 0) {
   if (result === RESULT.FAIL) return "Fail";
   return warns > 0 ? "Pass with warnings" : "Pass";
 }
-
-/** The word the pages about a catalogue use for its result. The report object itself carries only `result`. */
-export const collectionColour = (result) => ({ [RESULT.PASS]: "green", [RESULT.FAIL]: "red" }[result] ?? "unknown");
 
 const rules = (n, kind) => `${n} ${kind} rule${n === 1 ? "" : "s"}`;
 

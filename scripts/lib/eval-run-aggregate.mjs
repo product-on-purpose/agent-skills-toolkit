@@ -74,7 +74,7 @@ export function nextRunId(recordText) {
 }
 
 // The BACKSLASH pass must come FIRST (CodeQL js/incomplete-sanitization, high; the same defect this
-// release fixed in report-render.mjs escapeMd). Escaping the pipe alone is self-defeating: a skeleton
+// release fixed in the report renderer). Escaping the pipe alone is self-defeating: a skeleton
 // field containing the two characters \| becomes \\| , which Markdown reads as ONE literal backslash
 // followed by a BARE pipe, so the value walks out of its cell and adds a column to the tracked record.
 // The advisory fields in a skeleton are model-authored, so this is reachable, not theoretical.

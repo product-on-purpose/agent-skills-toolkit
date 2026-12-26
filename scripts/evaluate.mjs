@@ -507,13 +507,10 @@ export function buildConditional(target) {
 }
 
 // The options bag the pure renderer needs that is not on the bare report object: the subject identity,
-// the live spine (so the ledger lists every requirement and the count is never hard-coded), the
-// vacuous-pass set, the injected date, and the gate exit code. Built by the CLI so the renderer stays pure.
+// the injected date, and the gate exit code. Built by the CLI so the renderer stays pure.
 function optsFromTarget(target, exitCode, reportType = "conformance") {
   return {
     library: readJsonSafe(path.join(target, "library.json")).data ?? null,
-    spine: CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.meta.tier })),
-    conditional: buildConditional(target),
     date: new Date().toISOString().slice(0, 10),
     exitCode,
     reportType,

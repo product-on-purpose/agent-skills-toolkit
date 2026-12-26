@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { evaluate, applyAdvisory, buildConditional } from "../../scripts/evaluate.mjs";
+import { evaluate, applyAdvisory } from "../../scripts/evaluate.mjs";
 import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { deriveResultModel } from "../../scripts/lib/result-render.mjs";
 import { metaFor } from "../../scripts/lib/report-meta.mjs";
@@ -12,10 +12,10 @@ import { CHECKS } from "../../scripts/lib/registry.mjs";
 import { withCommandOf } from "../../scripts/lib/run-result.mjs";
 import { edited, libraryWith, pluginFiles, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
 
-// The report of a target without a tier (scripts/lib/result-render.mjs, ADR 0067).
+// The report of a plugin or a single skill (scripts/lib/result-render.mjs, ADR 0067).
 
 const SKILL = "skills/nb-tidy/SKILL.md";
-const opts = (dir, extra = {}) => ({ library: null, conditional: buildConditional(dir), date: "2026-12-25", exitCode: 0, ...extra });
+const opts = (dir, extra = {}) => ({ library: null, date: "2026-12-25", exitCode: 0, ...extra });
 
 /** Run what a report prints after `npx agent-skills-toolkit`, in the folder it names, with this copy of the command. */
 const asPrinted = (command, cwd, ...more) => spawnSync(process.execPath, [path.join(ROOT, JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).bin["agent-skills-toolkit"]), ...command.split(" "), ...more], { cwd, encoding: "utf8" });
@@ -105,10 +105,32 @@ test("a severity that the Standard still holds back is explained in both reports
     const md = renderMarkdown(report, {}), html = renderHtml(report, {});
     assert.equal(md.split("> Severity held back for S4: ").length, 2, `${what}: once in Markdown`);
     assert.equal(html.split("<b>Severity held back</b>").length, 2, `${what}: once in HTML`);
-    for (const page of [md, html]) assert.match(page, /capped at warn until Standard 0\.\d+/, `${what}: with the reason`);
+    for (const page of [md, html]) assert.match(page.replace(/&quot;/g, '"'), /capped at warn until Standard 0\.\d+ .*severity before the cap was error/, `${what}: with the whole reason`);
   }
   const none = { ...real, findings: [failing], byRule: { S4: [failing] } };
   assert.doesNotMatch(renderMarkdown(none, {}) + renderHtml(none, {}), /Severity held back/, "the control");
+});
+
+test("a rule that the plugin switched off and a published verdict brought back is explained in both reports, whichever finding leads, and once", () => {
+  withPlugin({ change: edited(SKILL, "name: nb-tidy\n", "name: nb-other\n"), config: { rules: { U4: "off" } } }, (dir) => {
+    const real = evaluate(dir, { mode: "published-verdict" });
+    const back = real.findings.find((f) => f.reqId === "U4");
+    // The older field says the same thing in fewer cases. The reports print one explanation, and it has to be there
+    // whenever the older field is, or a reader would see a warning that nobody asked for.
+    assert.ok(back.clampNotice && back.trustNotice, "the control: this finding has both notices");
+    const failing = { ...back, effectiveSeverity: "error", clampNotice: null, trustNotice: null, message: "another one" };
+    const also = { ...back, file: "skills/other/SKILL.md" };
+    for (const [what, list] of Object.entries({ alone: [back], "behind an error": [failing, back], twice: [back, also] })) {
+      const report = { ...real, findings: list, byRule: { U4: list } };
+      const md = renderMarkdown(report, {}), html = renderHtml(report, {});
+      assert.equal(md.split("> Published-verdict trust action for U4: ").length, 2, `${what}: once in Markdown`);
+      assert.equal(html.split("<b>Published-verdict trust action</b>").length, 2, `${what}: once in HTML`);
+      for (const page of [md, html]) {
+        assert.match(page, /A published verdict cannot be weakened by the subject it is about/, `${what}: with the reason`);
+        assert.doesNotMatch(page, /Severity held back/, `${what}: under a label of its own`);
+      }
+    }
+  });
 });
 
 test("a report is never titled '.', whatever the plugin leaves out", () => {

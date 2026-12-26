@@ -6,7 +6,7 @@
 //               THREE times by three different authors - report-render.mjs, eval-run-aggregate.mjs, and
 //               standards-watch.mjs. Three rediscoveries is not bad luck, it is a shape that invites the
 //               mistake, so the opportunity is removed rather than the bug corrected a fourth time
-// used-by:      scripts/lib/report-render.mjs, scripts/lib/eval-run-aggregate.mjs,
+// used-by:      scripts/lib/report-shared.mjs, scripts/lib/result-render.mjs, scripts/lib/eval-run-aggregate.mjs,
 //               scripts/lib/standards-watch.mjs; covered by tests/unit/md-escape.test.mjs
 
 /**

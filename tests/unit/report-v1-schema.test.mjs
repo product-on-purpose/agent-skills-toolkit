@@ -50,10 +50,13 @@ test("a saved report of format 1 still renders, and its result is the one it had
   const catalogue = saved("marketplace");
   assert.deepEqual([catalogue.verdict, "result" in catalogue], ["red", false], "the control: this is the older shape");
   const md = renderMarkdown(catalogue, {});
-  assert.match(md, /\*\*Collection verdict: RED\. Graded 2 of 3/);
+  assert.match(md, /\*\*Collection verdict: Fail\. Graded 2 of 3/);
   assert.match(md, /Exit code 1\.\*\*/);
   assert.match(md, /^\| bad \| FAILS \| Fail \|/m);
   assert.match(md, /^\| silver-fixture \| OK \| Pass \|/m);
   assert.match(md, /^\| gone \| NOT GRADED \| - \|/m);
-  assert.match(renderHtml(catalogue, {}), /<div class="v">RED<\/div>/);
+  assert.match(renderHtml(catalogue, {}), /<div class="v words">Fail<\/div>/);
+  for (const [colour, word] of [["green", "Pass"], ["unknown", "Could not run"], [undefined, "Could not run"]]) {
+    assert.match(renderMarkdown({ ...catalogue, verdict: colour, summary: { ...catalogue.summary, warns: 0 } }, {}), new RegExp(`\\*\\*Collection verdict: ${word}\\. `), String(colour));
+  }
 });

@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { evaluateMarketplace, formatMarketplaceReport } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { renderMarkdown, renderHtml, deriveCollectionModel } from "../../scripts/lib/report-render.mjs";
+import { renderBanner, withBanner } from "../../scripts/gen-family-registry.mjs";
 import { assertNoDashes, assertSelfContainedHtml, assertSnapshot } from "./_report-asserts.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
@@ -104,7 +105,7 @@ const OPTS = { date: "2026-01-01", exitCode: 1, reportType: "marketplace" };
 test("deriveCollectionModel: projects the verdict, coverage and per-member labels without inventing anything", () => {
   const m = deriveCollectionModel(REPORT, OPTS);
   assert.equal(m.subject, "example-catalogue");
-  assert.equal(m.verdict, "red");
+  assert.deepEqual([m.result, m.word], ["fail", "Fail"]);
   assert.deepEqual(m.coverage, { graded: 3, total: 5, notGraded: 1, unresolvable: 1 });
   assert.deepEqual(m.members.map((x) => x.statusLabel), ["OK", "FAILS", "OK", "NOT GRADED", "UNRESOLVABLE"]);
   assert.deepEqual(m.members.map((x) => x.resultCell), ["Pass with warnings", "Fail", "Pass", "-", "-"]);
@@ -139,10 +140,10 @@ test("deriveCollectionModel: a report missing its optional blocks still renders 
   assert.equal(m.subject, "y");
   assert.deepEqual(m.members, []);
   assert.deepEqual(m.advisory, { triggerSurface: [], commandSkillDivergence: [], contentLineage: [] });
-  assert.equal(m.exitCode, 0, "a green collection with no explicit exitCode reads 0");
+  assert.equal(m.exitCode, 0, "a collection that passes, with no explicit exitCode, reads 0");
   // Without a result nobody knows, and that never reads as a pass.
   const nothing = deriveCollectionModel({ scope: "marketplace", target: "/x/y" }, {});
-  assert.deepEqual([nothing.verdict, nothing.exitCode], ["unknown", 2]);
+  assert.deepEqual([nothing.word, nothing.exitCode], ["Could not run", 2]);
 });
 
 test("collection render: the pin columns are present for EVERY member, including the ones that agree", () => {
@@ -190,6 +191,59 @@ test("collection render: MD and HTML are house-clean and the HTML is self-contai
   assertSelfContainedHtml(html);
   assert.match(html, /Collection Evaluation/);
   assert.match(html, /self-consistency worst-member/);
+});
+
+test("a catalogue reads Pass, Fail or Could not run in text, in Markdown and in HTML, and never as a colour", () => {
+  const visible = (html) => html.replace(/<(style|script)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ");
+  const files = catalogueFiles("1".repeat(40)), manifest = "example-catalogue/.claude-plugin/marketplace.json";
+  const [alpha, , gamma, delta, epsilon] = JSON.parse(files[manifest]).plugins;
+  for (const [word, tone, exit, plugins] of [
+    ["Pass", "pass", 0, [gamma]],
+    ["Pass with warnings", "warn", 0, [gamma]], // a catalogue that states no version
+    ["Fail", "fail", 1, [gamma, epsilon]],
+    ["Could not run", "fail", 2, [delta]],
+    ["Fail", "fail", 1, [gamma, alpha, delta, epsilon]],
+  ]) {
+    const base = mkdtempSync(path.join(tmpdir(), "askit-collection-"));
+    try {
+      put(base, { ...files, [manifest]: JSON.stringify({ name: "example-catalogue", ...(word === "Pass with warnings" ? {} : { metadata: { version: "3.4.0" } }), plugins }) });
+      const report = evaluateMarketplace(path.join(base, "example-catalogue"), { searchRoots: [path.join(base, "nowhere")] });
+      const what = `${word}, ${plugins.length} entries: ${report.verdict}`;
+      assert.equal(report.exitCode, exit, what);
+      const text = formatMarketplaceReport(report), md = renderMarkdown(report, {}), html = renderHtml(report, {});
+      const page = withBanner(html, renderBanner({ measuredAt: "2026-12-26", catalogueSha: "abc1234", failures: [] }));
+      assert.ok(text.includes(`\nCollection verdict: ${word} - graded `), what);
+      assert.ok(md.includes(`**Collection verdict: ${word}. Graded `), what);
+      assert.ok(html.includes(`<div class="kpi accent-${tone}"><div class="k">Collection verdict</div><div class="v words">${word}</div>`), what);
+      assert.ok(html.includes(`<div class="seal ${tone}"><div><div class="word">${word}</div><div class="tlbl">collection</div></div></div>`), what);
+      for (const [name, out] of Object.entries({ text, md, page: visible(page) })) assert.doesNotMatch(out, /\b(green|reds?|unknown)\b/i, `${name}: ${what}`);
+      if (exit === 2) for (const out of [text, visible(html)]) assert.match(out, /This is not a pass\./, what);
+    } finally { rmSync(base, { recursive: true, force: true }); }
+  }
+});
+
+test("text from a catalogue or from a member cannot add markup to the report about them", () => {
+  const nasty = "<img src=x onerror=alert(1)> \\| ![x](https://example.invalid/p) | [x]: https://example.invalid/p\n# Forged";
+  const tainted = (value) => mapStrings(value, (s) => `${s} ${nasty}`);
+  const [first, ...others] = REPORT.members;
+  const report = {
+    ...REPORT, target: tainted(REPORT.target), catalogue: tainted(REPORT.catalogue), searchRoots: [nasty], advisory: tainted(REPORT.advisory),
+    summary: { ...REPORT.summary, failingMembers: [nasty] },
+    findings: REPORT.findings.map((f) => ({ ...f, check: tainted(f.check), message: tainted(f.message) })),
+    // The status is a word of this toolkit. Everything else in a member may repeat what the catalogue says.
+    members: [{ ...first, gradingError: nasty }, ...others].map(({ status, tierRetirementNotice, result, ...m }) => ({ ...tainted({ settingWarnings: ["a setting"], ...m }), status, result })),
+  };
+  const md = renderMarkdown(report, OPTS), html = renderHtml(report, OPTS);
+  const shown = md.split("\n").filter((l) => l.includes("example.invalid"));
+  assert.ok(shown.length >= 20, `the control: the text is in ${shown.length} lines, so there is something to escape`);
+  // Active means: a "]" that can close a link, after an EVEN number of backslashes.
+  for (const line of shown) assert.doesNotMatch(line, /(?<!\\)(?:\\\\)*\][([:]/, line);
+  assert.doesNotMatch(md, /<img|^# Forged/m);
+  const live = (row) => [...row.matchAll(/(\\*)\|/g)].filter((m) => m[1].length % 2 === 0).length;
+  const rows = md.split("\n");
+  for (const [i, row] of rows.entries()) if (row.startsWith("|") && rows[i - 1].startsWith("|")) assert.equal(live(row), live(rows[i - 1]), `a pipe added a column: ${row}`);
+  assert.doesNotMatch(html, /<img/);
+  assert.ok(html.split("&lt;img src=x").length > 20, "it is shown, escaped, and not dropped");
 });
 
 test("collection render: golden MD snapshot", () => {

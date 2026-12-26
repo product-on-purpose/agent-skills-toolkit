@@ -17,7 +17,6 @@ import {
 import { evaluate, applyAdvisory } from "../../scripts/evaluate.mjs";
 import { gateExitFromFindings } from "../../scripts/check.mjs";
 import { renderMarkdown } from "../../scripts/lib/report-render.mjs";
-import { CHECKS } from "../../scripts/lib/registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const FIXTURES = path.join(ROOT, "tests/fixtures");
@@ -409,8 +408,6 @@ test("the craft advisory renders BESIDE the verdict: both dispositions appear, t
   const merged = applyAdvisory(base, "review", adv);
   const md = renderMarkdown(merged, {
     library: null,
-    spine: CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.meta.tier })),
-    conditional: new Set(["G1", "G6", "U11"]),
     date: "2026-01-01",
     exitCode: exitOf(merged),
     reportType: "review",

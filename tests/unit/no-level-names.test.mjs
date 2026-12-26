@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
-import { evaluate, formatReport, buildConditional } from "../../scripts/evaluate.mjs";
+import { evaluate, formatReport } from "../../scripts/evaluate.mjs";
 import { formatGithubAnnotations } from "../../scripts/check.mjs";
 import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { evaluateMarketplace, formatMarketplaceReport } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
@@ -52,7 +52,7 @@ function check(dir, ...args) {
 /** Everything a person can read about one plugin, by name. */
 function outputs(dir) {
   const report = evaluate(dir);
-  const opts = { library: JSON.parse(readFileSync(path.join(dir, "library.json"), "utf8")), conditional: buildConditional(dir), date: "2026-12-25", exitCode: report.result === "pass" ? 0 : 1 };
+  const opts = { library: JSON.parse(readFileSync(path.join(dir, "library.json"), "utf8")), date: "2026-12-25", exitCode: report.result === "pass" ? 0 : 1 };
   const json = JSON.parse(check(dir, "--json"));
   const catalogue = { ".claude-plugin/marketplace.json": JSON.stringify({ name: "c", plugins: [{ name: "notebook-tools", version: "1.2.0", source: "./m" }] }), "askit.marketplace.json": JSON.stringify({ members: { "notebook-tools": dir } }) };
   const market = withFiles(catalogue, (root) => evaluateMarketplace(root));
@@ -68,7 +68,7 @@ function outputs(dir) {
     "job summary": renderStepSummary(json),
     "marketplace text": formatMarketplaceReport(market),
     "marketplace Markdown": renderMarkdown(market, marketOpts),
-    "family registry": visible(withBanner(renderHtml(market, marketOpts), renderBanner({ measuredAt: "2026-12-25", catalogueSha: "abc1234", failures: [], anyTier: false }))),
+    "family registry": visible(withBanner(renderHtml(market, marketOpts), renderBanner({ measuredAt: "2026-12-25", catalogueSha: "abc1234", failures: [] }))),
     badge: buildResultBadgePayload({ result: report.result, warns: report.summary.warns, core: 13, house: 0, standard: "0.17", sha: "abc1234", gradedAt: "2026-12-25" }).message,
     "published verdict page": visible(renderIndex({ verdict: report.verdict, sha: "abc1234", gradedAt: "2026-12-25", standard: "0.17", registryAvailable: true })),
   };
@@ -104,7 +104,7 @@ test("the guard sees a level when there is one: the line about the retired field
     assert.notDeepEqual(levelsIn(notice), [], "the control: the line names tiers");
     const all = outputs(dir);
     for (const output of ["check text", "evaluate text"]) assert.ok(all[output].includes(notice), `the control: ${output} prints the line`);
-    for (const [output, text] of Object.entries(all)) assert.deepEqual(levelsIn(text.replace(/\s+/g, " ").split(notice).join("").replace(HEADING, "").replace(/\bTIER\b/g, "")), [], output);
+    for (const [output, text] of Object.entries(all)) assert.deepEqual(levelsIn(text.replace(/\s+/g, " ").split(notice).join("").replace(HEADING, "")), [], output);
     assert.match(check(dir), /^Fail: /m, "the control: house rules ran and found errors, so their messages were read");
   });
   assert.deepEqual(levelsIn("none of these, in advanced use"), []);

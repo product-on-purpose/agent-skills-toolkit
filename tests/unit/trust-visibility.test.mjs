@@ -19,9 +19,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { resolveFindings } from "../../scripts/lib/resolve-config.mjs";
 import { configFrom } from "../../scripts/lib/config.mjs";
-import { provenanceByReq, CHECKS } from "../../scripts/lib/registry.mjs";
+import { provenanceByReq } from "../../scripts/lib/registry.mjs";
 import { format, standardDebtLine, gateExitFromFindings } from "../../scripts/check.mjs";
-import { dispositions, formatReport, evaluate, buildConditional } from "../../scripts/evaluate.mjs";
+import { dispositions, formatReport, evaluate } from "../../scripts/evaluate.mjs";
 import { renderMarkdown, renderHtml } from "../../scripts/lib/report-render.mjs";
 import { check as indexDrift } from "../../scripts/checks/index-drift.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
@@ -32,7 +32,6 @@ import { formatGithubAnnotations } from "../../scripts/check.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PROV = provenanceByReq();
-const SPINE = CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.meta.tier }));
 const f = (severity, reqId, extra = {}) => ({ check: reqId, severity, message: "m", file: "a.md", reqId, migration: null, line: null, ...extra });
 
 /** Resolve one finding under published-verdict with a subject-owned config. */
@@ -143,7 +142,7 @@ test("the Markdown and HTML reports render the trust action, escaped", () => {
       assert.ok(acted.length > 0, "the fixture must actually produce a trust action for this test to mean anything");
       const library = JSON.parse(readFileSync(path.join(dir, "library.json"), "utf8"));
       const forGate = r.findings.filter((x) => !x.suppressed).map((x) => ({ ...x, severity: x.effectiveSeverity ?? x.severity }));
-      const opts = { library, spine: SPINE, conditional: buildConditional(dir), date: "2026-01-01", exitCode: gateExitFromFindings(forGate, library.tier).exitCode, reportType: "conformance" };
+      const opts = { library, date: "2026-01-01", exitCode: gateExitFromFindings(forGate, library.tier).exitCode, reportType: "conformance" };
 
       const md = renderMarkdown(r, opts);
       assert.match(md, /Published-verdict trust action/, "the Markdown report shows it");

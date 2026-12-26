@@ -17,7 +17,7 @@ import { runGate, formatAdvisorySection } from "../../check.mjs";
 // already but never health. Reuses the SAME computeHealth() every other scope calls, fed from this
 // member's own runGate() result (gate.advisoryFindings / gate.adv4Measurement), never recomputed.
 import { computeHealth } from "../health-score.mjs";
-import { collectionColour, exitCodeOf, repeatCommand, REPORT_SCHEMA_VERSION, RESULT, resultWord, rulesSentence } from "../run-result.mjs";
+import { exitCodeOf, repeatCommand, REPORT_SCHEMA_VERSION, RESULT, resultWord, rulesSentence } from "../run-result.mjs";
 import { shippedStandardEdition } from "../shipped-standard.mjs";
 import { finding, isOperatorFinding, SEVERITY } from "../findings.mjs";
 import { readMarketplaceManifest, looksLikeMarketplaceOfSkills, MANIFEST_REL } from "./manifest.mjs";
@@ -167,7 +167,7 @@ function gradeMember(resolution, opts) {
       // Standard debt: findings held below their resolved severity by this member's pin - an introduction
       // (the check postdates the pin) or a tightening that has not reached it yet, which are one ceiling
       // since Standard 0.13 and so are counted together. ADR 0039
-      // requires it per member, because it is what makes "green by an old pin" visible rather than
+      // requires it per member, because it is what makes a pass that rests on an old pin visible rather than
       // flattering - the collection-level analogue of the trust calibration ADR 0036 shipped.
       standardDebt: live.filter((f) => f.ceiling != null).length,
       exitCode: gate.exitCode,
@@ -260,7 +260,7 @@ export function evaluateMarketplace(target, opts = {}) {
   for (const m of members) {
     if (m.status === "unresolvable") {
       // Question 2, ratified: an entry the run cannot resolve is UNDELIVERABLE, and warning would let a
-      // catalogue with a dead entry exit zero while every member that did resolve grades green.
+      // catalogue with a dead entry exit zero while every member that did resolve passes.
       findings.push(mkFinding(
         MARKETPLACE_CHECKS.RESOLVABILITY, SEVERITY.ERROR,
         `catalogue entry ${m.name ? `"${m.name}"` : `plugins[${m.index}]`} does not resolve to a member: ${m.reason}`,
@@ -275,8 +275,8 @@ export function evaluateMarketplace(target, opts = {}) {
       ));
     }
     // A member found by NAME whose identity could not be checked against its declared source is graded,
-    // but never silently: a green resting on "we assume this directory is the right one" is the
-    // false-green the identity check exists to prevent, and a warning is how it stays visible without
+    // but never silently: a pass resting on "we assume this directory is the right one" is the
+    // false pass the identity check exists to prevent, and a warning is how it stays visible without
     // refusing to grade legitimate non-git checkouts (a vendored copy, an extracted tarball).
     if (m.status === "resolved" && m.identityConfirmed === false) {
       findings.push(mkFinding(
@@ -303,16 +303,16 @@ export function evaluateMarketplace(target, opts = {}) {
   const collectionErrors = findings.filter((f) => f.severity === SEVERITY.ERROR).length;
   const collectionWarns = findings.filter((f) => f.severity === SEVERITY.WARN).length;
 
-  // Self-consistency worst-member: red if any collection-level error exists OR any graded member fails
+  // Self-consistency worst-member: a failure if any collection-level error exists OR any graded member fails
   // its OWN claim. Deliberately not a threshold and deliberately not a uniform tier demand.
   //
   // THIRD state, added after pre-release adversarial review: a catalogue with entries but ZERO graded
   // members could not be checked, and that is never a pass. ADR 0039 settled that a member absent from this machine does not
-  // red - a maintainer with three of five cloned has a working catalogue and an incomplete workstation.
+  // fail the collection - a maintainer with three of five cloned has a working catalogue and an incomplete workstation.
   // That reasoning is about PARTIAL coverage and does not extend to none: a catalogue whose every entry
   // points at a repository that no longer exists would otherwise pass at coverage 0 of N, which
   // is a pass asserted from no evidence at all. This is not a reversal of question 2 (an absent member
-  // still does not red); it is the observation that a verdict computed over an empty set is not a
+  // still does not fail it); it is the observation that a verdict computed over an empty set is not a
   // verdict. Recorded here as a derived decision, in the same spirit as ADR 0039's own derived split
   // between an unresolvable entry and an absent member.
   // Precedence: a failure outranks "could not run", the other way round than for one plugin. Here "could not
@@ -428,11 +428,11 @@ export function formatMarketplaceReport(r) {
   }
   lines.push("");
   if (r.result === RESULT.COULD_NOT_RUN) {
-    lines.push("Collection verdict: UNKNOWN - this catalogue lists members but NONE of them could be graded, so there is no");
-    lines.push("evidence to pass or fail on. This is not a green. Clone the members, pass --members <dir>, or map them in");
+    lines.push("Collection verdict: Could not run - this catalogue lists members but NONE of them could be graded, so there is no");
+    lines.push("evidence to pass or fail on. This is not a pass. Clone the members, pass --members <dir>, or map them in");
     lines.push(`${MEMBER_MAP_FILENAME} at the catalogue root. If every entry is genuinely unreachable, the catalogue is undeliverable.`);
   }
-  lines.push(`Collection verdict: ${collectionColour(r.result).toUpperCase()} - graded ${r.coverage.graded} of ${r.coverage.total} member(s)` +
+  lines.push(`Collection verdict: ${resultWord(r.result, r.summary.warns)} - graded ${r.coverage.graded} of ${r.coverage.total} member(s)` +
     `${r.coverage.notGraded ? `, ${r.coverage.notGraded} not graded (absent locally or remote-only source)` : ""}` +
     `${r.coverage.unresolvable ? `, ${r.coverage.unresolvable} unresolvable entr${r.coverage.unresolvable === 1 ? "y" : "ies"}` : ""}.`);
   lines.push(`${r.summary.errors} collection error(s), ${r.summary.warns} collection warning(s).`);

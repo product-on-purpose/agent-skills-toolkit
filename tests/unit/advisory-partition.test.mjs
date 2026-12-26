@@ -12,13 +12,12 @@ import {
 import { resultOf } from "../../scripts/lib/run-result.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { gatingFindings } from "../../scripts/lib/resolve-config.mjs";
-import { evaluate, dispositions, buildConditional } from "../../scripts/evaluate.mjs";
+import { evaluate, dispositions } from "../../scripts/evaluate.mjs";
 import { releaseReport } from "../../scripts/lib/release-report.mjs";
 import { evaluateMarketplace, marketplaceExitCode } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { renderSarif } from "../../scripts/lib/sarif-render.mjs";
 import { renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { deriveResultModel } from "../../scripts/lib/result-render.mjs";
-import { CHECKS } from "../../scripts/lib/registry.mjs";
 import { runAdvisoryModules } from "../../scripts/lib/advisory-registry.mjs";
 
 // ADR 0063 sec 1 and "What was considered and refused": advisory findings are never placed in
@@ -393,7 +392,7 @@ test("pipeline GUARD CAN FAIL: leaking a member's advisoryFindings into its own 
 
 // =====================================================================================================
 // FIX ROUND (adversarial review of feat/advisory-engine): the SARIF conformance path, component scope,
-// deriveModel()/renderMarkdown, and marketplaceExitCode (added above) had no partition coverage, each
+// deriveResultModel()/renderMarkdown, and marketplaceExitCode (added above) had no partition coverage, each
 // named by ADR 0063's Implementation sites. Each gap was verified with a reverted production mutant
 // exactly like the ones this file's own header documents, run and reverted once per gap:
 //
@@ -480,11 +479,10 @@ test("component scope: an error-severity stub advisory finding changes NO evalua
   for (const f of withStub.findings) assert.equal(f.advisoryId, undefined, "no element of component-scope findings[] may carry advisoryId");
 });
 
-// --- deriveModel()/renderMarkdown: the Markdown/HTML rendering model built from an evaluate() report ---
+// --- deriveResultModel()/renderMarkdown: the Markdown/HTML rendering model built from an evaluate() report ---
 
 test("deriveResultModel()/renderMarkdown: the rendered rows and counts are unaffected by the stub (plugin scope)", () => {
-  const SPINE = CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.meta.tier }));
-  const opts = { library: JSON.parse(readFileSync(path.join(FIXTURE, "library.json"), "utf8")), spine: SPINE, conditional: buildConditional(FIXTURE), date: "2026-01-01", exitCode: 0, reportType: "conformance" };
+  const opts = { library: JSON.parse(readFileSync(path.join(FIXTURE, "library.json"), "utf8")), date: "2026-01-01", exitCode: 0, reportType: "conformance" };
   const without = evaluateWith(false);
   const withStub = evaluateWith(true);
   // Strip the one field the stub is SUPPOSED to change (a plain data pass-through with no verdict semantics), and

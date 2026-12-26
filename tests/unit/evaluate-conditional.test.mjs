@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 import { buildConditional } from "../../scripts/evaluate.mjs";
 import { evaluate } from "../../scripts/evaluate.mjs";
 import { renderMarkdown } from "../../scripts/lib/report-render.mjs";
-import { CHECKS } from "../../scripts/lib/registry.mjs";
 import { gateExitFromFindings } from "../../scripts/check.mjs";
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,13 +13,12 @@ const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const MINIMAL = path.join(FIXTURES, "golden/minimal-skill");       // no diagrams, no enumerating manifest
 const MERMAID_OK = path.join(FIXTURES, "golden/mermaid-ok");       // has valid mermaid diagrams
 const SILVER = path.join(FIXTURES, "golden/silver-fixture");       // has enumerating manifest (components.skills)
-const SPINE = CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.meta.tier }));
 
 function optsFor(r, target, reportType = "conformance") {
   const lib = JSON.parse(readFileSync(path.join(target, "library.json"), "utf8"));
   const forGate = r.findings.filter((f) => !f.suppressed).map((f) => ({ ...f, severity: f.effectiveSeverity ?? f.severity }));
   const { exitCode } = gateExitFromFindings(forGate, lib.tier);
-  return { library: lib, spine: SPINE, conditional: buildConditional(target), date: "2026-01-01", exitCode, reportType };
+  return { library: lib, date: "2026-01-01", exitCode, reportType };
 }
 
 // --- RED: buildConditional includes U12 and U13 when artifacts are absent ---

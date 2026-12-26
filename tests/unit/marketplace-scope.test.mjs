@@ -591,7 +591,7 @@ test("triggerTokens / jaccard: the advisory similarity is plain arithmetic, not 
 
 // --- Aggregation: self-consistency worst-member ---------------------------------------------------
 
-test("aggregation: GREEN when every graded member satisfies its own claim, with coverage stated unconditionally", () => {
+test("aggregation: a pass when every graded member satisfies its own claim, with coverage stated unconditionally", () => {
   const root = tmp();
   const siblings = tmp();
   try {
@@ -616,14 +616,14 @@ test("aggregation: GREEN when every graded member satisfies its own claim, with 
     assert.equal(r.members[0].pinSha, "pin1");
     assert.equal(r.members[0].entryVersion, "0.1.0");
     assert.equal(r.members[0].gradedSha, null, "a member that is not a git checkout has no graded sha, and says so rather than guessing");
-    assert.match(formatMarketplaceReport(r), /Collection verdict: GREEN - graded 2 of 2 member/);
+    assert.match(formatMarketplaceReport(r), /^Collection verdict: Pass with warnings - graded 2 of 2 member/m);
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(siblings, { recursive: true, force: true });
   }
 });
 
-test("aggregation: RED when one member fails the rules IT CHOSE, and the report names it", () => {
+test("aggregation: a failure when one member fails the rules IT CHOSE, and the report names it", () => {
   const root = tmp();
   const siblings = tmp();
   try {
@@ -702,7 +702,7 @@ test("aggregation: a member ABSENT from this machine does NOT red - it is an env
 
 // --- Findings from the v1.12.0 pre-release adversarial review ---------------------------------
 
-test("aggregation: a catalogue where NOTHING could be graded is UNKNOWN, never green", () => {
+test("aggregation: a catalogue where NOTHING could be graded could not run, and is never a pass", () => {
   // Review finding: with every entry not-graded, the collection had zero errors and zero failing
   // members, so it reported GREEN at coverage 0 of N - a pass asserted from no evidence, on a catalogue
   // that may be entirely undeliverable. ADR 0039's "an absent member does not red" is about PARTIAL
@@ -722,7 +722,7 @@ test("aggregation: a catalogue where NOTHING could be graded is UNKNOWN, never g
     assert.equal(r.verdict, "Could not run: this catalogue lists 2 members, and none of them could be checked.");
     assert.deepEqual(r.members.map((m) => m.result), [null, null], "a member nobody checked has no result");
     assert.deepEqual(r.coverage, { graded: 0, total: 2, notGraded: 2, unresolvable: 0 });
-    assert.match(formatMarketplaceReport(r), /UNKNOWN - this catalogue lists members but NONE of them could be graded/);
+    assert.match(formatMarketplaceReport(r), /Could not run - this catalogue lists members but NONE of them could be graded/);
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(siblings, { recursive: true, force: true });

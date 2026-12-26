@@ -1,10 +1,10 @@
 # example-catalogue - Collection Evaluation
 
-> Marketplace-scope evaluation of the 5-member catalogue (catalogue v3.4.0). Each member is checked with the core rules and the house rules IT CHOSE, at ITS OWN Standard pin; the collection is red if any member fails, or if the catalogue itself is broken.
+> Marketplace-scope evaluation of the 5-member catalogue (catalogue v3.4.0). Each member is checked with the core rules and the house rules IT CHOSE, at ITS OWN Standard pin; the collection fails if any member fails, or if the catalogue itself is broken.
 
 ## 01 Verdict
 
-**Collection verdict: RED. Graded 3 of 5 member(s), 1 not graded, 1 unresolvable. 1 collection error(s), 2 collection warning(s). Exit code 1.**
+**Collection verdict: Fail. Graded 3 of 5 member(s), 1 not graded, 1 unresolvable. 1 collection error(s), 2 collection warning(s). Exit code 1.**
 
 Members that fail: **beta**. A graded member is listed here exactly when its own check, run with the same options, would not pass.
 
@@ -20,11 +20,11 @@ Members that fail: **beta**. A graded member is listed here exactly when its own
 | delta | NOT GRADED | - | - | - | - | 5.1.0 | 4444444 | - | - |
 | epsilon | UNRESOLVABLE | - | - | - | - | 1.0.0 | - | - | - |
 
-**Standard debt** counts the findings held below their severity by that member's own Standard pin - either because the check did not exist at that pin, or because a tightening has not reached it yet. It is what makes green-by-an-old-pin visible rather than flattering.
+**Standard debt** counts the findings held below their severity by that member's own Standard pin - either because the check did not exist at that pin, or because a tightening has not reached it yet. It is what makes a pass that rests on an old pin visible rather than flattering.
 
 ### Members not graded, and why
 
-An **unresolvable** entry is a defect in the catalogue and reds the collection: an installer following it receives nothing. A member **not graded** is a gap in this machine, not in the artifact, and never reds.
+An **unresolvable** entry is a defect in the catalogue and fails the collection: an installer following it receives nothing. A member **not graded** is a gap in this machine, not in the artifact, and never fails it.
 
 - **delta** (NOT GRADED, source kind url): no local checkout found for this member (looked in: delta); the entry is well-formed, so this is a gap in this machine, not in the catalogue.
 - **epsilon** (UNRESOLVABLE, source kind local-path): local source "./members/epsilon" does not exist under /repos/example-catalogue; an installer following this entry gets nothing
