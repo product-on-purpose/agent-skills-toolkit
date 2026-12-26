@@ -40,7 +40,6 @@ import {
 import {
   detectMarketplaceScope,
   evaluateMarketplace,
-  marketplaceExitCode,
   formatMarketplaceReport,
 } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { resolveRegistrationSource } from "../../scripts/checks/skill-registration.mjs";
@@ -606,11 +605,11 @@ test("aggregation: a pass when every graded member satisfies its own claim, with
     ]);
     const r = evaluateMarketplace(root, { searchRoots: [siblings] });
     assert.equal(r.result, "pass");
-    assert.equal(marketplaceExitCode(r), 0);
+    assert.equal(r.exitCode, 0);
     assert.deepEqual(r.coverage, { graded: 2, total: 2, notGraded: 0, unresolvable: 0 });
     assert.deepEqual(r.summary.failingMembers, []);
     // Both identities are unconfirmed, because the members are no git checkouts, and there are two collection warnings.
-    assert.equal(r.verdict, "Pass with warnings: 2 of 2 members checked, 2 warnings about the catalogue itself.");
+    assert.equal(r.verdict, "Pass with warnings: 2 of 2 members checked, 2 collection warnings.");
     // The pin columns are present even though nothing disagrees - the whole point of them being
     // unconditional (ADR 0039 question 1).
     assert.equal(r.members[0].pinSha, "pin1");
@@ -640,10 +639,10 @@ test("aggregation: a failure when one member fails the rules IT CHOSE, and the r
     ]);
     const r = evaluateMarketplace(root, { searchRoots: [siblings] });
     assert.equal(r.result, "fail");
-    assert.equal(marketplaceExitCode(r), 1);
+    assert.equal(r.exitCode, 1);
     assert.deepEqual(r.summary.failingMembers, ["overclaimer"]);
     assert.deepEqual(r.members.map((m) => m.result), ["pass", "pass", "fail"]);
-    assert.match(r.verdict, /^Fail: 3 of 3 members checked, 1 of them does not pass(, \d warnings? about the catalogue itself)?\.$/);
+    assert.match(r.verdict, /^Fail: 3 of 3 members checked, 1 of them does not pass(, \d collection warnings?)?\.$/);
     // No COLLECTION-level error was raised: the red comes purely from a member's own verdict, which is
     // what "self-consistency worst-member" means and is why the report must make the source obvious.
     assert.equal(r.summary.errors, 0);
@@ -691,7 +690,7 @@ test("aggregation: a member ABSENT from this machine does NOT red - it is an env
     ]);
     const r = evaluateMarketplace(root, { searchRoots: [siblings] });
     assert.equal(r.result, "pass", "reddening this would train a maintainer to ignore the red");
-    assert.equal(marketplaceExitCode(r), 0);
+    assert.equal(r.exitCode, 0);
     assert.deepEqual(r.coverage, { graded: 1, total: 2, notGraded: 1, unresolvable: 0 });
     assert.match(formatMarketplaceReport(r), /graded 1 of 2 member\(s\), 1 not graded/);
   } finally {
@@ -717,7 +716,7 @@ test("aggregation: a catalogue where NOTHING could be graded could not run, and 
     ]);
     const r = evaluateMarketplace(root, { searchRoots: [siblings] });
     assert.equal(r.result, "could-not-run");
-    assert.equal(marketplaceExitCode(r), 2, "a run that saw nothing must not exit 0; it could not run, like any other");
+    assert.equal(r.exitCode, 2, "a run that saw nothing must not exit 0; it could not run, like any other");
     assert.equal(r.exitCode, 2, "and the report says so itself");
     assert.equal(r.verdict, "Could not run: this catalogue lists 2 members, and none of them could be checked.");
     assert.deepEqual(r.members.map((m) => m.result), [null, null], "a member nobody checked has no result");
@@ -735,7 +734,7 @@ test("aggregation: an EMPTY catalogue is green - nothing listed is not the same 
     writeCatalogue(root, []);
     const r = evaluateMarketplace(root, { searchRoots: [] });
     assert.equal(r.result, "pass");
-    assert.equal(marketplaceExitCode(r), 0);
+    assert.equal(r.exitCode, 0);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

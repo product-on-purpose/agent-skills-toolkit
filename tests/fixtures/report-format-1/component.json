@@ -2,11 +2,57 @@
   "schemaVersion": 1,
   "scope": "component",
   "target": ".",
-  "findings": [],
-  "byRule": {},
+  "findings": [
+    {
+      "check": "name-matches-dir",
+      "severity": "error",
+      "message": "frontmatter name \"lone-skill\" must equal the directory name \".\" (Standard sec 3.1).",
+      "file": "SKILL.md",
+      "reqId": "U4",
+      "migration": null,
+      "line": null,
+      "key": null,
+      "provenance": "vendor-cited",
+      "effectiveSeverity": "warn",
+      "downgradedFrom": "error",
+      "suppressed": false,
+      "suppressionReason": null,
+      "clampNotice": null,
+      "configReduced": true,
+      "trustNotice": null,
+      "trust": null,
+      "migrationNotice": null,
+      "ceiling": null
+    }
+  ],
+  "byRule": {
+    "U4": [
+      {
+        "check": "name-matches-dir",
+        "severity": "error",
+        "message": "frontmatter name \"lone-skill\" must equal the directory name \".\" (Standard sec 3.1).",
+        "file": "SKILL.md",
+        "reqId": "U4",
+        "migration": null,
+        "line": null,
+        "key": null,
+        "provenance": "vendor-cited",
+        "effectiveSeverity": "warn",
+        "downgradedFrom": "error",
+        "suppressed": false,
+        "suppressionReason": null,
+        "clampNotice": null,
+        "configReduced": true,
+        "trustNotice": null,
+        "trust": null,
+        "migrationNotice": null,
+        "ceiling": null
+      }
+    ]
+  },
   "summary": {
     "errors": 0,
-    "warns": 0
+    "warns": 1
   },
   "advisoryLayer": "on",
   "advisoryFindings": [],
@@ -55,10 +101,8 @@
     }
   },
   "run": {
-    "command": "npx agent-skills-toolkit evaluate .",
-    "folder": "lone-skill",
-    "startedAt": "2026-12-26T17:03:13.454Z",
-    "durationMs": 12,
+    "startedAt": "2026-12-26T21:14:59.925Z",
+    "durationMs": 11,
     "toolkitVersion": "1.24.0",
     "nodeVersion": "v22.23.5",
     "invocation": {
@@ -91,7 +135,7 @@
       "reqId": "U4",
       "id": "name-matches-dir",
       "tier": "universal",
-      "outcome": "pass"
+      "outcome": "warn"
     },
     {
       "reqId": "U5",
@@ -282,7 +326,7 @@
   ],
   "components": [
     {
-      "name": "lone-skill",
+      "name": ".",
       "type": "skill",
       "description": "Converts a list of tasks into a prioritized plan. Use when the user asks to order, rank, or sequence work items by priority.",
       "sizeBytes": 228,
@@ -298,5 +342,5 @@
   "profile": "plain-plugin",
   "mode": "local",
   "result": "pass",
-  "verdict": "Pass: 4 core rules for a single skill. 1 house rule not run. No Standard edition claimed."
+  "verdict": "Pass with warnings: 4 core rules for a single skill. 1 house rule not run. No Standard edition claimed."
 }

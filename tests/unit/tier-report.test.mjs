@@ -65,6 +65,15 @@ test("the npm export and the npm script are gone, and the package still ships th
   assert.ok(PACKAGE.files.includes("scripts/tier-report.mjs"), "the installed command needs the file");
 });
 
+test("a script that loads the file with import() gets nothing from it, reads the message, and exits 2", () => {
+  // A static import fails, as below. This one succeeds, so only the message and the exit code can warn the script.
+  withFiles({ "old.mjs": `const old = await import(${JSON.stringify(pathToFileURL(STUB).href)});\nconsole.log(JSON.stringify(Object.keys(old)));\n` }, (dir) => {
+    const r = node(dir, "old.mjs");
+    assert.equal(r.stdout, "[]\n", "the script runs to its end, and the module has no exports");
+    assertRetired({ ...r, stdout: "" }, "import()");
+  });
+});
+
 test("a script that imports the old functions by path stops with Node's own error", () => {
   for (const name of ["computeTierReport", "humanLine"]) {
     withFiles({ "old.mjs": `import { ${name} } from ${JSON.stringify(pathToFileURL(STUB).href)};\nconsole.log(${name}());\n` }, (dir) => {

@@ -9,7 +9,7 @@ import { loadPlugin } from "../lib/load-plugin.mjs";
 import { writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { normalizeArgPath } from "../lib/fs-utils.mjs";
-import { TIER_NAME } from "../lib/retired-tier.mjs";
+import { TIER_NAME, TIER_ORDER } from "../lib/retired-tier.mjs";
 
 /**
  * The Manifests and Documentation rows, as data rather than fixed strings.
@@ -89,12 +89,13 @@ export function selfValidationLine(declared) {
  *
  * `retiredTier` is for index-drift (G4) alone. It writes the level line that versions up to v1.24.0 wrote, so
  * that a file made by them still compares equal. The generator itself passes nothing, and the `tier` in
- * library.json is not read.
+ * library.json is not read. index-drift hands over that field as somebody wrote it, so only the three old words name a
+ * level. Anything else, an object included, names none.
  */
 export function renderIndex(ctx, retiredTier) {
   const data = ctx.library?.data ?? {};
   const name = data.name ?? "plugin";
-  const label = TIER_NAME[retiredTier];
+  const label = TIER_ORDER.includes(retiredTier) ? TIER_NAME[retiredTier] : null;
   const skills = [...(ctx.skills ?? [])].sort(byName);
   const subagents = [...(ctx.subagents ?? [])].sort(byName);
   const commands = [...(ctx.commands ?? [])].sort(byName);

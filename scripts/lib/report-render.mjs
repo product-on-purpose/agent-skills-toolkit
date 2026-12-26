@@ -4,7 +4,7 @@
 // why:          MD (PR review / agents), HTML (non-engineers), JSON, and terminal all derive from one object so they never diverge (E1)
 // used-by:      scripts/evaluate.mjs (--format), the askit-evaluate skill
 import { renderResultHtml, renderResultMarkdown } from "./result-render.mjs";
-import { commandFolder, commandOf, exitCodeOf, RESULT, resultWord } from "./run-result.mjs";
+import { catalogueText, collectionResultOf, commandFolder, commandOf, exitCodeOf, RESULT, resultWord } from "./run-result.mjs";
 import { escapeHtml, folderOf, htmlSeal, htmlSection, inert, mdTable, SCRIPT, STYLE, toneOf } from "./report-shared.mjs";
 
 const isCollection = (report) => report?.scope === "marketplace";
@@ -18,16 +18,10 @@ export const renderHtml = (report, opts = {}) => (isCollection(report) ? renderC
 // rules and no fixes of its own: its rows are members. It shares the page style, the escaping and the page shell with
 // result-render.mjs, which is what keeps the two looking like one product.
 
-/**
- * The result of a collection report. A saved report of format 1 stated it as a colour, in the field that now holds the
- * sentence. A report with neither has no result, and must not read as a pass.
- */
-const collectionResult = (report) =>
-  report.result ?? { green: RESULT.PASS, red: RESULT.FAIL }[report.verdict] ?? RESULT.COULD_NOT_RUN;
-
 /** The one view-model both collection renderers project. Pure. */
 export function deriveCollectionModel(report, opts = {}) {
-  const result = collectionResult(report);
+  const result = collectionResultOf(report);
+  const catalogue = catalogueText(report);
   const summary = report.summary ?? { errors: 0, warns: 0, failingMembers: [] };
   const members = (report.members ?? []).map((m) => ({
     ...m,
@@ -42,9 +36,9 @@ export function deriveCollectionModel(report, opts = {}) {
     scope: "marketplace",
     command: commandOf(report),
     commandFolder: commandFolder(report),
-    subject: report.catalogue?.name ?? folderOf(report),
-    version: report.catalogue?.version ?? null,
-    owner: report.catalogue?.owner ?? null,
+    subject: catalogue.name ?? folderOf(report),
+    version: catalogue.version,
+    owner: catalogue.owner,
     target: report.target,
     result,
     word: resultWord(result, summary.warns),

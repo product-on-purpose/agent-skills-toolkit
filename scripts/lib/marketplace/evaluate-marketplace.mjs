@@ -17,7 +17,7 @@ import { runGate, formatAdvisorySection } from "../../check.mjs";
 // already but never health. Reuses the SAME computeHealth() every other scope calls, fed from this
 // member's own runGate() result (gate.advisoryFindings / gate.adv4Measurement), never recomputed.
 import { computeHealth } from "../health-score.mjs";
-import { exitCodeOf, repeatCommand, REPORT_SCHEMA_VERSION, RESULT, resultWord, rulesSentence } from "../run-result.mjs";
+import { catalogueText, collectionResultOf, exitCodeOf, repeatCommand, REPORT_SCHEMA_VERSION, RESULT, resultWord, rulesSentence } from "../run-result.mjs";
 import { shippedStandardEdition } from "../shipped-standard.mjs";
 import { finding, isOperatorFinding, SEVERITY } from "../findings.mjs";
 import { readMarketplaceManifest, looksLikeMarketplaceOfSkills, MANIFEST_REL } from "./manifest.mjs";
@@ -300,6 +300,9 @@ export function evaluateMarketplace(target, opts = {}) {
   const notGraded = members.filter((m) => m.status === "not-graded");
   const unresolvable = members.filter((m) => m.status === "unresolvable");
   const failingMembers = graded.filter((m) => m.failsOwnClaim);
+  // Found, and then stopped by its own configuration. It fails the collection like any other member that does not pass,
+  // and only the sentence of the verdict tells the two apart: no rule was applied to it, so it was not checked.
+  const stopped = graded.filter((m) => m.result === RESULT.COULD_NOT_RUN).length;
   const collectionErrors = findings.filter((f) => f.severity === SEVERITY.ERROR).length;
   const collectionWarns = findings.filter((f) => f.severity === SEVERITY.WARN).length;
 
@@ -336,8 +339,12 @@ export function evaluateMarketplace(target, opts = {}) {
       entryCount: manifest.entries.length,
     },
     result,
+    // The exit code follows the result (ADR 0039, question 2), like in every other scope. Only a pass exits 0: a catalogue
+    // with entries and no member that could be checked exits 2, because a run that saw no evidence has not established
+    // anything. The cost is an operator who is told to clone something or to supply a mapping, against a dead catalogue
+    // that exits 0 in someone's CI. It exited 1 before report format 2.
     exitCode: exitCodeOf(result),
-    verdict: collectionVerdict({ result, graded: graded.length, total: manifest.entries.length, failing: failingMembers.length, errors: collectionErrors, warns: collectionWarns }),
+    verdict: collectionVerdict({ result, checked: graded.length - stopped, total: manifest.entries.length, failing: failingMembers.length - stopped, stopped, errors: collectionErrors, warns: collectionWarns }),
     // Coverage is UNCONDITIONAL on the verdict line for the same reason the pin columns are: a report
     // that mentions coverage only when it is partial teaches a reader to assume completeness from
     // silence (ADR 0039, question 2's derived decision).
@@ -369,35 +376,31 @@ export function evaluateMarketplace(target, opts = {}) {
 
 /**
  * The result of a catalogue as one sentence, like the verdict of every other scope. How many members were checked is
- * always in it, for the reason the coverage is (see above).
+ * always in it, for the reason the coverage is (see above). A collection error or warning can be about a member, so the
+ * sentence does not say where the problem is, and uses the words of the text and Markdown reports.
  */
-function collectionVerdict({ result, graded, total, failing, errors, warns }) {
+function collectionVerdict({ result, checked, total, failing, stopped, errors, warns }) {
   const members = `${total} member${total === 1 ? "" : "s"}`;
   if (result === RESULT.COULD_NOT_RUN) return `Could not run: this catalogue lists ${members}, and none of them could be checked.`;
   const found = [
     failing > 0 ? `${failing} of them ${failing === 1 ? "does" : "do"} not pass` : "",
-    errors > 0 ? `${errors} error${errors === 1 ? "" : "s"} in the catalogue itself` : "",
-    warns > 0 ? `${warns} warning${warns === 1 ? "" : "s"} about the catalogue itself` : "",
+    stopped > 0 ? `${stopped} member${stopped === 1 ? "" : "s"} could not run` : "",
+    errors > 0 ? `${errors} collection error${errors === 1 ? "" : "s"}` : "",
+    warns > 0 ? `${warns} collection warning${warns === 1 ? "" : "s"}` : "",
   ].filter(Boolean);
-  return `${resultWord(result, warns)}: ${graded} of ${members} checked${found.map((f) => `, ${f}`).join("")}.`;
+  return `${resultWord(result, warns)}: ${checked} of ${members} checked${found.map((f) => `, ${f}`).join("")}.`;
 }
 
 /**
- * The collection exit code follows the collection result (ADR 0039, question 2), like every other scope. Only a pass
- * exits 0: a catalogue with entries and no member that could be checked exits 2, because a run that saw no
- * evidence has not established anything. That is the conservative direction - the cost is an
- * operator being told to clone something or supply a mapping, against the alternative of a dead
- * catalogue exiting 0 in someone's CI. It exited 1 before report format 2.
+ * Terminal rendering. The designed Markdown/HTML forms live in scripts/lib/report-render.mjs. Like those, it also takes a
+ * saved report of format 1, so the result comes from collectionResultOf() and never straight from the report.
  */
-export function marketplaceExitCode(report) {
-  return report.exitCode;
-}
-
-/** Terminal rendering. The designed Markdown/HTML forms live in scripts/lib/report-render.mjs. */
 export function formatMarketplaceReport(r) {
   const lines = [];
+  const result = collectionResultOf(r);
+  const { name, version } = catalogueText(r);
   lines.push(`Evaluating (marketplace): ${r.target}`);
-  lines.push(`Catalogue: ${r.catalogue.name ?? "(unnamed)"}${r.catalogue.version ? ` v${r.catalogue.version}` : ""}, ${r.catalogue.entryCount} entr${r.catalogue.entryCount === 1 ? "y" : "ies"}`);
+  lines.push(`Catalogue: ${name ?? "(unnamed)"}${version ? ` v${version}` : ""}, ${r.catalogue.entryCount} entr${r.catalogue.entryCount === 1 ? "y" : "ies"}`);
   lines.push("");
   for (const m of r.members) {
     const label = m.name ?? `plugins[${m.index}]`;
@@ -405,8 +408,9 @@ export function formatMarketplaceReport(r) {
       lines.push(`  [${m.status}] ${label} (${m.sourceKind ?? "unknown source"}): ${m.reason}`);
       continue;
     }
-    // A member whose check threw has no result. The collection findings below say why.
-    const claim = m.gradingError ? "no result" : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause.replace(/\.$/, "")}` : `${resultWord(m.result, m.warns)}: ${m.rules.replace(/\.$/, "")}`;
+    // A member whose check threw has no result, and the collection findings below say why. In a report that an older version
+    // wrote, a member can lack one too, and resultWord() would call that a pass.
+    const claim = m.gradingError ? "no result" : !m.result ? "no result in this report" : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause.replace(/\.$/, "")}` : `${resultWord(m.result, m.warns)}: ${m.rules.replace(/\.$/, "")}`;
     lines.push(
       `  [${m.gradingError ? "not checked" : m.failsOwnClaim ? "FAILS" : "ok"}] ${label}: ${claim}${m.gradingError ? "" : `; ${m.errors} error(s), ${m.warns} warning(s), Standard debt ${m.standardDebt}`}` +
       ` | pin ${short(m.pinSha)} entry ${m.entryVersion ?? "-"} graded ${short(m.gradedSha)}${m.diverged ? " DIVERGED" : ""}`
@@ -427,12 +431,12 @@ export function formatMarketplaceReport(r) {
     for (const f of r.findings) lines.push(`    [${f.severity}] ${f.check}: ${f.message}`);
   }
   lines.push("");
-  if (r.result === RESULT.COULD_NOT_RUN) {
+  if (result === RESULT.COULD_NOT_RUN) {
     lines.push("Collection verdict: Could not run - this catalogue lists members but NONE of them could be graded, so there is no");
     lines.push("evidence to pass or fail on. This is not a pass. Clone the members, pass --members <dir>, or map them in");
     lines.push(`${MEMBER_MAP_FILENAME} at the catalogue root. If every entry is genuinely unreachable, the catalogue is undeliverable.`);
   }
-  lines.push(`Collection verdict: ${resultWord(r.result, r.summary.warns)} - graded ${r.coverage.graded} of ${r.coverage.total} member(s)` +
+  lines.push(`Collection verdict: ${resultWord(result, r.summary.warns)} - graded ${r.coverage.graded} of ${r.coverage.total} member(s)` +
     `${r.coverage.notGraded ? `, ${r.coverage.notGraded} not graded (absent locally or remote-only source)` : ""}` +
     `${r.coverage.unresolvable ? `, ${r.coverage.unresolvable} unresolvable entr${r.coverage.unresolvable === 1 ? "y" : "ies"}` : ""}.`);
   lines.push(`${r.summary.errors} collection error(s), ${r.summary.warns} collection warning(s).`);

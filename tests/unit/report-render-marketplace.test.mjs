@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { evaluateMarketplace, formatMarketplaceReport } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
+import { formatReport } from "../../scripts/evaluate.mjs";
 import { renderMarkdown, renderHtml, deriveCollectionModel } from "../../scripts/lib/report-render.mjs";
 import { renderBanner, withBanner } from "../../scripts/gen-family-registry.mjs";
 import { assertNoDashes, assertSelfContainedHtml, assertSnapshot } from "./_report-asserts.mjs";
@@ -97,7 +98,7 @@ test("the report the snapshots are made from is a real one, with nothing of this
   assert.equal(REPORT.schemaVersion, 2);
   assert.deepEqual(REPORT.members.map((m) => m.result), ["pass", "fail", "pass", null, null]);
   assert.deepEqual(REPORT.members.map((m) => m.identityConfirmed), [true, true, null, null, null]);
-  assert.equal(REPORT.verdict, "Fail: 3 of 5 members checked, 1 of them does not pass, 1 error in the catalogue itself, 2 warnings about the catalogue itself.");
+  assert.equal(REPORT.verdict, "Fail: 3 of 5 members checked, 1 of them does not pass, 1 collection error, 2 collection warnings.");
 });
 
 const OPTS = { date: "2026-01-01", exitCode: 1, reportType: "marketplace" };
@@ -217,9 +218,32 @@ test("a catalogue reads Pass, Fail or Could not run in text, in Markdown and in 
       assert.ok(html.includes(`<div class="kpi accent-${tone}"><div class="k">Collection verdict</div><div class="v words">${word}</div>`), what);
       assert.ok(html.includes(`<div class="seal ${tone}"><div><div class="word">${word}</div><div class="tlbl">collection</div></div></div>`), what);
       for (const [name, out] of Object.entries({ text, md, page: visible(page) })) assert.doesNotMatch(out, /\b(green|reds?|unknown)\b/i, `${name}: ${what}`);
-      if (exit === 2) for (const out of [text, visible(html)]) assert.match(out, /This is not a pass\./, what);
+      assert.equal(formatReport(report), text, `the package export prints what the command prints: ${what}`);
+      // Every place that states the result says what it means when no member could be checked, and only then.
+      assert.equal(/This is not a pass\./.test(text) && /This is not a pass\./.test(visible(html)), exit === 2, what);
+      assert.equal(md.includes("**Could not run is not a pass.** This catalogue lists members but none of them could be graded"), exit === 2, what);
+      assert.equal(html.includes('<div class="n">no member could be graded</div>'), exit === 2, what);
     } finally { rmSync(base, { recursive: true, force: true }); }
   }
+});
+
+test("a catalogue whose name, version or owner is no text is reported in every format, and the JSON keeps the value", () => {
+  // An object like this one cannot be turned into text, and each format ended with a stack trace.
+  const odd = { toString: null }, files = catalogueFiles("1".repeat(40)), manifest = "example-catalogue/.claude-plugin/marketplace.json";
+  const { plugins } = JSON.parse(files[manifest]);
+  const base = mkdtempSync(path.join(tmpdir(), "askit-collection-"));
+  try {
+    put(base, { ...files, [manifest]: JSON.stringify({ name: odd, metadata: { version: odd }, owner: { name: odd }, plugins: [plugins[2]] }) });
+    const report = evaluateMarketplace(path.join(base, "example-catalogue"));
+    assert.deepEqual([report.catalogue.name, report.catalogue.version, report.catalogue.owner], [odd, odd, odd]);
+    assert.equal(report.exitCode, 1, "the control: a catalogue without a name is an error of the catalogue");
+    assert.match(report.findings[0].message, /missing a non-empty "name"/);
+    assert.match(formatMarketplaceReport(report), /^Catalogue: \(unnamed\), 1 entry$/m);
+    const md = renderMarkdown(report, {});
+    assert.match(md, /^# example-catalogue - Collection Evaluation$/m, "the name of the folder stands in");
+    for (const field of ["Catalogue version", "Owner"]) assert.ok(md.includes(`| ${field} | (unspecified) |`), field);
+    assert.match(renderHtml(report, {}), /<h1>example-catalogue<\/h1><div class="vv">catalogue version unspecified<\/div>/);
+  } finally { rmSync(base, { recursive: true, force: true }); }
 });
 
 test("text from a catalogue or from a member cannot add markup to the report about them", () => {

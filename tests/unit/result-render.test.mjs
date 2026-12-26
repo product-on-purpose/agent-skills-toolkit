@@ -264,6 +264,37 @@ test("the advisory blocks say that they change nothing, and are numbered with th
   });
 });
 
+test("an entry in components that is no object is left out of the report, and the finding about it stays", () => {
+  const change = { "library.json": libraryWith((l) => l.components.commands.push(null, "text", 5, ["nb-list"])) };
+  withPlugin({ change }, (dir) => {
+    const report = evaluate(dir, { profile: "house" });
+    assert.equal(report.findings.filter((f) => f.reqId === "S3" && /components\.commands entry is missing required string "name"/.test(f.message)).length, 4, "one for each odd entry");
+    const library = JSON.parse(readFileSync(path.join(dir, "library.json"), "utf8"));
+    const inventory = deriveResultModel(report, opts(dir, { library })).inventory.map((c) => [c.name, c.type]);
+    assert.deepEqual(inventory, [["nb-tidy", "skill"], ["nb-checker", "subagent"], ["nb-tidy", "command"]]);
+    for (const page of [renderMarkdown, renderHtml]) assert.match(page(report, opts(dir, { library })), /components\.commands entry is missing/);
+  });
+});
+
+test("an advisory file that holds only null, or rows that are no objects, still gives a report", () => {
+  const row = { area: "a", severity: "low", provenance: "judgment", message: "a real row", kind: "trigger", id: "a real case", verdict: "pass" };
+  const odd = [null, "text", 5, ["a"], row];
+  withPlugin({}, (plugin) => withFiles({ "null.json": "null", "rows.json": JSON.stringify({ review: { findings: odd }, behavioral: { cases: odd } }) }, (dir) => {
+    for (const [type, list, shown] of [["review", "findings", "a real row"], ["behavioral", "cases", "a real case"]]) {
+      const run = (file, format) => spawnSync(process.execPath, [path.join(ROOT, "scripts/evaluate.mjs"), plugin, `--report=${type}`, "--advisory", path.join(dir, file), "--format", format], { encoding: "utf8" });
+      for (const format of ["text", "json", "md", "html"]) for (const file of ["null.json", "rows.json"]) {
+        const r = run(file, format);
+        assert.deepEqual([r.status, r.stderr], [0, ""], `${type}, ${file}, ${format}`);
+      }
+      assert.deepEqual([JSON.parse(run("null.json", "json").stdout).reportType, type in JSON.parse(run("null.json", "json").stdout)], [type, false]);
+      assert.deepEqual(JSON.parse(run("rows.json", "json").stdout)[type][list], odd, "the JSON keeps what the file says");
+      const { stdout } = run("rows.json", "md");
+      assert.equal(stdout.split(`## ${type === "review" ? "Review" : "Behavioral evidence"} (advisory)`)[1].split("\n## ")[0].split("\n").filter((l) => l.startsWith("| ")).length, 3, "a header, a line below it, and one row");
+      assert.ok(stdout.includes(shown) && run("rows.json", "html").stdout.includes(shown), "the row that can be shown is shown");
+    }
+  }));
+});
+
 test("the report says which edition a plugin pins, and claims none when it cannot be read", () => {
   withPlugin({}, (dir) => {
     const report = evaluate(dir);

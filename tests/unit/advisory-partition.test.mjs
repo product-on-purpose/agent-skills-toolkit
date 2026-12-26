@@ -14,7 +14,7 @@ import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { gatingFindings } from "../../scripts/lib/resolve-config.mjs";
 import { evaluate, dispositions } from "../../scripts/evaluate.mjs";
 import { releaseReport } from "../../scripts/lib/release-report.mjs";
-import { evaluateMarketplace, marketplaceExitCode } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
+import { evaluateMarketplace } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { renderSarif } from "../../scripts/lib/sarif-render.mjs";
 import { renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { deriveResultModel } from "../../scripts/lib/result-render.mjs";
@@ -365,10 +365,8 @@ test("pipeline: marketplace scope - gradeMember() carries the stub's advisoryFin
     assert.equal(withStub.members[0].failsOwnClaim, without.members[0].failsOwnClaim);
     assert.equal(without.members[0].result, "pass");
     assert.equal(withStub.members[0].result, without.members[0].result);
-    // marketplaceExitCode(report) IS the collection's exit code (scripts/lib/marketplace/evaluate-
-    // marketplace.mjs) and is named explicitly in ADR 0063's Implementation sites; `verdict` equality
-    // above does not exercise the function itself.
-    assert.equal(marketplaceExitCode(withStub), marketplaceExitCode(without));
+    // What the command exits with. ADR 0063's Implementation sites name it, and equal sentences do not prove it.
+    assert.deepEqual([without.exitCode, withStub.exitCode], [0, 0]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -392,7 +390,7 @@ test("pipeline GUARD CAN FAIL: leaking a member's advisoryFindings into its own 
 
 // =====================================================================================================
 // FIX ROUND (adversarial review of feat/advisory-engine): the SARIF conformance path, component scope,
-// deriveResultModel()/renderMarkdown, and marketplaceExitCode (added above) had no partition coverage, each
+// deriveResultModel()/renderMarkdown, and the exit code of a marketplace (added above) had no partition coverage, each
 // named by ADR 0063's Implementation sites. Each gap was verified with a reverted production mutant
 // exactly like the ones this file's own header documents, run and reverted once per gap:
 //

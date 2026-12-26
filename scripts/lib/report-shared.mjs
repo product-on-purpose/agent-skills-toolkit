@@ -74,6 +74,8 @@ function componentInventory(components, details = []) {
     if (!Array.isArray(list)) continue;
     const type = kind.replace(/s$/, "");
     for (const c of list) {
+      // An entry that is no object has no name to show. S3 has a finding for it, and the inventory leaves it out.
+      if (!c || typeof c !== "object" || Array.isArray(c)) continue;
       const d = byKey.get(`${type}:${c.name}`);
       out.push({
         name: c.name ?? "(unnamed)", type, version: c.version ?? null,

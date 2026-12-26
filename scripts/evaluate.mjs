@@ -353,6 +353,8 @@ export function evaluate(target, opts = {}) {
 }
 
 export function formatReport(r) {
+  // A package export, so a caller can hand it the report of any scope that evaluate() returns.
+  if (r.scope === "marketplace") return formatMarketplaceReport(r);
   const lines = [];
   lines.push(`Evaluating (${r.scope}): ${r.target}`);
   for (const f of r.findings) {
@@ -370,8 +372,9 @@ export function formatReport(r) {
   }
   lines.push(r.verdict);
   // Other repositories read this line, and it has always counted every finding listed above it, the ones about the
-  // run included. The report object keeps the two kinds apart.
-  lines.push(`${r.summary.errors + r.summary.operatorErrors} error(s), ${r.summary.warns + r.summary.operatorWarns} warning(s).`);
+  // run included. The report object keeps the two kinds apart. A saved report of format 1 does not: it has only the
+  // totals, which count both.
+  lines.push(`${r.summary.errors + (r.summary.operatorErrors ?? 0)} error(s), ${r.summary.warns + (r.summary.operatorWarns ?? 0)} warning(s).`);
   if (r.tierRetirementNotice) lines.push(r.tierRetirementNotice);
   // ADR 0063 sec 1: the same "section of its own, after the conformance findings" check.mjs's text
   // output already gives the advisory layer (formatAdvisorySection, scripts/check.mjs) - reused here
@@ -521,10 +524,12 @@ function optsFromTarget(target, exitCode, reportType = "conformance") {
 // the advisory's own namespaced keys. The advisory comes from a non-deterministic LLM layer and is untrusted:
 // spreading the whole object would let a stray top-level result/findings/exitCode key overwrite the gate verdict.
 // This mirrors the release decorator (base first, then one namespaced key) so the advisory can never
-// move the deterministic result, the ledger, or the gate exit code.
-export function applyAdvisory(base, report, adv = {}) {
-  if (report === "review") return { ...base, reportType: "review", review: adv.review, insights: adv.insights };
-  if (report === "behavioral") return { ...base, reportType: "behavioral", behavioral: adv.behavioral };
+// move the deterministic result, the ledger, or the gate exit code. A file that holds only `null` is valid JSON
+// without a block, like `{}`.
+export function applyAdvisory(base, report, adv) {
+  const blocks = adv ?? {};
+  if (report === "review") return { ...base, reportType: "review", review: blocks.review, insights: blocks.insights };
+  if (report === "behavioral") return { ...base, reportType: "behavioral", behavioral: blocks.behavioral };
   return base;
 }
 
@@ -663,7 +668,7 @@ async function runCli() {
     const opts = optsFromTarget(target, exitCode, r.scope === "marketplace" ? "marketplace" : report);
     output = format === "md" ? renderMarkdown(r, opts) : renderHtml(r, opts);
   } else {
-    output = r.scope === "marketplace" ? formatMarketplaceReport(r) : formatReport(r);
+    output = formatReport(r);
   }
 
   if (out) {

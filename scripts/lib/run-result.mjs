@@ -25,6 +25,23 @@ export const REPORT_SCHEMA_VERSION = 2;
 /** The exit code that goes with a result. A report states both, so they come from one place. */
 export const exitCodeOf = (result) => ({ [RESULT.PASS]: 0, [RESULT.FAIL]: 1 }[result] ?? 2);
 
+/**
+ * The result of a report about a marketplace, for all three formats that print one. A saved report of format 1 stated it
+ * as a colour, in the field that now holds the sentence. A report with neither has no result, and must not read as a pass.
+ */
+export const collectionResultOf = (report) =>
+  report.result ?? { green: RESULT.PASS, red: RESULT.FAIL }[report.verdict] ?? RESULT.COULD_NOT_RUN;
+
+/**
+ * What a marketplace report prints about its catalogue. The report object keeps the three values as marketplace.json has
+ * them, so one can be an object that cannot be turned into text. Anything that is no text counts as not stated.
+ */
+export function catalogueText(report) {
+  const text = (value) => (typeof value === "string" ? value : null);
+  const { name, version, owner } = report.catalogue ?? {};
+  return { name: text(name), version: text(version), owner: text(owner) };
+}
+
 /** Said wherever a result is stated for a target that pins no Standard edition (ADR 0067 section 3, rule 5). */
 export const NO_EDITION_CLAIMED = "No Standard edition claimed.";
 

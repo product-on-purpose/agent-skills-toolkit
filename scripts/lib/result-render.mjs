@@ -39,6 +39,9 @@ function inventoryOf(lib, details) {
   return componentInventory(byKind, details);
 }
 
+/** The rows of an advisory block that can be shown. A model wrote the list, so anything else in it is left out. */
+const rowsOf = (list) => (Array.isArray(list) ? list.filter((row) => row && typeof row === "object" && !Array.isArray(row)) : []);
+
 /**
  * Build one view-model from the report object and opts, so both formats project the same numbers. Pure.
  *
@@ -110,8 +113,8 @@ export function deriveResultModel(report, opts = {}) {
     reportType: report.reportType ?? opts.reportType ?? "conformance",
     release: report.release ?? null,
     // The advisory blocks come from a model, so an incomplete one must degrade and not crash the render.
-    review: report.review ? { model: report.review.model ?? "", effort: report.review.effort ?? "", date: report.review.date ?? "", findings: Array.isArray(report.review.findings) ? report.review.findings : [] } : null,
-    behavioral: report.behavioral ? { model: report.behavioral.model ?? "", effort: report.behavioral.effort ?? "", date: report.behavioral.date ?? "", cases: Array.isArray(report.behavioral.cases) ? report.behavioral.cases : [], summary: report.behavioral.summary ?? { fired: 0, missed: 0, behaviorPass: 0, behaviorFail: 0 } } : null,
+    review: report.review ? { model: report.review.model ?? "", effort: report.review.effort ?? "", date: report.review.date ?? "", findings: rowsOf(report.review.findings) } : null,
+    behavioral: report.behavioral ? { model: report.behavioral.model ?? "", effort: report.behavioral.effort ?? "", date: report.behavioral.date ?? "", cases: rowsOf(report.behavioral.cases), summary: report.behavioral.summary ?? { fired: 0, missed: 0, behaviorPass: 0, behaviorFail: 0 } } : null,
     insights: Array.isArray(report.insights) ? report.insights : [],
     // What is wrong with the run itself, as opposed to the plugin. For a folder that is neither a plugin nor
     // a skill there is no spine at all, and its one finding is the whole story.

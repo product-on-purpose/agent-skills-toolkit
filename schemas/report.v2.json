@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://product-on-purpose.github.io/agent-skills-toolkit/schemas/report.v2.json",
   "title": "agent-skills-toolkit report, schema version 2",
-  "description": "Every JSON report of this toolkit: what 'evaluate --json' prints for a plugin, a skill, a folder that is neither (definitions/evaluation) and a catalogue (definitions/marketplace), and what 'check --json' prints (definitions/check). A document is exactly one of the three. Format 2 has no field about tiers (ADR 0067). No field is removed or renamed within schemaVersion 2; a later version gets its own file. Additional properties are allowed throughout on purpose: this file guards the fields a reader may rely on, and is not a list of every field.",
+  "description": "Every JSON report of this toolkit: what 'evaluate --json' prints for a plugin, a skill, a folder that is neither (definitions/evaluation) and a catalogue (definitions/marketplace), and what 'check --json' prints (definitions/check). A document is exactly one of the three. Format 2 has no field about tiers (ADR 0067), except 'tierRetirementNotice', a sentence that appears while library.json still has a 'tier'. No field is removed or renamed within schemaVersion 2; a later version gets its own file. Additional properties are allowed throughout on purpose: this file guards the fields a reader may rely on, and is not a list of every field.",
   "oneOf": [{ "$ref": "#/definitions/evaluation" }, { "$ref": "#/definitions/marketplace" }, { "$ref": "#/definitions/check" }],
   "definitions": {
     "evaluation": {
@@ -25,7 +25,41 @@
         "exitCode",
         "verdict"
       ],
-      "allOf": [{ "$ref": "#/definitions/outcome" }, { "$ref": "#/definitions/advisoryOff" }],
+      "allOf": [
+        { "$ref": "#/definitions/outcome" },
+        { "$ref": "#/definitions/advisoryOff" },
+        {
+          "description": "A pass has no error, neither about the plugin nor about the run.",
+          "if": { "properties": { "result": { "const": "pass" } }, "required": ["result"] },
+          "then": { "properties": { "summary": { "properties": { "errors": { "const": 0 }, "operatorErrors": { "const": 0 } } } } }
+        },
+        {
+          "description": "An error about the run stops it.",
+          "if": {
+            "properties": { "summary": { "properties": { "operatorErrors": { "minimum": 1 } }, "required": ["operatorErrors"] } },
+            "required": ["summary"]
+          },
+          "then": { "properties": { "result": { "const": "could-not-run" } } }
+        },
+        {
+          "description": "In a folder that is neither a plugin nor a skill nothing was checked.",
+          "if": { "properties": { "scope": { "const": "unknown" } }, "required": ["scope"] },
+          "then": { "properties": { "result": { "const": "could-not-run" } } }
+        },
+        {
+          "description": "The release block is written by this toolkit, so a release report always has it.",
+          "if": { "properties": { "reportType": { "const": "release" } }, "required": ["reportType"] },
+          "then": { "required": ["release"] }
+        },
+        {
+          "description": "The release block repeats the exit code of the run.",
+          "oneOf": [
+            { "properties": { "exitCode": { "const": 0 }, "release": { "properties": { "gateExit": { "const": 0 } } } } },
+            { "properties": { "exitCode": { "const": 1 }, "release": { "properties": { "gateExit": { "const": 1 } } } } },
+            { "properties": { "exitCode": { "const": 2 }, "release": { "properties": { "gateExit": { "const": 2 } } } } }
+          ]
+        }
+      ],
       "properties": {
         "schemaVersion": { "const": 2 },
         "scope": { "type": "string", "enum": ["plugin", "component", "unknown"] },
@@ -90,7 +124,7 @@
           "type": "string"
         },
         "reportType": {
-          "description": "Present for every --report type except the default one, together with the block of the same name.",
+          "description": "Present for every --report type except the default one. The block of the same name is normally beside it. A release report always has it. A review or behavioral block comes from the --advisory file and can be missing.",
           "type": "string",
           "enum": ["release", "review", "behavioral"]
         },
@@ -130,7 +164,14 @@
         "searchRoots",
         "advisory"
       ],
-      "allOf": [{ "$ref": "#/definitions/outcome" }],
+      "allOf": [
+        { "$ref": "#/definitions/outcome" },
+        {
+          "description": "A pass has no error.",
+          "if": { "properties": { "result": { "const": "pass" } }, "required": ["result"] },
+          "then": { "properties": { "summary": { "properties": { "errors": { "const": 0 } } } } }
+        }
+      ],
       "properties": {
         "schemaVersion": { "const": 2 },
         "scope": { "const": "marketplace" },
@@ -177,11 +218,12 @@
         },
         "members": { "type": "array", "items": { "$ref": "#/definitions/member" } },
         "findings": {
-          "description": "The findings about the catalogue itself. The findings of a member are counted in its own entry.",
+          "description": "The collection findings, which no member's own check reports: a defect of the catalogue, a clash between two members, or a member that could not be read. What a member's own check found is counted in its own entry.",
           "type": "array",
           "items": { "$ref": "#/definitions/finding" }
         },
         "summary": {
+          "description": "The collection findings, counted. 'Pass with warnings' is about these warnings only. The warnings of a member stand in its own entry. 'failingMembers' also names a member that was found and could not run.",
           "type": "object",
           "required": ["errors", "warns", "failingMembers"],
           "properties": {
@@ -228,6 +270,16 @@
         {
           "if": { "properties": { "advisoryLayer": { "const": "off" } }, "required": ["advisoryLayer"] },
           "then": { "properties": { "advisoryFindings": { "type": "null" } } }
+        },
+        {
+          "description": "A pass has no error, neither about the plugin nor about the run.",
+          "if": { "properties": { "result": { "const": "pass" } }, "required": ["result"] },
+          "then": { "properties": { "errorCount": { "const": 0 }, "operatorErrorCount": { "const": 0 } } }
+        },
+        {
+          "description": "An error about the run stops it.",
+          "if": { "properties": { "operatorErrorCount": { "minimum": 1 } }, "required": ["operatorErrorCount"] },
+          "then": { "properties": { "result": { "const": "could-not-run" } } }
         }
       ],
       "properties": {

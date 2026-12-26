@@ -365,10 +365,8 @@
     }
   },
   "run": {
-    "command": "npx agent-skills-toolkit check .",
-    "folder": "minimal-skill",
-    "startedAt": "2026-12-26T17:03:13.272Z",
-    "durationMs": 19,
+    "startedAt": "2026-12-26T21:14:59.588Z",
+    "durationMs": 25,
     "toolkitVersion": "1.24.0",
     "nodeVersion": "v22.23.5",
     "invocation": {
@@ -626,6 +624,5 @@
   },
   "standardEditionNotice": null,
   "result": "pass",
-  "verdict": "Pass: 13 core rules. 22 house rules not run.",
-  "tierRetirementNotice": "Tiers are retired (ADR 0067). The `tier` in library.json no longer switches a rule on or holds an error back. This run used the core rules. To keep every house rule too, put \"profile\": \"house\" in askit.config.json. To drop the line: https://product-on-purpose.github.io/agent-skills-toolkit/how-to/drop-the-tier/"
+  "verdict": "Pass: 13 core rules. 22 house rules not run."
 }

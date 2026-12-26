@@ -126,6 +126,14 @@ test("evaluate --json for a catalogue, with every result", () => {
       const report = hold("marketplace", "fail", "evaluate", dir);
       assert.deepEqual(report.members.map((m) => [m.result, m.exitCode]), [["pass", 0], ["fail", 1], ["could-not-run", 2]]);
       assert.deepEqual(report.summary.failingMembers, ["bad", "stopped"]);
+      assert.equal(report.verdict, "Fail: 2 of 3 members checked, 1 of them does not pass, 1 member could not run, 2 collection warnings.");
+      assert.equal(report.coverage.graded, 3, "it was found, so it is no gap in the coverage");
+    });
+    // A member that was found and could not run was not checked, and it still fails the catalogue.
+    withFiles(members({ stopped }), (dir) => {
+      const report = hold("marketplace", "fail", "evaluate", dir);
+      assert.equal(report.verdict, "Fail: 0 of 1 member checked, 1 member could not run.");
+      assert.deepEqual(report.summary.failingMembers, ["stopped"]);
     });
     // The one exit code that changed with this format. It was 1.
     withFiles(members({ absent: null }), (dir) => assert.deepEqual(hold("marketplace", "could-not-run", "evaluate", dir).members.map((m) => m.result), [null]));
@@ -135,6 +143,7 @@ test("evaluate --json for a catalogue, with every result", () => {
     withFiles(members({ good, absent: null }), (dir) => {
       const thrown = JSON.parse(JSON.stringify(evaluateMarketplace(dir, { advisoryModules: [{ meta: { advisoryId: "ADV-test" }, check: () => null }] })));
       assert.deepEqual([thrown.members[0].result, typeof thrown.members[0].gradingError, thrown.result], [null, "string", "fail"]);
+      assert.equal(thrown.verdict, "Fail: 0 of 2 members checked, 1 collection error.", "the error is about the member, so the sentence does not blame the catalogue");
       assert.deepEqual(validate(SCHEMA, thrown, "marketplace"), []);
     });
   })));
@@ -198,6 +207,82 @@ test("validation can fail: each broken report is refused, and the message names 
     [{ ...good, result: "green" }, /result: "green"/],
   ]) assert.match(validate(SCHEMA, broken, "evaluation").join("\n"), message);
   assert.throws(() => validate({ pattern: "x" }, "y"), /does not know the keyword "pattern"/);
+});
+
+/**
+ * The fields that every document of a kind must have, written here a second time on purpose. When somebody takes one out
+ * of the list in the schema, this copy is what notices.
+ */
+const REQUIRED = {
+  evaluation: ["schemaVersion", "scope", "target", "findings", "byRule", "summary", "advisoryLayer", "advisoryFindings", "health", "run", "checks", "components", "result", "exitCode", "verdict"],
+  marketplace: ["schemaVersion", "scope", "target", "run", "catalogue", "result", "exitCode", "verdict", "coverage", "members", "findings", "summary", "searchRoots", "advisory"],
+  check: ["schemaVersion", "findings", "errorCount", "warnCount", "operatorErrorCount", "exitCode", "result", "config", "hints", "advisoryLayer", "advisoryFindings", "descriptionsNotScored", "standardEditionNotice", "verdict"],
+  member: ["name", "index", "status", "reason", "sourceKind", "pinSha", "entryVersion", "gradedSha", "diverged", "result", "errors", "warns", "standardDebt", "exitCode", "failsOwnClaim", "gradingError", "advisoryLayer", "advisoryFindings", "health"],
+};
+
+/** One real document of each kind that passes, and one that has something wrong with it. */
+function realReports() {
+  const jsonOf = (value) => JSON.parse(JSON.stringify(value));
+  const catalogue = (map) => ({
+    ".claude-plugin/marketplace.json": JSON.stringify({ name: "c", metadata: { version: "1.0.0" }, plugins: Object.keys(map).map((name) => ({ name, source: { source: "url", url: `https://example.com/${name}.git` } })) }),
+    "askit.marketplace.json": JSON.stringify({ members: map }),
+  });
+  const marketplace = withPlugin({}, (good) => withFiles(catalogue({ good }), (dir) => jsonOf(evaluate(dir))));
+  return {
+    evaluation: jsonOf(evaluate(SILVER)), marketplace, member: marketplace.members[0], check: run("check", SILVER).report,
+    release: run("evaluate", SILVER, "--report=release").report,
+    unknown: withFiles({ "notes.txt": "nothing here" }, (dir) => jsonOf(evaluate(dir))),
+    stoppedCheck: withPlugin({ config: BROKEN }, (dir) => run("check", dir).report),
+  };
+}
+
+test("every field that a kind of document must have is missed when it is gone", () => {
+  const real = realReports();
+  for (const [kind, fields] of Object.entries(REQUIRED)) {
+    assert.deepEqual(validate(SCHEMA, real[kind], kind), [], `the control: ${kind}`);
+    for (const field of fields) {
+      const { [field]: gone, ...broken } = real[kind];
+      assert.ok(validate(SCHEMA, broken, kind).includes(`$: missing required property "${field}"`), `${kind}.${field}`);
+    }
+  }
+});
+
+test("a document that contradicts itself is refused", () => {
+  const { evaluation, marketplace, check, release, unknown, stoppedCheck } = realReports();
+  for (const [kind, report] of [["evaluation", release], ["evaluation", unknown], ["check", stoppedCheck]]) assert.deepEqual(validate(SCHEMA, report, kind), [], "the control");
+  assert.deepEqual([evaluation.result, marketplace.result, check.result, release.result, unknown.result, stoppedCheck.result], ["pass", "pass", "pass", "pass", "could-not-run", "could-not-run"], "the control");
+  const summary = (report, change) => ({ ...report, summary: { ...report.summary, ...change } });
+  const { release: block, ...withoutBlock } = release;
+  const PASS = { result: "pass", exitCode: 0 }, FAIL = { result: "fail", exitCode: 1 };
+  for (const [what, kind, broken, message] of [
+    ["the exit code is another one's", "evaluation", { ...evaluation, result: "fail" }, /matched 0 of 3 oneOf branches/],
+    ["the same in a marketplace", "marketplace", { ...marketplace, result: "fail" }, /matched 0 of 3 oneOf branches/],
+    ["the same in check", "check", { ...check, result: "fail" }, /matched 0 of 3 oneOf branches/],
+    ["a pass with an error of the plugin", "evaluation", summary(evaluation, { errors: 1 }), /^\$\.summary\.errors: expected 0, got 1$/],
+    ["the same in a marketplace", "marketplace", summary(marketplace, { errors: 1 }), /^\$\.summary\.errors: expected 0, got 1$/],
+    ["the same in check", "check", { ...check, errorCount: 1 }, /^\$\.errorCount: expected 0, got 1$/],
+    ["a pass with an error of the run", "evaluation", summary(evaluation, { operatorErrors: 1 }), /^\$\.summary\.operatorErrors: expected 0, got 1$/m],
+    ["the same in check", "check", { ...check, operatorErrorCount: 1 }, /^\$\.operatorErrorCount: expected 0, got 1$/m],
+    ["a failure with an error of the run", "evaluation", summary({ ...evaluation, ...FAIL }, { operatorErrors: 1 }), /^\$\.result: expected "could-not-run", got "fail"$/],
+    ["the same in check", "check", { ...stoppedCheck, ...FAIL }, /^\$\.result: expected "could-not-run", got "fail"$/],
+    ["a folder that is neither, and passes", "evaluation", summary({ ...unknown, ...PASS }, { operatorErrors: 0 }), /^\$\.result: expected "could-not-run", got "pass"$/],
+    ["a release report without its block", "evaluation", withoutBlock, /^\$: missing required property "release"$/],
+    ["a release block with another exit code", "evaluation", { ...release, release: { ...block, gateExit: 2 } }, /^\$: matched 0 of 3 oneOf branches instead of one .*gateExit/],
+    ["findings of a layer that is off", "check", { ...check, advisoryLayer: "off", advisoryFindings: [] }, /^\$\.advisoryFindings: expected type null, got array$/],
+  ]) {
+    const errors = validate(SCHEMA, broken, kind);
+    assert.match(errors.join("\n"), message, `${kind}: ${what}`);
+    assert.notDeepEqual(validate(SCHEMA, broken), [], `${kind}: ${what}, held against the whole schema`);
+  }
+});
+
+test("a review whose file has no block is a valid report, because the command writes one", () => {
+  withFiles({ "null.json": "null", "other.json": JSON.stringify({ review: { findings: [] } }) }, (dir) => {
+    for (const [file, type] of [["null.json", "review"], ["other.json", "behavioral"]]) {
+      const report = hold("evaluation", "pass", "evaluate", SILVER, `--report=${type}`, "--advisory", path.join(dir, file));
+      assert.deepEqual([report.reportType, type in report], [type, false]);
+    }
+  });
 });
 
 function mdFiles(dir, out = []) {

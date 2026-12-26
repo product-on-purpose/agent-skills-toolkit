@@ -116,7 +116,11 @@ test("renderIndex writes the old level line only for a caller that names the lev
     assert.equal(indexFor(library, tier), without.replace("Standard 0.17.", () => `**Tier:** ${words}. Standard 0.17.`), tier);
     assert.ok(words.startsWith(TIER_NAME[tier]), "the literal and the shared name agree");
   }
-  assert.equal(indexFor(library, "banana"), without, "a value that was never a level writes nothing");
+  // The field is somebody's own JSON. An object cannot be a key, a list with a level in it reads like one, and every
+  // object in this language has a "constructor".
+  for (const odd of ["banana", "constructor", ["advanced"], { toString: null }, 5, null]) {
+    assert.equal(indexFor(library, odd), without, `${JSON.stringify(odd)} was never a level, so it writes nothing`);
+  }
 });
 
 test("a section with no surviving row loses its heading, and the file ends in one newline", () => {

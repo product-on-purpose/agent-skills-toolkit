@@ -1,5 +1,6 @@
 // what-it-is:   the test of report format 1, which this toolkit no longer writes
-// what-it-does: validates saved reports of v1.24.0 against schemas/report.v1.json, and renders them
+// what-it-does: validates saved reports of v1.24.0 against schemas/report.v1.json, and gives them to everything that
+//               prints a report
 // why:          reports of format 1 exist outside this repository. Their schema is a published contract that is never
 //               edited in place (ADR 0063 sec 5), and a caller may still hand a saved report to the renderer
 // used-by:      npm test
@@ -7,15 +8,28 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
-import { evaluate } from "../../scripts/evaluate.mjs";
+import { readdirSync, readFileSync } from "node:fs";
+import { evaluate, formatReport } from "../../scripts/evaluate.mjs";
+import { formatMarketplaceReport } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { validate } from "./_schema-validate.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SCHEMA = JSON.parse(readFileSync(path.join(REPO, "schemas/report.v1.json"), "utf8"));
 const FIXTURES = path.join(REPO, "tests/fixtures");
-/** What `evaluate . --json` of v1.24.0 printed. Only the folder of the marketplace run was replaced. */
+/**
+ * What `node <v1.24.0>/scripts/evaluate.mjs . --json` printed, run from the source of the tag v1.24.0 in the folder of
+ * the subject. Only the folder above the two catalogues was replaced, with /repos.
+ *
+ * - plugin.json: tests/fixtures/golden/minimal-skill without the `tier` in its library.json.
+ * - plugin-with-tier.json: the same plugin as it is, with `"tier": "universal"`.
+ * - component.json: tests/fixtures/golden/lone-skill.
+ * - marketplace.json: a catalogue with three entries. silver-fixture is the golden fixture and has a tier, bad has none
+ *   and has a dead link, and gone is not on the machine.
+ * - marketplace-not-checked.json: a catalogue whose only entry is gone.
+ *
+ * Make them again only with that version. The code after it has printed other fields under the same schemaVersion.
+ */
 const saved = (name) => JSON.parse(readFileSync(path.join(FIXTURES, "report-format-1", `${name}.json`), "utf8"));
 
 test("schemas/report.v1.json itself parses and declares the documented shape", () => {
@@ -24,9 +38,18 @@ test("schemas/report.v1.json itself parses and declares the documented shape", (
   assert.ok(SCHEMA.definitions.healthCategory, "the healthCategory definition must exist");
 });
 
-test("the saved plugin report and the saved component report validate against report.v1.json", () => {
-  for (const scope of ["plugin", "component"]) {
-    const report = saved(scope);
+test("the saved reports are what v1.24.0 wrote, with nothing of the machine left in them", () => {
+  const text = readdirSync(path.join(FIXTURES, "report-format-1")).map((name) => JSON.stringify(saved(path.basename(name, ".json")))).join("\n");
+  assert.doesNotMatch(text, /\b[A-Za-z]:(?:\\|\/(?!\/))|\bUsers\b|\/home\/|\/tmp\//);
+  for (const name of ["plugin", "plugin-with-tier", "component"]) assert.equal(saved(name).run.toolkitVersion, "1.24.0", name);
+  // That version wrote the sentence or the line about the tier, and never both. Its marketplace report had no `run`.
+  assert.deepEqual(["plugin", "plugin-with-tier"].map((name) => ["verdict" in saved(name), "tierRetirementNotice" in saved(name)]), [[true, false], [false, true]]);
+  for (const name of ["marketplace", "marketplace-not-checked"]) assert.equal("run" in saved(name), false, name);
+});
+
+test("the saved plugin reports and the saved component report validate against report.v1.json", () => {
+  for (const [name, scope] of [["plugin", "plugin"], ["plugin-with-tier", "plugin"], ["component", "component"]]) {
+    const report = saved(name);
     assert.deepEqual([report.scope, report.schemaVersion], [scope, 1]);
     assert.deepEqual(validate(SCHEMA, report), []);
     const { health, ...broken } = report;
@@ -39,24 +62,57 @@ test("a report of format 2 does not pass for format 1", () => {
   for (const expected of ["$.schemaVersion: expected 1, got 2", '$: missing required property "blockedFindings"', '$.checks[0]: missing required property "tier"']) assert.ok(errors.includes(expected), expected);
 });
 
-test("a saved report of format 1 still renders, and its result is the one it had", () => {
+test("a saved report of a plugin without a tier, and of a skill, still prints in every format, with the result it had", () => {
   for (const scope of ["plugin", "component"]) {
     const report = saved(scope);
     const md = renderMarkdown(report, { library: null, date: "2026-12-25", exitCode: 0 });
     assert.ok(md.includes(`**${report.verdict}**`), scope);
     assert.ok(renderHtml(report, {}).includes(report.verdict), scope);
+    const text = formatReport(report);
+    assert.ok(text.includes(`\n${report.verdict}\n`), scope);
+    // Its totals already count what is wrong with the run, and it has no numbers of their own for that.
+    assert.match(text, new RegExp(`^${report.summary.errors} error\\(s\\), ${report.summary.warns} warning\\(s\\)\\.$`, "m"), scope);
   }
+  assert.equal(saved("component").summary.warns, 1, "the control: one of the two has something to count");
+});
+
+test("a saved report of a plugin with a tier is refused, and the message says to run evaluate again", () => {
+  const report = saved("plugin-with-tier");
+  assert.equal(report.result, "pass", "the control: a page could have called it a pass");
+  for (const render of [renderMarkdown, renderHtml]) assert.throws(() => render(report, {}), /has no verdict, so it cannot be rendered\. .*Run evaluate again on the same folder\./);
+});
+
+/** The word for the result in each of the three formats that print a marketplace report. */
+const wordsOf = (report) => [
+  formatMarketplaceReport(report).match(/^Collection verdict: (.+?) - graded /m)[1],
+  renderMarkdown(report, {}).match(/\*\*Collection verdict: (.+?)\. Graded /)[1],
+  renderHtml(report, {}).match(/Collection verdict<\/div><div class="v words">(.+?)<\/div>/)[1],
+];
+
+test("a saved marketplace report of format 1 prints in every format, and a red one never reads as a pass", () => {
   // Its verdict was a colour, and its members had fields about tiers beside their result.
-  const catalogue = saved("marketplace");
-  assert.deepEqual([catalogue.verdict, "result" in catalogue], ["red", false], "the control: this is the older shape");
-  const md = renderMarkdown(catalogue, {});
-  assert.match(md, /\*\*Collection verdict: Fail\. Graded 2 of 3/);
-  assert.match(md, /Exit code 1\.\*\*/);
+  const failed = saved("marketplace"), notChecked = saved("marketplace-not-checked");
+  assert.deepEqual([failed, notChecked].map((r) => [r.verdict, "result" in r, "exitCode" in r]), [["red", false, false], ["unknown", false, false]], "the control: this is the older shape");
+  const md = renderMarkdown(failed, {});
+  assert.match(md, /Graded 2 of 3 .*Exit code 1\.\*\*/);
   assert.match(md, /^\| bad \| FAILS \| Fail \|/m);
-  assert.match(md, /^\| silver-fixture \| OK \| Pass \|/m);
+  assert.match(md, /^\| silver-fixture \| OK \| Pass with warnings \|/m);
   assert.match(md, /^\| gone \| NOT GRADED \| - \|/m);
-  assert.match(renderHtml(catalogue, {}), /<div class="v words">Fail<\/div>/);
-  for (const [colour, word] of [["green", "Pass"], ["unknown", "Could not run"], [undefined, "Could not run"]]) {
-    assert.match(renderMarkdown({ ...catalogue, verdict: colour, summary: { ...catalogue.summary, warns: 0 } }, {}), new RegExp(`\\*\\*Collection verdict: ${word}\\. `), String(colour));
-  }
+  assert.match(formatMarketplaceReport(failed), /^ {2}\[FAILS\] bad: Fail: 13 core rules\./m);
+  assert.match(formatMarketplaceReport(notChecked), /This is not a pass\./);
+  assert.match(renderMarkdown(notChecked, {}), /Exit code 2\.\*\*/, "that run exited with 1, and its report does not say so");
+  const word = (report, expected) => assert.deepEqual(wordsOf(report), [expected, expected, expected]);
+  word(failed, "Fail");
+  word(notChecked, "Could not run");
+  word({ ...failed, verdict: "green" }, "Pass");
+  word({ ...failed, verdict: undefined }, "Could not run");
+});
+
+test("a member without a result, as versions before 1.24.0 wrote it, does not read as a pass", () => {
+  const report = saved("marketplace");
+  const older = { ...report, members: report.members.map(({ result, rules, noTier, ...m }) => m) };
+  const text = formatMarketplaceReport(older);
+  assert.match(text, /^ {2}\[ok\] silver-fixture: no result in this report; 0 error\(s\), 1 warning\(s\)/m);
+  assert.match(text, /^ {2}\[FAILS\] bad: no result in this report; 1 error\(s\)/m);
+  assert.match(renderMarkdown(older, {}), /^\| silver-fixture \| OK \| - \| 0 \| 1 \|/m);
 });
