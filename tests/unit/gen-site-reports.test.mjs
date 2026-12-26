@@ -62,6 +62,11 @@ test("the machine-readable result has two public addresses with the same content
   // v1.18.0 offer it "if you want to script against it", nobody can tell which scripts do, and GitHub Pages cannot
   // redirect. A script that reads it finds the result and no tier (ADR 0067).
   assert.deepEqual(RESULT_FILES, ["result.json", "tier-report.json"]);
+  // The folder is part of both addresses, and only the workflow names it. site/dist/ is the root of the site.
+  const { steps } = parseYaml(readFileSync(path.join(REPO, ".github/workflows/deploy-pages.yml"), "utf8")).jobs.build;
+  const publish = steps.map((s) => String(s.run ?? "")).filter((run) => run.includes("../scripts/gen-site-reports.mjs"));
+  assert.equal(publish.length, 1);
+  assert.match(publish[0], /--out-dir dist\/reports(?:\s|$)/);
   const dir = outDir();
   const { code, out } = run([FAILING_FIXTURE, "--out-dir", dir]);
   assert.equal(code, 0, out);

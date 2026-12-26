@@ -77,8 +77,11 @@ This table is for scripts and workflows that were written for version 1.24.0 or 
 | Address `badges/tier.json` of this project's badge | `badges/result.json` | The same badge. Both addresses work |
 | `tier` in the badge file | `result` | The field is missing |
 | Address `reports/tier-report.json` of this project's public result | `reports/result.json` | The new content. Both addresses work |
-| `tier`, `satisfies`, `blocked`, `declaredTier` and `declaredTierValid` in that public result | `result`, `verdict`, `errors` and `warnings` | The fields are missing |
+| `tier`, `satisfies`, `blocked`, `declaredTier`, `declaredTierValid`, `tierRetirementNotice` and `operatorFindings` in that public result | `result`, `verdict`, `errors` and `warnings` | The fields are missing |
+| `release.gateExit` in `evaluate --report=release --json`, for a folder that is no plugin and no skill | The same field | 2 where it was 1. The command exited 2 before too |
+| `gate.tier`, and ", Tier none" in the verdict, in the records of `scripts/eval-run.mjs` | The counts of errors and warnings in the same record | They are missing in new records. The aggregate reads old and new records together |
 | `scripts/gen-tier-badge.mjs`, in a clone of this repository | `scripts/gen-result-badge.mjs` | Node cannot find the file. It was never in the npm package |
+| `scripts/lib/migrate-report.mjs`, imported by its path | `check --profile house` | Node cannot find the file |
 | `tier` in `manifest.generated.json` | Nothing. Take `tier` out of `library.json` too | The field is missing after the next `gen-manifest`. A file that still has it stays valid |
 | The level in `INDEX.md`, such as "**Tier:** Gold (advanced)." | Nothing | It is missing after the next `gen-index`. A file that still names it stays valid |
 | An `INDEX.md` that this version wrote, checked by 1.24.0 | Take `tier` out of `library.json`, or check with this version | G4 (INDEX.md is up to date) fails in 1.24.0 while the plugin still has a `tier` |

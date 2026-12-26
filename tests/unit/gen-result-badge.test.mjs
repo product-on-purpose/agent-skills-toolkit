@@ -156,10 +156,12 @@ test("the README shows the badge from an address that the deploy writes, and its
   assert.doesNotMatch(tag[3], /\btiers?\b/i);
 });
 
-test("the old script is gone, so a clone that still runs it stops instead of writing an old badge", () => {
-  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts/gen-tier-badge.mjs"), ROOT], { encoding: "utf8" });
-  assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /Cannot find module .*gen-tier-badge\.mjs/);
+test("the old scripts are gone, so whoever still runs one by its path stops instead of getting an old answer", () => {
+  for (const file of ["scripts/gen-tier-badge.mjs", "scripts/lib/migrate-report.mjs"]) {
+    const r = spawnSync(process.execPath, [path.join(ROOT, file), ROOT], { encoding: "utf8" });
+    assert.notEqual(r.status, 0, file);
+    assert.match(r.stderr, new RegExp(`Cannot find module .*${path.basename(file).replace(".", "\\.")}`));
+  }
 });
 
 test("CLI gen-result-badge.mjs refuses --out without a file name, and writes nothing", () => {
