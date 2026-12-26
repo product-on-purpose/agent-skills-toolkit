@@ -16,7 +16,7 @@ own versioned file (`report.v2.json`, never an in-place edit of `report.v1.json`
   catalogue; and `check` for `scripts/check.mjs --json`. A document has to match exactly one of them.
   Each states a `result` and the `exitCode` that belongs to it, and none has a field about tiers
   (ADR 0067), except `tierRetirementNotice`, a sentence that appears while `library.json` still has a
-  `tier`. A document can hold more than the schema describes, and it does, for example in these places: the
+  `tier`. (The copy of a member's own `library.json` in a catalogue's report shows what that file says.) A document can hold more than the schema describes, and it does, for example in these places: the
   `review`, `behavioral` and `insights` blocks, which a model wrote; what a member of a catalogue
   carries from its own files (`library`, `entry`, `skills`, `subagents`, `agentDocs`); and the
   entries of the three lists in a catalogue's `advisory`. The schema does not cover the SARIF output,

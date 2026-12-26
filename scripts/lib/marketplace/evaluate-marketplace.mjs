@@ -17,7 +17,7 @@ import { runGate, formatAdvisorySection } from "../../check.mjs";
 // already but never health. Reuses the SAME computeHealth() every other scope calls, fed from this
 // member's own runGate() result (gate.advisoryFindings / gate.adv4Measurement), never recomputed.
 import { computeHealth } from "../health-score.mjs";
-import { catalogueText, collectionResultOf, exitCodeOf, repeatCommand, REPORT_SCHEMA_VERSION, RESULT, resultWord, rulesSentence } from "../run-result.mjs";
+import { catalogueText, collectionResultOf, exitCodeOf, repeatCommand, REPORT_SCHEMA_VERSION, RESULT, resultWord, rulesSentence, stoppedMembersNote } from "../run-result.mjs";
 import { shippedStandardEdition } from "../shipped-standard.mjs";
 import { finding, isOperatorFinding, SEVERITY } from "../findings.mjs";
 import { readMarketplaceManifest, looksLikeMarketplaceOfSkills, MANIFEST_REL } from "./manifest.mjs";
@@ -436,7 +436,7 @@ export function formatMarketplaceReport(r) {
     lines.push("evidence to pass or fail on. This is not a pass. Clone the members, pass --members <dir>, or map them in");
     lines.push(`${MEMBER_MAP_FILENAME} at the catalogue root. If every entry is genuinely unreachable, the catalogue is undeliverable.`);
   }
-  lines.push(`Collection verdict: ${resultWord(result, r.summary.warns)} - graded ${r.coverage.graded} of ${r.coverage.total} member(s)` +
+  lines.push(`Collection verdict: ${resultWord(result, r.summary.warns)} - graded ${r.coverage.graded} of ${r.coverage.total} member(s)${stoppedMembersNote(r.members)}` +
     `${r.coverage.notGraded ? `, ${r.coverage.notGraded} not graded (absent locally or remote-only source)` : ""}` +
     `${r.coverage.unresolvable ? `, ${r.coverage.unresolvable} unresolvable entr${r.coverage.unresolvable === 1 ? "y" : "ies"}` : ""}.`);
   lines.push(`${r.summary.errors} collection error(s), ${r.summary.warns} collection warning(s).`);

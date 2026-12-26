@@ -370,7 +370,8 @@ export function formatReport(r) {
     }
     lines.push(`  [${effSev(f)}] ${f.reqId ?? f.check}: ${f.message}${f.clampNotice && !f.trustNotice ? " [clamped to warn: published-verdict]" : ""}${f.trustNotice ? ` [${f.trustNotice}]` : ""}${f.migrationNotice ? ` [${f.migrationNotice}]` : ""}${f.file ? "  -> " + f.file : ""}`);
   }
-  lines.push(r.verdict);
+  // Version 1.24.0 wrote no verdict for a plugin with a tier, and older versions wrote none at all.
+  lines.push(r.verdict ?? "No result in this report. Run evaluate again on the same folder.");
   // Other repositories read this line, and it has always counted every finding listed above it, the ones about the
   // run included. The report object keeps the two kinds apart. A saved report of format 1 does not: it has only the
   // totals, which count both.

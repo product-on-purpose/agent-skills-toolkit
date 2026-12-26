@@ -48,7 +48,7 @@ export const badProfile = (profiles) => profiles.filter((p) => !isProfileName(p)
  * What `evaluate` says to the two options that planned a climb between tiers (ADR 0067). They are refused by name:
  * "unknown flag" would also exit 2, and would not say what to run instead.
  */
-const INSTEAD = "To see which house rules a plugin would have to fix, run: npx agent-skills-toolkit check <folder> --profile house";
+const INSTEAD = "To see which house rules a plugin would have to fix, run: npx agent-skills-toolkit evaluate <folder> --profile house";
 export const RETIRED_OPTIONS = Object.freeze({
   "--target-tier": `--target-tier is retired, because plugins no longer have a tier (ADR 0067). ${INSTEAD}`,
   "--report=migration": `--report=migration is retired, because it planned a climb between tiers and there are none any more (ADR 0067). ${INSTEAD}`,

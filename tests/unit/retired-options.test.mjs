@@ -13,8 +13,9 @@ import { retiredOptions } from "../../scripts/lib/gate-args.mjs";
 import { ROOT, withFiles } from "./_tierless-plugin.mjs";
 
 const evaluateIn = (cwd, ...args) => spawnSync(process.execPath, [path.join(ROOT, "scripts/evaluate.mjs"), ...args], { cwd, encoding: "utf8" });
-const TARGET_TIER = /^--target-tier is retired\b.*\bcheck <folder> --profile house$/m;
-const MIGRATION = /^--report=migration is retired\b.*\bcheck <folder> --profile house$/m;
+// `evaluate`, because it takes a plugin, a single skill and a marketplace, as the two options did. `check` reads one plugin.
+const TARGET_TIER = /^--target-tier is retired\b.*\bevaluate <folder> --profile house$/m;
+const MIGRATION = /^--report=migration is retired\b.*\bevaluate <folder> --profile house$/m;
 
 test("--target-tier and --report=migration exit 2 and name the command to run instead, in both spellings", () => {
   withFiles({}, (cwd) => {

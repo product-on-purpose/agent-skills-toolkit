@@ -264,14 +264,31 @@ test("the advisory blocks say that they change nothing, and are numbered with th
   });
 });
 
-test("an entry in components that is no object is left out of the report, and the finding about it stays", () => {
+test("a component listed as its bare name is shown by that name, also when no house rule runs", () => {
+  // A real plugin lists all its components like this. S3 (a house rule) is the only rule that says it is wrong.
+  const change = { "library.json": libraryWith((l) => { for (const kind of Object.keys(l.components)) l.components[kind] = l.components[kind].map((c) => c.name); }) };
+  withPlugin({ change }, (dir) => {
+    const report = evaluate(dir);
+    const library = JSON.parse(readFileSync(path.join(dir, "library.json"), "utf8"));
+    const { inventory } = deriveResultModel(report, opts(dir, { library }));
+    assert.deepEqual(inventory.map((c) => [c.name, c.type]), [["nb-tidy", "skill"], ["nb-checker", "subagent"], ["nb-tidy", "command"]]);
+    assert.equal(inventory[0].sizeBytes, report.components.find((c) => c.name === "nb-tidy" && c.type === "skill").sizeBytes, "with what the run measured");
+    for (const page of [renderMarkdown, renderHtml]) {
+      const out = page(report, opts(dir, { library }));
+      assert.ok(out.includes("nb-checker"));
+      assert.doesNotMatch(out, /\(unnamed\)/);
+    }
+  });
+});
+
+test("an entry in components that is no object and no name is left out of the report, and the finding about it stays", () => {
   const change = { "library.json": libraryWith((l) => l.components.commands.push(null, "text", 5, ["nb-list"])) };
   withPlugin({ change }, (dir) => {
     const report = evaluate(dir, { profile: "house" });
     assert.equal(report.findings.filter((f) => f.reqId === "S3" && /components\.commands entry is missing required string "name"/.test(f.message)).length, 4, "one for each odd entry");
     const library = JSON.parse(readFileSync(path.join(dir, "library.json"), "utf8"));
     const inventory = deriveResultModel(report, opts(dir, { library })).inventory.map((c) => [c.name, c.type]);
-    assert.deepEqual(inventory, [["nb-tidy", "skill"], ["nb-checker", "subagent"], ["nb-tidy", "command"]]);
+    assert.deepEqual(inventory, [["nb-tidy", "skill"], ["nb-checker", "subagent"], ["nb-tidy", "command"], ["text", "command"]]);
     for (const page of [renderMarkdown, renderHtml]) assert.match(page(report, opts(dir, { library })), /components\.commands entry is missing/);
   });
 });
@@ -279,15 +296,24 @@ test("an entry in components that is no object is left out of the report, and th
 test("an advisory file that holds only null, or rows that are no objects, still gives a report", () => {
   const row = { area: "a", severity: "low", provenance: "judgment", message: "a real row", kind: "trigger", id: "a real case", verdict: "pass" };
   const odd = [null, "text", 5, ["a"], row];
-  withPlugin({}, (plugin) => withFiles({ "null.json": "null", "rows.json": JSON.stringify({ review: { findings: odd }, behavioral: { cases: odd } }) }, (dir) => {
+  const files = {
+    "null.json": "null", "rows.json": JSON.stringify({ review: { findings: odd }, behavioral: { cases: odd }, insights: ["a real insight"] }),
+    "text.json": JSON.stringify({ review: { findings: "text" }, behavioral: { cases: "text" } }),
+    "object.json": JSON.stringify({ review: { findings: {} }, behavioral: { cases: {} } }),
+  };
+  withPlugin({}, (plugin) => withFiles(files, (dir) => {
     for (const [type, list, shown] of [["review", "findings", "a real row"], ["behavioral", "cases", "a real case"]]) {
       const run = (file, format) => spawnSync(process.execPath, [path.join(ROOT, "scripts/evaluate.mjs"), plugin, `--report=${type}`, "--advisory", path.join(dir, file), "--format", format], { encoding: "utf8" });
-      for (const format of ["text", "json", "md", "html"]) for (const file of ["null.json", "rows.json"]) {
+      for (const format of ["text", "json", "md", "html"]) for (const file of Object.keys(files)) {
         const r = run(file, format);
         assert.deepEqual([r.status, r.stderr], [0, ""], `${type}, ${file}, ${format}`);
       }
       assert.deepEqual([JSON.parse(run("null.json", "json").stdout).reportType, type in JSON.parse(run("null.json", "json").stdout)], [type, false]);
       assert.deepEqual(JSON.parse(run("rows.json", "json").stdout)[type][list], odd, "the JSON keeps what the file says");
+      if (type === "review") {
+        assert.deepEqual(JSON.parse(run("rows.json", "json").stdout).insights, ["a real insight"]);
+        for (const format of ["md", "html"]) assert.ok(run("rows.json", format).stdout.includes("a real insight"), format);
+      }
       const { stdout } = run("rows.json", "md");
       assert.equal(stdout.split(`## ${type === "review" ? "Review" : "Behavioral evidence"} (advisory)`)[1].split("\n## ")[0].split("\n").filter((l) => l.startsWith("| ")).length, 3, "a header, a line below it, and one row");
       assert.ok(stdout.includes(shown) && run("rows.json", "html").stdout.includes(shown), "the row that can be shown is shown");

@@ -33,6 +33,15 @@ export const collectionResultOf = (report) =>
   report.result ?? { green: RESULT.PASS, red: RESULT.FAIL }[report.verdict] ?? RESULT.COULD_NOT_RUN;
 
 /**
+ * What the coverage of a marketplace report adds about the members that were found and could not run, or "". The
+ * coverage counts them as graded, because the run did reach them.
+ */
+export function stoppedMembersNote(members) {
+  const n = members.filter((m) => m.result === RESULT.COULD_NOT_RUN).length;
+  return n ? ` (${n} of them could not run)` : "";
+}
+
+/**
  * What a marketplace report prints about its catalogue. The report object keeps the three values as marketplace.json has
  * them, so one can be an object that cannot be turned into text. Anything that is no text counts as not stated.
  */

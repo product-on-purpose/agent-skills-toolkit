@@ -13,6 +13,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { evaluate, formatReport } from "../../scripts/evaluate.mjs";
+import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { evaluateMarketplace } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { resolveRunConfig } from "../../scripts/lib/config.mjs";
 import { describeRules } from "../../scripts/lib/run-result.mjs";
@@ -134,6 +135,18 @@ test("evaluate --json for a catalogue, with every result", () => {
       const report = hold("marketplace", "fail", "evaluate", dir);
       assert.equal(report.verdict, "Fail: 0 of 1 member checked, 1 member could not run.");
       assert.deepEqual(report.summary.failingMembers, ["stopped"]);
+      // The coverage counts it, so every format says there that it could not run.
+      assert.ok(formatReport(report).includes("Collection verdict: Fail - graded 1 of 1 member(s) (1 of them could not run)."));
+      assert.ok(renderMarkdown(report, {}).includes("Graded 1 of 1 member(s) (1 of them could not run). "));
+      assert.ok(renderHtml(report, {}).includes("Graded 1 of 1 member(s) (1 of them could not run)."));
+    });
+    // Two of each, for the plural of every part of the sentence.
+    const two = members({ bad, bad2: bad, stopped, stopped2: stopped });
+    const catalogue = JSON.parse(two[".claude-plugin/marketplace.json"]);
+    catalogue.plugins.push({ name: "x", source: "./nowhere" }, { name: "y", source: "./nowhere-else" });
+    withFiles({ ...two, ".claude-plugin/marketplace.json": JSON.stringify(catalogue) }, (dir) => {
+      const report = hold("marketplace", "fail", "evaluate", dir);
+      assert.match(report.verdict, /^Fail: 2 of 6 members checked, 2 of them do not pass, 2 members could not run, 2 collection errors, \d+ collection warnings\.$/);
     });
     // The one exit code that changed with this format. It was 1.
     withFiles(members({ absent: null }), (dir) => assert.deepEqual(hold("marketplace", "could-not-run", "evaluate", dir).members.map((m) => m.result), [null]));
@@ -253,6 +266,11 @@ test("a document that contradicts itself is refused", () => {
   assert.deepEqual([evaluation.result, marketplace.result, check.result, release.result, unknown.result, stoppedCheck.result], ["pass", "pass", "pass", "pass", "could-not-run", "could-not-run"], "the control");
   const summary = (report, change) => ({ ...report, summary: { ...report.summary, ...change } });
   const { release: block, ...withoutBlock } = release;
+  const releaseOf = (setup) => withPlugin(setup, (dir) => run("evaluate", dir, "--report=release").report);
+  const failed = releaseOf({ change: edited("skills/nb-tidy/SKILL.md", "references/headings.md", "references/gone.md") }), stopped = releaseOf({ config: BROKEN });
+  assert.deepEqual([failed, stopped].map((r) => [r.exitCode, r.release.gateExit]), [[1, 1], [2, 2]], "the control");
+  for (const report of [failed, stopped]) assert.deepEqual(validate(SCHEMA, report, "evaluation"), [], "the control");
+  const gateExit = (report, code) => ({ ...report, release: { ...report.release, gateExit: code } });
   const PASS = { result: "pass", exitCode: 0 }, FAIL = { result: "fail", exitCode: 1 };
   for (const [what, kind, broken, message] of [
     ["the exit code is another one's", "evaluation", { ...evaluation, result: "fail" }, /matched 0 of 3 oneOf branches/],
@@ -268,6 +286,9 @@ test("a document that contradicts itself is refused", () => {
     ["a folder that is neither, and passes", "evaluation", summary({ ...unknown, ...PASS }, { operatorErrors: 0 }), /^\$\.result: expected "could-not-run", got "pass"$/],
     ["a release report without its block", "evaluation", withoutBlock, /^\$: missing required property "release"$/],
     ["a release block with another exit code", "evaluation", { ...release, release: { ...block, gateExit: 2 } }, /^\$: matched 0 of 3 oneOf branches instead of one .*gateExit/],
+    ["the block of a failed run with 0", "evaluation", gateExit(failed, 0), /matched 0 of 3 oneOf branches instead of one .*gateExit/],
+    ["the block of a stopped run with 0", "evaluation", gateExit(stopped, 0), /matched 0 of 3 oneOf branches instead of one .*gateExit/],
+    ["the block of a stopped run with 1", "evaluation", gateExit(stopped, 1), /matched 0 of 3 oneOf branches instead of one .*gateExit/],
     ["findings of a layer that is off", "check", { ...check, advisoryLayer: "off", advisoryFindings: [] }, /^\$\.advisoryFindings: expected type null, got array$/],
   ]) {
     const errors = validate(SCHEMA, broken, kind);

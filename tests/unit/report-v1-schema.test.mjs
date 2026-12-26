@@ -80,6 +80,7 @@ test("a saved report of a plugin with a tier is refused, and the message says to
   const report = saved("plugin-with-tier");
   assert.equal(report.result, "pass", "the control: a page could have called it a pass");
   for (const render of [renderMarkdown, renderHtml]) assert.throws(() => render(report, {}), /has no verdict, so it cannot be rendered\. .*Run evaluate again on the same folder\./);
+  assert.match(formatReport(report), /^No result in this report\. Run evaluate again on the same folder\.$/m, "the text says so where the result belongs");
 });
 
 /** The word for the result in each of the three formats that print a marketplace report. */

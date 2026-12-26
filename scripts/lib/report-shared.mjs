@@ -73,8 +73,9 @@ function componentInventory(components, details = []) {
   for (const [kind, list] of Object.entries(components)) {
     if (!Array.isArray(list)) continue;
     const type = kind.replace(/s$/, "");
-    for (const c of list) {
-      // An entry that is no object has no name to show. S3 has a finding for it, and the inventory leaves it out.
+    for (const entry of list) {
+      // Some plugins list a component as its bare name. Anything else that is no object has nothing to show.
+      const c = typeof entry === "string" && entry ? { name: entry } : entry;
       if (!c || typeof c !== "object" || Array.isArray(c)) continue;
       const d = byKey.get(`${type}:${c.name}`);
       out.push({
