@@ -7,7 +7,7 @@
 import { mdCodeSpan } from "./md-escape.mjs";
 import { metaFor } from "./report-meta.mjs";
 import { provenanceByReq } from "./registry.mjs";
-import { checkCommand, claimsEdition, NO_EDITION_CLAIMED, RESULT, RESULT_SCOPE_SENTENCE, resultWord, RULES_URL, SHORT_PROFILE_NAMES, withCheckCommand } from "./run-result.mjs";
+import { claimsEdition, commandOf, NO_EDITION_CLAIMED, RESULT, RESULT_SCOPE_SENTENCE, resultWord, RULES_URL, SHORT_PROFILE_NAMES, withCommandOf } from "./run-result.mjs";
 import { TIER_NAME } from "./tier.mjs";
 import {
   basename, componentInventory, effSev, escapeHtml, escapeMd, healthBandText, healthMeasurementText,
@@ -74,7 +74,7 @@ export function deriveResultModel(report, opts = {}) {
       why: meta.why, effort: meta.effort,
       // A path is one line here whatever the file is called: the prompt goes inside a code fence, and a name with
       // line breaks in it could close that fence and write the rest of the report.
-      fixPrompt: withCheckCommand(lead?.file ? meta.fixPrompt.replace(/<component>/g, () => lead.file.replace(/[\r\n\u2028\u2029]+/g, " ")) : meta.fixPrompt, report),
+      fixPrompt: withCommandOf(lead?.file ? meta.fixPrompt.replace(/<component>/g, () => lead.file.replace(/[\r\n\u2028\u2029]+/g, " ")) : meta.fixPrompt, report),
     };
   });
 
@@ -89,7 +89,6 @@ export function deriveResultModel(report, opts = {}) {
   const counts = OUTCOMES.map((o) => ({ ...o, count: rows.filter((r) => r.outcome === o.outcome).length })).filter((o) => o.count > 0);
   const countOf = (outcome) => counts.find((c) => c.outcome === outcome)?.count ?? 0;
 
-  const command = checkCommand(report);
   const order = ["fail", "warn", "waived-by-pin"];
   // Warnings about the plugin only, as in the verdict. `summary.warns` also counts the ones about askit.config.json.
   const warns = (report.findings ?? []).filter((f) => !f.operator && !f.suppressed && effSev(f) === "warn").length;
@@ -100,7 +99,8 @@ export function deriveResultModel(report, opts = {}) {
     verdict: report.verdict,
     result: report.result,
     notice: report.tierRetirementNotice ?? null,
-    command,
+    command: commandOf(report),
+    nothingWrong: rows.some(ran) ? "Nothing failed or warned." : "No rule ran, so there is nothing to report about the content.",
     // The plan of --report=migration, as table rows. A level whose rules all pass keeps its row, so the reader sees
     // that it was looked at.
     plan: report.migration ? report.migration.stages.flatMap(({ tier, blockers }) => blockers.length
@@ -225,7 +225,7 @@ export function renderResultMarkdown(report, opts = {}) {
   }
 
   section("What to fix");
-  if (!m.toFix.length) add("Nothing failed or warned.");
+  if (!m.toFix.length) add(m.nothingWrong);
   for (const r of m.toFix) {
     add(`### ${r.reqId} - ${r.id} (${r.label})`, `- Finding: ${inert(evidence(r))}\n- Why it matters: ${r.why}${r.effort ? `\n- Effort: ${r.effort}.` : ""}`);
     if (r.fixPrompt) add("```text\n" + r.fixPrompt + "\n```");
@@ -311,7 +311,7 @@ export function renderResultHtml(report, opts = {}) {
   }
   section("summary", "Summary", countsSentence(m), m.toFix.length
     ? card(["Rule", "Outcome", "Finding"], m.toFix.map((r) => [`<code>${escapeHtml(r.reqId)}</code> ${escapeHtml(r.id)}`, badge(r), escapeHtml(evidence(r))]))
-    : `<p>${m.rows.length ? "Nothing failed or warned." : "No rule ran, so there is nothing to report about the content."}</p>`);
+    : `<p>${m.nothingWrong}</p>`);
   if (m.plan) section("plan", "Plan by level", PLAN_NOTE, card(PLAN_HEAD, m.plan.map((row) => row.map((c) => escapeHtml(c)))));
 
   const inventory = m.inventory.length
@@ -329,7 +329,7 @@ export function renderResultHtml(report, opts = {}) {
     section("rules", "The rules", "One row for each rule, with exactly one outcome.", groups + notRun + waived);
     section("fix", "What to fix", "One card for each rule that failed or warned, with a prompt to copy.", m.toFix.length
       ? m.toFix.map((r) => `<div class="imp"><div class="top"><span class="rtag warn">${escapeHtml(r.reqId)}</span><h4>${escapeHtml(r.id)}</h4><span class="pill ${r.outcome === "fail" ? "p-high" : "p-med"}">${escapeHtml(r.label)}</span>${r.effort ? `<span class="pill">${escapeHtml(r.effort)}</span>` : ""}</div><div class="ifgrid"><b>Finding:</b> ${escapeHtml(evidence(r))}</div>${r.fixPrompt ? `<div class="prompt"><span class="lbl">Copy-paste prompt</span><button class="copy" type="button">Copy</button><span class="ptext">${escapeHtml(r.fixPrompt)}</span></div>` : ""}</div>`).join("")
-      : `<p>Nothing failed or warned.</p>`);
+      : `<p>${m.nothingWrong}</p>`);
   }
   if (m.insights.length) {
     section("insights", "Insights (advisory)", "Observations from the advisory review layer. They never change the result.",

@@ -222,6 +222,21 @@ test("J-guard: the trust step RAISES ONLY - a stricter subject survives untouche
   assert.equal(gatingFindings([stricter]).length, 1);
 });
 
+test("a value that no message can print as text is refused like any other, and does not crash the run", () => {
+  // JSON allows {"toString": 1}, and a template string throws on it.
+  for (const odd of [{ toString: 1 }, { a: 1 }, [1], 5, null, true]) {
+    for (const config of [{ profile: odd }, { mode: odd }, { rules: { U6: { severity: odd } } }]) {
+      const dir = mkdtempSync(path.join(tmpdir(), "askit-odd-value-"));
+      try {
+        writeConfig(dir, config);
+        const { rejected } = loadConfig(dir);
+        assert.equal(rejected.length, 1, JSON.stringify(config));
+        assert.ok(rejected[0].includes(JSON.stringify(odd)), `${rejected[0]} shows the value`);
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    }
+  }
+});
+
 test("J-grader: a GRADER-owned reduction passes through; a reduction below the default written by the SUBJECT does not", () => {
   // The whole point of config provenance, as one pair. plain-plugin resolves U4 to warn (ADR 0031's
   // calibration), and that is the real use of the mode: publishing an honest verdict about a third-party

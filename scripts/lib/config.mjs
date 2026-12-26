@@ -63,6 +63,9 @@ export const DEFAULT_CONFIG = Object.freeze({
   suppressions: Object.freeze([]),
 });
 
+/** A rejected value for a message. JSON can hold an object that no template string can print: {"toString": 1}. */
+const shown = (v) => (typeof v === "string" ? v : JSON.stringify(v));
+
 /** A rule value may be a bare string ("warn") or an object ({ severity: "warn" }); extract the severity. */
 function severityOf(v) {
   if (typeof v === "string") return v;
@@ -95,13 +98,13 @@ function normalize(data, { findings, rejected, unannounced }) {
   let mode = DEFAULT_CONFIG.mode;
   if (data.mode !== undefined) {
     if (MODES.has(data.mode)) mode = { value: data.mode, origin: ORIGIN.SUBJECT };
-    else reject(`unknown mode '${data.mode}'`, `using 'local' (one of: ${[...MODES].join(", ")})`);
+    else reject(`unknown mode '${shown(data.mode)}'`, `using 'local' (one of: ${[...MODES].join(", ")})`);
   }
 
   let profile = DEFAULT_CONFIG.profile;
   if (data.profile !== undefined) {
     if (isProfileName(data.profile)) profile = { value: canonicalProfile(data.profile), origin: ORIGIN.SUBJECT };
-    else reject(`unknown profile '${data.profile}'`, `using the default profile (one of: ${profileNames().join(", ")})`);
+    else reject(`unknown profile '${shown(data.profile)}'`, `using the default profile (one of: ${profileNames().join(", ")})`);
   }
 
   const rules = {};
@@ -111,7 +114,7 @@ function normalize(data, { findings, rejected, unannounced }) {
     for (const [key, raw] of Object.entries(data.rules)) {
       if (!REQ_IDS.has(key)) { reject(`unknown rule id '${key}' in config.rules`, "ignored"); continue; }
       const sev = severityOf(raw);
-      if (!SEVERITIES.has(sev)) { reject(`rule '${key}': '${sev}' is not error/warn/off`, "ignored"); continue; }
+      if (!SEVERITIES.has(sev)) { reject(`rule '${key}': '${shown(sev)}' is not error/warn/off`, "ignored"); continue; }
       // { "severity": "off", "file": "docs/**" } reads like a rule switched off in one folder. It would be off everywhere.
       const extra = raw && typeof raw === "object" ? Object.keys(raw).filter((k) => k !== "severity") : [];
       if (extra.length) rejectNew(`rule '${key}' has a key it cannot use: ${extra.map((k) => `'${k}'`).join(", ")} (to waive a finding in one place, use suppressions)`);

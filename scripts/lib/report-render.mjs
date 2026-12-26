@@ -896,8 +896,10 @@ function deriveCollectionModel(report, opts = {}) {
     label: m.name ?? `plugins[${m.index}]`,
     // A member without a tier has no level to declare or to earn, so its cells carry its result instead.
     declaredName: m.noTier ? "no tier" : m.declaredTier ? (TIER_SUB[m.declaredTier] ?? m.declaredTier) : "none declared",
-    earnedName: m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause}` : m.noTier ? resultWord(m.result, m.warns) : m.earnedTier ? (TIER_SUB[m.earnedTier] ?? m.earnedTier) : "-",
-    statusLabel: m.status === "resolved" ? (m.failsOwnClaim ? "FAILS" : "OK") : m.status === "not-graded" ? "NOT GRADED" : "UNRESOLVABLE",
+    earnedName: m.gradingError ? `No result: ${m.gradingError}` : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause}` : m.noTier ? resultWord(m.result, m.warns) : m.earnedTier ? (TIER_SUB[m.earnedTier] ?? m.earnedTier) : "-",
+    statusLabel: m.gradingError ? "NOT CHECKED" : m.status === "resolved" ? (m.failsOwnClaim ? "FAILS" : "OK") : m.status === "not-graded" ? "NOT GRADED" : "UNRESOLVABLE",
+    // A member whose check threw has no counts. Three zeros would read as a clean member.
+    counts: m.status === "resolved" && !m.gradingError ? [m.errors, m.warns, m.standardDebt].map(String) : ["-", "-", "-"],
   }));
   return {
     // No member has a tier any more (ADR 0067), so the tier columns and the sentences about levels never print.
@@ -967,9 +969,7 @@ function renderCollectionMarkdown(report, opts = {}) {
       x.label, x.statusLabel,
       ...(m.anyTier ? [x.status === "resolved" ? x.declaredName : "-"] : []),
       x.status === "resolved" ? x.earnedName : "-",
-      x.status === "resolved" ? String(x.errors) : "-",
-      x.status === "resolved" ? String(x.warns) : "-",
-      x.status === "resolved" ? String(x.standardDebt) : "-",
+      ...x.counts,
       x.entryVersion ?? "-",
       shortSha(x.pinSha), shortSha(x.gradedSha),
       x.status !== "resolved" ? "-" : x.diverged ? "DIVERGED" : x.pinSha && x.gradedSha ? "in sync" : "not comparable",
@@ -983,6 +983,15 @@ function renderCollectionMarkdown(report, opts = {}) {
     out.push("### Members that still have a `tier`");
     out.push("");
     for (const x of retired) out.push(`- **${escapeMd(x.label)}**: ${x.tierRetirementNotice}`);
+    out.push("");
+  }
+  const warned = m.members.filter((x) => x.settingWarnings);
+  if (warned.length) {
+    out.push("### Warnings about a member's `askit.config.json`");
+    out.push("");
+    out.push("They are about the configuration and not about the plugin, and the result above does not count them.");
+    out.push("");
+    for (const x of warned) for (const w of x.settingWarnings) out.push(`- **${escapeMd(x.label)}**: ${mdCodeSpan(w)}`);
     out.push("");
   }
   const notResolved = m.members.filter((x) => x.status !== "resolved");
@@ -1075,9 +1084,7 @@ function renderCollectionHtml(report, opts = {}) {
       <td><span class="badge ${x.statusLabel === "OK" ? "b-pass" : x.statusLabel === "NOT GRADED" ? "b-na" : "b-fail"}">${escapeHtml(x.statusLabel)}</span></td>${m.anyTier ? `
       <td>${escapeHtml(x.status === "resolved" ? x.declaredName : "-")}</td>` : ""}
       <td>${escapeHtml(x.status === "resolved" ? x.earnedName : "-")}</td>
-      <td>${escapeHtml(x.status === "resolved" ? String(x.errors) : "-")}</td>
-      <td>${escapeHtml(x.status === "resolved" ? String(x.warns) : "-")}</td>
-      <td>${escapeHtml(x.status === "resolved" ? String(x.standardDebt) : "-")}</td>
+      ${x.counts.map((c) => `<td>${escapeHtml(c)}</td>`).join("\n      ")}
       <td>${escapeHtml(x.entryVersion ?? "-")}</td>
       <td><code>${escapeHtml(shortSha(x.pinSha))}</code></td>
       <td><code>${escapeHtml(shortSha(x.gradedSha))}</code></td>
@@ -1088,6 +1095,10 @@ function renderCollectionHtml(report, opts = {}) {
   const retired = m.members.filter((x) => x.tierRetirementNotice);
   const retiredBody = retired.length
     ? `<div class="aside" style="margin-top:14px"><h4>Members that still have a <code>tier</code></h4><ul class="refs">${retired.map((x) => `<li><span class="tag">TIER</span><span><span class="ck">${escapeHtml(x.label)}</span> - ${escapeHtml(x.tierRetirementNotice)}</span></li>`).join("")}</ul></div>`
+    : "";
+  const warned = m.members.filter((x) => x.settingWarnings);
+  const warnedBody = warned.length
+    ? `<div class="aside" style="margin-top:14px"><h4>Warnings about a member's <code>askit.config.json</code></h4><p>They are about the configuration and not about the plugin, and the result above does not count them.</p><ul class="refs">${warned.flatMap((x) => x.settingWarnings.map((w) => `<li><span class="tag">SETTING</span><span><span class="ck">${escapeHtml(x.label)}</span> - ${escapeHtml(w)}</span></li>`)).join("")}</ul></div>`
     : "";
   const notResolved = m.members.filter((x) => x.status !== "resolved");
   const notResolvedBody = notResolved.length
@@ -1150,7 +1161,7 @@ function renderCollectionHtml(report, opts = {}) {
     ${masthead}
     <div class="wrap">
       ${htmlSection("s01b", "--", "What this run actually graded", "Stated in words, not left to the pin columns alone.", `<div class="aside"><h4>Scope of this verdict</h4><p>${escapeHtml(COLLECTION_LIMIT_NOTE)}</p></div>`)}
-      ${htmlSection("s02", "02", "Member ledger", "One row per catalogue entry, with the pin columns shown unconditionally.", ledger + retiredBody)}
+      ${htmlSection("s02", "02", "Member ledger", "One row per catalogue entry, with the pin columns shown unconditionally.", ledger + warnedBody + retiredBody)}
       ${htmlSection("s03", "03", "Not graded, and why", "The difference between a broken artifact and an incomplete workstation.", notResolvedBody)}
       ${htmlSection("s04", "04", "Collection findings", "Defects that exist only between members; no member's own gate reports these.", findingsBody)}
       ${htmlSection("s05", "05", "Advisory", "Deterministic, and structurally unable to move the verdict.", advisoryBody)}

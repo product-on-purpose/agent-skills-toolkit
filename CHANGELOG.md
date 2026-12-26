@@ -14,10 +14,18 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Every plugin runs the 13 core rules by default, and a `tier` in `library.json` does nothing any more ([ADR 0067 (retire the tiers: core rules for everyone, house rules by choice)](docs/internal/decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md)).** It used to switch on the house rules of that tier. A plugin that still has the field gets its result like any other plugin, and one line saying that the field can go. To keep every house rule, set `"profile": "house"` in `askit.config.json`. [How to drop the tier](docs/how-to/drop-the-tier.md) shows the steps.
 - **A house rule you asked for counts, whatever tier you declared.** A plugin with a low tier that also names house rules above it, or selects the profile `house`, had those errors held back. They fail the check now.
 - **A setting in `askit.config.json` that the check cannot honour stops the run with exit code 2, with or without a `tier`.** For a plugin with a tier, 1.24.0 printed a warning and carried on. One group still only warns: the mistakes 1.24.0 ignored without a word in a plugin with a tier, such as an unknown key or a waiver for a rule that does not exist. The next major version stops those runs too. ADR 0067 says that 1.24.0 announced all of them, and it announced only part.
-- **Reports, the badge, SARIF, annotations, the job summary and the marketplace report state a result for every plugin, and no level.** In report format 1, `tier` is always `"none"`, `blocked` and `satisfies` are always empty, and `declaredTier` is always `null`. SARIF has no `askit/aboveDeclaredTier` property and no `tier` on a rule. A finding that used to appear as a note, because it was above the declared tier, is an error or a warning now.
-- **`tier-report` prints the same result as `check` and exits the same way.** It used to exit 0 whatever it found in a plugin with a tier.
+- **Reports, the badge, SARIF, annotations, the job summary and the marketplace report state a result for every plugin, and no level.** In report format 1, `tier` is always `"none"`, `blocked` and `satisfies` are always empty, and `declaredTier` is always `null`. An `INDEX.md` that names the tier stays valid, whatever happens to the field. SARIF has no `askit/aboveDeclaredTier` property and no `tier` on a rule. A finding that used to appear as a note, because it was above the declared tier, is an error or a warning now.
+- **`tier-report` prints the same result as `check` and exits the same way.** It used to exit 0 whatever it found in a plugin with a tier. It now takes `--strict`, stops on a flag it does not know, and says what is wrong with `askit.config.json`.
+- **A warning about `askit.config.json` appears in the marketplace report too.** It is in the text, Markdown, HTML and JSON output, beside the member it belongs to.
 - **Nine house-rule messages no longer name a tier.** A waiver that quotes the old words still works. The SARIF fingerprint of such a finding changes for a plugin that declares a tier, so a code-scanning tool may show it once as closed and once as new.
 - **U1 (library.json) does not look at `tier`, and S8 (the manifest mirrors the components) does not compare a component's `tier`.**
+
+### Fixed
+
+- **A report names a command that really repeats its run.** It always said `node scripts/check.mjs .`, also after a run with `--profile house`, where that command checks fewer rules and can pass. The command and the fix prompts now carry the options of whoever started the run. For a single skill they name `evaluate`, because `check` reads plugins only.
+- **A run that stopped shows no rule as passed.** Its report used to list outcomes for the core rules and to say that nothing failed.
+- **A marketplace member whose check crashed reads "NOT CHECKED".** The Markdown and HTML reports showed it as OK with zero errors.
+- **An odd value in `askit.config.json`, such as an object where a profile name belongs, stops the run with a message.** Some of them crashed the check.
 
 ### Removed
 

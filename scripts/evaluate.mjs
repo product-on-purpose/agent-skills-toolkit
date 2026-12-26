@@ -11,7 +11,7 @@ import { runAllChecks, provenanceByReq, CHECKS } from "./lib/registry.mjs";
 import { SINCE_BY_REQ } from "./lib/standard-gate.mjs";
 import { resolveRunConfig } from "./lib/config.mjs";
 import { isProfileName, profileNames } from "./lib/profiles.mjs";
-import { describeRules, nothingToCheckFinding, resultOf, RESULT, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
+import { describeRules, nothingToCheckFinding, repeatCommand, resultOf, RESULT, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
 import { resolveFindings } from "./lib/resolve-config.mjs";
 import { computeTierReport } from "./tier-report.mjs";
 import { checkAgentskills } from "./checks/agentskills.mjs";
@@ -37,8 +37,9 @@ function toolkitVersion() {
   }
 }
 
-function buildRunMeta(startedAtMs, target, opts) {
+function buildRunMeta(startedAtMs, target, opts, command) {
   return {
+    command, // built from the options as they were given; `invocation` has the values they resolved to
     startedAt: new Date(startedAtMs).toISOString(),
     durationMs: Date.now() - startedAtMs,
     toolkitVersion: toolkitVersion(),
@@ -57,7 +58,10 @@ function buildRunMeta(startedAtMs, target, opts) {
 // severity is resolved afterwards, but its answer was thrown away, so "pass" was a claim about a rule nobody
 // asked for: a run of 13 rules reported 35 passes. It is "not-run" for every plugin, whether or not it
 // declares a tier (ADR 0067; the release note calls this a correction).
+//
+// A run that stopped has no outcomes at all: the rules it looked at may not be the ones the author asked for.
 function buildChecksArray(resolved, conditional, ranReqIds, switchedOff) {
+  if (runStopped(resolved)) return CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.meta.tier, outcome: "not-run" }));
   const byReq = {};
   for (const f of resolved) {
     if (isOperatorFinding(f) || f.reqId == null) continue;
@@ -133,6 +137,9 @@ function groupByRule(findings) {
 }
 
 const effSev = (f) => f.effectiveSeverity ?? f.severity; // resolved findings carry effectiveSeverity; unknown-scope findings fall back
+
+/** Did the command or the configuration stop this run? Its result is then "could not run", whatever the rules found. */
+const runStopped = (resolved) => resolved.some((f) => isOperatorFinding(f) && effSev(f) === "error" && !f.suppressed);
 
 // ADR 0063 sec 1: `advisoryLayer`/`advisoryFindings` default to "the layer did not run" (off/null)
 // rather than "on/empty", because baseReport() is also used for the "unknown" scope (not a plugin or a
@@ -241,7 +248,7 @@ function evaluateComponent(target, opts = {}) {
   const conditional = buildConditional(target);
   const described = describeRules(cfg, [...COMPONENT_SCOPE_REQ_IDS]);
   const meta = {
-    run: buildRunMeta(startedAt, target, { profile: cfg.profile.value, mode: cfg.mode.value, noAdvisory: opts.noAdvisory }),
+    run: buildRunMeta(startedAt, target, { profile: cfg.profile.value, mode: cfg.mode.value, noAdvisory: opts.noAdvisory }, repeatCommand("component", opts)),
     checks: buildChecksArray(resolved, conditional, COMPONENT_SCOPE_REQ_IDS, described.notRun),
     components: buildComponentsArray(ctx),
   };
@@ -260,8 +267,7 @@ function evaluateComponent(target, opts = {}) {
 function outcomeFields(resolved, { config, described, library, scope = "plugin" }) {
   const forGate = resolved.filter((f) => !isOperatorFinding(f) && !f.suppressed).map((f) => ({ ...f, severity: effSev(f) }));
   const { errorCount } = gateExitFromFindings(forGate);
-  const couldNotRun = resolved.some((f) => isOperatorFinding(f) && effSev(f) === "error" && !f.suppressed);
-  const result = resultOf({ errors: errorCount, couldNotRun });
+  const result = resultOf({ errors: errorCount, couldNotRun: runStopped(resolved) });
   const warns = forGate.filter((f) => f.severity === "warn").length;
   const notice = tierRetirementNotice(library, config, result);
   return { result, verdict: verdictLine({ result, warns, described, library, scope }), ...(notice ? { tierRetirementNotice: notice } : {}) };
@@ -309,7 +315,7 @@ export function evaluate(target, opts = {}) {
     const health = computeHealth(ctx, { advisoryLayer: advisory.advisoryLayer, profile: cfg.profile.value, pinned: ctx.library?.data?.standard, shipped: shippedStandardEdition(), resolved, advisoryFindings: advisory.advisoryFindings, adv4Measurement: advisory.adv4Measurement });
     const conditional = buildConditional(target);
     const meta = {
-      run: buildRunMeta(startedAt, target, { profile: cfg.profile.value, mode: cfg.mode.value, noAdvisory: opts.noAdvisory }),
+      run: buildRunMeta(startedAt, target, { profile: cfg.profile.value, mode: cfg.mode.value, noAdvisory: opts.noAdvisory }, repeatCommand("plugin", opts)),
       checks: buildChecksArray(resolved, conditional, PLUGIN_SCOPE_REQ_IDS, described.notRun),
       components: buildComponentsArray(ctx),
     };

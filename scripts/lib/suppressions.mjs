@@ -39,6 +39,16 @@ const FORMER_WORDING = [
 ];
 const formerWording = (message) => FORMER_WORDING.reduce((m, [now, then]) => m.replace(now, () => then), message);
 
+// To a plugin without a tier, v1.24.0 printed every message with the names of the levels taken out, and it took
+// them out of the plugin's own words too: a link to "Guide at Gold.md" was reported as "Guide.md". A waiver written
+// then quotes the short form.
+const withoutLevelNames = (message) => message
+  .replace(/\(REQUIRED at Convergent\+; /g, "(required; ")
+  .replace(/ at every tier\b/g, "")
+  .replace(/\bA Bronze plugin\b/g, "A plugin")
+  .replace(/ at Gold\b/g, "")
+  .replace(/\bGold requires\b/g, "this rule requires");
+
 /**
  * Return the first suppression entry that matches the finding, or null. A suppression is scoped to one
  * reqId (exact), optionally narrowed by a `file` glob and/or a case-sensitive `message` substring, which may
@@ -53,7 +63,7 @@ export function matchSuppression(finding, suppressions) {
   for (const s of suppressions) {
     if (s.reqId !== finding.reqId) continue;
     const message = finding.message ?? "";
-    if (s.message && !message.includes(s.message) && !formerWording(message).includes(s.message)) continue;
+    if (s.message && ![message, formerWording(message), withoutLevelNames(message)].some((m) => m.includes(s.message))) continue;
     if (s.file && s.file !== "**") {
       if (finding.file == null) continue;
       if (!globToRegExp(s.file).test(finding.file)) continue;

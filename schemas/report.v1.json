@@ -65,6 +65,10 @@
         "durationMs": { "type": "integer", "minimum": 0 },
         "toolkitVersion": { "type": "string" },
         "nodeVersion": { "type": "string" },
+        "command": {
+          "type": "string",
+          "description": "The command that repeats this run, with the options the caller gave. Absent for a target that is neither a plugin nor a skill."
+        },
         "invocation": { "type": "object" }
       }
     },

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { formatMarketplaceReport } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderMarkdown, renderHtml, deriveCollectionModel } from "../../scripts/lib/report-render.mjs";
@@ -94,6 +95,20 @@ test("deriveCollectionModel: projects the verdict, coverage and per-member label
   // An undeclared or ungraded member must never be given a tier name it did not earn (ADR 0038).
   assert.equal(m.members[3].declaredName, "none declared");
   assert.equal(m.members[3].earnedName, "-");
+});
+
+test("a member whose check threw is not shown as OK, and its unknown counts are not shown as zeros", () => {
+  // The shape gradeMember() returns when it catches: no failure of the plugin, no counts, and a reason.
+  const thrown = { ...REPORT.members[2], result: undefined, rules: undefined, noTier: undefined, gradingError: "EACCES: a file could not be read" };
+  const report = { ...REPORT, members: [thrown, REPORT.members[0]] };
+  const row = /^\| gamma \| NOT CHECKED \| No result: EACCES: a file could not be read \| - \| - \| - \|/m;
+  assert.match(renderMarkdown(report, OPTS), row);
+  const [cell, control] = renderHtml(report, OPTS).split("<tbody>")[1].split("</tr>");
+  assert.match(cell, /<span class="badge b-fail">NOT CHECKED<\/span>/);
+  assert.match(cell, /EACCES/);
+  assert.equal(cell.match(/<td>-<\/td>/g).length, 3, "three counts nobody knows");
+  assert.match(control, /<span class="badge b-pass">OK<\/span>/, "the control: a checked member keeps its badge");
+  assert.match(formatMarketplaceReport({ ...report, catalogue: REPORT.catalogue }), /^ {2}\[not checked\] gamma: no result \| pin/m);
 });
 
 test("deriveCollectionModel: a report missing its optional blocks still renders rather than throwing", () => {

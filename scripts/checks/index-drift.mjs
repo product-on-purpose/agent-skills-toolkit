@@ -25,14 +25,16 @@ const LEGACY_INDEX_MIGRATION = Object.freeze({
 
 // Normalize line endings (CRLF/LF) and trailing whitespace so the comparison is not flaky on
 // Windows/CI checkouts where git may rewrite line endings.
-const norm = (s) => s.replace(/\r\n/g, "\n").replace(/\s+$/, "");
+// The tier is left out of the comparison: gen-index writes it for a plugin that still has the field, and the field
+// does nothing (ADR 0067). Only the exact words the generator writes are left out, so any other edit is still drift.
+const TIER = /^\*\*Tier:\*\* (?:Bronze \(universal\)|Silver \(convergent\)|Gold \(advanced\))\. /m;
+const norm = (s) => s.replace(/\r\n/g, "\n").replace(/\s+$/, "").replace(TIER, "");
 
 /**
  * G4 (Gold): INDEX.md is generated from library.json + component frontmatter (gen-index) and
  * drift-checked - a hand-edited generated INDEX is an error (Standard sec 2.6 G4). The native
  * manifests' name and version are compared against library.json by U8; manifest.generated.json is
  * drift-checked by nothing in the spine. This adds INDEX.
- * Advanced tier, so it is a Gold burndown item until the plugin declares advanced.
  */
 export function check(ctx) {
   const p = path.join(ctx.root, "INDEX.md");

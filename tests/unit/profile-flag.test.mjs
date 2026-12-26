@@ -1,9 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { evaluate } from "../../scripts/evaluate.mjs";
+import { evaluateMarketplace } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { runGate } from "../../scripts/check.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 
@@ -11,13 +14,23 @@ import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 // writing askit.config.json into its tree. It mirrors --mode: an opts/CLI value that overrides the loaded
 // config's profile, resolved through the same resolveFindings path. The silver fixture fails the house checks
 // G2/G4/G5. plain-plugin, which is also the default, resolves them to "off"; the house profile resolves them
-// to "error". Plain is the default, so a plain-plugin case also runs the house profile: that is what shows
-// the option still arrives.
+// to "error". Plain is the default, so on a plugin that chose nothing a dropped plain-plugin flag shows nowhere.
+// Every plain-plugin case therefore grades a copy whose own config chose the house rules.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SF = path.join(ROOT, "tests/fixtures/golden/silver-fixture");
 const GOLD_BLOCKERS = ["G2", "G4", "G5"];
 
 const sevOf = (r, reqId) => r.findings.find((f) => f.reqId === reqId)?.effectiveSeverity;
+
+/** Hand `use` a copy of a fixture whose own askit.config.json chooses the house rules. */
+function choosingHouse(fixture, use) {
+  const dir = path.join(mkdtempSync(path.join(tmpdir(), "askit-profile-flag-")), path.basename(fixture));
+  try {
+    cpSync(fixture, dir, { recursive: true });
+    writeFileSync(path.join(dir, "askit.config.json"), JSON.stringify({ profile: "house" }));
+    return use(dir);
+  } finally { rmSync(path.dirname(dir), { recursive: true, force: true }); }
+}
 
 function runCli(script, args) {
   try {
@@ -28,15 +41,17 @@ function runCli(script, args) {
   }
 }
 
-// --- evaluate(): opts.profile overrides the (absent) config profile ---
+// --- evaluate(): opts.profile overrides the config's profile ---
 
-test("evaluate: opts.profile=plain-plugin turns the house Gold checks off without a config file", () => {
-  const r = evaluate(SF, { profile: "plain-plugin" });
-  assert.equal(r.profile, "plain-plugin", "the report records the active profile");
-  for (const id of GOLD_BLOCKERS) {
-    assert.equal(sevOf(r, id), "off", `${id} (a house check) is off under plain-plugin`);
-  }
-  assert.equal(sevOf(evaluate(SF, { profile: "house" }), "G2"), "error", "the option reaches the resolver");
+test("evaluate: opts.profile=plain-plugin turns the house checks off for a plugin that chose them", () => {
+  choosingHouse(SF, (dir) => {
+    for (const id of GOLD_BLOCKERS) assert.equal(sevOf(evaluate(dir), id), "error", `the control: ${id} fires without the option`);
+    for (const profile of ["plain-plugin", "core"]) {
+      const r = evaluate(dir, { profile });
+      assert.equal(r.profile, "plain-plugin", "the report records the active profile");
+      for (const id of GOLD_BLOCKERS) assert.equal(sevOf(r, id), "off", `${id} (a house check) is off under ${profile}`);
+    }
+  });
 });
 
 test("evaluate: default profile is plain-plugin, and the house checks fire when asked for by either name (regression guard)", () => {
@@ -52,13 +67,24 @@ test("evaluate: default profile is plain-plugin, and the house checks fire when 
 
 // --- runGate() (the gate): opts.profile is honored too ---
 
-test("runGate: opts.profile=plain-plugin resolves the house checks off", () => {
-  const r = runGate(SF, loadPlugin(SF), { profile: "plain-plugin" });
-  for (const id of GOLD_BLOCKERS) {
-    assert.equal(r.findings.find((f) => f.reqId === id)?.effectiveSeverity, "off", `${id} off under plain-plugin`);
-  }
-  const house = runGate(SF, loadPlugin(SF), { profile: "house" });
-  assert.equal(house.findings.find((f) => f.reqId === "G2")?.effectiveSeverity, "error", "the option reaches the gate");
+test("runGate: opts.profile=plain-plugin resolves the house checks off for a plugin that chose them", () => {
+  choosingHouse(SF, (dir) => {
+    assert.equal(runGate(dir, loadPlugin(dir)).exitCode, 1, "the control: it fails its own choice");
+    const r = runGate(dir, loadPlugin(dir), { profile: "plain-plugin" });
+    for (const id of GOLD_BLOCKERS) assert.equal(sevOf(r, id), "off", `${id} off under plain-plugin`);
+    assert.equal(r.exitCode, 0);
+  });
+  assert.equal(sevOf(runGate(SF, loadPlugin(SF), { profile: "house" }), "G2"), "error", "house reaches the gate too");
+});
+
+test("a catalogue passes the caller's profile to a member that chose the house rules", () => {
+  choosingHouse(SF, (dir) => {
+    const root = path.dirname(dir);
+    mkdirSync(path.join(root, ".claude-plugin"));
+    writeFileSync(path.join(root, ".claude-plugin/marketplace.json"), JSON.stringify({ name: "c", plugins: [{ name: "silver-fixture", version: "0.1.0", source: "./silver-fixture" }] }));
+    assert.equal(evaluateMarketplace(root).members[0].result, "fail", "the control");
+    assert.equal(evaluateMarketplace(root, { profile: "core" }).members[0].result, "pass");
+  });
 });
 
 // --- component scope (ADR 0034): --profile is resolved, not silently dropped ---
@@ -69,12 +95,14 @@ test("runGate: opts.profile=plain-plugin resolves the house checks off", () => {
 const VAGUE = path.join(ROOT, "tests/fixtures/anti/weak-description/skills/vague");
 
 test("evaluate component: opts.profile=plain-plugin turns the house U5 off and records the profile", () => {
-  const r = evaluate(VAGUE, { profile: "plain-plugin" });
-  assert.equal(r.scope, "component");
-  assert.equal(r.profile, "plain-plugin", "the component report records the active profile");
-  assert.equal(sevOf(r, "U5"), "off", "U5 (house provenance) resolves off under plain-plugin");
-  assert.equal(r.summary.warns, 0, "an off finding is not counted as a warning");
-  assert.equal(sevOf(evaluate(VAGUE, { profile: "house" }), "U5"), "warn", "the option reaches component scope");
+  choosingHouse(VAGUE, (dir) => {
+    assert.equal(sevOf(evaluate(dir), "U5"), "warn", "the control: the skill's own config chose the house rules");
+    const r = evaluate(dir, { profile: "plain-plugin" });
+    assert.equal(r.scope, "component");
+    assert.equal(r.profile, "plain-plugin", "the component report records the active profile");
+    assert.equal(sevOf(r, "U5"), "off", "U5 (house provenance) resolves off under plain-plugin");
+    assert.equal(r.summary.warns, 0, "an off finding is not counted as a warning");
+  });
 });
 
 test("evaluate component: a skill folder declares no tier, so its default is the core rules and U5 is off (ADR 0067)", () => {
@@ -94,7 +122,7 @@ test("evaluate component: U5 still warns when the house rules are asked for, by 
 });
 
 test("CLI evaluate.mjs component scope threads --profile through to the JSON report", () => {
-  const { code, stdout } = runCli("scripts/evaluate.mjs", [VAGUE, "--format=json", "--profile", "plain-plugin"]);
+  const { code, stdout } = choosingHouse(VAGUE, (dir) => runCli("scripts/evaluate.mjs", [dir, "--format=json", "--profile", "plain-plugin"]));
   const r = JSON.parse(stdout);
   assert.equal(r.scope, "component");
   assert.equal(r.profile, "plain-plugin");
@@ -132,7 +160,7 @@ test("CLI evaluate.mjs component scope: a suppressed error does not fail the gat
 // --- the CLI surface on both entry points ---
 
 test("CLI evaluate.mjs --profile plain-plugin threads through to the JSON report", () => {
-  const { code, stdout } = runCli("scripts/evaluate.mjs", [SF, "--format=json", "--profile", "plain-plugin"]);
+  const { code, stdout } = choosingHouse(SF, (dir) => runCli("scripts/evaluate.mjs", [dir, "--format=json", "--profile", "plain-plugin"]));
   const r = JSON.parse(stdout);
   assert.equal(r.profile, "plain-plugin");
   assert.equal(r.findings.find((f) => f.reqId === "G2")?.effectiveSeverity, "off");
@@ -154,8 +182,22 @@ test("CLI check.mjs rejects an unknown --profile with exit 2", () => {
   assert.match(stderr, /invalid --profile/);
 });
 
-test("CLI check.mjs --profile plain-plugin grades the silver fixture without error", () => {
-  const { code } = runCli("scripts/check.mjs", [SF, "--profile", "plain-plugin"]);
-  assert.equal(code, 0, "plain-plugin grades the valid silver fixture clean");
-  assert.equal(runCli("scripts/check.mjs", [SF, "--profile", "house"]).code, 1, "the flag reaches the gate CLI");
+test("CLI check.mjs and tier-report.mjs: --profile plain-plugin overrides a plugin that chose the house rules", () => {
+  choosingHouse(SF, (dir) => {
+    for (const script of ["scripts/check.mjs", "scripts/tier-report.mjs"]) {
+      assert.equal(runCli(script, [dir]).code, 1, `the control: ${script} fails it on its own choice`);
+      assert.equal(runCli(script, [dir, "--profile", "plain-plugin"]).code, 0, script);
+      assert.equal(runCli(script, [dir, "--profile=core"]).code, 0, script);
+    }
+  });
+  assert.equal(runCli("scripts/check.mjs", [SF, "--profile", "house"]).code, 1, "house reaches the gate CLI too");
+});
+
+test("CLI tier-report.mjs takes --strict and refuses an unknown flag, exactly as check.mjs does", () => {
+  // The pin of this fixture holds its one error back, so only --strict makes it fail.
+  const held = path.join(ROOT, "tests/fixtures/anti/chain-string-orphan-rules-error");
+  for (const [args, code] of [[[held], 0], [[held, "--strict"], 1], [[held, "--stict"], 2], [[SF, "--proflie=house"], 2], [[SF, "--no-advisory"], 0], [[SF, "--json"], 0]]) {
+    for (const script of ["scripts/check.mjs", "scripts/tier-report.mjs"]) assert.equal(runCli(script, args).code, code, `${script} ${args.slice(1).join(" ")}`);
+  }
+  assert.match(runCli("scripts/tier-report.mjs", [SF, "--proflie=house"]).stderr, /unknown flag '--proflie=house'/);
 });

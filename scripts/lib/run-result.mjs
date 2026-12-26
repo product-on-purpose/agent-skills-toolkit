@@ -140,15 +140,22 @@ export function claimsEdition(library) {
 export const SHORT_PROFILE_NAMES = { "plain-plugin": "core", "askit-library": "house" };
 
 /**
- * The command that repeats a run, as a report prints it. The profile is always written out: without it, the
- * command would run the plugin's own choice or the default, and could pass where the report says Fail.
+ * The command that repeats a run, as a report prints it. It carries the options of whoever started the run, and no
+ * others. What the plugin chose is in its own askit.config.json, where the command finds it again. As a flag it
+ * would count as the caller's choice, which published-verdict mode trusts, and the verdict could change.
+ * @param {string} scope the scope of the report: check.mjs reads plugins only, so a single skill needs evaluate.mjs
+ * @param {{profile?: string, mode?: string}} given the options as they were given, not as they were resolved
  */
-export function checkCommand({ profile, mode } = {}) {
-  return "node scripts/check.mjs ." + (profile ? ` --profile ${SHORT_PROFILE_NAMES[profile] ?? profile}` : "") + (mode === "published-verdict" ? ` --mode ${mode}` : "");
+export function repeatCommand(scope, { profile, mode } = {}) {
+  const script = scope === "component" ? "evaluate" : "check";
+  return `node scripts/${script}.mjs .${profile ? ` --profile ${SHORT_PROFILE_NAMES[profile] ?? profile}` : ""}${mode ? ` --mode ${mode}` : ""}`;
 }
 
-/** A fix prompt that ends by repeating THIS run, so an agent that follows it checks the rule it fixed. */
-export const withCheckCommand = (prompt, run) => prompt.replace(/Then run node scripts\/check\.mjs and/, () => `Then run ${checkCommand(run)} and`);
+/** The command in a report. A report that an older version wrote has none, and its text named the plain command. */
+export const commandOf = (report) => report?.run?.command ?? repeatCommand("plugin");
+
+/** A fix prompt that ends by repeating the run of THIS report, so an agent that follows it checks the rule it fixed. */
+export const withCommandOf = (prompt, report) => prompt.replace(/Then run node scripts\/check\.mjs and/, () => `Then run ${commandOf(report)} and`);
 
 /**
  * The verdict line: the result, the rules behind it, and the ones that did not run.

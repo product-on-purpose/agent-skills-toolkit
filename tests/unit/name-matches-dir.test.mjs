@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { check } from "../../scripts/checks/name-matches-dir.mjs";
@@ -56,9 +58,16 @@ test("end-to-end: a name-mismatch only informs by default (U4 warn, exit 0) and 
   assert.equal(house.findings.find((f) => f.reqId === "U4")?.effectiveSeverity, "error");
   assert.equal(house.exitCode, 1, "name-mismatch fails the gate under the house rules");
 
-  const plain = runGate(mismatch, loadPlugin(mismatch), { profile: "plain-plugin" });
-  assert.equal(plain.findings.find((f) => f.reqId === "U4")?.effectiveSeverity, "warn");
-  assert.equal(plain.exitCode, 0, "name-mismatch only warns under plain-plugin");
+  // On a copy that chose the house rules itself: the default is plain-plugin, so elsewhere a lost option shows nowhere.
+  const dir = mkdtempSync(path.join(tmpdir(), "askit-name-mismatch-"));
+  try {
+    cpSync(mismatch, dir, { recursive: true });
+    writeFileSync(path.join(dir, "askit.config.json"), JSON.stringify({ profile: "house" }));
+    assert.equal(runGate(dir).exitCode, 1, "the control");
+    const plain = runGate(dir, loadPlugin(dir), { profile: "plain-plugin" });
+    assert.equal(plain.findings.find((f) => f.reqId === "U4")?.effectiveSeverity, "warn");
+    assert.equal(plain.exitCode, 0, "name-mismatch only warns under plain-plugin");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 // The safety argument of the U3 change: the colon-namespace / display-label inputs U3 now SKIPS are

@@ -54,25 +54,48 @@ test("text written by the plugin cannot put a live image or link into the Markdo
 
 test("the command a report gives to repeat the run, and every fix prompt, run the same rules as the report", () => {
   const change = { "RELEASE-NOTES.md": null, ...edited(SKILL, "references/headings.md", "references/gone.md") };
-  for (const [options, command] of [
-    [{}, "node scripts/check.mjs . --profile core"],
-    [{ profile: "house" }, "node scripts/check.mjs . --profile house"],
-    [{ profile: "house", mode: "published-verdict" }, "node scripts/check.mjs . --profile house --mode published-verdict"],
+  const renamed = edited(SKILL, "name: nb-tidy\n", "name: nb-other\n");
+  // The last three chose their own rules. A command that names those rules as a flag would make them the caller's,
+  // and published-verdict mode trusts the caller: U4 would then be an error where the report has a warning.
+  const lowered = { profile: "house", rules: { U4: "warn", U5: "off", G4: "off", S3: "off", S8: "off" } };
+  for (const [files, config, options, command, fixes] of [
+    [change, undefined, {}, "node scripts/check.mjs .", 1],
+    [change, undefined, { profile: "house" }, "node scripts/check.mjs . --profile house", 2],
+    [change, undefined, { profile: "house", mode: "published-verdict" }, "node scripts/check.mjs . --profile house --mode published-verdict", 2],
+    [change, { profile: "house" }, { profile: "plain-plugin" }, "node scripts/check.mjs . --profile core", 1],
+    [change, { profile: "house" }, {}, "node scripts/check.mjs .", 2],
+    [renamed, lowered, {}, "node scripts/check.mjs .", 1],
+    [renamed, lowered, { mode: "published-verdict" }, "node scripts/check.mjs . --mode published-verdict", 1],
   ]) {
-    withPlugin({ change, reindex: true }, (dir) => {
+    withPlugin({ change: files, config, reindex: true }, (dir) => {
       const report = evaluate(dir, options);
       const md = renderMarkdown(report, opts(dir, { exitCode: 1 }));
       assert.ok(md.includes(`\`${command}\` reproduces it`), command);
       const prompts = deriveResultModel(report, opts(dir)).toFix.map((r) => r.fixPrompt);
-      assert.equal(prompts.length, options.profile ? 2 : 1, "U6, and G5 when the house rules ran");
+      assert.equal(prompts.length, fixes, JSON.stringify([config, options, prompts]));
       for (const prompt of prompts) assert.ok(prompt.includes(`Then run ${command} and confirm`), prompt);
       assert.ok(renderHtml(report, opts(dir)).includes(`<code>${command}</code>`), "the page too");
       // And the command does what the report says: it fails for the same rules.
       const again = spawnSync(process.execPath, [path.join(ROOT, "scripts/check.mjs"), dir, ...command.split(" ").slice(3), "--json"], { encoding: "utf8" });
-      const failed = (list) => [...new Set(list.filter((f) => f.effectiveSeverity === "error" && !f.suppressed).map((f) => f.reqId))].sort();
-      assert.deepEqual(failed(JSON.parse(again.stdout).findings), failed(report.findings));
+      const live = (list) => [...new Set(list.filter((f) => f.effectiveSeverity !== "off" && !f.suppressed).map((f) => `${f.reqId} ${f.effectiveSeverity}`))].sort();
+      assert.deepEqual(live(JSON.parse(again.stdout).findings), live(report.findings), command);
+      assert.equal(JSON.parse(again.stdout).result, report.result, command);
+      assert.equal(again.status, report.result === "pass" ? 0 : 1, command);
     });
   }
+});
+
+test("the command for a single skill runs evaluate, because check reads plugins only", () => {
+  withPlugin({ change: edited(SKILL, "references/headings.md", "references/gone.md") }, (dir) => {
+    const skill = path.join(dir, path.dirname(SKILL));
+    const report = evaluate(skill, { profile: "house" });
+    const command = "node scripts/evaluate.mjs . --profile house";
+    assert.ok(renderMarkdown(report, {}).includes(`\`${command}\` reproduces it`));
+    assert.ok(deriveResultModel(report, {}).toFix[0].fixPrompt.includes(`Then run ${command} and confirm`));
+    const run = (script, ...args) => spawnSync(process.execPath, [path.join(ROOT, "scripts", script), skill, ...args], { encoding: "utf8" }).status;
+    assert.equal(run("evaluate.mjs", "--profile", "house"), 1, "it fails for the rule in the report");
+    assert.equal(run("check.mjs"), 2, "the control: check cannot run on it");
+  });
 });
 
 test("a file name with line breaks cannot close the code fence around a fix prompt", () => {

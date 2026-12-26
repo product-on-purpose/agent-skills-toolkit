@@ -132,6 +132,8 @@ function gradeMember(resolution, opts) {
     // reach a member's grade exactly as they reach a plugin graded alone - no second implementation.
     const gate = runGate(resolution.dir, ctx, { mode: opts.mode, profile: opts.profile, noAdvisory: opts.noAdvisory, advisoryModules: opts.advisoryModules });
     const live = gate.findings.filter((f) => !f.suppressed);
+    // They quote the member's file: keep each on one line.
+    const operatorMessages = (severity) => live.filter((f) => isOperatorFinding(f) && f.effectiveSeverity === severity).map((f) => f.message.replace(/[\s\p{Cc}]+/gu, " "));
     // W6 finding 5: the DECLARED pin (library.json's own standard field), exactly as evaluate.mjs's
     // plugin branch reads it for the same category - never the ceiling-only `pinned` resolveFindings
     // was given, which currencyCategory() does not take as an input at all.
@@ -160,8 +162,10 @@ function gradeMember(resolution, opts) {
       rules: rulesSentence(gate.described),
       // Without the reason, a reader of the collection report learns that a member stopped and not what to correct.
       ...(gate.result === RESULT.COULD_NOT_RUN
-        ? { couldNotRunBecause: live.filter((f) => isOperatorFinding(f) && f.effectiveSeverity === "error").map((f) => f.message).join("; ").replace(/[\s\p{Cc}]+/gu, " ") } // it quotes the member's file: keep it on one line
+        ? { couldNotRunBecause: operatorMessages("error").join("; ") }
         : {}),
+      // A setting that was ignored leaves the result as it is, so nothing else in this report would name it.
+      ...(operatorMessages("warn").length > 0 ? { settingWarnings: operatorMessages("warn") } : {}),
       standardPin: ctx.library?.data?.standard ?? null,
       errors: gate.errorCount,
       warns: gate.warnCount,
@@ -395,7 +399,7 @@ export function formatMarketplaceReport(r) {
     // A member whose check threw has no result. The collection findings below say why.
     const claim = m.gradingError ? "no result" : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause.replace(/\.$/, "")}` : `${resultWord(m.result, m.warns)}: ${m.rules.replace(/\.$/, "")}`;
     lines.push(
-      `  [${m.gradingError ? "not checked" : m.failsOwnClaim ? "FAILS" : "ok"}] ${label}: ${claim}; ${m.errors} error(s), ${m.warns} warning(s), Standard debt ${m.standardDebt}` +
+      `  [${m.gradingError ? "not checked" : m.failsOwnClaim ? "FAILS" : "ok"}] ${label}: ${claim}${m.gradingError ? "" : `; ${m.errors} error(s), ${m.warns} warning(s), Standard debt ${m.standardDebt}`}` +
       ` | pin ${short(m.pinSha)} entry ${m.entryVersion ?? "-"} graded ${short(m.gradedSha)}${m.diverged ? " DIVERGED" : ""}`
     );
     // ADR 0063: the member's own advisory findings, the same "section of its own" check.mjs and
@@ -405,6 +409,7 @@ export function formatMarketplaceReport(r) {
     // found nothing.
     const memberAdvisory = formatAdvisorySection(m.advisoryFindings);
     if (memberAdvisory) lines.push(memberAdvisory);
+    for (const w of m.settingWarnings ?? []) lines.push(`    [warn] its askit.config.json: ${w}`);
     if (m.tierRetirementNotice) lines.push(`    ${m.tierRetirementNotice}`);
   }
   if (r.findings.length) {

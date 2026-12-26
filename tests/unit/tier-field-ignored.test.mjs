@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { runGate } from "../../scripts/check.mjs";
 import { evaluate } from "../../scripts/evaluate.mjs";
 import { evaluateMarketplace, formatMarketplaceReport } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
+import { renderStepSummary } from "../../scripts/gha-step-summary.mjs";
 import { describeRules } from "../../scripts/lib/run-result.mjs";
 import { resolveRunConfig } from "../../scripts/lib/config.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
@@ -40,15 +42,66 @@ test("AC-4.3: a plugin marked advanced runs the core rules, passes, names no lev
 
 test("whatever the field holds, the result is the one the plugin gets without it", () => {
   const broken = edited(SKILL, "references/headings.md", "references/gone.md");
-  for (const change of [{}, broken]) {
-    const without = withPlugin({ change }, (dir) => outcome(dir));
+  for (const change of [{}, broken]) for (const config of [undefined, { profile: "house" }]) {
+    const without = withPlugin({ change, config }, (dir) => outcome(dir));
     for (const tier of ["universal", "convergent", "advanced", "banana", null, 3]) {
-      withPlugin({ change: { ...change, ...withTier(tier) } }, (dir) => {
-        assert.deepEqual(outcome(dir), without, `tier ${JSON.stringify(tier)}`);
+      withPlugin({ change: { ...change, ...withTier(tier) }, config }, (dir) => {
+        assert.deepEqual(outcome(dir), without, `tier ${JSON.stringify(tier)}, config ${JSON.stringify(config)}`);
         assert.match(runGate(dir).tierRetirementNotice, /^Tiers are retired/, `tier ${JSON.stringify(tier)}`);
       });
     }
   }
+});
+
+test("an INDEX.md that names the tier stays valid when the tier changes or goes, and any other edit is still drift", () => {
+  const g4 = (dir) => runGate(dir, undefined, { profile: "house" }).findings.filter((f) => f.reqId === "G4").length;
+  withPlugin({ change: withTier("advanced"), reindex: true }, (dir) => {
+    const file = path.join(dir, "INDEX.md"), index = readFileSync(file, "utf8"), named = "**Tier:** Gold (advanced). ";
+    assert.ok(index.includes(named), "the control: this file names the tier");
+    for (const tier of ["advanced", "universal", undefined]) {
+      writeFileSync(path.join(dir, "library.json"), withTier(tier)["library.json"]);
+      assert.equal(g4(dir), 0, `tier ${tier}`);
+    }
+    for (const [what, text] of Object.entries({
+      "more words on the same line": index.replace(named, "**Tier:** Gold (advanced), the best. "),
+      "a level that does not exist": index.replace(named, "**Tier:** Platinum (advanced). "),
+      "the tier twice": index.replace(named, named + "\n" + named),
+      "another version": index.replace(/Version \d+/, "Version 99"),
+      "a component that is not there": index + "\n- a new line\n",
+    })) {
+      assert.notEqual(text, index, what);
+      writeFileSync(file, text);
+      assert.equal(g4(dir), 1, what);
+    }
+  });
+});
+
+test("a warning about a setting reaches every report, because the result does not show it", () => {
+  withPlugin({ change: withTier("convergent"), config: { profil: "house" } }, (dir) => {
+    const catalogue = { ".claude-plugin/marketplace.json": JSON.stringify({ name: "c", plugins: [{ name: "notebook-tools", version: "1.2.0", source: "./m" }] }), "askit.marketplace.json": JSON.stringify({ members: { "notebook-tools": dir } }) };
+    const market = withFiles(catalogue, (root) => evaluateMarketplace(root));
+    const report = evaluate(dir), date = { date: "2026-12-25" };
+    const surfaces = {
+      "check text": cli("check.mjs", dir).out, "check --json": cli("check.mjs", dir, "--json").out, "annotations": cli("check.mjs", dir, "--gha").out,
+      "job summary": renderStepSummary(JSON.parse(cli("check.mjs", dir, "--json").out)),
+      "evaluate text": cli("evaluate.mjs", dir).out, "Markdown report": renderMarkdown(report, date), "HTML report": renderHtml(report, date),
+      "tier-report text": cli("tier-report.mjs", dir).out, "tier-report --json": cli("tier-report.mjs", dir, "--json").out,
+      "marketplace text": formatMarketplaceReport(market), "marketplace JSON": JSON.stringify(market),
+      "marketplace Markdown": renderMarkdown(market, date), "marketplace HTML": renderHtml(market, date),
+    };
+    for (const [name, text] of Object.entries(surfaces)) assert.match(text, /unknown setting (?:'|&#39;|&apos;)profil(?:'|&#39;|&apos;)/, name);
+    assert.equal(cli("tier-report.mjs", dir).code, 0, "and it stays a warning");
+    assert.equal(market.members[0].warns, 0, "it is not a warning about the plugin");
+  });
+});
+
+test("a waiver written for v1.24.0 still matches when the plugin's own words named a level", () => {
+  // v1.24.0 took " at Gold" out of the whole message for a plugin without a tier, this link included.
+  const change = edited(SKILL, "references/headings.md", "references/Guide at Gold.md");
+  const g = (message) => withPlugin({ change: change, config: { suppressions: [{ reqId: "U6", message, reason: "known" }] } }, (dir) => outcome(dir)[3]);
+  assert.equal(g("references/Guide.md"), 0, "the words v1.24.0 printed");
+  assert.equal(g("references/Guide at Gold.md"), 0, "the words printed now");
+  assert.equal(g("references/Guide at Silver.md"), 1, "and no other words");
 });
 
 test("the shareable reports carry the line too, and none of them for a plugin without the field", () => {
@@ -82,6 +135,9 @@ test("a run that stopped does not claim that it used the core rules, or tell the
     withPlugin({ change: withTier("advanced"), config }, (dir) => {
       const r = runGate(dir);
       assert.equal(r.result, "could-not-run");
+      const report = evaluate(dir);
+      assert.deepEqual([...new Set(report.checks.map((c) => c.outcome))], ["not-run"], "no rule has an outcome");
+      for (const page of [renderMarkdown(report, {}), renderHtml(report, {})]) assert.doesNotMatch(page, /Nothing failed or warned|\d+ passed/, JSON.stringify(config));
       for (const notice of [r.tierRetirementNotice, evaluate(dir).tierRetirementNotice, JSON.parse(cli("tier-report.mjs", dir, "--json").out).tierRetirementNotice]) {
         assert.match(notice, /^Tiers are retired/);
         assert.doesNotMatch(notice, /This run used|"profile"/, JSON.stringify(config));
