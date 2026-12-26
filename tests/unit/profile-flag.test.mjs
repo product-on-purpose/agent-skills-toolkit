@@ -200,7 +200,7 @@ test("CLI tier-report.mjs takes --strict and refuses an unknown flag, exactly as
     for (const script of ["scripts/check.mjs", "scripts/tier-report.mjs"]) assert.equal(runCli(script, args).code, code, `${script} ${args.slice(1).join(" ")}`);
   }
   // Command lines that a second parser read in another way than check's.
-  for (const args of [[held, "--mode", "--strict", "--mode", "local"], ["--profile", held], [held, "--mode"], [path.join(SF, "gone")], [path.join(SF, "library.json")], [""], ["-x"], [held, "--strict", "--profile=core"], [held, SF, "--strict"]]) {
+  for (const args of [["--profile", held], [held, "--mode"], [path.join(SF, "gone")], [path.join(SF, "library.json")], [""], ["-x"], [held, "--strict", "--profile=core"], [held, SF, "--strict"]]) {
     const [check, tier] = ["scripts/check.mjs", "scripts/tier-report.mjs"].map((script) => runCli(script, args));
     assert.equal(tier.code, check.code, args.slice(1).join(" "));
   }
@@ -210,6 +210,20 @@ test("CLI tier-report.mjs takes --strict and refuses an unknown flag, exactly as
     assert.equal(code, 2, flag);
     assert.match(stderr, /For --sarif and --gha, use check/, "it prints no such document, and says who does");
   }
+});
+
+test("a flag without its value is refused in all three commands, even when the flag follows again", () => {
+  // The first flag took the next word: here the folder to check, or --strict. The run then answered another question.
+  const bad = path.join(ROOT, "tests/fixtures/anti/bad-frontmatter"), house = path.join(ROOT, "tests/fixtures/golden/silver-fixture");
+  for (const script of ["scripts/check.mjs", "scripts/tier-report.mjs", "scripts/evaluate.mjs"]) {
+    assert.equal(runCli(script, [bad, "--profile", "core"]).code, 1, `${script}: the control`);
+    for (const args of [["--profile", bad, "--profile", "core"], ["--mode", bad, "--mode=local"], [bad, "--profile=", "--profile", "core"]]) {
+      assert.equal(runCli(script, args).code, 2, `${script} ${args.length} words, first ${args[0]}`);
+    }
+    assert.equal(runCli(script, [house, "--profile", "core", "--profile", "house"]).code, 1, `${script}: of two good values the last one wins`);
+    assert.equal(runCli(script, [house, "--profile=house", "--profile", "core"]).code, 0, `${script}: whichever way they are written`);
+  }
+  assert.equal(runCli("scripts/check.mjs", [house, "--mode", "--strict", "--mode", "local"]).code, 2);
 });
 
 test("importing tier-report runs nothing, whatever the importing script is called", () => {

@@ -27,17 +27,23 @@ export function globToRegExp(glob) {
 }
 
 // Nine house-rule messages named the tier that asked for something. Release v1.24.0 still printed those names to
-// a plugin that declared a tier, so a waiver may quote them. Each row is [the rules, the words now, the words then].
+// a plugin that declared a tier, so a waiver may quote them. Each row is [the rule, the message up to the changed
+// words and those words, the words then]. Every pattern starts at the start of the message, because a message can
+// also quote the plugin, and a component may be called "publish (required; v2)".
 const FORMER_WORDING = [
-  [["S1", "S2", "S3", "S6"], "(required; ", "(REQUIRED at Convergent+; "],
-  [["U2"], "at the repository root (Standard sec 3.10", "at the repository root at every tier (Standard sec 3.10"],
-  [["U2"], "A plugin may be empty", "A Bronze plugin may be empty"],
-  [["G4"], "INDEX.md is missing; it is generated", "INDEX.md is missing; at Gold it is generated"],
-  [["G4"], "generated file is an error, Standard", "generated file is an error at Gold, Standard"],
-  [["G2", "G5"], "; this rule requires ", "; Gold requires "],
-  [["G3"], "at least one eval case - G3", "at least one eval case at Gold - G3"],
+  ["S1", /^(library\.json is missing "agent-targets" \()required(?=; )/, "REQUIRED at Convergent+"],
+  ["S2", /^(library\.json is missing "prefix" \()required(?=; )/, "REQUIRED at Convergent+"],
+  ["S3", /^(library\.json is missing "components" index \()required(?=; )/, "REQUIRED at Convergent+"],
+  ["S6", /^(library\.json declares agent-target "\w+" but its native manifest \S+ is missing on disk \()required(?=; )/, "REQUIRED at Convergent+"],
+  ["U2", /^(AGENTS\.md is required at the repository root)(?= \(Standard)/, " at every tier"],
+  ["U2", /^(No skills found under skills\/\. A )(?=plugin may be empty)/, "Bronze "],
+  ["G2", /^(no CI workflow under \.github\/workflows\/; |a CI workflow is present but none runs the conformance gate; )this rule requires/, "Gold requires"],
+  ["G3", /^((?:chain|hook event) "[^]*?" has no eval\/regression case under evals\/ \(every (?:chained invocation|hook) MUST carry at least one eval case)(?= - G3\))/, " at Gold"],
+  ["G4", /^(INDEX\.md is missing; )(?=it is generated)/, "at Gold "],
+  ["G4", /^(INDEX\.md is out of date with library\.json \+ component frontmatter \(a hand-edited generated file is an error)(?=, Standard)/, " at Gold"],
+  ["G5", /^(RELEASE-NOTES\.md is (?:missing at the repository root|empty); )this rule requires/, "Gold requires"],
 ];
-const formerWording = (message, reqId) => FORMER_WORDING.reduce((m, [rules, now, then]) => (rules.includes(reqId) ? m.replace(now, () => then) : m), message);
+const formerWording = (message, reqId) => FORMER_WORDING.reduce((m, [rule, now, then]) => (rule === reqId ? m.replace(now, (_, before) => before + then) : m), message);
 
 /**
  * The message as v1.24.0 printed it to a plugin WITHOUT a tier: with the names of the levels taken out, and out of

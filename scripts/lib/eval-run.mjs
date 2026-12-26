@@ -286,11 +286,13 @@ export function runOne(entry, opts = {}, deps = {}) {
   }
 
   // 2. the report: HTML + Markdown for a human, JSON for the record's structured fields.
+  const renderStatus = {};
   for (const [fmt, file] of [["html", outputs.html], ["md", outputs.md], ["json", outputs.json]]) {
     const r = seam({ script: "evaluate", args: [target, "--report=conformance", `--format=${fmt}`, "--out", file, ...profileArgs], cwd: repoRoot });
     seamCommands.push(r.command);
     if (r.status !== 0 && r.status !== 1) refuse(`the render seam exited ${r.status} for --format=${fmt}\n${r.command}\n${r.stderr}`, "render-error");
     if (!existsSync(file)) refuse(`the render seam wrote no ${fmt} output at ${toPosix(file)}\n${r.command}\n${r.stderr}`, "render-missing");
+    renderStatus[fmt] = r.status;
   }
   const report = readJsonSafe(outputs.json).data ?? {};
 
@@ -312,6 +314,17 @@ export function runOne(entry, opts = {}, deps = {}) {
       `${rendered.errors}E / ${rendered.warns}W. Storing a disagreeing verdict without flagging it records ` +
       `the wrong subject's grade; check whether this target needs a different scope or --subpath (the --subpath ` +
       `component-scope gap this refusal was first built for), or whether the gate seam's own scope handling needs widening.`,
+      "seam-scope-mismatch"
+    );
+  }
+
+  // Equal counts are not yet an equal verdict: the gate reads the root of a catalogue as one plugin, and the report
+  // fails for a member without counting an error of its own.
+  const unlike = Object.entries(renderStatus).filter(([, status]) => status !== gate.status);
+  if (unlike.length) {
+    refuse(
+      `the gate seam and the render seam disagree on this run's verdict for ${target}: the gate exited ${gate.status}, and the ` +
+      `render exited ${unlike.map(([fmt, status]) => `${status} for ${fmt}`).join(", ")}. The gate checks one plugin, so a catalogue has to be recorded member by member.`,
       "seam-scope-mismatch"
     );
   }

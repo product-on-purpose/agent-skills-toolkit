@@ -249,6 +249,15 @@ test("runOne compares the findings about the plugin, so a warning about its aski
   }
 });
 
+test("runOne refuses equal counts with different exit codes, as for a catalogue with a failing member", () => {
+  const clone = makePinnedClone(SILVER), out = tmpOutDir();
+  const { seam } = stubSeam();
+  const redReport = (call) => ({ ...seam(call), ...(call.args.includes("--out") ? { status: 1 } : {}) });
+  try {
+    assert.throws(() => runOne(entryFor(clone), { repoRoot: ROOT, outDir: out }, { seam: redReport, now: () => FIXED_NOW }), /disagree.*the gate exited 0.*1 for html, 1 for md, 1 for json/s);
+  } finally { rmSync(clone.dir, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
+});
+
 test("runOne does NOT refuse when the gate seam and render seam agree", () => {
   const clone = makePinnedClone(SILVER);
   const out = tmpOutDir();

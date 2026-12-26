@@ -8,7 +8,8 @@ import { loadConfig, configFrom, withGraderOptions, DEFAULT_CONFIG, CONFIG_FILEN
 import { resolveFindings, gatingFindings } from "../../scripts/lib/resolve-config.mjs";
 import { globToRegExp, matchSuppression } from "../../scripts/lib/suppressions.mjs";
 import { runGate } from "../../scripts/check.mjs";
-import { evaluate } from "../../scripts/evaluate.mjs";
+import { evaluate, formatReport } from "../../scripts/evaluate.mjs";
+import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { provenanceByReq } from "../../scripts/lib/registry.mjs";
 
 // Proves the F3 gate config (config.mjs / profiles.mjs / resolve-config.mjs / suppressions.mjs): per-rule
@@ -235,6 +236,22 @@ test("a value that no message can print as text is refused like any other, and d
       } finally { rmSync(dir, { recursive: true, force: true }); }
     }
   }
+});
+
+test("a waiver whose reason is no text still waives, with a warning, and every output can print it", () => {
+  for (const reason of [{ toString: 1 }, null, ["a"]]) withPlugin((dir) => {
+    writeConfig(dir, { suppressions: [{ reqId: "U4", reason }] });
+    mkdirSync(path.join(dir, "skills/other-name"), { recursive: true });
+    writeFileSync(path.join(dir, "skills/other-name/SKILL.md"), "---\nname: a-name\ndescription: Files a note. Use when a note has no folder.\n---\n\nText.\n");
+  }, (dir) => {
+    for (const mode of ["local", "published-verdict"]) {
+      const report = evaluate(dir, { mode });
+      const u4 = report.findings.find((f) => f.reqId === "U4");
+      assert.equal(u4.suppressed, mode === "local", "a published verdict clears it");
+      assert.ok(report.findings.some((f) => f.operator && /has no reason/.test(f.message)));
+      for (const page of [renderMarkdown(report, {}), renderHtml(report, {}), formatReport(report)]) assert.match(page, /U4/);
+    }
+  });
 });
 
 test("a list of rules is called a list, not an unknown rule named after its first position", () => {

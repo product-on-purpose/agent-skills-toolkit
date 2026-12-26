@@ -111,6 +111,13 @@ test("a severity that the Standard still holds back is explained in both reports
   assert.doesNotMatch(renderMarkdown(none, {}) + renderHtml(none, {}), /Severity held back/, "the control");
 });
 
+test("a report about a folder that is neither a plugin nor a skill repeats its own run, not a check", () => {
+  // `check` can pass such a folder, for example one that holds only hooks.
+  const report = evaluate(path.join(ROOT, "tests/fixtures/golden/hook-documented"), { profile: "house", mode: "published-verdict" });
+  assert.deepEqual([report.scope, report.result], ["unknown", "could-not-run"]);
+  assert.ok(renderMarkdown(report, {}).includes("run `npx agent-skills-toolkit evaluate . --profile house --mode published-verdict` in the folder that was checked."));
+});
+
 test("no fix prompt sends its reader to a script that only the toolkit's own repository has", () => {
   for (const { meta } of CHECKS) assert.doesNotMatch(withCommandOf(metaFor(meta.reqId).fixPrompt, {}), /node scripts\//, meta.reqId);
 });

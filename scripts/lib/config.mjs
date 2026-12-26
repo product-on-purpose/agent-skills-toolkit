@@ -151,7 +151,9 @@ function normalize(data, { findings, rejected, unannounced }) {
       // The origin is stamped ON THE ENTRY, at load time, because matchSuppression returns this very
       // object (suppressions.mjs) and nothing downstream can recover who owned it once matching has
       // happened. There is no second place to look it up from.
-      suppressions.push(Object.freeze({ reqId: s.reqId, file: s.file, message: s.message, reason: s.reason, origin: ORIGIN.SUBJECT }));
+      // Reports print the reason, and an object has no text to print.
+      const reason = typeof s.reason === "object" ? undefined : s.reason;
+      suppressions.push(Object.freeze({ reqId: s.reqId, file: s.file, message: s.message, reason, origin: ORIGIN.SUBJECT }));
     });
   } else if (data.suppressions !== undefined) {
     reject("config.suppressions must be an array", "ignored");

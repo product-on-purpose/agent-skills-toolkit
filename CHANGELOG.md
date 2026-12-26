@@ -29,7 +29,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A run that stopped shows no rule as passed.** Its report used to list outcomes for the core rules and to say that nothing failed.
 - **A marketplace member whose check crashed reads "NOT CHECKED".** The Markdown and HTML reports showed it as OK with zero errors.
 - **An odd value in `askit.config.json`, such as an object where a profile name or the text of a waiver belongs, gets a message.** Some of them crashed the check.
-- **Text from a plugin's `askit.config.json` cannot add an image, a link or a heading** to the marketplace report or the job summary.
+- **Text from a plugin cannot add an image, a heading, or a link that hides its address** to the marketplace report or the job summary.
+- **A flag without its value is refused, also when the same flag follows again.** `--mode --strict --mode local` ran without `--strict`, and `--profile ./my-plugin --profile core` checked the current folder. `evaluate` now uses the last of two values, as `check` does. It used the first.
 
 ### Removed
 

@@ -30,8 +30,8 @@ const norm = (s) => s.replace(/\r\n/g, "\n").replace(/\s+$/, "");
 
 // gen-index writes the tier into the file for a plugin that still has the field, and the field does nothing (ADR
 // 0067). So the file is current when it is what the generator writes for this plugin with ANY tier, or with none.
-const sameButTheTier = (onDisk, render, ctx) => [undefined, ...TIER_ORDER].some((tier) =>
-  norm(onDisk) === norm(render({ ...ctx, library: { ...ctx.library, data: { ...ctx.library?.data, tier } } })));
+const isCurrent = (onDisk, ctx) => [undefined, ...TIER_ORDER].some((tier) =>
+  norm(onDisk) === norm(renderIndex({ ...ctx, library: { ...ctx.library, data: { ...ctx.library?.data, tier } } })));
 
 /**
  * G4 (Gold): INDEX.md is generated from library.json + component frontmatter (gen-index) and
@@ -50,7 +50,7 @@ export function check(ctx) {
   } catch (e) {
     return [finding(meta.id, SEVERITY.ERROR, `INDEX.md could not be read: ${e.message}`, { file: "INDEX.md", reqId: meta.reqId })];
   }
-  if (!sameButTheTier(onDisk, renderIndex, ctx)) {
+  if (!isCurrent(onDisk, ctx)) {
     // E35 MIGRATION. A file that matches the PRE-v1.13.0 rendering exactly is drift THIS TOOLKIT caused:
     // the old generator emitted the vendored self-validation line into every plugin, including plugins
     // that have no `scripts/check.mjs`. Capping that case at warn until Standard 0.14 means a consumer
@@ -60,7 +60,9 @@ export function check(ctx) {
     // component list, anything at all beyond this one line - stays a hard error, so strictness is
     // unchanged for every case except the one this toolkit caused. A cap that swallowed real drift
     // would be a worse defect than the one it migrates.
-    if (sameButTheTier(onDisk, renderLegacyIndex, ctx)) {
+    // The tier counts here, as it did in v1.24.0. Leaving it out would give an old finding another message, and a
+    // waiver that quotes the first one would stop working.
+    if (norm(onDisk) === norm(renderLegacyIndex(ctx))) {
       // The remediation names ONE command, and it is a subcommand of the package this project actually
       // owns. The first version of this message offered a hyphenated `npx <toolkit>-gen-index` name that
       // this repository does not publish - unusable as an instruction, and a package-claim supply-chain

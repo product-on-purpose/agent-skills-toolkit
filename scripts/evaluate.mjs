@@ -10,7 +10,7 @@ import { detectMarketplaceScope, evaluateMarketplace, formatMarketplaceReport, m
 import { runAllChecks, provenanceByReq, CHECKS } from "./lib/registry.mjs";
 import { SINCE_BY_REQ } from "./lib/standard-gate.mjs";
 import { resolveRunConfig } from "./lib/config.mjs";
-import { isProfileName, profileNames } from "./lib/profiles.mjs";
+import { badMode, badProfile } from "./lib/gate-args.mjs";
 import { describeRules, nothingToCheckFinding, repeatCommand, resultOf, RESULT, tierRetirementNotice, verdictLine } from "./lib/run-result.mjs";
 import { resolveFindings } from "./lib/resolve-config.mjs";
 import { computeTierReport } from "./tier-report.mjs";
@@ -339,7 +339,7 @@ export function evaluate(target, opts = {}) {
   // as off either way (baseReport()'s own fail-closed default), but only one of them was CHOSEN.
   return {
     ...baseReport("unknown", target, [f], undefined, {
-      run: { invocation: { target, profile: opts.profile ?? null, mode: opts.mode ?? null, noAdvisory: !!opts.noAdvisory } },
+      run: { command: repeatCommand("unknown", opts), invocation: { target, profile: opts.profile ?? null, mode: opts.mode ?? null, noAdvisory: !!opts.noAdvisory } },
     }),
     // Nothing was checked, so this is not a failure of a plugin (ADR 0067 section 3).
     result: RESULT.COULD_NOT_RUN,
@@ -587,14 +587,15 @@ async function runCli() {
   const normArg = (v) => (v === undefined ? v : normalizeArgPath(v));
   const rawTarget = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && valueFlags.has(argv[i - 1])));
   const target = normArg(rawTarget) ?? process.cwd();
-  // These two choose the rules, so one at the end of the command, without a value, is refused and not ignored.
-  const chosen = (name) => (argv.at(-1) === name ? "" : getFlag(name));
-  const mode = chosen("--mode");
+  // These two choose the rules. The last one wins, as in check.mjs, and every value has to be a real one: a flag
+  // without a value takes the next word, which may have been the folder.
+  const chosen = (name) => argv.flatMap((a, i) => (a === name ? [argv[i + 1] ?? ""] : a.startsWith(name + "=") ? [a.slice(name.length + 1)] : []));
+  const modes = chosen("--mode"), mode = modes.at(-1);
   const out = normArg(getFlag("--out"));
   const report = getFlag("--report") ?? "conformance";
   const targetTier = getFlag("--target-tier");
   const advisory = normArg(getFlag("--advisory"));
-  const profile = chosen("--profile");
+  const profiles = chosen("--profile"), profile = profiles.at(-1);
   // ADR 0063 sec 1: this file's OWN flag for the deterministic ADV1-ADV4 layer - see helpText() above
   // for why it is unrelated to --advisory <file.json>.
   const noAdvisory = argv.includes("--no-advisory");
@@ -604,8 +605,8 @@ async function runCli() {
   const memberRootArgs = argv.flatMap((a, i) => (a === "--members" && argv[i + 1] ? [argv[i + 1]] : a.startsWith("--members=") ? [a.slice("--members=".length)] : []));
   const searchRoots = memberRootArgs.map((v) => normalizeArgPath(v));
   const format = getFlag("--format") ?? (argv.includes("--json") ? "json" : "text"); // --json stays an alias
-  if (mode !== undefined && mode !== "local" && mode !== "published-verdict") {
-    console.error(`invalid --mode '${mode}'; expected 'local' or 'published-verdict'`);
+  if (badMode(modes)) {
+    console.error(badMode(modes));
     process.exit(2);
   }
   if (!["text", "json", "md", "html"].includes(format)) {
@@ -620,8 +621,8 @@ async function runCli() {
     console.error(`invalid --target-tier '${targetTier}'; expected 'universal', 'convergent', or 'advanced'`);
     process.exit(2);
   }
-  if (profile !== undefined && !isProfileName(profile)) {
-    console.error(`invalid --profile '${profile}'; expected one of ${profileNames().join(", ")}`);
+  if (badProfile(profiles)) {
+    console.error(badProfile(profiles));
     process.exit(2);
   }
   // Build the chosen report object. migration/release decorate the conformance object deterministically; load

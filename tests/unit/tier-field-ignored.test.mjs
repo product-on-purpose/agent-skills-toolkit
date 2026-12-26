@@ -12,6 +12,7 @@ import { matchSuppression } from "../../scripts/lib/suppressions.mjs";
 import { describeRules } from "../../scripts/lib/run-result.mjs";
 import { resolveRunConfig } from "../../scripts/lib/config.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
+import { renderLegacyIndex } from "../../scripts/generators/gen-index.mjs";
 import { edited, libraryWith, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
 
 // ADR 0067, second half: a `tier` in library.json does nothing any more. These tests hold what a plugin that
@@ -114,8 +115,27 @@ test("a waiver written for v1.24.0 still matches when the plugin's own words nam
   assert.equal(run("references/Guide at Gold.md", withTier("advanced")).exitCode, 0, "the control");
 });
 
+test("an INDEX.md with the oldest layout keeps the message that v1.24.0 gave it", () => {
+  // A waiver can quote either message, so a finding must not move from one to the other.
+  const legacy = (tier) => (dir) => { const ctx = loadPlugin(dir); return renderLegacyIndex({ ...ctx, library: { ...ctx.library, data: { ...ctx.library.data, tier } } }); };
+  const message = (index) => withPlugin({}, (dir) => {
+    writeFileSync(path.join(dir, "INDEX.md"), index(dir));
+    return runGate(dir, undefined, { profile: "house" }).findings.filter((f) => f.reqId === "G4").map((f) => f.message.split(/ with library| rendering/)[0]);
+  });
+  assert.deepEqual(message(legacy(undefined)), ["INDEX.md matches the pre-v1.13.0"]);
+  assert.deepEqual(message(legacy("advanced")), ["INDEX.md is out of date"], "the file names a tier that the plugin does not have");
+});
+
+test("a component whose name looks like our own words does not bring the old words into a message", () => {
+  const f = (reqId, message) => ({ reqId, file: "library.json", message });
+  const waived = (reqId, message, quote) => matchSuppression(f(reqId, message), [{ reqId, message: quote, reason: "known" }]) !== null;
+  const own = 'library.json components.skills entry "publish (required; v2)" is missing on disk; this rule requires more. A plugin may be empty';
+  for (const [reqId, quote] of [["S3", "REQUIRED at Convergent+"], ["S6", "REQUIRED at Convergent+"], ["G2", "Gold requires"], ["U2", "A Bronze plugin"]]) assert.equal(waived(reqId, own, quote), false, reqId);
+  assert.equal(waived("S3", 'library.json is missing "components" index (required; Standard sec 5.1).', "REQUIRED at Convergent+"), true, "the control");
+});
+
 test("the old words of a house rule count for that rule only", () => {
-  const f = (reqId) => ({ reqId, file: null, message: "a.md names b; this rule requires c" });
+  const f = (reqId) => ({ reqId, file: null, message: "RELEASE-NOTES.md is empty; this rule requires c" });
   const old = (reqId) => [{ reqId, message: "; Gold requires c", reason: "known" }];
   assert.ok(matchSuppression(f("G5"), old("G5")), "the control: G5 did say that");
   assert.equal(matchSuppression(f("U6"), old("U6")), null, "U6 never did");
