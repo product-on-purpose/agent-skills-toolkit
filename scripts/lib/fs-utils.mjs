@@ -119,13 +119,16 @@ export function readJsonSafe(p, { allowBom = false } = {}) {
   }
 }
 
-/** Absolute paths of immediate subdirs of <root>/skills that contain a SKILL.md. */
+/**
+ * Absolute paths of immediate subdirs of <root>/skills that contain a SKILL.md. A link whose target is gone
+ * is skipped, as walkAgentDocs() does: statSync() throws on it, and one dead link must not stop the whole run.
+ */
 export function listSkillDirs(root) {
   const skillsRoot = path.join(root, "skills");
   if (!existsSync(skillsRoot) || !statSync(skillsRoot).isDirectory()) return [];
   return readdirSync(skillsRoot)
     .map((name) => path.join(skillsRoot, name))
-    .filter((dir) => statSync(dir).isDirectory() && fileExists(path.join(dir, "SKILL.md")));
+    .filter((dir) => existsSync(dir) && statSync(dir).isDirectory() && fileExists(path.join(dir, "SKILL.md")));
 }
 
 /**
@@ -290,17 +293,19 @@ export function listWorkflowFiles(root) {
 }
 
 /**
- * Recursively list file paths under dir (absolute). [] if dir missing. A subdirectory whose real path
- * lies outside `dir` (a symlink escaping it) or was already entered (a symlink loop) is skipped: this
- * helper knows no plugin root of its own, so the directory it was given is the containment root.
+ * Recursively list file paths under dir (absolute). [] if dir is missing or is not a directory. A
+ * subdirectory whose real path lies outside `dir` (a symlink escaping it) or was already entered (a symlink
+ * loop) is skipped: this helper knows no plugin root of its own, so the directory it was given is the
+ * containment root. A link whose target is gone is skipped too, because statSync() throws on it.
  */
 export function walkFiles(dir) {
-  if (!existsSync(dir)) return [];
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return [];
   const out = [];
   const seen = new Set([realPathOrNull(dir)]);
   const walk = (d) => {
     for (const entry of readdirSync(d)) {
       const full = path.join(d, entry);
+      if (!existsSync(full)) continue;
       if (statSync(full).isDirectory()) {
         if (!isInsideRoot(dir, full)) continue;
         const real = realPathOrNull(full);
