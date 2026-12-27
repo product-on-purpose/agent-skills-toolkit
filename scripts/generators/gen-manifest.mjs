@@ -40,16 +40,21 @@ export function renderManifest(ctx) {
   return JSON.stringify(obj, null, 2) + "\n";
 }
 
-/** Shared spine fields both native manifests carry, sourced from library.json. */
+/**
+ * Shared spine fields both native manifests carry, sourced from library.json. JSON.stringify() leaves out a key
+ * whose value is undefined, so a field that library.json does not have is left out. Claude Code refuses to load
+ * a manifest with `"author": null`. A null that library.json holds ITSELF is copied as it is, because U8
+ * (manifests agree) compares the two files and would report a key that is gone.
+ */
 function nativeSpine(lib) {
   return {
-    name: lib.name ?? null,
-    version: lib.version ?? null,
-    description: lib.description ?? null,
+    name: lib.name,
+    version: lib.version,
+    description: lib.description,
     ...(lib.license ? { license: lib.license } : {}),
-    author: lib.author ?? null,
-    homepage: lib.homepage ?? null,
-    repository: lib.repository ?? null,
+    author: lib.author,
+    homepage: lib.homepage,
+    repository: lib.repository,
     keywords: Array.isArray(lib.keywords) ? lib.keywords : [],
   };
 }
