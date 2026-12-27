@@ -210,4 +210,4 @@ The rule check is deterministic: no model takes part. To repeat it, run `npx age
 | budget | scored | 1 | score 100/100 (0 of 1 flagged) | uncalibrated |
 | portability | scored | 1 | score 100/100 (0 of 1 flagged) | uncalibrated |
 | security | scored | 1 | score 100/100 (0 of 1 flagged) | uncalibrated |
-| currency | scored | 1 | 10 minor(s) behind; 1 finding(s) waived by the pin |  |
+| currency | scored | 1 | 11 minor(s) behind; 1 finding(s) waived by the pin |  |
