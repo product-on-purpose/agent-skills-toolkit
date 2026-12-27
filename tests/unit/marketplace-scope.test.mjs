@@ -627,7 +627,7 @@ test("aggregation: a failure when one member fails the rules IT CHOSE, and the r
   const siblings = tmp();
   try {
     writeMember(path.join(siblings, "alpha"), { name: "alpha", version: "0.1.0", tier: "universal" });
-    // Same tree and a Gold tier, but no config: the tier asks for nothing, so this member passes.
+    // Same tree and the highest tier, but no config: the field asks for nothing, so this member passes.
     writeMember(path.join(siblings, "tiered"), { name: "tiered", version: "0.1.0", tier: "advanced" });
     // Same again, and its own config asks for the house rules, which the seed does not satisfy.
     const overclaimer = writeMember(path.join(siblings, "overclaimer"), { name: "overclaimer", version: "0.1.0", tier: "advanced" });
@@ -1075,7 +1075,7 @@ test("a member's RESTRICTED-FIELD findings are identical whether it is graded al
   //
   // Neither existing test could see it, and that is the reason this one is end-to-end:
   //   - the A6 unit test hand-builds its `members` array, so it never exercises the real member build;
-  //   - the verdict-parity test compares tier/errors/warns/exitCode, and A6 is a scope-local WARN
+  //   - the verdict-parity test compares result/errors/warns/exitCode, and A6 is a scope-local WARN
   //     carrying reqId null, so it never enters a member's verdict at all.
   // A test that compares FIELD LISTS passes against this defect. Only comparing FINDINGS catches it.
   const root = tmp();

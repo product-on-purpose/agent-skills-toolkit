@@ -142,7 +142,7 @@ test("the Markdown and HTML reports render the trust action, escaped", () => {
       assert.ok(acted.length > 0, "the fixture must actually produce a trust action for this test to mean anything");
       const library = JSON.parse(readFileSync(path.join(dir, "library.json"), "utf8"));
       const forGate = r.findings.filter((x) => !x.suppressed).map((x) => ({ ...x, severity: x.effectiveSeverity ?? x.severity }));
-      const opts = { library, date: "2026-01-01", exitCode: gateExitFromFindings(forGate, library.tier).exitCode, reportType: "conformance" };
+      const opts = { library, date: "2026-01-01", exitCode: gateExitFromFindings(forGate).exitCode, reportType: "conformance" };
 
       const md = renderMarkdown(r, opts);
       assert.match(md, /Published-verdict trust action/, "the Markdown report shows it");
@@ -204,7 +204,7 @@ test("the Markdown and HTML reports render the trust action, escaped", () => {
 
 // --- the debt line says which held findings will gate, and no tier excuses any (ADR 0067) --------
 
-test("Standard debt tells a Convergent plugin that a Gold finding will gate it, because no tier holds it back", () => {
+test("Standard debt says that a held finding of a G rule will gate, because no tier holds it back", () => {
   const held = { ...f("error", "G4"), effectiveSeverity: "warn", ceiling: { pinned: "0.12", from: "error", to: "warn", due: "0.14", constraints: [{ cause: "until", due: "0.14" }] } };
   const line = standardDebtLine([held], "convergent");
   assert.match(line, /become gate-failing errors at Standard 0\.14/);
@@ -219,7 +219,7 @@ const heldAt = (reqId, due) => ({
   ceiling: { pinned: "0.12", from: "error", to: "warn", due, constraints: [{ cause: "until", due }] },
 });
 
-test("a Gold finding's due date is part of the one gating range, even for a universal tier", () => {
+test("the due date of a held G finding is part of the one gating range, whatever tier an older caller passes", () => {
   const line = standardDebtLine([heldAt("U6", "0.13"), heldAt("G4", "0.14")], "universal");
   assert.match(line, /2 finding\(s\)/, "both are counted");
   assert.match(line, /gate-failing errors from Standard 0\.13 onwards \(the last at 0\.14\)/);

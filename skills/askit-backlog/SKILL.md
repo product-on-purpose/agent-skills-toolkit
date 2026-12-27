@@ -2,8 +2,7 @@
 name: askit-backlog
 description: Creates, triages, and prunes a plugin's two backlogs (new-component proposals and enhancements) to the Advanced Skill Library Standard. Use when capturing a new-component proposal through the why-gate, prioritizing backlog items, or removing stale or completed entries.
 metadata:
-  version: 0.1.0
-  tier: universal
+  version: 0.1.1
   audience: intermediate
 ---
 
@@ -17,8 +16,8 @@ When the user proposes a new component, requests an enhancement, or wants to rev
 
 ## intake mode
 1. Decide which backlog: a new component (new-components.md) or a change to an existing one (enhancements.md).
-2. Apply the why-gate to a new-component proposal: is it warranted? is it a duplicate of an existing component, or really a mode of one? what tier and agent-targets? If it fails the gate (a duplicate, or a would-be mode), record the rationale and route it to enhancements instead.
-3. Record the item. New-components: proposed name, component type, target tier, agent-targets, rationale, status. Enhancements: the target component, the change, a why, and a how-to-apply.
+2. Apply the why-gate to a new-component proposal: is it warranted? is it a duplicate of an existing component, or really a mode of one? which agent-targets? If it fails the gate (a duplicate, or a would-be mode), record the rationale and route it to enhancements instead.
+3. Record the item. New-components: proposed name, component type, agent-targets, rationale, status. Enhancements: the target component, the change, a why, and a how-to-apply.
 
 ## triage mode
 1. Review open items; assign priority and, for enhancements, the target component or phase.
@@ -28,4 +27,4 @@ When the user proposes a new component, requests an enhancement, or wants to rev
 1. Remove items that shipped (now in the CHANGELOG) or that are stale or rejected, recording why.
 
 ## Scope
-Two backlogs, local-first and version-controlled (sec 7.1): RECOMMENDED at Bronze, REQUIRED at Silver+. The why-gate keeps the new-components backlog from collecting duplicates and would-be modes; consolidation (one skill per component type, modes over micro-skills) is the default answer, per the toolkit's own packaging decision.
+Two backlogs, local-first and version-controlled (sec 7.1). The Standard says that a plugin SHOULD keep them, and no rule checks it. The why-gate keeps the new-components backlog from collecting duplicates and would-be modes; consolidation (one skill per component type, modes over micro-skills) is the default answer, per the toolkit's own packaging decision.

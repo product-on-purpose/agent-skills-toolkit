@@ -8,12 +8,12 @@
 //               file and the re-derived one diverge.
 // why:          measured on main at 3ee7170 on 2026-09-19. Setting manifest.generated.json's `version`
 //               to 9.9.9 and its `standard` to 0.01 while library.json read 1.19.0 and 0.16 left
-//               `node scripts/check.mjs .` at "Tier: Advanced, 0 error(s), 0 warning(s)" AND the whole
+//               `node scripts/check.mjs .` at 0 errors and 0 warnings AND the whole
 //               suite at 1659 tests / 1655 pass / 0 fail. The file is generated, tracked, and named in
 //               INDEX.md as the agent index, and it was the only generated artifact in this tree with
 //               NO guard at all - each of the others was measured on 2026-09-19 rather than assumed.
-//               INDEX.md: hand-editing its first heading moves the gate from "Advanced, 0 errors" to
-//               "Convergent, 1 error" naming `index-drift` (`G4`), which regenerates and compares the
+//               INDEX.md: hand-editing its first heading moves the gate from Pass to Fail, with
+//               1 error from `index-drift` (`G4`), which regenerates and compares the
 //               whole document. The two NATIVE manifests: `U8` (manifest-drift) compares them against
 //               library.json, though only on `name` and `version` - its own docblock says so, and it
 //               never reads this file. docs/reference/standard-coverage.md: gen-standard-coverage
@@ -43,7 +43,7 @@
 //               It also fails rather than skips
 //               when a component's frontmatter version cannot be read, and carries a non-vacuity test.
 //               What is uncovered on that surface is the GATE - `S3` (components-index) matches by name
-//               only, so a third-party plugin's grade does not move on a version drift - and `S3` is a
+//               only, so a third-party plugin's result does not move on a version drift - and `S3` is a
 //               SPINE check that this change is forbidden to tighten. A second implementation here
 //               would be surface area, not coverage.
 // known-limits: this compares the resolved manifest against the generator's output, so a defect IN the
@@ -54,8 +54,8 @@
 //               reads only the committed file, so a manifest that is absent is reported as an error
 //               rather than passed, since the file is tracked.
 // not-a-check:  a HOUSE guard over this repository's own records. It has no reqId, is not registered in
-//               scripts/lib/registry.mjs, and no plugin's grade moves because of it - measured before and
-//               after: `node scripts/check.mjs .` reports Tier Advanced, 0 errors, 0 warnings both ways.
+//               scripts/lib/registry.mjs, and no plugin's result moves because of it - measured before and
+//               after: `node scripts/check.mjs .` reports 0 errors and 0 warnings both ways.
 //               It lives beside check-claim-citations, check-doc-enumerations and check-stale-state.
 
 import fs from "node:fs";

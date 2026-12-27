@@ -5,7 +5,7 @@
 //               a SEPARATE signal. Removes the file on any rejection so a partial or disagreeing
 //               artifact cannot survive for a later step or a consumer to pick up.
 // why:          round 2 of the pre-release adversarial review (v1.11.0): the SARIF renderer's own exit
-//               code is AMBIGUOUS at value 1 - it is both the expected code for a real failing grade
+//               code is AMBIGUOUS at value 1 - it is both the expected code for a plugin that fails
 //               (valid SARIF written, runGate().exitCode=1) and the ordinary code for an uncaught
 //               exception or a failed write (garbage or partial file, also exit 1). Comparing SARIF_EXIT
 //               to GATE_EXIT alone cannot tell these apart when both happen to be 1 - that collision is
@@ -31,7 +31,7 @@ import { readFileSync, existsSync, rmSync } from "node:fs";
 /**
  * Pure: structural validity ONLY - never an exit code (see file header for why that is kept separate).
  * Returns an array of problem strings; empty means the document's SHAPE is real, i.e. serialization
- * actually completed. This alone cannot prove the CONTENT is the right grade - only that it is not
+ * actually completed. This alone cannot prove the CONTENT is right - only that it is not
  * garbage, empty, or truncated.
  */
 export function validateSarifShape(doc) {

@@ -89,7 +89,7 @@ findings, emit exactly: `0 findings.`
 ## Why this is golden
 
 - **Claude-only asymmetry stated plainly** (sec 2.3, F-06, `authoring-output-styles.md`): the file opens with a bold "Claude-only." note and explains that the builder skill is portable but the artifact is not - setting expectations rather than silently emitting nothing for other targets.
-- **`agent-targets: [claude]` declared in frontmatter** (sec 2.3, U3): the metadata block carries `agent-targets: [claude]` explicitly, which is what the gate and human readers use to understand portability scope; omitting it would leave the portability claim implicit and unverifiable.
+- **`agent-targets: [claude]` declared in frontmatter** (sec 2.3): the metadata block carries `agent-targets: [claude]` explicitly, which is what the gate and human readers use to understand portability scope; omitting it would leave the portability claim implicit and unverifiable.
 - **Unambiguous when-to-use** (`authoring-output-styles.md`): the "When to use" section lists concrete trigger phrases ("brief," "terse," "just the findings") and an explicit negative boundary ("Do not activate for first-time explanations"), so the model can apply the style consistently rather than guessing.
 - **Concrete response shape with required and forbidden elements** (`authoring-output-styles.md`): the format is specified at the field level (severity tag, message, file path) and the forbidden list is specific (named elements like "Preamble" and "Closing summary"), not vague ("be concise"). The worked example makes the format machine-readable.
 - **Name matches the file and is kebab-case** (`authoring-output-styles.md`): `name: terse-analysis` matches the file `output-styles/terse-analysis.md` as the reference requires.
@@ -106,7 +106,7 @@ skills/askit-build-output-style/SKILL.md
 Parse the authored output-style frontmatter:
 
 ```
-$ node -e "import('./scripts/lib/frontmatter.mjs').then(m=>{const fs=require('fs');const t=fs.readFileSync('C:/Users/jpris/AppData/Local/Temp/claude/E--Projects-product-on-purpose-agent-skills-toolkit/07613de3-e6c0-404f-8ba0-4dadbc201dd3/scratchpad/style-test.md','utf8');console.log(JSON.stringify(m.parseFrontmatter(t).frontmatter,null,2));})"
+$ node -e "import('./scripts/lib/frontmatter.mjs').then(m=>{const fs=require('fs');const t=fs.readFileSync('<scratch>/style-test.md','utf8');console.log(JSON.stringify(m.parseFrontmatter(t).frontmatter,null,2));})"
 {
   "name": "terse-analysis",
   "description": "Formats Claude Code responses as compact, structured findings. Use when the user asks for brief or terse analysis output, or in diagnostic sessions where explanation is not needed.",
@@ -120,7 +120,7 @@ $ node -e "import('./scripts/lib/frontmatter.mjs').then(m=>{const fs=require('fs
 }
 ```
 
-Measure the description score (U5 applies to SKILL.md descriptions; measured here for quality assurance):
+Measure the description score (U5, description score, applies to SKILL.md descriptions; measured here for quality assurance):
 
 ```
 $ node -e "import('./scripts/checks/description-score.mjs').then(m=>console.log(m.scoreDescription('Formats Claude Code responses as compact, structured findings. Use when the user asks for brief or terse analysis output, or in diagnostic sessions where explanation is not needed.')))"

@@ -115,7 +115,7 @@ test("toGithubOutputLines accepts exitCode 2 (an operator error) and throws on a
   assert.deepEqual(
     toGithubOutputLines({ schemaVersion: 2, errorCount: 0, warnCount: 1, exitCode: 2, result: "could-not-run", operatorErrorCount: 1, advisoryLayer: "on", advisoryFindings: [] }),
     ["result=could-not-run", "errors=0", "warnings=1", "operator-errors=1", "advisory-count=0"],
-    "a plugin whose GRADE is clean but whose rubric did not load still projects its grade"
+    "a plugin without an error whose rubric did not load still gets its outputs"
   );
   assert.throws(
     () => toGithubOutputLines({ schemaVersion: 2, errorCount: 0, warnCount: 0, exitCode: 3, operatorErrorCount: 0 }),

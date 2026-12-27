@@ -28,7 +28,7 @@ test("meta declares U16, house, since 0.14, with no migration metadata", () => {
 
 test("a top-level sec 3.7 key with NO nested copy is reported as silently lost, and names its destination", () => {
   // The live case: all six shipped critique-skills skills declare `version` at the top level with no
-  // metadata block at all, violating a sec 3.7 REQUIRED rule invisibly at Convergent with 0 errors.
+  // metadata block at all, violating a sec 3.7 REQUIRED rule invisibly, with 0 errors.
   const f = check(ctxOf({ name: "demo", description: "d", version: "0.1.0" }));
   assert.equal(f.length, 1);
   assert.match(f[0].message, /nothing reads it there/);
@@ -65,7 +65,7 @@ test("THE VOCABULARY IS OPEN: an unknown top-level key is never a finding", () =
 test("PRESENCE, not nullishness: an explicit top-level `version: null` is still reported", () => {
   // `?? null` cannot distinguish an absent key from an explicitly null one, and an author who wrote
   // `version:` with no value has still put a declaration in the wrong place. This is the same defect
-  // shape the v1.13.0 round-8 tier fix corrected, which is why Object.hasOwn is load-bearing.
+  // shape that the v1.13.0 round-8 fix corrected, which is why Object.hasOwn is load-bearing.
   const f = check(ctxOf({ name: "demo", version: null }));
   assert.equal(f.length, 1);
   assert.match(f[0].message, /declares "version" at the top level/);

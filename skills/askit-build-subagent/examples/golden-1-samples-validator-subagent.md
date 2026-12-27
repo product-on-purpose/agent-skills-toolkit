@@ -1,6 +1,6 @@
 # Golden example: drift-detection subagent with chain declaration
 
-**Demonstrates:** authoring a new subagent (`askit-samples-validator`) that has a bounded job, a declared `chain`, and the full set of required frontmatter fields - plus the three companion artifacts a chain declaration creates: the `_chain-permitted.yaml` entry, the `library.json` registration, and the G3 eval file.
+**Demonstrates:** authoring a new subagent (`askit-samples-validator`) that has a bounded job, a declared `chain`, and the full set of required frontmatter fields - plus the three companion artifacts a chain declaration creates: the `_chain-permitted.yaml` entry, the `library.json` registration, and the eval file for G3 (chain tests).
 **Provenance:** authored by `askit-build-subagent` create mode on 2026-07-26 during the SP2b metered authoring pass; raw run artifact under the gitignored `_local/audit/eval-runs/2026-07-26/`.
 
 ## Input
@@ -11,7 +11,7 @@ User asked: "Create a subagent for askit-build-samples validate mode. It should 
 |---|---|
 | Name (kebab-case, equals file basename) | `askit-samples-validator` |
 | Bounded job | Drift detection: re-run a skill's `examples/` and `evals/` against current behavior; report each case that no longer holds as an error |
-| Narrowest tools | `Read` (inspect evidence files), `Bash` (run `node scripts/evaluate.mjs` when a drift case requires a gate pass) |
+| Narrowest tools | `Read` (inspect evidence files), `Bash` (run `npx agent-skills-toolkit evaluate` when a drift case requires a gate pass) |
 | Chain (invoked components) | `askit-evaluator` - delegates conformance gate runs when drift touches a Standard requirement |
 | Targets | Claude only (`agent-targets: [claude]`) - Codex v0.135 plugins cannot ship subagents (Standard sec 3.3) |
 | Parent skill | `askit-build-samples` validate mode |
@@ -20,7 +20,7 @@ User asked: "Create a subagent for askit-build-samples validate mode. It should 
 
 ## Output
 
-These artifacts live as fenced blocks because creating them for real would change the plugin's graded component set (S3 `components-index` would gain a new subagent entry; S4 `chain-contract` would need the new `_chain-permitted.yaml` edge). The paths shown are where they would be written.
+These artifacts live as fenced blocks because creating them for real would change the plugin's set of components (S3 (component list) would gain a new subagent entry; S4 (agent chains) would need the new `_chain-permitted.yaml` edge). The paths shown are where they would be written.
 
 ---
 
@@ -47,7 +47,7 @@ metadata:
 The delegated drift-detection role behind `askit-build-samples` validate mode. Reads the skill's `examples/` goldens and anti-examples and re-runs the `evals/` triggering set, reporting any case where the current behavior no longer matches the authored evidence. Read-only for all direct checks; delegates conformance assessment to `askit-evaluator` when a finding requires a gate run.
 
 ## Tools
-`Read` to inspect `examples/` and `evals/` files; `Bash` to run `node scripts/evaluate.mjs <target> --json` for drift that touches a Standard requirement. Chain to `askit-evaluator` when a drift case requires a full conformance pass (Standard sec 7.2, 8.3). No write access: drift detection must not mutate the evidence it is checking.
+`Read` to inspect `examples/` and `evals/` files; `Bash` to run `npx agent-skills-toolkit evaluate <target> --json` for drift that touches a Standard requirement. Chain to `askit-evaluator` when a drift case requires a full conformance pass (Standard sec 7.2, 8.3). No write access: drift detection must not mutate the evidence it is checking.
 
 ## Steps
 1. Read each file under `skills/<name>/examples/` and compare its stated output against the current skill body and references.
@@ -72,11 +72,11 @@ askit-samples-validator:
   - askit-evaluator
 ```
 
-Note: `agents/_chain-permitted.yaml` is not edited by this golden - the instruction for SP2b authoring prohibits editing it because doing so would affect the plugin's real gate state. A real `askit-build-subagent` create-mode run would edit the file as step 5 of the builder pattern.
+Note: `agents/_chain-permitted.yaml` is not edited by this golden - the instruction for SP2b authoring prohibits editing it because doing so would affect the plugin's real gate state. A real `askit-build-subagent` create-mode run would edit the file in step 6.
 
 ---
 
-### `library.json` registration (S3 `components-index`)
+### `library.json` registration (S3)
 
 Add to `library.json` under `components.subagents`:
 
@@ -95,7 +95,7 @@ S3 requires every subagent file on disk to have a matching entry in `components.
 
 ### `evals/samples-validator-to-evaluator.eval.json` (G3 obligation)
 
-A `chain` declaration creates a G3 `library-regression` obligation: there must be an eval file covering the edge. The eval for `askit-samples-validator -> askit-evaluator`:
+A `chain` declaration creates an obligation where G3 is switched on: there must be an eval file covering the edge. The eval for `askit-samples-validator -> askit-evaluator`:
 
 ```json
 {
@@ -104,7 +104,7 @@ A `chain` declaration creates a G3 `library-regression` obligation: there must b
   "cases": [
     {
       "given": "a validate-mode run where a golden sample's stated output diverges from the skill's current gate result",
-      "expect": "askit-samples-validator delegates to askit-evaluator, which runs node scripts/evaluate.mjs and returns findings; askit-samples-validator reports those findings as drift errors"
+      "expect": "askit-samples-validator delegates to askit-evaluator, which runs npx agent-skills-toolkit evaluate and returns findings; askit-samples-validator reports those findings as drift errors"
     },
     {
       "given": "a validate-mode run where all golden samples and eval expectations still match current behavior",
@@ -118,7 +118,7 @@ A `chain` declaration creates a G3 `library-regression` obligation: there must b
 
 ## Why this is golden
 
-- **All required frontmatter fields present (Standard sec 3.8, authoring-subagents.md):** `name` equals the file basename; `description` states what AND when with concrete trigger keywords (U5 score: 1.0); `tools` is the narrowest set (Read + Bash only - no Write because assessment must not mutate what it checks, sec 9); `metadata` carries `version`, `status`, `agent-targets: [claude]`, and `chain`, which lists only the one component it actually invokes.
+- **All required frontmatter fields present (Standard sec 3.8, authoring-subagents.md):** `name` equals the file basename; `description` states what AND when with concrete trigger keywords (score of U5 (description score): 1.0); `tools` is the narrowest set (Read + Bash only - no Write because assessment must not mutate what it checks, sec 9); `metadata` carries `version`, `status`, `agent-targets: [claude]`, and `chain`, which lists only the one component it actually invokes.
 - **Chain safety demonstrated end-to-end (Standard sec 3.6, authoring-subagents.md):** The `chain` declaration requires two `_chain-permitted.yaml` entries (parent-to-subagent and subagent-to-callee), a `library.json` entry (S3), and a G3 eval file. The golden shows all four. Showing only the subagent definition without its companion artifacts would leave the gate in error.
 - **Claude-only scope is explicit (Standard sec 3.3):** `agent-targets: [claude]` is declared; the Codex constraint is stated in the Input table. There is no Codex artifact because Codex v0.135 plugins cannot ship subagents (Standard sec 3.3).
 - **Tool scoping reasoning included (sec 9):** The Tools section explains WHY each tool is present and WHY write access is withheld. A reader can verify the grant without reading the full Standard.
@@ -138,7 +138,7 @@ import('./scripts/lib/frontmatter.mjs').then(m => {
 "
 ```
 
-Output (run against `C:/Users/jpris/AppData/Local/Temp/claude/.../scratchpad/askit-samples-validator.md`, frontmatter updated to the recommended string form for `metadata.chain`):
+Output (run against `<scratch>/askit-samples-validator.md`, frontmatter updated to the recommended string form for `metadata.chain`):
 
 ```json
 {
@@ -176,7 +176,7 @@ node -e "JSON.parse(require('fs').readFileSync('<chain-eval-path>','utf8')); con
 OK
 ```
 
-Run against `C:/Users/jpris/AppData/Local/Temp/claude/.../scratchpad/samples-validator-to-evaluator.eval.json`.
+Run against `<scratch>/samples-validator-to-evaluator.eval.json`.
 
 ### Link verification
 

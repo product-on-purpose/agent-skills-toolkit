@@ -4,7 +4,7 @@ title: "skills/askit-migrate/evals - folder guide"
 
 # skills/askit-migrate/evals
 
-The skill triggering eval sets for askit-migrate. Each file declares what it covers per the G3 format.
+The skill triggering eval sets for askit-migrate. Each file declares what it covers in the format that G3 (chain tests) uses.
 
 ## Inventory
 

@@ -445,7 +445,7 @@ test(
     assert.match(r.stdout, /ADR 0042/);
     assert.match(r.stdout, /claude plugin validate/);
     assert.match(r.stdout, /skills-ref/);
-    // The live, currently-real documented exception (ADR 0043 - Bronze scaffold defaults a minimal
+    // The live, currently-real documented exception (ADR 0043 - the plugin scaffold defaults a minimal
     // native manifest): templates/seed-plugin fails --strict on a missing author, on purpose, and the
     // harness must ANNOTATE that line rather than print a bare, unexplained [FAIL].
     assert.match(r.stdout, /\[FAIL, documented exception: ADR 0043\]\s+templates\/seed-plugin/);

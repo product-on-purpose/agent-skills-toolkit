@@ -2,7 +2,7 @@
 
 Curated, user-facing highlights. For the full technical history see [`CHANGELOG.md`](CHANGELOG.md).
 
-Every tier named below carries the same scope. *This tier reports structural conformance to a written Standard - deterministic and reproducible; it is not a content review, a safety audit, or a statement that the skills work. The full evaluation report also carries a health number beside the tier (ADR 0063); it is informational and never changes this tier.* See [what a tier does not certify](docs/explanation/limitations.md). This note is deliberately in the STANDING header rather than a footer: a footer would sit inside the oldest release's section and be extracted into that release's body by `check-release-notes-section.mjs`.
+Every result covers less than it may seem to. *A result covers the rules that ran and nothing else. It is deterministic and reproducible. It is not a content review, a safety audit, or a statement that the skills work.* See [what a result does not cover](docs/explanation/limitations.md). Entries for 1.24.0 and earlier speak of tiers, which are retired. This note stays in the header so that no release body picks it up.
 
 ## 1.24.0 - 2026-12-25
 

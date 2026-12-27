@@ -11,10 +11,10 @@
 //               for all five; the pre-registered cut points in health-constants.mjs still gate the two
 //               falsifiable tests, which ask whether a fixture falls below a fixed floor, never whether
 //               that floor was validated by the (too-small) labelled corpus.
-// why:          E61 (the tier certifies file shape, so a 33-file placeholder plugin earns Advanced,
-//               0 errors, 0 warnings) needed a surface beside the tier that a placeholder plugin
-//               cannot score well on. D-01 (a health number beside the tier) was ruled ADOPT for
-//               reports by ADR 0063 on exactly that evidence.
+// why:          a plugin of 33 placeholder files passes every rule with 0 errors and 0 warnings, so a
+//               report needed something beside the result that such a plugin cannot score well on.
+//               ADR 0063 adopted the health number for reports on exactly that evidence, which is backlog
+//               item E61 (the tier certifies file shape)
 // used-by:      scripts/evaluate.mjs (evaluate(), evaluateComponent(): the report object's `health`
 //               field); scripts/lib/marketplace/evaluate-marketplace.mjs (gradeMember(), ADR 0063 sec 1
 //               "each member's... health sit in that member's entry"); scripts/lib/result-render.mjs

@@ -1,6 +1,6 @@
 # Golden example: chain contract with two caller edges
 
-**Demonstrates:** authoring `agents/_chain-permitted.yaml` for a plugin where two skills each chain to subagents, showing the orphan and phantom error classes and the G3 eval-coverage obligation each permitted edge creates.
+**Demonstrates:** authoring `agents/_chain-permitted.yaml` for a plugin where two skills each chain to subagents, showing the errors for a missing contract, an orphan and a phantom, and the eval case that G3 (chain tests) asks for on each permitted edge.
 **Provenance:** authored by `askit-build-chain-contract` create mode on 2026-07-26 during the SP2b metered authoring pass; raw run artifact under the gitignored `_local/audit/eval-runs/2026-07-26/`.
 
 ## Input
@@ -47,12 +47,25 @@ metadata:
 
 ### Step 2: diagnose the broken state before writing the contract
 
-Before the contract file exists, `node scripts/evaluate.mjs . --json --profile house` reports:
+The maintainer switches on the two house rules that look at chains, S4 (agent chains) and G3 (chain tests), in `askit.config.json`:
+
+```json
+{ "profile": "core", "rules": { "S4": "error", "G3": "error" } }
+```
+
+The outputs in this example are from a run on 2026-12-26 in a copy of the plugin. Before the contract file exists, `npx agent-skills-toolkit check .` reports one error:
 
 ```
-[S4] ORPHAN  skills/da-draft/SKILL.md   chain "da-draft -> da-writer" is not permitted by agents/_chain-permitted.yaml
-[S4] ORPHAN  skills/da-review/SKILL.md  chain "da-review -> da-grader" is not permitted by agents/_chain-permitted.yaml
-[S4] ORPHAN  skills/da-review/SKILL.md  chain "da-review -> da-writer" is not permitted by agents/_chain-permitted.yaml
+  [error/house] chain-contract (S4): chaining is used (a component declares a frontmatter `chain:` or _workflows/ is present) but agents/_chain-permitted.yaml is missing (chain contract is REQUIRED when chaining is used; Standard sec 3.6).  -> agents/_chain-permitted.yaml
+
+Fail: 13 core rules, and 2 house rules this plugin chose. 20 house rules not run.
+```
+
+With a contract that permits only `da-draft`, S4 reports the two calls of `da-review` as orphans. This block and the one in step 4 show only the lines of S4. G3 already reports its own errors, which step 5 clears:
+
+```
+  [error/house] chain-contract (S4): "da-review" declares (frontmatter chain) that it may invoke "da-grader" but agents/_chain-permitted.yaml does not permit "da-review" -> "da-grader" (orphan; Standard sec 3.6).  -> agents/_chain-permitted.yaml
+  [error/house] chain-contract (S4): "da-review" declares (frontmatter chain) that it may invoke "da-writer" but agents/_chain-permitted.yaml does not permit "da-review" -> "da-writer" (orphan; Standard sec 3.6).  -> agents/_chain-permitted.yaml
 ```
 
 An **orphan** is a `chain:` declaration in a skill's frontmatter that the contract does not permit.
@@ -62,7 +75,7 @@ An **orphan** is a `chain:` declaration in a skill's frontmatter that the contra
 ```yaml
 # Chain contract for doc-assistant.
 # One entry per caller; lists every callee that caller may invoke.
-# Re-run evaluate after editing: node scripts/evaluate.mjs . --json --profile house
+# Re-run after editing: npx agent-skills-toolkit check .
 
 da-draft:
   - da-writer
@@ -74,17 +87,23 @@ da-review:
 
 ### Step 4: what a phantom looks like (and how to catch it)
 
-If the contract named a component that does not exist on disk, evaluate reports a **phantom**:
+If the contract names a component that does not exist on disk, for example `da-ghostwriter` below `da-draft`, the check reports a **phantom**:
 
 ```
-[S4] PHANTOM agents/_chain-permitted.yaml  entry "da-ghostwriter" names a component not found on disk
+  [error/house] chain-contract (S4): chain-permitted contract entry "da-draft" -> "da-ghostwriter" points at a missing component (phantom; Standard sec 3.6).  -> agents/_chain-permitted.yaml
 ```
 
 Fix a phantom by correcting the misspelled name, removing the stale entry, or creating the missing component. A phantom means the contract is ahead of reality.
 
-### Step 5: the G3 eval-coverage obligation each edge creates
+### Step 5: the eval case that G3 asks for on each edge
 
-Every permitted edge must have a corresponding `covers: { chain: [...] }` eval-set case so the `library-regression` check (G3) finds coverage. For each of the two caller edges above, add a behavior case in `evals/da-draft.eval.json` and `evals/da-review.eval.json`:
+G3 wants a file in the root `evals/` for every permitted edge. `covers.chain` holds exactly one caller and one callee, so the three edges above need three files. Until they exist, the check fails with one line for each edge. This is the first:
+
+```
+  [error/house] library-regression (G3): chain "da-draft -> da-writer" has no eval/regression case under evals/ (every chained invocation MUST carry at least one eval case - G3). Add evals/<name>.eval.json with "covers": { "chain": ["da-draft", "da-writer"] }.  -> evals/
+```
+
+`evals/da-draft-to-writer.eval.json`:
 
 ```json
 {
@@ -99,29 +118,44 @@ Every permitted edge must have a corresponding `covers: { chain: [...] }` eval-s
 }
 ```
 
+`evals/da-review-to-grader.eval.json`:
+
 ```json
 {
-  "covers": { "chain": ["da-review", "da-grader", "da-writer"] },
-  "description": "Coverage for da-review delegating to da-grader and da-writer.",
+  "covers": { "chain": ["da-review", "da-grader"] },
+  "description": "Coverage for the da-review -> da-grader delegation edge.",
   "cases": [
     {
-      "given": "da-review invokes da-grader then da-writer on a docs page",
-      "expect": "da-grader grades the page and da-writer revises the gaps; da-review surfaces the result"
+      "given": "da-review hands a docs page to da-grader",
+      "expect": "da-grader returns the list of gaps, and da-review keeps it for the next call"
     }
   ]
 }
 ```
 
-### Step 6: confirm the gate is clean after the fix
+`evals/da-review-to-writer.eval.json`:
+
+```json
+{
+  "covers": { "chain": ["da-review", "da-writer"] },
+  "description": "Coverage for the da-review -> da-writer delegation edge.",
+  "cases": [
+    {
+      "given": "da-review passes the gaps from da-grader to da-writer",
+      "expect": "da-writer revises the gaps, and da-review returns the revised page"
+    }
+  ]
+}
+```
+
+### Step 6: confirm that the check passes after the fix
 
 ```
-$ node scripts/evaluate.mjs . --json --profile house
-{
-  "result": "pass",
-  "errors": 0,
-  "warnings": 0,
-  "findings": []
-}
+$ npx agent-skills-toolkit check .
+
+Pass: 13 core rules, and 2 house rules this plugin chose. 20 house rules not run.
+
+0 error(s), 0 warning(s).
 ```
 
 S4 is now clean: every `chain:` invocation is permitted (no orphans) and every contract entry names an on-disk component (no phantoms).
@@ -129,9 +163,9 @@ S4 is now clean: every `chain:` invocation is permitted (no orphans) and every c
 ## Why this is golden
 
 - **Conditional MUST in action** (sec 3.6, `authoring-chain-contracts.md`): the contract is authored because inter-component invocations exist - this golden does not ship an empty contract for ceremony, and it does not skip the contract when chains do exist.
-- **Orphan and phantom both illustrated** (S4): step 2 shows the exact S4 error messages for an orphan (missing contract permission) and step 4 shows the exact message for a phantom (contract entry naming a missing component), so a reader can recognize both failure modes.
+- **Orphan and phantom both illustrated** (S4): step 2 shows the exact S4 error messages for a missing contract and for an orphan (missing contract permission), and step 4 shows the exact message for a phantom (contract entry naming a missing component), so a reader can recognize both failure modes.
 - **Two-caller structure** (sec 3.6): the contract has two top-level entries (`da-draft` and `da-review`), and `da-review` lists two callees (`da-grader` and `da-writer`), exercising the multi-callee case that a single-edge example would miss.
-- **G3 eval obligation per edge** (G3, `askit-build-samples` sec 7.2 / sec 8.3): step 5 shows the `covers: { chain: [...] }` eval-set case format that `library-regression` requires for each permitted edge, making the connection between the contract and the sample-set requirement explicit.
+- **One eval case per edge** (G3, sec 8.3): step 5 shows the `covers.chain` pair that G3 looks for on each permitted edge, so the connection between the contract and the eval files is explicit.
 - **Format matches the real toolkit contract** (sec 3.6): the YAML shape mirrors `agents/_chain-permitted.yaml` in the toolkit itself (one top-level key per caller, a list of callees), so the example is ground-truthed against a working example.
 
 ## Verification

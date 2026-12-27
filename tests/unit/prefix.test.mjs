@@ -12,7 +12,7 @@ test("meta declares S2, a house rule", () => {
   assert.equal(meta.provenance, "house");
 });
 
-test("golden silver fixture has prefix sf- - no error", () => {
+test("golden silver-fixture has prefix sf- - no error", () => {
   const r = check(loadPlugin(path.join(FIXTURES, "golden/silver-fixture")));
   assert.equal(r.filter((f) => f.severity === "error").length, 0);
 });

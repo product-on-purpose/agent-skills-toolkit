@@ -17,8 +17,8 @@
 // badge generator sets the same precedent for the same reason.
 //
 // IT NEVER FAILS THE SITE BUILD ON ITS OWN CONTENT. A gate failure is a normal, expected verdict -
-// `evaluate` and `check` exit non-zero when the grade is failing, and publishing a failing grade is
-// the entire point of publishing the grade. What DOES fail this script is being unable to write the
+// `evaluate` and `check` exit non-zero when the plugin fails, and publishing a failure is
+// the entire point of publishing the result. What DOES fail this script is being unable to write the
 // artifacts at all, because a Pages deploy that silently serves nothing is the stale-front-door defect
 // the badge exists to retire.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -43,10 +43,10 @@ export const RESULT_FILES = Object.freeze(["result.json", "tier-report.json"]);
  * Run one report CLI and return its stdout.
  *
  * A NON-ZERO EXIT IS NOT AN ERROR HERE, and conflating the two is the trap this function exists to avoid:
- * `check` and `evaluate` exit non-zero to report a failing grade, so treating that as a failure
- * would publish reports only while the repository was green - exactly backwards, since a failing grade is
- * the one a reader most needs to see. Only an empty result or a process that could not start is a
- * failure, and both are distinguishable from a grade.
+ * `check` and `evaluate` exit non-zero to report a plugin that fails, so treating that as an error
+ * would publish reports only while the repository was green - exactly backwards, since a failure is
+ * what a reader most needs to see. Only an empty output or a process that could not start is an
+ * error, and both can be told apart from a result.
  */
 function runReport(argv, cwd) {
   const r = spawnSync(process.execPath, argv, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });

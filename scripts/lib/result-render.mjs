@@ -10,7 +10,7 @@ import { provenanceByReq, ruleKind } from "./registry.mjs";
 import { claimsEdition, commandFolder, commandOf, exitCodeOf, NO_EDITION_CLAIMED, RESULT, RESULT_SCOPE_SENTENCE, resultWord, RULES_URL, SHORT_PROFILE_NAMES, withCommandOf } from "./run-result.mjs";
 import {
   folderOf, componentInventory, effSev, escapeHtml, healthBandText, healthMeasurementText,
-  htmlAdvisoryBand, htmlReleaseReadiness, htmlSeal, htmlSection, inert, mdTable, SCRIPT, STYLE,
+  htmlAdvisoryBand, htmlReleaseReadiness, htmlSeal, htmlSection, inert, mdTable, SCRIPT, shown, STYLE,
 } from "./report-shared.mjs";
 
 // One row per possible outcome of a rule, in the order a reader cares about. `css` names the badge and matrix
@@ -93,8 +93,8 @@ export function deriveResultModel(report, opts = {}) {
   const warns = (report.findings ?? []).filter((f) => !f.operator && !f.suppressed && effSev(f) === "warn").length;
   return {
     isSkill: report.scope === "component",
-    subject: lib?.name ?? (report.scope === "component" ? report.components?.[0]?.name : null) ?? folderOf(report),
-    version: lib?.version ?? null,
+    subject: shown(lib?.name) ?? (report.scope === "component" ? report.components?.[0]?.name : null) ?? folderOf(report),
+    version: shown(lib?.version),
     verdict: report.verdict,
     result: report.result,
     notice: report.tierRetirementNotice ?? null,
@@ -104,7 +104,7 @@ export function deriveResultModel(report, opts = {}) {
     word: resultWord(report.result, warns),
     edition: claimsEdition({ data: lib }) ? `v${lib.standard}` : null,
     agentTargets: Array.isArray(lib?.["agent-targets"]) ? lib["agent-targets"] : null,
-    prefix: lib?.prefix ?? null,
+    prefix: shown(lib?.prefix),
     inventory: inventoryOf(lib, Array.isArray(report.components) ? report.components : []),
     profile: SHORT_PROFILE_NAMES[report.profile] ?? report.profile ?? null,
     mode: report.mode ?? null,

@@ -205,7 +205,7 @@ export function isolateChangelogSection(changelogText, version) {
 
 /** Every "| Tests | ... |" row of STATUS.md's current-state table, in document order. Collected with
  *  matchAll - never just the first match (round-6 adversarial review, Finding 1: the identical
- *  first-match-only defect round-5 fixed in check-readme-version.mjs's tier-claim scan was
+ *  first-match-only defect round-5 fixed in a claim scan of check-readme-version.mjs was
  *  reintroduced here, in a brand-new file, in the same commit - a correct first row followed by a
  *  stale second row passed unseen). Returns [] (distinct from throwing) when no row's first cell is
  *  exactly "Tests" (case-insensitive); evaluateReleaseCounts treats that as a missing anchor and
@@ -323,7 +323,7 @@ export function evaluateReleaseCounts({ root, version, tapText, versionIsShipped
     );
   }
   // Exactly one "| Tests |" row is required (the same "exactly one" treatment
-  // check-readme-version.mjs already gives its own single-labeled-bullet claim, the tier claim): a
+  // check-readme-version.mjs already gives its own single-labeled-bullet claim, the rules claim): a
   // table stating two counts at once is a defect in its own right, even before either row's content
   // is inspected. Every row found is still checked for a disagreeing count below, so a stale SECOND
   // row is named specifically rather than only reported as "ambiguous".

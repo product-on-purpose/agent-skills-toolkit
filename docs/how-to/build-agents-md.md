@@ -19,17 +19,19 @@ Verbose, generated-looking AGENTS.md files measurably reduce agent task success 
 
 ## 3. Sync the component section
 
-    node scripts/generators/sync-agents-md.mjs
+Ask your agent to run `askit-build-agents-md` in improve mode when components change. It brings the component section up to date.
 
-renders the component list from `library.json` so it cannot drift. Regenerate it when components change instead of hand-editing.
+In a clone of this toolkit you can also print the list of your skills:
 
-**This generator ships with the plugin, not with the npm package.** The npm package carries the grading gate and `STANDARD.md` only. If you installed that way and want the component section kept current, ask your agent to run `askit-build-agents-md` in improve mode instead.
+    node scripts/generators/sync-agents-md.mjs /path/to/your-plugin
+
+The command prints the section and writes nothing, so paste the output into `AGENTS.md`. It lists skills only. The npm package does not contain it.
 
 ## 4. Validate
 
-    node scripts/evaluate.mjs . --json
+    npx agent-skills-toolkit evaluate . --json --profile house
 
-AGENTS.md presence is checked by U2 (anatomy); the description and instruction-budget rules apply.
+U2 (root agent guide) checks that `AGENTS.md` exists. It is a house rule, so the command adds `--profile house`. It does not read the file, so an old component list or a dead link passes. Read the page through once yourself.
 
 ## See also
 

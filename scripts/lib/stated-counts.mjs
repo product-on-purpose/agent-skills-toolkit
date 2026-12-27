@@ -11,11 +11,11 @@
 //               STATED_COUNT_RE and check-readme-version.mjs's skill/checks matchAll loops, so a
 //               false claim like "1,720 tests, 0 failures" matched on the substring "720 tests, 0
 //               failures" and passed. Three instances of two defects, each written fresh per call
-//               site instead of named once, is the same shape of mistake as the duplicated tier
-//               mapping two review rounds earlier. This module is the one place the rule lives now;
+//               site instead of named once, is the same shape of mistake as a mapping that was written
+//               twice two review rounds earlier. This module is the one place the rule lives now;
 //               both consuming scripts import it rather than writing their own copy.
 // used-by:      scripts/check-release-counts.mjs, scripts/check-readme-version.mjs,
-//               tests/unit/stated-counts.test.mjs
+//               tests/unit/stated-counts.test.mjs, tests/unit/gen-rules.test.mjs
 
 /**
  * Regex SOURCE (a string, no flags - compile it into a caller's own RegExp) of a complete integer
@@ -41,6 +41,16 @@ export const INT_TOKEN_SRC = "(?<![\\d,])(\\d+(?:,\\d{3})*)(?!\\d)";
 export function normalizeCount(token) {
   return Number(String(token).replace(/,/g, ""));
 }
+
+/**
+ * The number of all rules, in the wordings that the documentation uses: "all 35 rules", "has 35 rules", "with 35
+ * rules" and "the 35 rules do not change". Group 1 is the number. A plain "the N rules" is not one of them,
+ * because a page may speak of a part, as in "one of the 13 rules".
+ */
+export const RULE_TOTAL_CLAIMS = [
+  new RegExp(`\\b(?:all|has|with) ${INT_TOKEN_SRC} rules\\b`, "gi"),
+  new RegExp(`\\bthe ${INT_TOKEN_SRC} rules do not change\\b`, "gi"),
+];
 
 /**
  * Every "<complete integer> <label>" occurrence in `text` (e.g. label "skills" over "1,024

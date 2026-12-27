@@ -5,6 +5,9 @@ This example uses a **genuine past change to the agentskills.io specification**,
 `2d3e01f`, the parent of `6868401` ("docs: fix name field character range to include digits",
 2026-05-16). Running the watcher against that pin reproduces the detection of that real change.
 
+The last block of the output, "Rules this change lands on", is from a run on 2026-12-26. The tool has worded
+that block differently since then. The rest is the run of 2026-07-27.
+
 ## Command
 
     node scripts/standards-watch.mjs . --pin skills/askit-standards-watch/examples/pin-historical-2026-05-15.json
@@ -27,13 +30,13 @@ This example uses a **genuine past change to the agentskills.io specification**,
         the body of "#### `name` field" changed (a1044f25ca27d099 -> 5f781114ba5da147); read the diff and decide whether it is normative
         touches: U3, U4
 
-    Checks a delta lands on (resolved from docs/reference/universal-checks.md)
+    Rules this change lands on
       U3  scripts/checks/frontmatter-valid.mjs
-          Every component's frontmatter parses and carries a `name` and a `description`
-          Standard sec 3.1 | tier universal | since 0.x | vendor-cited
+          Every skill's header parses, and has a name, and a description within the length limit. The characters and the length of the name are checked only where it equals the folder name. Where it differs, U4 (name matches folder) reports that instead.
+          Standard sec 3.1, 3.8 | core rule | since 0.x | vendor-cited
       U4  scripts/checks/name-matches-dir.mjs
-          A component's declared `name` equals its directory in kebab-case
-          Standard sec 3.1 | tier universal | since 0.x | vendor-cited
+          A skill's name equals its folder name.
+          Standard sec 3.1 | core rule | since 0.x | vendor-cited
 
 Exit code `1`.
 
@@ -62,6 +65,7 @@ reading two files, and it is exactly the conclusion the tool declined to reach o
 
 ## Note on reproducibility
 
-Re-running this after the upstream changes again will show additional deltas on top of this one. That
-is correct behavior, not drift in the example: the historical pin is a fixed point, and the distance
+Re-running this after the upstream changes again will show additional deltas on top of this one. The run
+of 2026-12-26 did: the upstream had also reworded the constraint of `metadata`, so the verdict was
+`material-change`. That is correct behavior, not drift in the example: the historical pin is a fixed point, and the distance
 from it grows.

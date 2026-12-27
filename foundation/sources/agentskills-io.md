@@ -4,7 +4,7 @@ title: "Source record - the agentskills.io specification"
 
 # agentskills.io specification
 
-The upstream the Universal tier tracks. `STANDARD.md` sec 6 states as normative text that **where agentskills.io evolves, the Universal tier MUST track it**; higher tiers remain this Standard's domain.
+The upstream that the Standard tracks. `STANDARD.md` sec 6 states as normative text that **where agentskills.io evolves, Section 3.1 and the core rules that rest on it MUST track it**; the rest remains this Standard's domain.
 
 | | |
 | --- | --- |
@@ -29,11 +29,11 @@ This is also why `askit-standards-watch` is a separate skill from `askit-capabil
 
 | Path | Role | Touches |
 | --- | --- | --- |
-| `docs/specification.mdx` | normative prose | `U3`, `U4`, `U5`, `U6`, `U7` |
+| `docs/specification.mdx` | normative prose | `U3` (valid header), `U4` (name matches folder), `U5` (description score), `U6` (links resolve), `U7` (body length) |
 | `skills-ref/src/skills_ref/validator.py` | reference implementation | validator parity |
 | plus two further `skills-ref` sources | reference implementation | validator parity |
 
-`docs/specification.mdx` is the complete format specification for Agent Skills: what `STANDARD.md` sec 3.1 restates, and what the Universal tier claims to be a strict superset of. Its last upstream commit at pin time was `217be548` (2026-08-04, *"clarify metadata"*), re-pinned under [ADR 0040](../../docs/internal/decisions/0040-re-pin-agentskills-after-an-editorial-metadata-clarification.md).
+`docs/specification.mdx` is the complete format specification for Agent Skills: what `STANDARD.md` sec 3.1 restates, and what sec 6 says this Standard is a strict superset of. Its last upstream commit at pin time was `217be548` (2026-08-04, *"clarify metadata"*), re-pinned under [ADR 0040](../../docs/internal/decisions/0040-re-pin-agentskills-after-an-editorial-metadata-clarification.md).
 
 ## A measured skew that is expected, not a defect
 
@@ -43,4 +43,4 @@ The pin tracks the `skills-ref` files by **git blob SHA-1 of their source bytes 
 
 ## What this surface holds up
 
-The entire Universal tier (`STANDARD.md` sec 6), and through validator parity, the claim that a conforming plugin is accepted by the upstream's own reference implementation.
+Section 3.1 of the Standard and the core rules that rest on it (`STANDARD.md` sec 6), and through validator parity, the claim that a conforming plugin is accepted by the upstream's own reference implementation.

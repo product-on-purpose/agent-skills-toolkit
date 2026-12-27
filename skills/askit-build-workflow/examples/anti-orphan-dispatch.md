@@ -1,6 +1,6 @@
 # Anti-example: a chain edge with no permitting contract entry
 
-**Demonstrates the mistake:** a workflow body that claims a step dispatches the next skill internally, but the invoking skill has no `chain:` frontmatter declaration and the contract has no matching entry. Both `S5` and `S4` are silent. The Standard's sec 3.4 requirement is real; the deterministic gate is not.
+**Demonstrates the mistake:** a workflow body that claims a step dispatches the next skill internally, but the invoking skill has no `chain:` frontmatter declaration and the contract has no matching entry. Both `S5` (workflow steps) and `S4` (agent chains) are silent. The Standard's sec 3.4 requirement is real; the deterministic gate is not.
 **Provenance:** authored by `askit-build-workflow` create mode on 2026-07-26 during the SP2b metered authoring pass; raw run artifact under the gitignored `_local/audit/eval-runs/2026-07-26/`.
 
 ## Input
@@ -51,11 +51,11 @@ This workflow is wrong for the following reasons stated in the next section.
 
 The phrase "automatically delegates to `askit-evaluate`" means `askit-migrate` dispatches `askit-evaluate` as an inter-component invocation. Standard sec 3.4 says every chaining step MUST be permitted by a chain contract (sec 3.6). This invocation is not permitted.
 
-**`S5` (workflow-skills) does not catch it.**
+**`S5` (workflow steps) does not catch it.**
 
 S5 reads the workflow's frontmatter `steps` key and checks that each named skill exists on disk. Both `askit-migrate` and `askit-evaluate` exist. S5 emits 0 errors. The check does not read the body and has no knowledge of whether any skill dispatches another.
 
-**`S4` (chain-contract) does not catch it either.**
+**`S4` (agent chains) does not catch it either.**
 
 S4 reads each component's `metadata.chain` (a comma-separated string, the recommended shape, or a YAML list; falling back to a legacy top-level `chain:` in either shape), then checks: does the contract permit every declared invocation (orphan check), and does every contract entry name a component that exists (phantom check)?
 
@@ -70,7 +70,7 @@ The deterministic workflow-step permission check is a planned enhancement to the
 **The body has two more deficiencies independent of the permission gap:**
 
 - No named artifacts handed between steps. "receives the plugin root" is vague; the handoff should name the exact value passed (e.g., the plugin root path as a string).
-- No failure branches. What does the runner do if `askit-migrate` cannot produce a gap report because `library.json` is absent?
+- No failure branches. What does the runner do if `askit-migrate` cannot produce a gap report because the result is "Could not run"?
 
 ## What the builder does instead
 
@@ -107,15 +107,15 @@ Input: the foreign plugin root path.
 
 Output: a gap report listing which rules fail and why, the core rules first, including error counts.
 
-Artifact handed on: the plugin root path and the gap report (or a note that `library.json` is absent and `adopt` mode must run first).
+Artifact handed on: the plugin root path and the gap report, with the list of components that lie outside the standard folders.
 
-Exit criterion: the gap report is produced. If `library.json` is absent, halt and run `askit-migrate` adopt mode before restarting this arc.
+Exit criterion: the gap report is produced. If the result is "Could not run", halt, correct what the message names, and restart this arc.
 
 Failure: if the directory structure is too non-standard to map, surface the raw listing and halt.
 
 **Step 2: `askit-evaluate` (conformance mode)**
 
-Input: the plugin root from step 1 (only reachable if step 1 confirmed `library.json` exists).
+Input: the plugin root from step 1.
 
 Output: per-rule conformance report, result, error count.
 
@@ -123,15 +123,15 @@ Artifact handed on: `{ result, errors, warnings }` summary.
 
 Exit criterion: report produced with a result of `pass` or `fail` and an error count. The runner decides what to do about a `fail`.
 
-Failure: if `askit-evaluate` cannot locate `library.json`, re-run step 1 in adopt mode to scaffold it, then re-run both steps.
+Failure: if the result is `could-not-run`, correct what the message names, then re-run both steps.
 
 ## Why this order matters
 
-Assess must come before grade: the grader assumes a parseable `library.json`. Running step 2 on a repo that step 1 would have flagged as pre-manifest wastes a run. Steps cannot be swapped.
+Assess must come before the final report. The check sees only the components in the standard folders, and step 1 finds the ones that lie elsewhere. Without step 1, a pass in step 2 would say nothing about them. Steps cannot be swapped.
 
 ## No chain contract is owed
 
-The runner reads step 1's output and then manually invokes step 2. No component dispatches another. Standard sec 3.6 is a CONDITIONAL MUST: required only if a component invokes another. No contract entry is needed.
+The runner reads step 1's output and then manually invokes step 2. No component dispatches another. Standard sec 3.6 is a CONDITIONAL MUST: required only if a component invokes another. No contract entry is needed. With the house rule `S4` switched on, the plugin still needs the file itself, because it has a workflow, and `{}` is enough.
 
 ## Exit criteria
 
@@ -166,8 +166,8 @@ The deterministic gate does NOT detect this mistake. Here is exactly what each c
 
 | Check | Reads | Catches | Does NOT catch |
 |---|---|---|---|
-| `S5` (workflow-skills) | the workflow's frontmatter `steps` | a step naming a skill not on disk | anything about permission or dispatch |
-| `S4` (chain-contract) | each component's `metadata.chain` (string or list; falling back to a legacy top-level `chain:`) + the contract file | an orphan (declared chain without a matching contract entry) and a phantom (contract entry with no matching component) | the workflow's `steps` list; a dispatch that is not declared |
+| `S5` (workflow steps) | the workflow's frontmatter `steps` | a step naming a skill not on disk | anything about permission or dispatch |
+| `S4` (agent chains) | each component's `metadata.chain` (string or list; falling back to a legacy top-level `chain:`) + the contract file | an orphan (declared chain without a matching contract entry) and a phantom (contract entry with no matching component) | the workflow's `steps` list; a dispatch that is not declared |
 
 A workflow body that claims a dispatch but has no `metadata.chain` declaration on the invoking skill is invisible to both checks. The gate reports 0 errors. The author must inspect the body by hand and confirm: does any step claim to dispatch the next? If yes, is the dispatching skill's `metadata.chain` declared? Is the contract entry present? The answers must all be yes, or the arc must be re-framed as runner-driven.
 
@@ -186,6 +186,6 @@ If this entry is added but `askit-migrate` never actually dispatches `askit-eval
 
 1. **Phantom on rename.** The day `askit-evaluate` is renamed, S4 will emit a phantom error for this contract entry. A phantom is noise; it makes real phantoms harder to see and requires cleanup on every rename.
 
-2. **A G3 eval obligation for a call that never fires.** Once it is switched on, the house rule `G3` (`library-regression`) requires at least one `evals/*.eval.json` with `"covers": {"chain": ["askit-migrate", "askit-evaluate"]}` for every edge in the contract. A contract entry for an invocation that never happens creates an eval obligation that can never be satisfied by a real run. An eval covering an edge the contract no longer permits is itself a stale-case finding.
+2. **An eval obligation for a call that never fires.** Once it is switched on, the house rule `G3` (chain tests) requires at least one `evals/*.eval.json` with `"covers": {"chain": ["askit-migrate", "askit-evaluate"]}` for every edge in the contract. A contract entry for an invocation that never happens creates an eval obligation that can never be satisfied by a real run. An eval covering an edge the contract no longer permits is itself a stale-case finding.
 
 The lesson: declare contract entries per edge, deliberately, after confirming the dispatch is real. The body is where you write down why.

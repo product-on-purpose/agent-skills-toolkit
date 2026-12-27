@@ -7,14 +7,14 @@ level: beginner
 
 # docs/explanation
 
-Explanation of the concepts behind the toolkit: architecture, conformance and tiers, the glossary, and the FAQ.
+Explanation of the concepts behind the toolkit: architecture, core and house rules, the glossary, and the FAQ.
 
 ## Inventory
 
 - `architecture-internals.md` - the "architecture internals" page.
 - `architecture.md` - the "architecture" page.
 - `comparison.md` - the "how agent-skills-toolkit compares" page.
-- `conformance-and-tiers.md` - the "conformance and tiers" page.
+- `core-and-house-rules.md` - why there are two kinds of rule, and what a result says.
 - `document-map.md` - the "document map" page.
 - `faq.md` - the "faq" page.
 - `limitations.md` - the "limitations" page.

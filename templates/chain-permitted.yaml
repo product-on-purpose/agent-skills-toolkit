@@ -1,5 +1,7 @@
 # Permitted inter-component invocations (Standard sec 3.6).
 # One entry per caller; list the components it MAY invoke. Omit this file entirely
 # if no component invokes another (the conditional MUST: no empty governance files).
+# One exception: a plugin with a workflow and no call needs this file with only {} in it when the house
+# rule S4 (agent chains) is switched on.
 example-caller-skill:
   - example-callee-subagent

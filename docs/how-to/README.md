@@ -7,11 +7,12 @@ level: beginner
 
 # docs/how-to
 
-Task-oriented guides for building each component type and climbing from one tier to the next.
+Task-oriented guides for building each component type, running the check and releasing.
 
 ## Inventory
 
 - `add-eval-coverage.md` - the "add eval coverage" page.
+- `add-house-rules.md` - switching on the house rules that fit a plugin.
 - `adopt-a-foreign-repo.md` - the "adopt a foreign repo" page.
 - `build-a-chain-contract.md` - the "build a chain contract" page.
 - `build-a-command.md` - the "build a command" page.
@@ -26,14 +27,13 @@ Task-oriented guides for building each component type and climbing from one tier
 - `build-samples.md` - the "build samples" page.
 - `build-settings.md` - the "build settings" page.
 - `choose-agent-targets.md` - the "choose agent targets" page.
-- `climb-from-bronze-to-silver.md` - the "climb from bronze to silver" page.
 - `cut-a-release.md` - the "cut a release" page.
 - `deprecate-a-component.md` - the "deprecate a component" page.
 - `drop-the-tier.md` - moving a plugin from a tier to the core rules plus the house rules it needs.
 - `emit-for-multiple-agents.md` - the "emit for multiple agents" page.
 - `install-and-run-via-npm.md` - the "install and run via npm" page.
+- `manage-multiple-plugins.md` - the "manage several plugins and a marketplace" page.
 - `manage-templates.md` - the "manage templates" page.
-- `manage-multiple-plugins.md` - the "manage-multiple-plugins" page.
 - `manage-the-backlog.md` - the "manage the backlog" page.
 - `record-a-decision.md` - the "record a decision" page.
 - `run-the-gate-in-github-actions.md` - the "run the gate in GitHub Actions" page.

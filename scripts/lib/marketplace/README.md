@@ -4,10 +4,10 @@ title: "scripts/lib/marketplace - folder guide"
 
 # scripts/lib/marketplace
 
-The third evaluation scope (ADR 0039, marketplace-scope evaluation). Plugin scope grades one plugin and
-component scope grades one skill; this grades a **catalogue** - a directory whose
+The third evaluation scope (ADR 0039, marketplace-scope evaluation). Plugin scope checks one plugin and
+component scope checks one skill; this checks a **catalogue** - a directory whose
 `.claude-plugin/marketplace.json` lists member plugins - and reports the defects that exist only in the
-union of its members and are therefore invisible to grading them one at a time.
+union of its members and are therefore invisible when they are checked one at a time.
 
 Kept as its own folder deliberately. The Standard's canonical home is decided to be
 `agent-plugins/standards/` (that repository's ADR 0001) with the physical move sequenced separately;
@@ -40,7 +40,7 @@ entry** is a defect and does, while a member **absent from this machine** is an 
 ## What this folder deliberately does not do
 
 - **Fetch anything.** ADR 0039 question 1 defers remote fetch-at-sha, so a run answers "what would the
-  next re-pin grade", not "what do installers get". The pin sha, entry version, graded sha and
+  next re-pin get", not "what do installers get". The pin sha, entry version, graded sha and
   divergence marker are unconditional report columns precisely so that limit is disclosed rather than
   hidden.
 - **Emit a numbered spine check.** Every finding here carries `reqId: null`. ADR 0039 question 3 chose

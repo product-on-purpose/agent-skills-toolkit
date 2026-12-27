@@ -2,8 +2,7 @@
 name: askit-build-settings
 description: Creates and improves a plugin's settings and permissions per target and recommends least-privilege allowlists. Use when authoring settings, scoping permissions, wiring environment variables, or registering hooks in settings.
 metadata:
-  version: 0.1.0
-  tier: universal
+  version: 0.1.1
   audience: advanced
 ---
 
@@ -27,4 +26,4 @@ When authoring settings, scoping permissions, wiring environment variables, or r
 1. For a given component or plugin, recommend the minimal allowlist (the narrowest tool set and path scope it needs) and flag any over-grant. This is the `permission-advisor` role, folded in as a mode rather than a separate skill.
 
 ## Scope
-Settings are partly cross-agent: Claude Code `settings.json` is the rich surface; Codex `config.toml` supports a subset. Least privilege and secret hygiene are Universal security rules (sec 9). Hook authoring itself is `askit-build-hook`; this skill wires a hook's registration entry. Status line registration is `askit-build-statusline`.
+Settings are partly cross-agent: Claude Code `settings.json` is the rich surface; Codex `config.toml` supports a subset. Least privilege and secret hygiene are the security rules of the Standard (sec 9). Hook authoring itself is `askit-build-hook`; this skill wires a hook's registration entry. Status line registration is `askit-build-statusline`.

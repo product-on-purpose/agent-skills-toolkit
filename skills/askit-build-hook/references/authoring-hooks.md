@@ -29,7 +29,8 @@ Stop, PermissionRequest). Choosing an event outside that intersection narrows `a
 at emission time. Codex plugin-hook ingestion is a known moving target: verify it against the current
 CLI when you build, and declare what actually works.
 
-**`G1` consequence.** [hook-documentation.mjs](../../../scripts/checks/hook-documentation.mjs) requires
+**What `G1` (hook write-ups) asks for.** This house rule
+([hook-documentation.mjs](../../../scripts/checks/hook-documentation.mjs)) requires
 a non-empty `matcher` on exactly the two tool-matched events, `PreToolUse` and `PostToolUse`. On other
 events a matcher is ignored by the runtime, so writing one there is misleading rather than harmless:
 a reader will believe the hook is scoped when it is not.
@@ -84,7 +85,7 @@ exits 0 and emits:
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "Blocked: this tool call would write em-dash (U+2014) to disk. Replace with an ASCII hyphen with spaces (' - ') or restructure with a comma, colon, or sentence break (the Standard's U10 no-dash rule)."
+    "permissionDecisionReason": "Blocked: this tool call would write em-dash (U+2014) to disk. Replace with an ASCII hyphen with spaces (' - ') or restructure with a comma, colon, or sentence break (the no-dash house style of the agent-skills-toolkit plugin)."
   }
 }
 ```
@@ -176,7 +177,8 @@ nothing.
   spaces; the repo's own registration quotes it for exactly that reason.
 - `G1` requires every action to carry a `type` from `command`, `http`, `mcp_tool`, `prompt`, `agent`,
   and treats an entry with no actions, or a bare non-object entry, as an error.
-- Declare the hook in `library.json` `components.hooks` as `{ name, version, status }`.
+- Declare the hook in `library.json` `components.hooks` as `{ name, version, status }`, if that file has a
+  `components` object. No rule asks for the entry.
 - Claude also supports registration in `settings.json` and in component frontmatter; a **plugin**
   should use `hooks/hooks.json` so the hook travels with the install.
 
@@ -211,15 +213,18 @@ hook exists at all.
 Add the crash behavior to the failure line. "Denies on X with message Y; allows on a malformed payload
 so a hook bug cannot wedge the session" is a complete failure statement. "Blocks bad writes" is not.
 
-## Gold consequence
+## The eval that goes with a hook
 
-`G3` (library-regression) requires each registered hook **event** to carry at least one eval under
-`evals/` declaring `"covers": { "hook": "<event>" }`. Adding a hook adds that obligation, so plan the
-eval with the hook rather than discovering it when the house rule `G3` runs.
+The house rule `G3` (chain tests) requires each registered hook **event** to carry at least one eval under
+`evals/` at the root of the plugin, declaring `"covers": { "hook": "<event>" }`. If the plugin switches
+`G3` on, adding a hook adds that obligation, so plan the eval with the hook. A third house rule, `G9`
+(source headers), then asks for four header lines in every script under `hooks/`. A fourth, `G8` (folder
+READMEs), asks for a `hooks/README.md` with a `title` in its header and an `## Inventory` list of the files
+in that folder.
 
 ## Validate
 
-    node scripts/evaluate.mjs . --json --profile house
+    npx agent-skills-toolkit check . --json --profile house
 
 Hook documentation is checked by the house rule `G1`, and `G1` checks the registration's structure
 only. The four documented facts, the actionable message, idempotency, and the crash behavior are yours
@@ -227,8 +232,9 @@ to verify by hand and to state in the docs.
 
 ## See also
 
-- [STANDARD.md](../../../STANDARD.md) - sec 3.5 (hook spec), sec 2.3 and 2.6 (Advanced tier and `G1`),
+- [STANDARD.md](../../../STANDARD.md) - sec 3.5 (hook spec), sec 2.6 (the house rules, with `G1`),
   sec 9 (least privilege and fail safe).
-- [Gold checks](../../../docs/reference/gold-checks.md) - `G1` and the `G3` eval-set format.
+- [The rules](../../../docs/reference/rules.md) - `G1` (hook write-ups).
+- [Add eval coverage](../../../docs/how-to/add-eval-coverage.md) - the format of a `G3` (chain tests) case.
 - [hooks/README.md](../../../hooks/README.md) and
   [hooks/no-dashes.mjs](../../../hooks/no-dashes.mjs) - the worked hook, documented and implemented.

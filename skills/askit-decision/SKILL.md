@@ -2,8 +2,7 @@
 name: askit-decision
 description: Creates and maintains a plugin's decision records (MADR ADRs) and RFCs in docs/internal, and the summary TL;DR companion for long decision docs. Use when recording an architecture decision, drafting an RFC to evolve the Standard, or generating the TL;DR for a decision doc.
 metadata:
-  version: 0.1.0
-  tier: universal
+  version: 0.1.1
   audience: advanced
 ---
 
@@ -17,9 +16,9 @@ When the user makes or records an architecture decision, proposes a change to th
 
 ## adr mode
 1. Pick the next ADR number (`docs/internal/decisions/NNNN-title.md`).
-2. Author MADR: Status, Date, Deciders, Context, Decision drivers, Considered options, Decision outcome, Consequences. Copy `templates/adr.md`.
+2. Author MADR: Status, Date, Deciders, Context, Decision drivers, Considered options, Decision outcome, Consequences. Copy [`templates/adr.md`](../../templates/adr.md).
 3. Add the mandatory `## TL;DR` (Decision / Why / Status) immediately under the title (ADR 0021 convention).
-4. Fill the `## Implementation sites` section: run `grep -rn "<key behavioral terms>" scripts/` to find every file and function that carries the decision. List each as a bullet: file path, function name, one sentence on what property of the decision it enforces. A vague entry ("the report renderer") is obviously wrong; a useful entry names the file and function so a future reader can verify without searching. ADRs that are governance-only with no code implementation say so explicitly.
+4. Fill the `## Implementation sites` section: search the plugin's code, for example with `grep -rn "<key behavioral terms>" scripts/`, to find every file and function that carries the decision. List each as a bullet: file path, function name, one sentence on what property of the decision it enforces. A vague entry ("the report renderer") is obviously wrong; a useful entry names the file and function so a future reader can verify without searching. ADRs that are governance-only with no code implementation say so explicitly.
 5. ADRs are immutable once accepted; supersede rather than rewrite.
 
 ## rfc mode

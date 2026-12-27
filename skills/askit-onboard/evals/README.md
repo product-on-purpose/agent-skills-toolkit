@@ -4,7 +4,7 @@ title: "skills/askit-onboard/evals - folder guide"
 
 # skills/askit-onboard/evals
 
-The skill triggering eval set for askit-onboard. Declares what it covers per the G3 format.
+The skill triggering eval set for askit-onboard. Declares what it covers in the format that G3 (chain tests) uses.
 
 ## Inventory
 

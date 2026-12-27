@@ -2,8 +2,7 @@
 name: askit-template-manager
 description: Creates and maintains a plugin's global templates directory so the scaffolders produce consistent components. Use when adding a template, updating an existing one, or keeping templates in sync with the component shapes they scaffold.
 metadata:
-  version: 0.1.0
-  tier: universal
+  version: 0.1.1
   audience: advanced
 ---
 
@@ -25,4 +24,4 @@ When adding a template, updating an existing one, or keeping the templates in sy
 2. Keep templates minimal: a skeleton, not a full example (samples live with their skill via `askit-build-samples`).
 
 ## Scope
-Templates are the single source of scaffold shape: one place to fix, so a contract change does not have to be chased across every builder. The discipline is that a template stays conformant - the `seed-plugin/` template, for instance, is asserted to pass the Bronze anatomy (`tests/unit/init-anatomy.test.mjs`). Templates hold skeletons; the eval-set and sample CONTENT a skill ships is authored by `askit-build-samples`.
+Templates are the single source of scaffold shape: one place to fix, so a contract change does not have to be chased across every builder. The discipline is that a template stays conformant - the `seed-plugin/` template, for instance, is asserted to pass the core rules (`tests/unit/init-anatomy.test.mjs`). Templates hold skeletons; the eval-set and sample CONTENT a skill ships is authored by `askit-build-samples`.

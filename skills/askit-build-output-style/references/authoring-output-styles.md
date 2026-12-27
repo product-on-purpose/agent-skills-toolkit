@@ -1,6 +1,6 @@
 # Authoring an output style (reference)
 
-The bar for a Claude Code output style (Claude-only, Standard sec 2.3, Advanced tier).
+The bar for a Claude Code output style (Claude-only, Standard sec 2.3).
 
 ## What an output style is
 

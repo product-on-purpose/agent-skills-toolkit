@@ -60,7 +60,7 @@ const shortSha = (s) => (typeof s === "string" && s.length >= 7 ? s.slice(0, 7) 
 
 /**
  * The disclosure sentence, printed on every collection report in every format, never conditionally.
- * A run answers "what would the next re-pin grade", not "what do installers get", and a reader who
+ * A run answers "what would the next re-pin get", not "what do installers get", and a reader who
  * skims the pin columns can still over-read a pass unless the limit is stated in words.
  */
 const COLLECTION_LIMIT_NOTE =
@@ -138,7 +138,7 @@ function renderCollectionMarkdown(report, opts = {}) {
   if (m.findings.length === 0) {
     out.push("No cross-member findings. The catalogue parses, every entry resolves or is honestly reported, no two members collide on a component name, and every entry version agrees with its member's own manifest.");
   } else {
-    out.push("These are the defects that exist only BETWEEN members. No member's own gate reports any of them.");
+    out.push("These are the defects of the catalogue and between its members.");
     out.push("");
     out.push(mdTable(["Severity", "Class", "Finding"], m.findings.map((f) => [f.severity, f.check, f.message])));
   }
@@ -290,7 +290,7 @@ function renderCollectionHtml(report, opts = {}) {
       ${htmlSection("s01b", "--", "What this run actually graded", "Stated in words, not left to the pin columns alone.", `<div class="aside"><h4>Scope of this verdict</h4><p>${escapeHtml(COLLECTION_LIMIT_NOTE)}</p></div>`)}
       ${htmlSection("s02", "02", "Member ledger", "One row per catalogue entry, with the pin columns shown unconditionally.", ledger + warnedBody + retiredBody)}
       ${htmlSection("s03", "03", "Not graded, and why", "The difference between a broken artifact and an incomplete workstation.", notResolvedBody)}
-      ${htmlSection("s04", "04", "Collection findings", "Defects that exist only between members; no member's own gate reports these.", findingsBody)}
+      ${htmlSection("s04", "04", "Collection findings", "Defects of the catalogue and between its members.", findingsBody)}
       ${htmlSection("s05", "05", "Advisory", "Deterministic, and structurally unable to move the verdict.", advisoryBody)}
       ${htmlSection("s06", "06", "Report metadata", "Provenance for this evaluation.", metaBody)}
     </div>

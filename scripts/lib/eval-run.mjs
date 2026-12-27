@@ -313,7 +313,7 @@ export function runOne(entry, opts = {}, deps = {}) {
       `the gate seam and the render seam disagree on this run's verdict for ${target}: ` +
       `gate (via "npm run check") says ${summary.errors}E / ${summary.warns}W, render (via "npm run evaluate") says ` +
       `${rendered.errors}E / ${rendered.warns}W. Storing a disagreeing verdict without flagging it records ` +
-      `the wrong subject's grade; check whether this target needs a different scope or --subpath (the --subpath ` +
+      `the wrong subject's result; check whether this target needs a different scope or --subpath (the --subpath ` +
       `component-scope gap this refusal was first built for), or whether the gate seam's own scope handling needs widening.`,
       "seam-scope-mismatch"
     );

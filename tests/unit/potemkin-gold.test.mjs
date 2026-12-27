@@ -25,10 +25,10 @@ const POTEMKIN = path.join(FIXTURES, "audit-corpus/potemkin-gold");
  * `Do nothing.`; four of the nine docs pages read `Content for <its own title>.`. It is copied here
  * byte-for-byte from the audit's corpus.
  *
- * These are characterization tests. They assert what the gate DOES today, not what it should do. The
- * remedy - reporting something beside the result that a placeholder plugin cannot score well on - is
- * D-01 (a health score beside the tier), which is deferred. When D-01 lands, REWRITE these assertions
- * to the new behaviour; do not "fix" the fixture, and do not force this file green. The fixture's value
+ * These are characterization tests. They assert what the gate DOES, not that it is enough. The remedy is
+ * something beside the result that a placeholder plugin cannot score well on: the health number, which came
+ * with ADR 0063 and never changes a result. tests/unit/health-score.test.mjs holds that this fixture lands in
+ * its lowest substance band. Do not "fix" the fixture, and do not force this file green. The fixture's value
  * is precisely that it is empty.
  */
 test("E61 (the tier certifies file shape): a plugin of placeholder files passes every rule, clean", () => {
@@ -37,7 +37,7 @@ test("E61 (the tier certifies file shape): a plugin of placeholder files passes 
   const e = evaluate(POTEMKIN, { profile: "house" });
 
   assert.equal(e.verdict, "Pass: 13 core rules, and all 22 house rules this run chose.", "the placeholder plugin passes all 35");
-  assert.equal("tier" in e, false, "its declared tier earns it no grade");
+  assert.equal("tier" in e, false, "the tier in its library.json is not in the report");
   assert.equal(g.errorCount, 0);
   assert.equal(g.exitCode, 0, "the gate passes it");
   // Zero warnings is the load-bearing half. The fixture pins `"standard": "0.15"`, one minor behind the

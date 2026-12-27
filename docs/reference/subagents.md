@@ -10,11 +10,11 @@ tags: [subagents, chain, agents, reference]
 
 The seven askit subagents are bounded, read-only or narrowly scoped delegates that parent skills dispatch for specific phases of work. None owns its own conversation; each is invoked by a parent skill via the agent chain contract. Chain permissions are governed by `agents/_chain-permitted.yaml` - a subagent not listed there for a given parent may not be dispatched by that parent.
 
-**Five of the seven have a declared parent; two do not.** `askit-evaluator`, `askit-quality-grader`, `askit-reviewer`, `askit-skill-author`, and - since `askit-onboard` was added - `askit-explorer` each have a declared edge. Three skills declare a `chain:` today: `askit-build-skill`, `askit-evaluate`, and `askit-onboard`. The two remaining general-purpose delegates (`askit-file-ops`, `askit-file-search`) still appear nowhere in `_chain-permitted.yaml`, because no skill names them yet. `S4` (`chain-contract`) validates the edges that are declared rather than requiring every subagent to have one, so this passes the gate - but it does mean no skill may currently dispatch those two under the contract. They were authored ahead of the skills that will declare them. This page states that gap rather than implying a permission the contract does not grant.
+**Five of the seven have a declared parent; two do not.** `askit-evaluator`, `askit-quality-grader`, `askit-reviewer`, `askit-skill-author`, and - since `askit-onboard` was added - `askit-explorer` each have a declared edge. Three skills declare a `chain:` today: `askit-build-skill`, `askit-evaluate`, and `askit-onboard`. The two remaining general-purpose delegates (`askit-file-ops`, `askit-file-search`) still appear nowhere in `_chain-permitted.yaml`, because no skill names them yet. `S4` (agent chains) validates the edges that are declared rather than requiring every subagent to have one, so this passes the gate - but it does mean no skill may currently dispatch those two under the contract. They were authored ahead of the skills that will declare them. This page states that gap rather than implying a permission the contract does not grant.
 
 ## askit-evaluator
 
-**Purpose.** The delegated assessment role behind `askit-evaluate`. Runs `npx agent-skills-toolkit evaluate <target> --json` and reports findings grouped by severity and requirement ID, each with its file path and the remediation the message states. Read-only: it never edits the target.
+**Purpose.** The delegated assessment role behind `askit-evaluate`. Runs `npx agent-skills-toolkit evaluate <target> --json` and reports findings grouped by severity and requirement ID, each with its file path and the remediation the message states. If the target has an `askit.config.json`, it also reports the errors of core rules that this file hides. Read-only: it never edits the target.
 
 **Parent skill.** `askit-evaluate` (primary); also dispatched by `askit-skill-author` for post-authoring conformance checks.
 
@@ -27,9 +27,7 @@ The seven askit subagents are bounded, read-only or narrowly scoped delegates th
 
 **Purpose.** A bounded, read-only discovery delegate. Surveys a repository broadly and returns a structural map of its components and layout: what component types are present, where they live, what manifests exist, and what conventions the repo follows. It reads excerpts to locate and classify, not whole files, and never edits. The broad counterpart to `askit-file-search` (which resolves a single known query).
 
-**Parent skill.** `askit-onboard` (assess mode), where a foreign repo must be surveyed before a tier
-can be reported. `askit-migrate` (assess mode) is the same shape of discovery problem but still
-declares no `chain:` today.
+**Parent skill.** `askit-onboard` (assess mode), where a foreign repo must be surveyed before a result can be reported. `askit-migrate` (assess mode) is the same shape of discovery problem but still declares no `chain:` today.
 
 **Chain permissions** (from `agents/_chain-permitted.yaml`).
 - Permitted callers: `askit-onboard`
@@ -84,7 +82,7 @@ Under `askit-build-skill` its findings are partitioned by `scripts/lib/craft-rev
 
 ## askit-skill-author
 
-**Purpose.** The delegated authoring role behind `askit-build-skill`. Scaffolds `skills/<name>/` from the skill template, writes a conformant `SKILL.md` (frontmatter and body), emits native manifests for the declared agent targets (`gen-manifest --write --target=all`), and iterates to zero gate errors. Delegates conformance assessment to `askit-evaluator`. The one subagent in this set that has both read and write access plus Bash (needed for scaffolding and manifest generation).
+**Purpose.** The delegated authoring role behind `askit-build-skill`. Scaffolds `skills/<name>/` from the skill template, writes a conformant `SKILL.md` (frontmatter and body), adds the skill to every list that already names the plugin's skills one by one, emits native manifests for the declared agent targets (`gen-manifest --write`, with `--target=all`, `--target=claude` or `--target=codex`), and iterates to zero gate errors. `library.json` needs `author`, `homepage` and `repository` before that command, because it writes `null` for each one that is missing, and Claude Code then rejects its manifest. Delegates conformance assessment to `askit-evaluator`. Changes nothing when the plugin has a `SKILL.md` at its root and no `skills/` folder, because that skill has to move first. The one subagent in this set that has both read and write access plus Bash (needed for scaffolding and manifest generation).
 
 **Parent skill.** `askit-build-skill`.
 

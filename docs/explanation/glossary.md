@@ -7,9 +7,9 @@ level: beginner
 
 # Glossary
 
-The vocabulary here is strict on purpose, because two axes never mix. **Structure** is what a thing physically is: a component, a plugin, a workspace, a marketplace. **Quality** is how good a plugin is once graded: the Bronze, Silver or Gold designation it earns. A *skill library* is a grade, not a separate artifact.
+The vocabulary here is strict on purpose, because two axes never mix. **Structure** is what a thing physically is: a component, a plugin, a workspace, a marketplace. **Quality** is whether a plugin conforms to the Standard. A *skill library* is a property of a plugin, not a separate artifact.
 
-Every term below is defined in one sentence, and the sections run roughly in the order you meet these words elsewhere. Where you want the reasoning behind a rule rather than its meaning, the explanation pages carry that; where you want a check's history, [`universal-checks.md`](../reference/universal-checks.md) carries that.
+Every term below is defined in one sentence, and the sections run roughly in the order you meet these words elsewhere. Where you want the reasoning behind a rule rather than its meaning, the explanation pages carry that; where you want the details of a rule, [the rules](../reference/rules.md) has them.
 
 ## Structure - what a thing physically is
 
@@ -23,31 +23,31 @@ Every term below is defined in one sentence, and the sections run roughly in the
 
 **Marketplace** - a catalog that lists plugins for discovery and install, kept separate from any plugin it lists.
 
-## Quality - how good a plugin is
+## Quality - what a plugin conforms to
 
-**Skill library** - the grade a plugin earns by conforming to the Standard, a designation rather than an artifact you install.
+**Skill library** - the designation for a plugin that conforms to the Standard, a property rather than an artifact you install.
 
-**Tier** - a named rung of conformance the gate verifies and reports, each rung including every requirement of the rung below it.
+**Core rule** - one of the 13 rules that run for every plugin, each of which finds a plain defect or something that the documentation of Claude Code, Codex or the agentskills.io format rules out or advises against.
 
-**Bronze (Universal)** - the start line: portable, agent-agnostic files (valid skills, a minimal `library.json`, an `AGENTS.md`) that run unchanged on any agentskills.io-compliant agent, backed by checks `U1-U9` and `U11-U18`.
+**House rule** - one of the 22 rules that are this toolkit's own conventions and run only when a plugin or a run switches them on.
 
-**Silver (Convergent)** - the multi-agent rung: the machinery (subagents, commands, workflows, chain contracts, per-target emission, semver governance) emitted in the right format for every target agent, backed by `S1-S8` on top of Bronze.
+**Result** - what a run states about the rules that ran, which is Pass, Pass with warnings, Fail or Could not run.
 
-**Gold (Advanced)** - the self-proving summit: deep lifecycle plus self-hosting CI (documented hooks, regression-covered chains, drift-checked generated files, release notes, a deprecation policy), backed by `G1-G10` on top of Silver.
+**Waiver** - an entry under `suppressions` in `askit.config.json` that gives a reason and hides the findings of one rule that fit its `file` and its `message`, or every finding of that rule, also a later one, when it has neither.
 
-## The grading machinery
+## The checking machinery
 
 **The gate** - the deterministic core that decides pass or fail: `npx agent-skills-toolkit` runs the checks and exits with a real status code, so a plugin proves itself in CI rather than relying on an opinion.
 
 **Check** - one validation rule implemented as a portable module under `scripts/checks/`, emitting `error` or `warn` findings, where the gate fails on any `error` and never on a `warn` alone.
 
-**reqId** - the stable identifier a check backs, prefixed by tier (`U` Universal, `S` Convergent, `G` Advanced), so a finding points at exactly one requirement.
+**reqId** - the stable identifier a check backs, such as `U6` (links resolve), whose first letter (`U`, `S` or `G`) is kept from earlier editions and does not say whether the rule is a core rule or a house rule.
 
-**Spine** - the 35 checks the toolkit ships: `U1-U9` and `U11-U18` (Universal), `S1-S8` (Convergent), and `G1-G10` (Advanced), the gap at `U10` being a check retired in Standard v0.11 whose number was never reused.
+**Spine** - the 35 checks the toolkit ships: `U1-U9` and `U11-U18`, `S1-S8`, and `G1-G10`, the gap at `U10` being a check retired in Standard v0.11 whose number was never reused.
 
-**Burndown** - the actionable list the tier report hands back naming exactly what blocks the next tier, keyed to reqIds, so the climb reads as a worklist rather than a guess.
+**Edition** - one version of the Standard, such as 0.19, which a plugin pins in the field `standard` of its `library.json` so that later rules only warn.
 
-**Conformance** - the property of meeting a tier's requirements as the gate verifies them, with any claim above what is actually met flagged.
+**Conformance** - the property of a plugin that pins an edition of the Standard and has no error from a core rule at that edition, whatever its own settings waive or lower.
 
 **Eval (judgment-based evaluation)** - the behavioral and qualitative review the `askit-evaluate` skill can run beside the gate as opt-in evidence, which informs a decision but never makes one.
 
@@ -55,19 +55,19 @@ Every term below is defined in one sentence, and the sections run roughly in the
 
 ## Emission and the canonical files
 
-**library.json** - the authored single source of truth for a plugin's cross-agent metadata (name, version, tier, agent targets, prefix, component index), from which the native per-agent manifests are generated.
+**library.json** - the authored single source of truth for a plugin's cross-agent metadata (name, version, agent targets, prefix, component index), from which the native per-agent manifests are generated.
 
 **Emission** - generating each component in the correct format for each target agent from that one `library.json`, so Claude Code and Codex stay in lockstep.
 
-**Per-target manifest** - an agent's native manifest (Claude's `.claude-plugin/plugin.json`, Codex's `.codex-plugin/plugin.json`) generated from `library.json` and drift-checked, so a hand-edited one is an error.
+**Per-target manifest** - an agent's native manifest (Claude's `.claude-plugin/plugin.json`, Codex's `.codex-plugin/plugin.json`) generated from `library.json`, where `U8` (manifests agree) reports a version or a name that no longer matches.
 
 **Chain contract** - the `agents/_chain-permitted.yaml` file declaring, per component, which other components it may invoke, required only when chaining is actually used.
 
-**agentskills.io spec** - the open Agent Skills specification that the Standard is a strict superset of at the Universal tier, so a Bronze plugin's skills are portable across the broader ecosystem.
+**agentskills.io spec** - the open Agent Skills specification that the Standard is a strict superset of, so a skill that meets the Standard's skill rules is portable across the broader ecosystem.
 
 ## See also
 
-- [Conformance and tiers](conformance-and-tiers.md) - how the checks roll up into the tier a plugin satisfies.
-- [Universal checks](../reference/universal-checks.md) - every Bronze check, with its source file and how each one is discharged.
+- [Core rules and house rules](core-and-house-rules.md) - which rules run, and what a result says.
+- [The rules](../reference/rules.md) - every rule, with its source file and how to fix it.
 - [`STANDARD.md`](../../STANDARD.md) - the normative (RFC-2119) definitions these terms summarize.
 - [`README.md`](../../README.md) - the toolkit overview and the catalog of skills, subagents, and commands.

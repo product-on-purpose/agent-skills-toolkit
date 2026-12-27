@@ -25,6 +25,7 @@ const RETIRED_SYMBOLS = new Map([
   ["sectionFindings", "ADR 0067 (retire the tiers): printableFindings() replaced it, because no finding is above a tier"],
   ["migrateReport", "ADR 0067 (retire the tiers): the plan for a climb between tiers went with the option that made it"],
   ["marketplaceExitCode", "ADR 0067 (retire the tiers): a marketplace report states its own exitCode, like every other report"],
+  ["TIER_SCOPE_SENTENCE", "ADR 0067 (retire the tiers): RESULT_SCOPE_SENTENCE replaced it, because a report states a result"],
   ...["deriveModel", "statusFor", "declaredTier", "declLine", "htmlDeclLine"].map((name) =>
     [name, "ADR 0067 (retire the tiers): it belonged to the report about a ladder of tiers. deriveResultModel() builds the report now"]),
 ]);

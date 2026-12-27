@@ -36,10 +36,11 @@ Nothing. Report "unchanged since 2026-07-27" and stop.
 Optionally refresh the verification date so the next run's "unchanged since" is honest about when the
 claim was last checked:
 
-    npm run standards-watch -- --emit-pin --by "your name" > /tmp/pin.json
+    npm run --silent standards-watch -- --emit-pin --by "your name" > /tmp/pin.json
 
-Then review `/tmp/pin.json` and save it over the committed pin yourself. The only field that changes is
-`verified.date`. The command prints; it does not write.
+Then review `/tmp/pin.json` and save it over the committed pin yourself. Only the
+`verified` block changes: the new date, your name, and no `repoHeadSha`, which you copy over by hand if you
+keep it. The command prints; it does not write. `--silent` keeps npm's own two lines out of the file.
 
 ## Why the limits block is printed even on a clean run
 

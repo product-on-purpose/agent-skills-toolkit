@@ -21,7 +21,7 @@ test("every registered check returns an array synchronously (deterministic gate)
   assert.ok(Array.isArray(runAllChecks(ctx)));
 });
 
-// The 30-check spine: Bronze U1-U9, U11-U13 (12) + Silver S1-S8 (8) + Gold G1-G10 (10). Adding or
+// The 35-check spine: U1-U9 and U11-U18 (17) + S1-S8 (8) + G1-G10 (10). Adding or
 // removing a check is a deliberate spine change, so this count is asserted explicitly (it caught
 // silent +1 drift historically). Bump it WITH the check, never to make a red test green. U10
 // (no-dashes) was retired in Standard v0.11; U13 (skill-registration) was added in Standard v0.12 (ADR 0035);

@@ -16,7 +16,7 @@ Tiers are retired. Version 1.24.0 was the last one that read the `tier` in `libr
 - **It runs fewer rules.** Your tier used to switch house rules on. Steps 1 and 2 keep the ones you want.
 - **It fails on a house rule.** Your plugin declared a low tier and also asked for house rules above it. The tier used to turn those errors into notes, and now they count. Fix what the rule found, or set that rule to `"warn"` in `askit.config.json`.
 - **It stops with exit code 2.** A setting in `askit.config.json` has a value the check does not know. The message names it. Before, that was only a warning.
-- **It warns where it used to fail.** A skill whose name differs from its folder name (`U4`) fails the check only if you ask for that. Step 2 shows how.
+- **It warns where it used to fail.** U4 (name matches folder) fails the check only if you ask for that. Step 2 shows how.
 
 After the move, the check runs the 13 core rules, plus the house rules you name. [The rules](../reference/rules.md) lists all of them.
 
@@ -28,22 +28,15 @@ Your tier used to switch on a group of house rules. Most plugins need only a few
 - Your plugin passes the rule today.
 - The rule catches a broken reference or a stale file, and not a matter of style.
 
-These are common choices:
+[The table in Add house rules](add-house-rules.md#2-choose-the-ones-that-help) names the rules that fit each kind of plugin. For example, a plugin with a generated `INDEX.md` and a component list keeps G4 (index current) and S3 (component list).
 
-| If your plugin has | Keep |
-| --- | --- |
-| A generated `INDEX.md` | `G4` |
-| A component list in `library.json` | `S3`, and `S8` if your headers carry a status |
-| Subagents that call other components | `S4` |
-| Workflows | `S5` |
-| A Codex manifest beside the Claude one | `S1` and `S6`, together |
-| Commands | `S7` |
+To see which house rules your plugin passes today, run `npx agent-skills-toolkit check . --profile house`. A rule without a finding passes, or has nothing to look at. A rule that your `askit.config.json` sets to `off` does not run, even with this flag.
 
 Keeping none is a normal choice too.
 
 ## 2. Write `askit.config.json`
 
-Put it at the root of the plugin. This example keeps the generated index and the component list:
+Put it at the root of the plugin. If you have the file already and you do not want every house rule, edit it. Set `profile` to `core`, and remove each entry under `rules` that switches on a house rule that you do not want to keep. This example keeps the generated index and the component list:
 
 ```json
 {
@@ -52,7 +45,7 @@ Put it at the root of the plugin. This example keeps the generated index and the
 }
 ```
 
-`U4` (a skill's name equals its folder name) used to block a plugin with a tier. Under the core rules it only warns. Set it to `error` to keep it blocking.
+U4 (name matches folder) used to block a plugin with a tier. Under the core rules it only warns. Set it to `error` to keep it blocking.
 
 If a teammate still runs version 1.23.0 or older, write `"profile": "plain-plugin"`. It means the same thing, and older versions do not know the name `core`.
 
@@ -68,6 +61,8 @@ If a teammate still runs version 1.23.0 or older, write `"profile": "plain-plugi
 npx agent-skills-toolkit gen-index . --write                      # INDEX.md
 npx agent-skills-toolkit gen-manifest . --write --target=resolved # manifest.generated.json
 ```
+
+Do this even if the check passes. Versions after 1.24.0 accept an `INDEX.md` that still has the old tier line, so no rule reminds you of it.
 
 The Claude and Codex manifests contain neither, so they stay as they are.
 
@@ -89,8 +84,16 @@ Pass: 13 core rules, and 2 house rules this plugin chose. 20 house rules not run
 0 error(s), 0 warning(s).
 ```
 
-Check that the number of house rules is the number you chose. If a rule ID or a setting is misspelled, the run stops with exit code 2 and names it.
+Check that the number of house rules is the number you chose. If it is higher, an older entry under `rules` or the profile still switches a rule on. If a rule ID or a setting is misspelled, the run stops with exit code 2 and names it.
 
 ## In CI
 
-The GitHub Action has a `result` output (`pass`, `fail` or `could-not-run`). Use it instead of `tier`, which now reads `none` for every plugin. A step that runs `npx agent-skills-toolkit check .` needs no change, because its exit code is still 0 for a pass and 1 for a failure.
+The GitHub Action has a `result` output (`pass`, `fail` or `could-not-run`). It replaces the `tier` output, which the version after 1.24.0 no longer has. A workflow that still reads `tier` gets an empty text, and GitHub reports no error.
+
+A step that runs `npx agent-skills-toolkit check .` needs no change, because its exit code is still 0 for a pass and 1 for a failure. A step that runs `tier-report` exits with 2 in the version after 1.24.0. Run `check` in its place.
+
+## See also
+
+- [Add house rules](add-house-rules.md) - choosing more rules later, and trying them first.
+- [The rules](../reference/rules.md) - every rule, what it looks at and how to fix it.
+- [Gate configuration](../reference/gate-config.md) - every setting of `askit.config.json`.

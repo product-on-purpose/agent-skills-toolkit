@@ -65,6 +65,9 @@ export const NO_EDITION_CLAIMED = "No Standard edition claimed.";
 /** Where a reader finds what each rule checks. Absolute, because reports are read outside this repository. */
 export const RULES_URL = "https://product-on-purpose.github.io/agent-skills-toolkit/reference/rules/";
 
+/** The page on what a result does not cover. Absolute for the same reason. */
+export const LIMITATIONS_URL = "https://product-on-purpose.github.io/agent-skills-toolkit/explanation/limitations/";
+
 /** What a result does and does not say. */
 export const RESULT_SCOPE_SENTENCE =
   "A result covers the rules that ran and nothing else. It is deterministic and reproducible. " +

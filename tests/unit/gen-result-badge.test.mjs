@@ -180,7 +180,7 @@ test("CLI gen-result-badge.mjs refuses --out without a file name, and writes not
 });
 
 // The required "proof it is live" demonstration (W3 acceptance: "the badge reflects a real graded
-// sha, and a deliberately-broken fixture changes it"). Copies the Silver-shaped golden fixture, asks for
+// sha, and a deliberately-broken fixture changes it"). Copies golden/silver-fixture, asks for
 // S1 by name, runs the generator to get the baseline, then deliberately removes `agent-targets` and
 // re-runs it, proving the result - and therefore the badge's message and color - actually moves in
 // response to a real change on disk, not just in theory. The fixture's `tier` decides none of it.
@@ -193,7 +193,7 @@ test("CLI gen-result-badge.mjs: a deliberately-broken fixture changes the badge'
     const badge = () => JSON.parse(execFileSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" }));
     writeFileSync(configPath, JSON.stringify({ rules: { S1: "error" } }), "utf8");
     const before = badge();
-    assert.equal(before.result, "pass", "the unmodified Silver fixture must pass with S1 switched on");
+    assert.equal(before.result, "pass", "the unmodified fixture must pass with S1 switched on");
 
     // Deliberately break it: remove the field S1 requires.
     const lib = JSON.parse(readFileSync(libPath, "utf8"));
@@ -205,7 +205,7 @@ test("CLI gen-result-badge.mjs: a deliberately-broken fixture changes the badge'
     assert.notEqual(after.message, before.message, "the badge message must visibly change");
     assert.notEqual(after.color, before.color, "the badge color must visibly change");
 
-    // The tier still says Silver, and S1 is no longer asked for: nothing is left to fail.
+    // library.json still has its `tier`, and S1 is no longer asked for: nothing is left to fail.
     rmSync(configPath);
     assert.equal(badge().result, "pass", "a tier in library.json switches no house rule on");
   } finally {
@@ -229,7 +229,7 @@ test("a subject cannot raise its own public badge", () => {
     mkdirSync(path.join(dir, "skills", "demo"), { recursive: true });
     writeFileSync(path.join(dir, "library.json"), JSON.stringify({
       name: "t", version: "0.1.0",
-      description: "A fixture isolating exactly one Universal-tier error, so this test measures what it claims to.",
+      description: "A fixture isolating exactly one error of a core rule, so this test measures what it claims to.",
       standard: "0.13", tier: "universal", prefix: "t",
       components: { skills: [{ name: "demo", path: "skills/demo", version: "0.1.0", description: "A demo skill registered properly so U13 passes." }] },
     }, null, 2));

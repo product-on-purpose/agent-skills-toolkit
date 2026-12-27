@@ -6,7 +6,7 @@
 //               field on both check.mjs and evaluate.mjs, and runs the real check.mjs CLI against a
 //               temp fixture pinned one minor above the shipped edition
 // why:          a plugin that adopts a rule from an edition newer than this toolkit's own gets a clean
-//               grade that never checked that rule; E77's first option (an informational line, not a
+//               result that never checked that rule; E77's first option (an informational line, not a
 //               finding, not a warning) says so without changing severity, counts, result, or exit code
 // used-by:      npm test
 import { test } from "node:test";
@@ -76,7 +76,7 @@ test("newerStandardNotice: newer edition names both, in one plain sentence, and 
   const line = newerStandardNotice("0.18", "0.17");
   assert.match(line, /0\.18/, "must name the plugin's declared edition");
   assert.match(line, /0\.17/, "must name the edition this toolkit ships");
-  assert.match(line, /did not check/i, "must say the grade did not check rules newer than the toolkit's edition");
+  assert.match(line, /this run did not check/, "must say that the run did not check rules newer than the toolkit's edition");
   assert.equal(line.split("\n").length, 1, "one plain sentence, not a multi-line block");
 });
 

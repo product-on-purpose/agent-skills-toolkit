@@ -21,7 +21,9 @@ Set `agent-targets: [claude]`. Output styles have no Codex or cross-agent equiva
 
 Add it to `library.json` `components.outputStyles`, then:
 
-    npx agent-skills-toolkit evaluate . --json --profile house
+    npx agent-skills-toolkit check .
+
+No rule looks at an output style itself. The check shows that the rest of the plugin still passes.
 
 ## See also
 

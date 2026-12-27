@@ -8,7 +8,7 @@ tags: [tokens, cost, model, effort, evaluate, advisory, budgeting]
 
 # Token usage estimates (model and effort)
 
-This page tells you what running the toolkit costs in **model tokens**, so you can budget a run before you start - especially at scale (grading a whole marketplace). It is deliberately explicit about how the **model** you pick and the **effort** (thinking budget) you allow trade off against output **quality** and token cost.
+This page tells you what running the toolkit costs in **model tokens**, so you can budget a run before you start - especially at scale (checking a whole marketplace). It is deliberately explicit about how the **model** you pick and the **effort** (thinking budget) you allow trade off against output **quality** and token cost.
 
 The single most important thing to understand first is that the toolkit has **two regimes**, and they could not be more different in cost.
 
@@ -16,13 +16,13 @@ The single most important thing to understand first is that the toolkit has **tw
 
 ### 1. The deterministic core - zero model tokens, reproducible
 
-The grade itself is produced by a deterministic, model-free gate. `scripts/check.mjs` (the gate), `scripts/tier-report.mjs` (the tier and burndown), and `scripts/evaluate.mjs` in its `--format=html|md`, `--report=migration`, `--report=release`, terminal, and `--json` modes run **no model at all**. They are plain Node over the plugin's files.
+The result comes from a deterministic check that uses no model. `scripts/check.mjs`, and `scripts/evaluate.mjs` in its `--format=html|md`, `--report=release`, terminal and `--json` modes, run **no model at all**. They are plain Node over the plugin's files.
 
 - **Model tokens: 0.** There is nothing to estimate. A run costs the same whether you have a token budget of zero or infinite.
-- **Reproducible.** The grade, the findings, and the gate exit code are deterministic - the same plugin at the same commit produces the same verdict every time. (One caveat for byte-level comparison: a rendered HTML or MD report stamps the current date, so its bytes differ from one day to the next even when the findings are identical. The verdict is reproducible; the rendered artifact is not byte-identical across days. The `--json` and terminal outputs carry no date.)
-- **Fast.** As a real anchor, grading `wshobson/agents` (82 plugins) took about 16 seconds and 0 model tokens.
+- **Reproducible.** The result, the findings and the exit code are deterministic - the same plugin at the same commit produces the same result every time. (One caveat for byte-level comparison: a rendered HTML or MD report stamps the current date, so its bytes differ from one day to the next even when the findings are identical. The result is reproducible; the rendered artifact is not byte-identical across days. The `--json` output of `evaluate` carries the start time and the duration of the run, so its bytes differ too. The terminal output carries no date.)
+- **Fast.** As a real anchor, checking `wshobson/agents` (82 plugins) took about 16 seconds and 0 model tokens.
 
-If all you want is the conformance grade and a rendered report, **your token budget is zero**. This is the regime you will use most, and it is free.
+If all you want is the result and a rendered report, **your token budget is zero**. This is the regime you will use most, and it is free.
 
 ### 2. The model-assisted layer - real model and effort variance
 
@@ -31,16 +31,14 @@ Two surfaces use a model, and only these:
 - **The advisory reports.** `evaluate.mjs --report=review` and `--report=behavioral` render advice produced by the `askit-reviewer` and `askit-quality-grader` subagents. The advice is decorated onto the deterministic report by an allowlisting `applyAdvisory()`.
 - **The authoring skills.** The `askit-build-*` family drafts components (a skill, a subagent, an MCP wiring) with a model.
 
-A load-bearing property bounds your risk here: **the advisory layer structurally cannot move the deterministic grade or the gate exit code.** A cheaper or lower-effort model on the advisory path degrades the **quality of the advice**, never the pass/fail verdict. So "go cheap on advice" is a safe lever, not a correctness risk.
+A load-bearing property bounds your risk here: **the advisory layer structurally cannot change the result or the exit code.** A cheaper or lower-effort model on the advisory path degrades the **quality of the advice**, never the pass/fail result. So "go cheap on advice" is a safe lever, not a correctness risk.
 
 ## Operation catalog
 
 | Operation | Command | Regime | Model tokens |
 | --- | --- | --- | --- |
-| Gate (grade) | `check.mjs <path> [--profile ...]` | deterministic | **0** |
-| Tier + burndown | `tier-report.mjs <path>` | deterministic | **0** |
+| The check | `check.mjs <path> [--profile ...]` | deterministic | **0** |
 | Render report | `evaluate.mjs <path> --format=html\|md` | deterministic | **0** |
-| Migration plan | `evaluate.mjs <path> --report=migration` | deterministic | **0** |
 | Release readiness | `evaluate.mjs <path> --report=release` | deterministic | **0** |
 | Review advisory | `evaluate.mjs <path> --report=review --advisory <f>` | model-assisted | model + effort dependent |
 | Behavioral advisory | `evaluate.mjs <path> --report=behavioral --advisory <f>` | model-assisted | model + effort dependent |
@@ -76,7 +74,7 @@ Effort multiplies **output** tokens (the model thinks more before answering). On
 
 ### The combined rule of thumb
 
-- **Scale, bounded advice you will skim:** Sonnet (or Haiku) at low-medium effort. The grade is already deterministic and free; the advice is a bonus.
+- **Scale, bounded advice you will skim:** Sonnet (or Haiku) at low-medium effort. The result is already deterministic and free; the advice is a bonus.
 - **One target, decision-critical advice:** Opus at high effort. You are paying for the catch you would otherwise miss.
 - **Never:** Opus + high effort to render a summary, or Haiku + low effort for a behavioral grade you will act on.
 
@@ -86,8 +84,8 @@ These are **MEASURED** from this repository (not estimates):
 
 | What | Model | Effort | Tokens | Notes |
 | --- | --- | --- | --- | --- |
-| Gate, one plugin | n/a | n/a | **0** | deterministic |
-| Gate, 82-plugin marketplace | n/a | n/a | **0** | ~16s wall-clock, deterministic |
+| Check, one plugin | n/a | n/a | **0** | deterministic |
+| Check, 82-plugin marketplace | n/a | n/a | **0** | ~16s wall-clock, deterministic |
 | Render HTML or MD report | n/a | n/a | **0** | deterministic projection |
 | 4-lens adversarial review of a ~160-line diff | Opus 4.8 | high | **~232k total** | 4 agents, ~51k-65k each (a useful anchor for "a thorough pre-merge review") |
 | Review advisory, one skill (clean target) | Opus 4.8 | high | **~63k** | multi-pass verification; 118s wall-clock (run R1, batch 2026-06-10) |
@@ -104,7 +102,7 @@ These are **MEASURED** from this repository (not estimates):
 
 The advisory rows come from the first two measurement batches (eight runs, 2026-06-10), recorded run by run in the historical evaluation-run record at `docs/internal/eval-runs/eval-runs.md` in the repository. Tokens are the harness-reported total for the dispatched advisory subagent (reading the target, running the free deterministic baseline, judging, emitting the advisory JSON); effort is instruction-directed depth.
 
-Three measured lessons worth more than the raw numbers:
+Four measured lessons worth more than the raw numbers:
 
 - **Total cost is dominated by target size, not model tier.** The Sonnet/medium review of a 15-skill plugin out-cost the Opus/high review of one skill, and the floor across the whole matrix was ~33k: reading the target dominates the bill. The model and effort dials move the **quality** of the advice far more than its total token cost - which makes "spend the model budget where judgment is open-ended" cheaper advice than it sounds.
 - **The quality gradient matched the predicted ordering.** Opus/high found a real cross-component defect in a clean, self-conformant target; Sonnet/medium delivered the most findings per token on a messy real plugin (including the only major findings of the batch); Haiku/low was accurate but minimal on review, and on behavioral produced an all-pass verdict from a soft case set - live evidence for the "never Haiku + low effort for a behavioral grade you will act on" rule below.
@@ -141,11 +139,11 @@ Four caveats, because a cost figure quoted without them will be wrong when you u
 
 ## How to estimate your run
 
-1. **The grade and any rendered report: budget 0 tokens.** This covers `check.mjs`, `tier-report.mjs`, and every `evaluate.mjs` format except the two advisory reports. At any scale.
+1. **The result and any rendered report: budget 0 tokens.** This covers `check.mjs` and every `evaluate.mjs` report except the two advisory ones. At any scale.
 2. **Advisory reports: budget `N targets x (one advisory run)`** at your chosen model and effort. Measured (batches 2026-06-10): one advisory run lands in roughly **33k-103k total tokens**, with the position in that range set mostly by target size and instructed depth (a single skill sits near the floor; a defect-rich multi-skill plugin at high effort sets the ceiling) and only secondarily by model tier. Budget ~40k per single-skill target, ~70k per plugin-scale target at medium effort, and ~110k for a high-effort full triage of a large plugin, then re-check against your own first run. At collection scale (50+ skills), instruct sampling - it held an 86-skill review to ~77k.
 3. **Authoring: budget per component**, dominated by the component's size and how many revision rounds you allow.
 
-Worked example: grading a 200-plugin marketplace for conformance and rendering an HTML report for each costs **0 model tokens** (deterministic, a few minutes of compute). Adding an Opus/high-effort review advisory for the 10 plugins that failed is `10 x (one advisory run)` - a small, opt-in, bounded spend on top of a free grade.
+Worked example: checking a 200-plugin marketplace and rendering an HTML report for each costs **0 model tokens** (deterministic, a few minutes of compute). Adding an Opus/high-effort review advisory for the 10 plugins that failed is `10 x (one advisory run)` - a small, opt-in, bounded spend on top of a free check.
 
 ## Assumptions
 
@@ -154,7 +152,7 @@ These are the assumptions behind every number on this page. They are valid only 
 - **"Tokens" means total model tokens** (input + output) for the operation, unless a row says otherwise. The 4-lens anchor is the sum of all four agents' reported usage.
 - **"Effort" means the extended-thinking budget**, the reasoning the model does before it answers. More effort means more output tokens.
 - **The deterministic regime is genuinely zero model tokens**, not "near zero". It runs no model. This is a structural property of the gate (Design Principle 3), not a measurement that could drift.
-- **The advisory layer is bounded by the deterministic findings it decorates.** It explains, prioritizes, and adds behavioral or review judgment, but it cannot invent a pass or a fail. So its worst case degrades advice quality, never the grade.
+- **The advisory layer is bounded by the deterministic findings it decorates.** It explains, prioritizes, and adds behavioral or review judgment, but it cannot invent a pass or a fail. So its worst case degrades advice quality, never the result.
 - **Model judgment quality is ranked Opus > Sonnet > Haiku** on open-ended tasks, narrowing to near-parity on bounded, well-specified tasks. This reflects the model family's general capability ordering, not a per-task guarantee.
 
 ## Caveats

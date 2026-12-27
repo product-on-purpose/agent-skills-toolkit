@@ -112,7 +112,7 @@ console.log(JSON.stringify(check({ mcpServers: [{ name: 'example-server', def }]
 []
 ```
 
-An empty finding list. That is not a bug. `U11`
+An empty finding list. That is not a bug. `U11` (MCP servers)
 ([scripts/checks/mcp-valid.mjs](../../../scripts/checks/mcp-valid.mjs)) asks whether a stdio server
 declares a non-empty `command` **string**:
 
@@ -123,7 +123,7 @@ const isStdio = typeof def.command === "string" && def.command.trim() !== "";
 `"node"` satisfies that. `args` is never inspected. Standard sec 3.9 does say "a referenced `command`
 SHOULD be resolvable", but it is a SHOULD and no check implements it.
 
-**Which check would have to change: `U11` (`mcp-valid`).** It owns the `.mcp.json` entry, so a
+**Which check would have to change: `U11`.** It owns the `.mcp.json` entry, so a
 resolvability rule would live there. The project has not added one, and the reason is the general case:
 
 - the launch command is arbitrary. `npx`, `uvx`, `docker`, `python -m`, or a bare executable found on

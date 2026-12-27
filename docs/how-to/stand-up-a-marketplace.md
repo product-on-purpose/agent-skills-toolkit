@@ -15,13 +15,20 @@ Invoke `askit-init-marketplace` (create mode) with the target agents and the plu
 
 ## Validate
 
-Invoke `askit-init-marketplace` (validate mode) to confirm every entry resolves to a real plugin (its source carries a `library.json`), versions match, and there are no orphan or duplicate entries.
+Invoke `askit-init-marketplace` (validate mode) to confirm every entry resolves to a real plugin (its source exists and holds a plugin; a `library.json` is not required), versions match, and there are no orphan or duplicate entries.
+
+You can also run the check on the folder that holds the catalogue:
+
+    npx agent-skills-toolkit evaluate .
+
+It checks each member that it finds, and reports an entry that leads nowhere. Use `evaluate` and not `check`, because `check` looks at one plugin.
 
 ## When to publish
 
-Scaffolding and validating the index is fine at any tier. Per decision D8, a plugin is registered in the marketplace only at its first Gold tag.
+Scaffolding and validating the index is fine at any time. Register a plugin in a marketplace at its first tagged release, and not before (Standard sec 12; D8, marketplace timing).
 
 ## See also
 
 - [`askit-init-marketplace` reference](../reference/askit-init-marketplace.md)
 - [marketplace-format](../../skills/askit-init-marketplace/references/marketplace-format.md)
+- [Manage several plugins](manage-multiple-plugins.md)

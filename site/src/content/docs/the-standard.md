@@ -8,9 +8,13 @@ The Advanced Skill Library Standard defines how to structure a plugin as an adva
 ## The two-axis model
 
 - **Structure:** a *component* (the atomic building block and unit of reuse) sits inside a *plugin* (the package with a manifest and the one version, the unit of release), which a *marketplace* catalogs.
-- **Quality:** a *skill library* is not a separate artifact. It is the grade a plugin earns by conforming - Bronze, Silver, or Gold.
+- **Quality:** a *skill library* is not a separate artifact. It is the designation for a plugin that conforms to the Standard.
 
-So the path is: loose components, then a plugin, then a graded library.
+So the path is: loose components, then a plugin, then a skill library.
+
+## When a plugin conforms
+
+A plugin conforms by meeting the core rules, which run for every plugin. Its `library.json` names an edition of the Standard, and no core rule reports an error at that edition. A plugin may switch on any of the house rules as well, and that does not change whether it conforms. [The rules](../reference/rules/) lists both, and says what each rule checks.
 
 ## Components
 

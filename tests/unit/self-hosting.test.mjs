@@ -38,7 +38,7 @@ test("the toolkit ships CI that runs the gate -> no G2 findings", () => {
 // G2 used to recognise ONE spelling: the literal path scripts/check.mjs, or an npm script resolving to
 // it. Both require a VENDORED copy of this toolkit. A plugin that installed the documented way - npm or
 // the plugin marketplace - has no scripts/ directory, so the only command it can run in CI was the one
-// G2 refused, and Gold was unreachable for it. STANDARD.md sec 2.6 asks for CI that runs the check
+// G2 refused, and it could never pass the rule. STANDARD.md sec 2.6 asks for CI that runs the check
 // suite "via the portable scripts"; npx runs exactly those scripts from the published package, and the
 // GitHub Action runs check.mjs out of its own checkout. All three are the same gate.
 //
@@ -49,7 +49,7 @@ test("the toolkit ships CI that runs the gate -> no G2 findings", () => {
 
 test("ci-npx-gate fixture: a workflow running the gate via npx passes G2", () => {
   const r = check(loadPlugin(path.join(FIXTURES, "golden/ci-npx-gate")));
-  assert.deepEqual(r, [], "a plugin that installed the documented way must be able to reach Gold");
+  assert.deepEqual(r, [], "a plugin that installed the documented way must be able to pass G2");
 });
 
 test("ci-action-gate fixture: a workflow using this repository's own GitHub Action passes G2", () => {
@@ -67,7 +67,7 @@ test("ci-install-only fixture: INSTALLING the package is not RUNNING the gate (G
 // --- the contract the reference page states, pinned -------------------------------------------------
 //
 // The four-lens review before the v1.16.1 cut found the docs and the code disagreeing in two directions:
-// gold-checks.md named only `product-on-purpose` as the Action owner while the matcher accepts any, and
+// the page about G2 named only `product-on-purpose` as the Action owner while the matcher accepts any, and
 // it did not mention the installed bin at all though the matcher accepts that too. Both forms are
 // deliberate, so they are pinned here rather than narrowed away.
 

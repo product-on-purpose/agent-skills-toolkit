@@ -10,11 +10,11 @@ import assert from "node:assert/strict";
 import { scanLine, findStaleEnumerations } from "../../scripts/check-doc-enumerations.mjs";
 
 const stale = [
-  ["full-spine list, one tier behind",
+  ["full-spine list, one group behind",
    "**Spine** - the 34-check backbone the toolkit ships (`U1`-`U9`, `U11`-`U14`, `S1`-`S8`, `G1`-`G10`)"],
-  ["a tier count that agrees with its own stale list",
+  ["a count that agrees with its own stale list",
    "- **Bronze - Universal (`U1-U9`, `U11-U13`, 12 checks).** Certifies portable files"],
-  ["two spans for one tier, no count",
+  ["two spans for one group, no count",
    "- **Requires (`U1-U9`, `U11-U13`):**"],
   ["a range written in words that spans retired U10",
    "backed by checks `U1` through `U12`."],

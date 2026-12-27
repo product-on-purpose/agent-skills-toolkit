@@ -432,7 +432,7 @@ Tooling SHOULD score descriptions against this rubric, producing a 0-1 score and
 - **Concrete trigger keywords** present (words a user would actually say) - weighted.
 - **Third-person** phrasing (not "I"/"you") - check.
 - **No anti-patterns** (vague verbs like "helps with", "handles") - penalty.
-- **No angle brackets, no ALL-CAPS**; within 1024 chars and not trivially short - check.
+- **No angle brackets, no ALL-CAPS**; within 1024 chars and not trivially short - check. `U5` does not look for ALL-CAPS.
 
 ### 8.2 Naming and taxonomy
 Beyond the agentskills.io `name` rules, a plugin SHOULD adopt consistent, documented naming: kebab-case, optional family/phase prefixes (e.g., `verb-noun`), and bundle naming. Names MUST be unique within the plugin. Tooling MUST flag collisions and SHOULD flag taxonomy drift.

@@ -1,9 +1,9 @@
 ---
 title: agent-skills-toolkit
-description: Toolkit and Standard for building cross-agent skill libraries to a tiered Bronze/Silver/Gold quality bar.
+description: Toolkit and Standard for building cross-agent skill libraries with core rules for everyone and house rules you choose.
 template: splash
 hero:
-  tagline: Turn a folder of skills into a graded, cross-agent, CI-gated plugin library - for Claude Code and Codex.
+  tagline: Turn a folder of skills into a checked, cross-agent, CI-gated plugin library - for Claude Code and Codex.
   actions:
     - text: Install
       link: getting-started/#install
@@ -23,11 +23,11 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
   <Card title="Install from the marketplace" icon="rocket">
     Add the marketplace by path, then install by identity: run `/plugin marketplace add product-on-purpose/agent-plugins`, then `/plugin install agent-skills-toolkit@product-on-purpose`.
   </Card>
-  <Card title="A tiered Standard" icon="approve-check">
-    The Advanced Skill Library Standard grades a whole plugin Bronze, Silver, or Gold - the highest tier it actually earns, with a burndown to the next. Not per-skill linting: system-level conformance.
+  <Card title="Core rules and house rules" icon="approve-check">
+    The Advanced Skill Library Standard checks a whole plugin. 13 core rules run for every plugin, and 22 house rules run when you ask for them. Not per-skill linting: system-level conformance.
   </Card>
   <Card title="A deterministic gate" icon="setting">
-    Objective rules (structure, portability, security) are checked by portable Node scripts with no LLM, so the grade is trustworthy in CI. Judgment work (behavioral evaluation, review) sits beside the gate as opt-in evidence, never inside it.
+    Objective rules (structure, portability, security) are checked by portable Node scripts with no LLM, so the result is trustworthy in CI. Judgment work (behavioral evaluation, review) sits beside the gate as opt-in evidence, never inside it.
   </Card>
   <Card title="Genuinely cross-agent" icon="puzzle">
     Emits for Claude Code and Codex, and is honest about asymmetry: it knows which component types each agent can and cannot ship, and encodes those facts as checks.

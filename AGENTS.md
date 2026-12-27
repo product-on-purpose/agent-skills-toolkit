@@ -17,13 +17,12 @@ design and decision record is [`docs/internal/DESIGN.md`](docs/internal/DESIGN.m
 
 ## Current state (read before assuming capabilities)
 
-This repository declares `tier: advanced` (Gold) and **self-validates against its
-own Standard in CI** - the deterministic validation spine lives in `scripts/`. The
-full gate (Bronze U1-U9, U11-U18, Silver S1-S8, Gold G1-G10) is green under the
-profile `house`: `node scripts/check.mjs` passes, so the toolkit is a self-proving
-example of the Standard. See
+This repository runs all 35 rules on itself: `askit.config.json` selects the
+profile `house`. It **self-validates against its own Standard in CI**, and the
+deterministic validation spine lives in `scripts/`. `node scripts/check.mjs` has
+to answer Pass with 0 errors. See
 [`docs/internal/BOOTSTRAP.md`](docs/internal/BOOTSTRAP.md) for historical context:
-the one-time Bronze bootstrap that ended once the spine existed.
+the one-time bootstrap that ended once the spine existed.
 
 Components present on disk:
 - **Skills:** `askit-evaluate` (assess a skill or plugin against the Standard) plus
@@ -39,25 +38,26 @@ Components present on disk:
   lives in `library.json` (`components.subagents`), not in this bullet, so it
   cannot go stale here; the full per-subagent reference is
   [`docs/reference/subagents.md`](docs/reference/subagents.md). The permitted
-  invocation edges live in `agents/_chain-permitted.yaml`, enforced by the `S4`
-  orphan check - read that file, not a count here, when it matters.
+  invocation edges live in `agents/_chain-permitted.yaml`, enforced by the orphan
+  check of `S4` (agent chains) - read that file, not a count here, when it matters.
 - **Commands:** `/askit-evaluate` (maps-to: `askit-evaluate`) and
   `/askit-build-skill` (maps-to: `askit-build-skill`). Commands are Claude-native;
   on Codex the backing skill is the invocable form (Standard sec 3.2).
 - **Scripts:** the Node validation spine in `scripts/` - conformance checks,
   generators (`gen-index`, `gen-manifest`, `sync-agents-md`),
   the aggregate gate `check.mjs`, and `evaluate.mjs`.
-- **Silver checks (Convergent, reqId S1-S8)** and **Gold checks (Advanced, reqId G1-G10)** gate the declared `tier: advanced`
-  alongside the Universal ones. S3 now validates `components.skills`,
-  `components.subagents`, and `components.commands` against disk. S4 orphan
+- **Two kinds of rule** ([the rules](docs/reference/rules.md)). The 13 core rules run for
+  every plugin. The 22 house rules run only when asked for, and this repository asks
+  for all of them. S3 (component list) validates `components.skills`,
+  `components.subagents`, and `components.commands` against disk. S4 (agent chains) orphan
   detection is complete: a frontmatter `chain:` invocation not permitted by
   `agents/_chain-permitted.yaml` is an orphan error; a contract entry naming a
-  missing component is a phantom error. S6 checks per-target manifest presence at
-  the plugin level. S7 (`command-contract`) checks that every command declares a
+  missing component is a phantom error. S6 (manifest per agent) checks per-target
+  manifest presence at the plugin level. S7 (command mapping) checks that every command declares a
   non-empty `description` and a `maps-to` resolving to exactly one on-disk skill or
   workflow (conditional on commands existing).
 - **Hooks:** one demonstrative hook, the PreToolUse no-dash guard registered in
-  `hooks/hooks.json`. It exists so the Gold `G1` check grades a real artifact and
+  `hooks/hooks.json`. It exists so that G1 (hook write-ups) reads a real artifact and
   `askit-build-hook` has a worked example; see `hooks/README.md`.
 - **Workflows:** none yet.
 
@@ -73,11 +73,13 @@ Do not claim or invoke components that are not present on disk.
   cross-agent manifest. The native manifests (`.claude-plugin/plugin.json` and
   `.codex-plugin/plugin.json`) are GENERATED from it via
   `node scripts/generators/gen-manifest.mjs . --write --target=all`; do not hand-edit
-  them. S6 checks per-target presence; U8 warns on name/version drift.
+  them. S6 (manifest per agent) checks that each manifest is there. U8 (manifests
+  agree) fails on a version that differs, and warns on a name that differs.
 - **Terminology (two axes, strict):** *structure* - component (unit of reuse) <
   plugin (unit of release, holds the one version) < workspace; a marketplace
-  catalogs plugins. *Quality* - "skill library" is the grade a plugin earns by
-  conforming to the Standard (Bronze/Silver/Gold), not a separate artifact.
+  catalogs plugins. *Quality* - a *skill library* is a plugin that conforms: its
+  `library.json` pins a Standard edition, and no core rule reports an error at that
+  edition. It is not a separate artifact.
 - **Working scratch:** design drafts and session logs live in the gitignored
   `_local/` area and must never leak into the committed entry surface.
 
@@ -87,8 +89,7 @@ Do not claim or invoke components that are not present on disk.
 - `node scripts/check.mjs` - the aggregate conformance gate over the repo (fails on
   any `error`, surfaces `warn`). This is what CI runs.
 - `node scripts/evaluate.mjs <path>` - assess a single skill directory or a whole
-  plugin and print per-rule findings + tier + remediation (`--json` for the report
-  object).
+  plugin and print the result and each finding (`--json` for the report object).
 
 All checks run as portable Node scripts, reproducible locally and in CI with
 identical results (Standard sec 4.4). CI only shells out to these scripts.

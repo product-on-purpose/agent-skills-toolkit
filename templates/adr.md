@@ -27,7 +27,7 @@ Positive and negative; the cost to manage going forward.
 ## Implementation sites
 The specific files and functions that carry this decision. List each one as a bullet: file path, function or export name, and one sentence saying what property of the decision it enforces. A vague entry ("the report renderer") is obviously wrong; a useful entry names the exact file and function so a future reader can open it and verify without searching.
 
-Run `grep -rn "<key behavioral terms>" scripts/` before writing this section; do not rely on recall. A decision that constrains behavior usually has more than one implementation site, and the one you remember first is rarely all of them.
+Search the code, for example with `grep -rn "<key behavioral terms>" scripts/`, before writing this section; do not rely on recall. A decision that constrains behavior usually has more than one implementation site, and the one you remember first is rarely all of them.
 
 - `scripts/path/to/file.mjs` - `functionName()`: enforces ...
 - `scripts/path/to/other.mjs` - `otherFunction()`: enforces ...

@@ -1,6 +1,6 @@
 ---
 title: "The family registry (a dated collection report)"
-description: "A dated, reproducible collection report over the product-on-purpose marketplace - what each member declares, what it earns, and where its pin sits."
+description: "A dated, reproducible collection report over the product-on-purpose marketplace - what each member passes and where its pin sits."
 audience: both
 level: beginner
 tags: [marketplace, registry, collection, evidence]
@@ -8,9 +8,9 @@ tags: [marketplace, registry, collection, evidence]
 
 # Reference: the family registry
 
-*This tier reports structural conformance to a written Standard - deterministic and reproducible; it is not a content review, a safety audit, or a statement that the skills work. The full evaluation report also carries a health number beside the tier (ADR 0063); it is informational and never changes this tier.* See [what a tier does not certify](../explanation/limitations.md).
+*A result covers the rules that ran and nothing else. It is deterministic and reproducible. It is not a content review, a safety audit, or a statement that the skills work.* See [what a result does not cover](../explanation/limitations.md).
 
-This is the first artifact this project has published that grades a **whole portfolio at once** rather
+This is the first artifact this project has published that checks a **whole portfolio at once** rather
 than one plugin at a time. It is produced by [marketplace scope](marketplace-scope.md), which is
 deterministic: every number below comes from running one command, and running it again on the same
 commits produces the same numbers.
@@ -19,8 +19,8 @@ commits produces the same numbers.
 > re-measured on every deploy and published at
 > [the generated registry](https://product-on-purpose.github.io/agent-skills-toolkit/reports/registry.html),
 > whose measurement date IS its deploy date and therefore cannot drift from its own numbers. **Read that
-> page for the current verdict, and this one for what the verdict means:** what the columns are, why the
-> collection reads as it does, what would turn it green, and the record of the episode below in which an
+> page for the current result, and this one for what the result means:** what the columns are, why the
+> collection reads as it does, what would make it pass, and the record of the episode below in which an
 > earlier hand-run version of this page carried claims that were wrong. None of that is derivable from a
 > run, so no generator writes it and none can overwrite it.
 >
@@ -35,19 +35,24 @@ commits produces the same numbers.
 
 ## What the columns mean, for a non-engineer
 
-- **Declares** is the quality tier the plugin's own manifest claims: Bronze (Universal), Silver
-  (Convergent), or Gold (Advanced).
-- **Earns** is the tier the deterministic checks actually award it.
-- A member is judged **against its own claim**, never against its siblings'. Declaring Bronze and
-  earning Bronze is a pass. Declaring Gold and earning Silver is a failure, for that member, of the
-  promise it made.
+- **Status** says how the member fared. `OK` means that no rule that ran reports an error. `FAILS`
+  means that one does, or that the check of the member could not run. `NOT GRADED` means that no copy could
+  be found or confirmed on this machine, or that the source of the member is remote only. `UNRESOLVABLE`
+  means that the catalogue entry is broken, and `NOT CHECKED` means that the check of the member crashed.
+- **Result** is Pass, Pass with warnings, Fail or Could not run, for the rules that ran.
+- A member is checked with the core rules and the house rules **it chose itself**, never its siblings'.
 - **Pin** is the commit the catalogue advertises. **Graded** is the commit on this machine that was
   actually read. When they differ, the catalogue is simply between releases, which is normal; the
   columns are shown either way so agreement is never assumed from silence.
-- **Standard debt** counts the checks that are only warnings because the member pins an older version of
-  the Standard. They become failures the moment it adopts the current one.
+- **Standard debt** counts the findings that are held back because the member pins an older version of
+  the Standard. They count in full the moment it adopts the current one.
 
-## The snapshot
+The record below was made with the older columns.
+
+## The last hand-run record, 2026-09-01
+
+> Toolkit 1.17.0 made this record, and it worked differently then. It is kept as it was written, and
+> its words do not describe how the check works today.
 
 **Measured 2026-09-01**, against the registry fetched fresh at `81dbbde` (catalogue v1.72.0), with every
 member checked out at **the sha the catalogue pins**:
@@ -95,7 +100,7 @@ which is v0.13.0 from **2026-06-25** and is not a descendant of that fix. Graded
 pins, the member genuinely fails its own claim. **What is stale is the registry PIN, not this page's
 verdict.** The remedy is a re-pin in the catalogue, which is that repository's call, not a correction here.
 
-## Why the collection is red, said plainly
+### Why the collection is red, said plainly
 
 **It is red on purpose, and the two reasons are different.**
 
@@ -115,16 +120,13 @@ not being held to a bar it never claimed; it is being shown what it currently is
 (`critique-skills` 7, `product-lifecycle-templates` 1) - findings held below their severity by an older
 pin, which is exactly what makes green-by-an-old-pin visible rather than flattering.
 
-## What would turn it green
+## What would make it pass
 
-Nothing in this toolkit. The collection turns green when each member satisfies its own declared claim -
-either by clearing its findings, or by declaring the tier it actually earns. Both are that repository's
-maintainer's call. For `thinking-framework-skills` there is a third path that belongs to neither: the
-catalogue re-pinning it to a commit at or after its 2026-08-15 fix. Tuning the aggregation rule until the
-number looks better is the one repair the design explicitly forbids: a threshold a maintainer can move is
-not a gate.
+Nothing in this toolkit. The collection passes when at least one member was checked, every checked member passes the rules it runs, and no finding about the catalogue itself is an error. A member that this machine does not have is reported as not graded, and it does not fail the collection.
+
+Each member's maintainer fixes its findings, or changes which house rules the member asks for. Aggregation has no threshold that a maintainer can move, and that is deliberate.
 
 ## Related
 
 - [Marketplace scope](marketplace-scope.md) - the rules this report follows and how to run it yourself.
-- [Conformance and tiers](../explanation/conformance-and-tiers.md) - what Bronze, Silver and Gold require.
+- [Core rules and house rules](../explanation/core-and-house-rules.md) - which rules run, and what a result says.

@@ -11,7 +11,7 @@ import { ADVISORY_REGISTRY, HOUSE_ADVISORY_IDS, ADVISORY_BY_ID, ADVISORY_MODULES
 // well-built official targets (anthropics/skills ships no AGENTS.md; good descriptions cluster at 0.65),
 // so they are askit conventions, not portable defects. Reclassifying makes plain-plugin drop them, the
 // report count them as profile conformance (not real issues), and a consumer opt out of them (never
-// clamped). The default askit-library grade is UNCHANGED: both still fire under the full ladder.
+// clamped). Under the profile `askit-library` (today `house`) both still fire.
 const PROV = provenanceByReq();
 const f = (severity, reqId) => ({ reqId, check: reqId, severity, message: `${reqId} fired` });
 const cfg = (over = {}) => configFrom({ mode: "local", profile: "askit-library", rules: {}, suppressions: [], ...over });
@@ -31,10 +31,10 @@ test("plain-plugin turns U2 and U5 off, so a third-party plugin is not dinged fo
   }
 });
 
-test("the default askit-library profile still fires U2 and U5 (no conformance change)", () => {
+test("the askit-library profile, which switches on the house rules, still fires U2 and U5", () => {
   for (const id of ["U2", "U5"]) {
     const [out] = resolveFindings([f("error", id)], cfg({ profile: "askit-library" }), PROV);
-    assert.equal(out.effectiveSeverity, "error", `${id} still fires under the default ladder`);
+    assert.equal(out.effectiveSeverity, "error", `${id} still fires when the house rules are on`);
   }
 });
 

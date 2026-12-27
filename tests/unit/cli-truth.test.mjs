@@ -20,17 +20,15 @@ import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 // WS-D, CLI TRUTH: the two places the gate told a user something false about their own work.
 //
 // F-011 (the grader config drags the tier down): a syntax error in askit.config.json - the file that
-// selects the RUBRIC, not the plugin's content - was an ordinary finding with a null reqId. tierForReq
-// buckets a null reqId as `universal`, so a trailing comma in the operator's own config took a
-// conforming Bronze plugin to "Tier: None" and exit 1. Measured before the fix, on a clone of
-// golden/minimal-skill: Tier Universal / 0 errors / exit 0 became Tier None / 1 error / exit 1, with
-// not one byte of the plugin changed.
+// selects the RUBRIC, not the plugin's content - was an ordinary finding with a null reqId, and it was
+// counted against the plugin. Measured before the fix, on a clone of golden/minimal-skill: 0 errors and
+// exit 0 became 1 error and exit 1, with not one byte of the plugin changed.
 //
 // F-037 / B-07 (a folder of loose skills gets a wall of Gold): pointing the gate at a directory with no
-// library.json grades it against the full askit ladder. Measured before the fix, on two loose skills:
-// seven [error/house] lines, five of them Gold requirements, and no mention anywhere in the output that
-// the `plain-plugin` profile exists for exactly this case. The same tree under `--profile plain-plugin`
-// reported 0 errors, exit 0.
+// library.json used to check it against every rule, core and house. Measured before the fix, on two loose
+// skills: seven [error/house] lines, and no mention anywhere in the output that the `plain-plugin` profile
+// exists for exactly this case. The same tree under `--profile plain-plugin` reported 0 errors, exit 0.
+// Since ADR 0067 (retire the tiers) that profile is the default.
 //
 // Every assertion below fails if its fix is reverted; each test names the specific reversion.
 
@@ -81,7 +79,7 @@ const BROKEN_JSON = '{ "profile": "plain-plugin",\n';
 
 // --- F-011: a broken grader config is an operator error, not a conformance defect ------------------
 
-test("F-011 (the grader config drags the tier down): a malformed askit.config.json moves NO part of the grade", () => {
+test("F-011 (the grader config drags the tier down): a malformed askit.config.json moves NO part of the result", () => {
   withMinimalPlugin((dir) => {
     const before = runGate(dir);
 
@@ -156,7 +154,7 @@ test("F-011: the operator block prints first, in its own vocabulary, and the fin
     assert.ok(firstFindingAt >= 0, "this fixture prints findings, so there is a wall to be ahead of");
     assert.ok(
       blockAt < firstFindingAt,
-      "it is the reader's frame for the grade, so it leads - learning it after the verdict is the same defect with extra steps"
+      "it is the reader's frame for the result, so it leads - learning it after the verdict is the same defect with extra steps"
     );
   });
 });
@@ -240,8 +238,8 @@ test("F-011: evaluate.mjs returns the SAME exit code as check.mjs for the same d
     const broken = { check: runCliScript("scripts/check.mjs", [dir]).code, evaluate: runCliScript("scripts/evaluate.mjs", [dir]).code };
     // Two CLIs describing one directory in contradictory terms is the defect ADR 0036 / F-032 exists to
     // prevent. Leaving the operator finding in evaluate's gate filter produced it outright: evaluate
-    // printed "Tier: universal" (its tier came from another function, already fixed) beside exit 1, with
-    // no universal conformance error in its own list to justify that exit.
+    // stated a pass (from another function, already fixed) beside exit 1, with no conformance error in its
+    // own list to justify that exit.
     assert.deepEqual(broken, { check: 2, evaluate: 2 }, "a broken rubric is an operator error in BOTH");
   });
 });

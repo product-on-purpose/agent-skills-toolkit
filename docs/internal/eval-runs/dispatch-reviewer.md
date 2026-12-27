@@ -14,7 +14,7 @@ The deterministic half of the run comes first and costs zero model tokens: `node
 | `{{SCOPE}}` | `plugin` or `component`, as the evaluator detected it | the run skeleton's `scope` |
 | `{{PIN}}` | the target's pinned sha | the run skeleton's `target.sha` |
 | `{{PROFILE}}` | the gate profile the deterministic baseline used | the run skeleton's `profile` |
-| `{{BASELINE}}` | the deterministic verdict, for example `11E / 12W, Tier none (plain-plugin)` | the run skeleton's `gate.verdict` |
+| `{{BASELINE}}` | the deterministic verdict, for example `11E / 12W (plain-plugin)` | the run skeleton's `gate.verdict` |
 | `{{OUT}}` | where to write the advisory JSON | the run skeleton's output directory |
 
 ## Effort wording (instruction-directed, not a configured thinking budget)
@@ -45,7 +45,7 @@ The runner already writes an `advisory-sampling` coverage bound into the run ske
 
 ## The invariant a dispatch cannot break
 
-The advisory result is **rendered beside the deterministic verdict and never moves it**. `applyAdvisory()` in `scripts/evaluate.mjs` merges only the advisory's own namespaced keys (`review`, `insights`), so an advisory block cannot change the tier, the findings ledger, the error and warning counts, or the gate exit code even if it tries. Write the advisory to judge the subject, not to grade it: the grade is already decided, for free, by the deterministic run.
+The advisory result is **rendered beside the deterministic verdict and never moves it**. `applyAdvisory()` in `scripts/evaluate.mjs` merges only the advisory's own namespaced keys (`review`, `insights`), so an advisory block cannot change the result, the findings ledger, the error and warning counts, or the gate exit code even if it tries. Write the advisory to judge the subject, not to pass or fail it: the result is already decided, for free, by the deterministic run.
 
 ## The prompt
 
@@ -60,7 +60,7 @@ Gate profile:      {{PROFILE}}
 Deterministic baseline (already computed, free, authoritative): {{BASELINE}}
 Instructed effort: {{EFFORT}}
 
-The deterministic conformance gate has already graded this target and its verdict is final. Your
+The deterministic conformance gate has already checked this target and its verdict is final. Your
 job is the layer the checks cannot reach: is this library correct, coherent, and honest? Look for
 what only judgment can see - trigger-surface collisions between components, a command whose
 content contradicts the skill it maps to, capability overclaims, stale or wrong knowledge content,

@@ -3,7 +3,6 @@ name: askit-build-statusline
 description: Creates and improves a Claude Code status line script and its settings registration. Use when authoring a status line, customizing what the status line shows, or wiring its settings entry.
 metadata:
   version: 0.1.0
-  tier: universal
   audience: advanced
 ---
 

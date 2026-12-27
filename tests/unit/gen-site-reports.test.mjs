@@ -11,7 +11,6 @@ import { renderIndex, parseArgs, publishedResult, RESULT_FILES } from "../../scr
 import { renderBanner } from "../../scripts/gen-family-registry.mjs";
 import { runGate } from "../../scripts/check.mjs";
 import { edited, withFiles, withPlugin } from "./_tierless-plugin.mjs";
-import { TIER_SCOPE_SENTENCE, LIMITATIONS_URL } from "../../scripts/lib/tier-scope.mjs";
 import { RESULT_SCOPE_SENTENCE, RULES_URL } from "../../scripts/lib/run-result.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -90,8 +89,8 @@ test("a report that is not the one this script reads is refused, and not publish
   assert.throws(() => publishedResult({ ...good, result: "green" }, where), /no result/);
 });
 
-test("RS-D3: a FAILING grade is still published - that is the grade a reader most needs", () => {
-  // The trap this guards. `check.mjs` and `evaluate.mjs` exit NON-ZERO to report a failing grade.
+test("RS-D3: a FAILURE is still published - that is the result a reader most needs", () => {
+  // The trap this guards. `check.mjs` and `evaluate.mjs` exit NON-ZERO to report a plugin that fails.
   // A generator that treated a non-zero child exit as its own failure would publish reports only while
   // the repository was green, which is exactly backwards, and it would fail the site build for the
   // ordinary, correct case of a plugin that fails.
@@ -105,7 +104,7 @@ test("RS-D3: a FAILING grade is still published - that is the grade a reader mos
   writeFileSync(path.join(failing, "askit.config.json"), JSON.stringify({ profile: "house" }));
   const dir = outDir();
   const { code, out } = run([failing, "--out-dir", dir]);
-  assert.equal(code, 0, `a failing GRADE must not be a failing RUN\n${out}`);
+  assert.equal(code, 0, `a plugin that FAILS must not be a run that fails\n${out}`);
 
   const j = JSON.parse(readFileSync(path.join(dir, "result.json"), "utf8"));
   assert.equal(j.result, "fail", "the fixture is chosen because it fails; if it stopped failing this test proves nothing");
@@ -159,7 +158,6 @@ test("RS-D3 / RS-E3: the index carries the result-scope sentence and links what 
   assert.ok(html.includes("Pass: 13 core rules."), "the claim itself");
   assert.ok(html.includes(RESULT_SCOPE_SENTENCE), "the concession must travel with the claim");
   assert.ok(html.includes(RULES_URL), "and it must link the page that says more");
-  assert.ok(!html.includes(TIER_SCOPE_SENTENCE) && !html.includes(LIMITATIONS_URL), "and it speaks of no tier");
   assert.ok(html.includes("abc1234"), "the page names the commit it describes");
   assert.ok(html.includes("2026-09-02"), "and the date it was measured");
 });
@@ -173,32 +171,19 @@ test("RS-E3: the scope sentence is ONE canonical wording, not a paraphrase per s
     "A result covers the rules that ran and nothing else. It is deterministic and reproducible. " +
       "It is not a content review, a safety audit, or a statement that the skills work.",
   );
-  // The committed documents still quote the tier sentence, so its wording stays pinned while they do.
-  //
-  // W6 finding 9 (pre-merge adversarial review): "A report also carries a health number" was false on
-  // two of the surfaces that print this constant - scripts/gha-step-summary.mjs's job summary and the
-  // generated family-registry page carry no health field at all. Naming the artifact that DOES ("The
-  // full evaluation report") keeps the sentence true everywhere it is printed.
-  assert.equal(
-    TIER_SCOPE_SENTENCE,
-    "This tier reports structural conformance to a written Standard - deterministic and reproducible; " +
-      "it is not a content review, a safety audit, or a statement that the skills work. The full " +
-      "evaluation report also carries a health number beside the tier (ADR 0063); it is informational " +
-      "and never changes this tier.",
-  );
 });
 
-test("RS-E3: every generated page and document carries one of the two canonical sentences, and quotes it verbatim", () => {
-  // Two wordings are live while the documents still speak of tiers: what this toolkit generates states a result,
-  // and the documents below quote the tier sentence until they are rewritten (ADR 0067).
+test("RS-E3: every page and document that states a result carries the canonical sentence, and quotes it verbatim", () => {
   // The item's own numbers disagreed three ways - audit row 19 said four placements, its change list six,
   // its acceptance criterion five - which is what a count maintained by hand does. The fix is not a better
   // count: it is one exported constant, so a surface either imports it or is caught here. The sixth
   // placement, the cohort page header, ships at cut 5 because that page does not exist yet.
-  const has = (rel) => readFileSync(path.join(REPO, rel), "utf8").includes(TIER_SCOPE_SENTENCE);
-  assert.ok(has("README.md"), "the README status block presents a tier and must qualify it");
-  assert.ok(has("RELEASE-NOTES.md"), "release notes name a tier to the least technical audience this project has");
-  assert.ok(has("docs/reference/family-registry.md"), "the registry presents six tiers at once");
+  // A page may break its lines anywhere, so line ends count as spaces. Every word still has to be the same.
+  const has = (rel) => readFileSync(path.join(REPO, rel), "utf8").replace(/\s+/g, " ").includes(RESULT_SCOPE_SENTENCE);
+  assert.ok(has("README.md"), "the README status block says which rules run here, and must say what that does not cover");
+  assert.ok(has("RELEASE-NOTES.md"), "release notes state results to the least technical audience this project has");
+  assert.ok(has("docs/reference/family-registry.md"), "the registry states the results of several plugins at once");
+  assert.ok(has("docs/how-to/run-the-gate-in-github-actions.md"), "the page about the Action quotes the sentence that its reports print");
   // The badge's click-through target, and the SARIF rule metadata, are asserted where they are produced:
   // renderIndex above, and tests/unit/sarif-render.test.mjs's rule-catalog test.
   assert.ok(renderIndex({ verdict: "Pass", sha: "a", gradedAt: "b", standard: null, registryAvailable: false }).includes(RESULT_SCOPE_SENTENCE));
@@ -217,8 +202,8 @@ test("RS-E3: the standing note stays OUT of any extracted release body", () => {
   const notes = readFileSync(path.join(REPO, "RELEASE-NOTES.md"), "utf8");
   const firstHeading = notes.indexOf("\n## ");
   assert.ok(firstHeading > 0, "expected at least one version section");
-  assert.ok(notes.slice(0, firstHeading).includes(TIER_SCOPE_SENTENCE), "the note must precede every version section");
-  assert.ok(!notes.slice(firstHeading).includes(TIER_SCOPE_SENTENCE), "and appear in none of them");
+  assert.ok(notes.slice(0, firstHeading).includes(RESULT_SCOPE_SENTENCE), "the note must precede every version section");
+  assert.ok(!notes.slice(firstHeading).includes(RESULT_SCOPE_SENTENCE), "and appear in none of them");
 });
 
 test("RS-D3: the index offers the registry only when a registry was actually measured", () => {

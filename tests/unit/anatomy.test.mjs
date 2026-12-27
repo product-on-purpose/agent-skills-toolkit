@@ -20,7 +20,7 @@ test("missing AGENTS.md is a U2 error", () => {
 });
 
 test("no skills emits a U2 WARN (not error), never tagged U8", () => {
-  // The warning carried reqId U8 from the first Bronze bootstrap; U8 is manifest-drift, a different
+  // The warning carried reqId U8 from this repository's first bootstrap; U8 is manifest-drift, a different
   // check's requirement, so the finding was filed and configured under a reqId this module does not own.
   const ctx = { root: ".", library: { data: { name: "x" }, parseError: null }, agentsMdPath: "/fake/AGENTS.md", skills: [] };
   const findings = check(ctx);

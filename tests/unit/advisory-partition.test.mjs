@@ -39,14 +39,14 @@ import { runAdvisoryModules } from "../../scripts/lib/advisory-registry.mjs";
 //   BEFORE (correct code): 12 tests, 12 pass, 0 fail.
 //   AFTER  (mutant):       12 tests,  9 pass, 3 fail -
 //     "partition: an error-severity stub advisory finding changes NO verdict path" (computeTierReport
-//       went universal -> none, because tierForReq(null) buckets the leaked finding as Universal);
+//       went universal -> none, because tierForReq(null) buckets the leaked finding with the U rules);
 //     "partition: no element of findings[] carries an advisoryId, with the stub registered" (found
 //       "ADV-STUB" where it expected undefined);
 //     "partition GUARD CAN FAIL: merging the stub's finding into findings[] visibly changes the
 //       verdict" (its own "before" assertion failed, because production had already leaked by then -
 //       the strongest possible proof that the mutation moves the EARLIEST point in the pipeline).
 // A guard that cannot fail is not a guard (RS-E4's criterion 2, reused by ADR 0063). The mutant records
-// here and below were made while a tier still decided the grade, so they speak of tiers.
+// here and below were made while a tier still decided the result, so they speak of tiers.
 //
 // W5a STAGE B: the same demonstration repeated against the TWO PATHS this stage adds, each a
 // separate mutation applied and reverted (git diff clean afterward in both cases):
@@ -470,10 +470,9 @@ test("component scope: an error-severity stub advisory finding changes NO evalua
   const without = evaluateComponentWith(false);
   const withStub = evaluateComponentWith(true);
   assert.deepEqual(without.summary, withStub.summary, "summary.errors/warns must be unchanged by the stub");
-  const declared = undefined; // component scope has no declared tier ceiling
-  const gateWithout = gateExitFromFindings(without.findings.filter((f) => !f.suppressed).map((f) => ({ ...f, severity: f.effectiveSeverity ?? f.severity })), declared);
-  const gateWithStub = gateExitFromFindings(withStub.findings.filter((f) => !f.suppressed).map((f) => ({ ...f, severity: f.effectiveSeverity ?? f.severity })), declared);
-  assert.deepEqual(gateWithStub, gateWithout, "gateExitFromFindings(r.findings, undefined) must be unchanged by the stub");
+  const gateWithout = gateExitFromFindings(without.findings.filter((f) => !f.suppressed).map((f) => ({ ...f, severity: f.effectiveSeverity ?? f.severity })));
+  const gateWithStub = gateExitFromFindings(withStub.findings.filter((f) => !f.suppressed).map((f) => ({ ...f, severity: f.effectiveSeverity ?? f.severity })));
+  assert.deepEqual(gateWithStub, gateWithout, "gateExitFromFindings(r.findings) must be unchanged by the stub");
   for (const f of withStub.findings) assert.equal(f.advisoryId, undefined, "no element of component-scope findings[] may carry advisoryId");
 });
 
@@ -511,7 +510,7 @@ function runEvaluateJson(args) {
   }
 }
 
-test("runCli: spawned scripts/evaluate.mjs --json agrees with --no-advisory on tier and exit code", () => {
+test("runCli: spawned scripts/evaluate.mjs --json agrees with --no-advisory on result and exit code", () => {
   // The house rules, so that ADV4 runs and the flag has a finding to remove.
   const on = runEvaluateJson([FIXTURE, "--profile", "house", "--json"]);
   const off = runEvaluateJson([FIXTURE, "--profile", "house", "--no-advisory", "--json"]);
@@ -519,7 +518,8 @@ test("runCli: spawned scripts/evaluate.mjs --json agrees with --no-advisory on t
   assert.equal(on.report.advisoryFindings.length, 1);
   assert.equal(off.report.advisoryLayer, "off");
   assert.deepEqual(off.report.advisoryFindings, null);
-  assert.equal(on.report.tier, off.report.tier, "tier must be identical");
+  assert.equal(on.report.result, "fail", "the control: the house rules find errors in this fixture, so there is a result to move");
+  assert.equal(off.report.result, on.report.result, "result must be identical");
   assert.equal(on.report.verdict, off.report.verdict, "verdict must be identical");
   assert.deepEqual(on.report.summary, off.report.summary, "summary must be identical");
   assert.equal(on.status, off.status, "the process exit code must be identical");
@@ -527,7 +527,7 @@ test("runCli: spawned scripts/evaluate.mjs --json agrees with --no-advisory on t
 
 // --- Isolation: a module that throws. ADR 0063 says the layer "can never fail anything", so a screen
 // that throws must become one advisory finding inside advisoryFindings[], never a crash (a non-zero exit
-// that reads like a failing grade) and never a moved verdict. The stub that fires runs AFTER the one
+// that reads like a plugin that fails) and never a moved verdict. The stub that fires runs AFTER the one
 // that throws, which proves one broken screen does not take the rest of the layer down with it. ---
 
 const THROWING_STUB = {

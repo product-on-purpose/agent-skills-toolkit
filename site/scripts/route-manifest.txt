@@ -4,6 +4,7 @@
 /explanation/architecture/index.html
 /explanation/comparison/index.html
 /explanation/conformance-and-tiers/index.html
+/explanation/core-and-house-rules/index.html
 /explanation/document-map/index.html
 /explanation/faq/index.html
 /explanation/glossary/index.html
@@ -13,6 +14,7 @@
 /explanation/why-a-standard/index.html
 /getting-started/index.html
 /how-to/add-eval-coverage/index.html
+/how-to/add-house-rules/index.html
 /how-to/adopt-a-foreign-repo/index.html
 /how-to/build-a-chain-contract/index.html
 /how-to/build-a-command/index.html
@@ -69,6 +71,7 @@
 /reference/askit-init-marketplace/index.html
 /reference/askit-init-plugin/index.html
 /reference/askit-migrate/index.html
+/reference/askit-onboard/index.html
 /reference/askit-release/index.html
 /reference/askit-standards-watch/index.html
 /reference/askit-template-manager/index.html
@@ -78,9 +81,11 @@
 /reference/frontmatter-taxonomy/index.html
 /reference/gate-config/index.html
 /reference/gold-checks/index.html
+/reference/health-score/index.html
 /reference/marketplace-scope/index.html
 /reference/rules/index.html
 /reference/silver-checks/index.html
+/reference/standard-coverage/index.html
 /reference/subagents/index.html
 /reference/token-usage-estimates/index.html
 /reference/universal-checks/index.html
@@ -89,3 +94,4 @@
 /tutorials/build-your-first-skill/index.html
 /tutorials/climb-to-gold/index.html
 /tutorials/start-a-plugin-and-reach-bronze/index.html
+/tutorials/start-a-plugin/index.html

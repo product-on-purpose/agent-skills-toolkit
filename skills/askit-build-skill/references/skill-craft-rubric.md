@@ -7,7 +7,7 @@ The procedure that dispatches it is in [the skill itself](../SKILL.md); the conf
 top of is [the authoring guide](authoring-guide.md) and [STANDARD.md](../../../STANDARD.md).
 
 Everything produced against this rubric is **advisory**. It is rendered beside the verdict through
-`evaluate.mjs --report=review` and structurally cannot move the grade or the gate exit code
+`npx agent-skills-toolkit evaluate --report=review` and cannot change the result or the exit code
 (ADR 0037, the craft pass). Nothing is edited without the user's consent, and only the mechanical
 subset is ever offered for an automatic fix.
 
@@ -19,7 +19,7 @@ subset is ever offered for an automatic fix.
    unquoted judgment is not reviewable, and a reviewer who cannot quote the defect has not found one.
 3. Verify before asserting. If a claim needs a fact you cannot check (a statute, an API shape, a
    version number), say it is unverified. Do not invent a correction. This is the recorded failure
-   mode of cheap-tier review (`docs/internal/eval-runs/METHODOLOGY.md`).
+   mode of review by a cheap model (`docs/internal/eval-runs/METHODOLOGY.md`).
 4. Emit findings in the contract at the end of this page, so the partitioner can split them.
 5. Never recommend a gate change from this seat. If a check looks wrong, say so as an observation;
    calibrating a check is an ADR decision made against the corpus, not an advisory call.
@@ -29,7 +29,7 @@ subset is ever offered for an automatic fix.
 ### 1. Description and trigger quality
 
 The description is the only thing an agent reads when deciding whether to load the skill, so a weak
-one makes a good skill invisible. The deterministic scorer (U5) is a heuristic: it rewards an action
+one makes a good skill invisible. The deterministic scorer, U5 (description score), is a heuristic: it rewards an action
 verb, a use-when clause, and length. A description can score 1.00 and still be useless.
 
 Judge:
@@ -83,7 +83,7 @@ Progressive disclosure works only if the depth is findable. Judge:
 
 Every line in `SKILL.md` is paid for on every load. Judge:
 
-- Is the body well inside the budget (U7 warns above 500 lines), and is what is there load-bearing?
+- Is the body well inside the budget (U7, body length, warns above 500 lines), and is what is there load-bearing?
 - Is there restatement: the description repeated as an opening paragraph, a step explained twice, a
   preamble that says what the skill is about to say?
 - Would moving a block into `references/` cost nothing at the point of use? If so, move it.

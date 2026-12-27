@@ -198,9 +198,9 @@ test("gate step on a PASSING fixture: fail-on-error=true, sarif=true never fails
   const result = runGateStep({ failOnError: "true", sarif: "true", fixture: PASSING_FIXTURE });
   try {
     const { status, outputs } = result;
-    assert.equal(status, 0, "a passing grade must not fail the step even with fail-on-error: true");
+    assert.equal(status, 0, "a passing result must not fail the step even with fail-on-error: true");
     assert.equal(outputs.errors, "0", "the golden minimal-skill fixture has no errors");
-    assert.ok(outputs["sarif-path"], "sarif-path must be emitted on a passing grade too");
+    assert.ok(outputs["sarif-path"], "sarif-path must be emitted on a passing result too");
     const doc = JSON.parse(readFileSync(outputs["sarif-path"], "utf8"));
     assert.equal(doc.version, "2.1.0");
   } finally {
@@ -234,10 +234,10 @@ test("gate step on a fixture that declares a tier: every error counts, sarif-pat
 });
 
 // --- round 2 of the pre-release adversarial review: exit code 1 cannot prove SARIF serialization
-// succeeded, because status 1 is BOTH the expected code for a real failing grade AND the ordinary code
+// succeeded, because status 1 is BOTH the expected code for a plugin that fails AND the ordinary code
 // for a renderer crash / truncated write. Reproduce that EXACT ambiguity against the real action.yml
 // shell script (not a copy of it) by swapping in a stub `scripts/check.mjs` under a temporary
-// ACTION_PATH: --json prints a real, valid, schema-complete failing-grade report and exits 1; --sarif
+// ACTION_PATH: --json prints a real, valid, schema-complete report of a failure and exits 1; --sarif
 // prints a truncated, unparseable fragment and ALSO exits 1 - the same coincidence the finding names.
 // scripts/gha-action-outputs.mjs and scripts/gha-sarif-guard.mjs are the REAL, current files (copied
 // in), so this exercises the actual guard logic, not a stand-in for it.
@@ -274,7 +274,7 @@ if (argv.includes("--json")) {
   process.exit(1);
 } else if (argv.includes("--sarif")) {
   // Simulate a renderer crash mid-write: a truncated, unparseable fragment, exiting with the SAME
-  // code (1) a real failing grade also produces - the exact ambiguity this test proves is closed.
+  // code (1) that a plugin that fails also produces - the exact ambiguity this test proves is closed.
   process.stdout.write('{"version": "2.1.0", "runs": [ { "resu');
   process.exit(1);
 } else {
@@ -285,16 +285,16 @@ if (argv.includes("--json")) {
   return dir;
 }
 
-test("THE FINDING: SARIF exits 1 without producing valid JSON (coincidentally matching the JSON gate's own exit 1) - the Action refuses to emit sarif-path, distinguishably from an ordinary failing grade", () => {
+test("THE FINDING: SARIF exits 1 without producing valid JSON (coincidentally matching the JSON gate's own exit 1) - the Action refuses to emit sarif-path, distinguishably from an ordinary failure", () => {
   const stubActionPath = buildAmbiguousExitCodeActionPath();
-  // fail-on-error: false is the crux of the distinction: an ORDINARY failing grade under
+  // fail-on-error: false is the crux of the distinction: an ORDINARY failure under
   // fail-on-error: false must SUCCEED the step (proven by the matrix above). A SARIF artifact that
   // failed validation must FAIL the step regardless - that different outcome, under the identical
-  // fail-on-error setting, is the "distinguishable from an ordinary failing grade" the finding asks for.
+  // fail-on-error setting, is the "distinguishable from an ordinary failure" the finding asks for.
   const result = runGateStep({ failOnError: "false", sarif: "true", actionPath: stubActionPath });
   try {
     const { status, stdout, stderr, outputs, runnerTemp } = result;
-    assert.notEqual(status, 0, "an invalid SARIF artifact must fail the step even under fail-on-error: false - unlike an ordinary failing grade");
+    assert.notEqual(status, 0, "an invalid SARIF artifact must fail the step even under fail-on-error: false - unlike an ordinary failure");
     assert.match(stdout, /SARIF artifact failed validation/i, "action.yml's own ::error:: line (stdout, not stderr)");
     assert.match(stderr, /refusing to trust/i, "the guard's own message naming why (stderr)");
     assert.ok(!outputs["sarif-path"], "sarif-path must NOT be emitted for an artifact that failed validation");

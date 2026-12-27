@@ -13,6 +13,8 @@ Add a Model Context Protocol server to a plugin: author the portable `.mcp.json`
 
 Invoke `askit-build-mcp` (create mode). It asks for the server name, transport (`stdio` or `http`), the `command`/`args` or `url`, and any secrets as env-var NAMES. It writes the server into the root `.mcp.json` (copying `templates/mcp.json` if the file does not exist).
 
+If a native manifest already holds servers itself, or names another file for them, the skill changes nothing and asks you first. A server inside one manifest reaches only the agent of that manifest. If you add the new server in that same place, leave out the steps below, because the check reads only `.mcp.json`. A pointer to `.mcp.json` in place of that entry would switch off the servers behind it.
+
 ## 2. Register
 
 Add the server to `library.json` `components.mcpServers` as `{ name, version, status }`.
@@ -21,13 +23,19 @@ Add the server to `library.json` `components.mcpServers` as `{ name, version, st
 
     npx agent-skills-toolkit gen-manifest . --write --target=all
 
-Each native manifest gains `"mcpServers": "./.mcp.json"`.
+Each native manifest gains `"mcpServers": "./.mcp.json"`. Before you run it, read [what `library.json` needs first](emit-for-multiple-agents.md#2-generate-the-native-manifests). For a plugin that supports one agent, use `--target=claude` or `--target=codex`. If the command refuses to write, or if `library.json` does not have what it needs, add the line by hand to a manifest that has no `mcpServers`.
 
 ## 4. Validate
 
     npx agent-skills-toolkit evaluate . --json --profile house
 
-Fix any mcp-valid (malformed server / committed secret), S3 (undeclared server), or S6 (missing pointer) findings, and iterate until none names your server.
+Three rules look at the server:
+
+- U11 (MCP servers) reports a malformed server or a committed secret. It is a core rule, so it runs without the flag too.
+- S3 (component list) reports a server that `library.json` does not list. It is a house rule.
+- S6 (manifest per agent) reports a manifest without the pointer. It is a house rule.
+
+Fix what they report, and run the command again until no finding names your server.
 
 ## Secrets
 
@@ -36,4 +44,4 @@ Never commit a credential. Use an env-var reference: `"MY_TOKEN": ""` under `env
 ## See also
 
 - [`askit-build-mcp` reference](../reference/askit-build-mcp.md)
-- [Conformance and tiers](../explanation/conformance-and-tiers.md)
+- [The rules](../reference/rules.md#u11-mcp-servers)

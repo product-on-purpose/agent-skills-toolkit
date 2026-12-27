@@ -59,11 +59,9 @@ test("a worked workflow only calls commands that the new plugin's author has", (
   assert.match(run.stdout, /0 error\(s\)/);
 });
 
-/** The lines of one file that write a tier. A SKILL.md's own header is skipped: it is this toolkit's metadata, not a sample. */
-export function tierLines(text, ownHeader = false) {
-  const lines = text.split(/\r?\n/);
-  const start = ownHeader && lines[0] === "---" ? lines.indexOf("---", 1) + 1 : 0;
-  return lines.flatMap((line, i) => (i >= start && writesTier(line) ? [`${i + 1}: ${line.trim().slice(0, 100)}`] : []));
+/** The lines of one file that write a tier. This toolkit's own headers are read too: authors copy them. */
+export function tierLines(text) {
+  return text.split(/\r?\n/).flatMap((line, i) => (writesTier(line) ? [`${i + 1}: ${line.trim().slice(0, 100)}`] : []));
 }
 
 test("AC-1.4: a plugin made from the seed declares no tier, and passes", () => {
@@ -73,18 +71,16 @@ test("AC-1.4: a plugin made from the seed declares no tier, and passes", () => {
   assert.match(run.stdout, /^Pass: 13 core rules\. 22 house rules not run\.$/m);
 });
 
-test("no template, builder skill or worked example writes a tier", () => {
-  const skills = readdirSync(path.join(REPO, "skills")).filter((n) => /^askit-(?:build-|init-|migrate$)/.test(n)).map((n) => path.join(REPO, "skills", n));
-  const files = [path.join(REPO, "templates"), ...skills].filter(existsSync).flatMap(walk).filter((f) => /\.(?:md|json|ya?ml)$/.test(f));
+test("no template, skill, agent or worked example writes a tier", () => {
+  const files = ["templates", "skills", "agents", "commands"].map((d) => path.join(REPO, d)).filter(existsSync).flatMap(walk).filter((f) => /\.(?:md|json|ya?ml)$/.test(f));
   assert.ok(files.length > 80, `only ${files.length} files scanned: the scan is not reaching the scaffolds`);
-  const found = files.flatMap((f) => tierLines(readFileSync(f, "utf8"), path.basename(f) === "SKILL.md").map((l) => `${path.relative(REPO, f)}:${l}`));
+  const found = files.flatMap((f) => tierLines(readFileSync(f, "utf8")).map((l) => `${path.relative(REPO, f)}:${l}`));
   assert.deepEqual(found, []);
 });
 
 test("RED: the scan sees a tier in each form an author would copy", () => {
   const header = "---\nname: x\nmetadata:\n  tier: universal\n---\n# x\n";
   assert.equal(tierLines(header).length, 1);
-  assert.equal(tierLines(header, true).length, 0, "a skill's own header is not a sample");
   assert.equal(tierLines('{ "name": "x", "tier": "convergent" }').length, 1);
   assert.equal(tierLines("Register it as `{ name, path, version, tier, status }`.").length, 1);
   assert.equal(tierLines("Set `metadata.tier` to match.").length, 1);

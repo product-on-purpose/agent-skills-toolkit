@@ -483,8 +483,8 @@ function targetHasComponentEntries(target) {
 // F-007 of the 2026-09-04 audit: those three were N/A on every subject, including one that has the
 // artifact. This repository ships hooks/hooks.json and declares 35 components, and its own report
 // read `G1 hook-documentation | N/A | Nothing to validate for this subject (vacuous pass).` for a
-// hook G1 had examined and passed - while docs/explanation/validation-and-improvement.md said the
-// Gold checks "grade real artifacts (a real hook, ...), not empty placeholders". Both could not be
+// hook G1 had examined and passed - while docs/explanation/validation-and-improvement.md said that
+// such checks "grade real artifacts (a real hook, ...), not empty placeholders". Both could not be
 // true. Reproduced and guarded in tests/unit/evaluate-conditional.test.mjs.
 export function buildConditional(target) {
   // No subject: no precondition can be evaluated, so nothing may be reported as examined.

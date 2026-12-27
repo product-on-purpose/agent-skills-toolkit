@@ -1,6 +1,6 @@
 # Authoring AGENTS.md (reference)
 
-The bar for a conformant, effective `AGENTS.md` (Standard sec 3.10, Universal tier).
+The bar for a conformant, effective `AGENTS.md` (Standard sec 3.10). U2 (root agent guide), a house rule, checks that the file exists.
 
 ## Sections that earn their place
 
@@ -21,7 +21,7 @@ Empirical evidence (ETH Zurich, 2026) shows verbose, generated-looking AGENTS.md
 
 ## Keep it in sync
 
-The component list should match `library.json`. `node scripts/generators/sync-agents-md.mjs` renders that section from the manifest, so regenerate it when components change rather than hand-editing (prevents drift, the same single-source-of-truth principle as the native manifests).
+The component list should match `library.json`. In a clone of this toolkit, `node scripts/generators/sync-agents-md.mjs <plugin-root>` prints the names of the skills on disk, and no other component. It is not in the npm package. For the other components, and without a clone, update the section from `library.json` whenever a component is added or removed.
 
 ## Cross-tool
 

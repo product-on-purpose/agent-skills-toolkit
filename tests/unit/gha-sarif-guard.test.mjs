@@ -9,7 +9,7 @@ import { validateSarifShape, validateSarifResult } from "../../scripts/gha-sarif
 
 // Proves scripts/gha-sarif-guard.mjs (round 2 of the pre-release adversarial review, v1.11.0): SARIF's
 // exit code alone cannot prove serialization succeeded, because status 1 is BOTH the expected code for
-// a real failing grade (valid SARIF written) AND the ordinary code for a crash/failed write (garbage or
+// a plugin that fails (valid SARIF written) AND the ordinary code for a crash/failed write (garbage or
 // partial file). Structural content validity is checked as its OWN signal, independent of any exit code;
 // exit-code agreement between check.mjs --sarif and --json is checked SEPARATELY as a "like with like"
 // comparison (both compute the identical runGate().exitCode), never by comparing raw error counts (which
@@ -49,11 +49,11 @@ test("validateSarifShape rejects a run with no results array (the truncation sha
 
 // --- validateSarifResult: shape PLUS exit-code agreement (the full decision) ---
 
-test("validateSarifResult accepts a valid document whose exit code agrees with the JSON gate (ordinary passing grade)", () => {
+test("validateSarifResult accepts a valid document whose exit code agrees with the JSON gate (an ordinary pass)", () => {
   assert.deepEqual(validateSarifResult(VALID_SARIF, 0, 0), []);
 });
 
-test("validateSarifResult accepts a valid document whose exit code agrees with the JSON gate (ordinary FAILING grade)", () => {
+test("validateSarifResult accepts a valid document whose exit code agrees with the JSON gate (an ordinary FAILURE)", () => {
   // This is the case the finding says must still work: exitCode 1 on both sides, but the SARIF content
   // is real. Distinguishing this from the garbage-content case below is the entire point of the fix.
   assert.deepEqual(validateSarifResult(VALID_SARIF, 1, 1), []);
@@ -72,10 +72,9 @@ test("validateSarifResult rejects an exit-code disagreement even when the docume
 });
 
 test("validateSarifResult does NOT compare raw error/warning counts (that would be a false positive - see fixture evidence in the module header)", () => {
-  // A document that legitimately carries MORE error-level results than the JSON gate's ceiling-filtered
-  // errorCount (above-declared-tier findings are real SARIF results but not gate-affecting) must still
-  // be accepted when shape is valid and exit codes agree - proven directly against this repo's own
-  // silver-fixture in the implementation notes; this test locks in that the comparison is exit-code-only.
+  // A document that carries MORE error-level results than the JSON gate's errorCount must still be accepted
+  // when its shape is valid and the exit codes agree. The two count different things, as the module header
+  // explains, so this test locks in that the comparison is exit-code-only.
   const docWithExtraErrors = {
     version: "2.1.0",
     runs: [{ tool: {}, results: [{ level: "error" }, { level: "error" }, { level: "error" }] }],

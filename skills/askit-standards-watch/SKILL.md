@@ -1,16 +1,15 @@
 ---
 name: askit-standards-watch
-description: Checks whether the pinned agentskills.io upstream specification has changed, reports which Universal conformance checks each delta lands on, and drafts a proposal ADR without editing a check or the Standard. Use when asking if the upstream spec has moved, before cutting a Standard minor version, or when re-pinning the agentskills.io revision the Universal tier tracks.
+description: Checks whether the pinned agentskills.io upstream specification has changed, reports which of this toolkit's rules each delta lands on, and drafts a proposal ADR without editing a check or the Standard. Use when asking if the upstream spec has moved, before cutting a Standard minor version, or when re-pinning the agentskills.io revision the Standard tracks.
 metadata:
-  version: 0.1.1
-  tier: universal
+  version: 0.1.2
   audience: advanced
 ---
 
 # askit-standards-watch
 
 ## Purpose
-[STANDARD.md](../../STANDARD.md) sec 6 states, as normative text, that **where agentskills.io evolves the Universal tier MUST track it; higher tiers remain this Standard's domain.** Tracking is only auditable against a recorded starting point. This skill owns that starting point (`foundation/claims/upstream-pin.json`), detects when the upstream has moved away from it, maps each delta to the checks it lands on, and produces a **proposal**. It never applies one.
+[STANDARD.md](../../STANDARD.md) sec 6 states, as normative text, that **where agentskills.io evolves, Section 3.1 and the core rules that rest on it MUST track it; the rest remains this Standard's domain.** Tracking is only auditable against a recorded starting point. This skill owns that starting point (`foundation/claims/upstream-pin.json`), detects when the upstream has moved away from it, maps each delta to the checks it lands on, and produces a **proposal**. It never applies one.
 
 ## When to use
 When someone asks whether the upstream spec has changed, before cutting a Standard MINOR, on a periodic governance sweep, or when re-pinning the upstream revision after an ADR is accepted.
@@ -27,7 +26,7 @@ The Standard grows only by ADR with the warn-first burndown of sec 7.7 (a new or
 
     npm run standards-watch
 
-Exit `0` means unchanged or cosmetic-only; `1` means a human must look; `2` is a refusal (fetch failed, extraction failed, no pin, or the run could not start at all - for example a missing dependency). **A refusal is never a pass.** Add `--json` for the machine report, `--snapshot-dir <dir>` to run offline against a local mirror.
+Exit `0` means unchanged or cosmetic-only; `1` means a human must look; `2` is a refusal: a fetch or the extraction failed, there is no pin, the pin names a rule that does not exist or has a `touches` of the wrong shape, or the run could not start at all (for example because a dependency is missing). The tool reads the pin before it fetches anything. **A refusal is never a pass.** Add `--json` for the machine report, `--snapshot-dir <dir>` to run offline against a local mirror.
 
 If it exits `0`, stop. Report "unchanged since `<verified date>`" and offer to refresh the verification date (step 5). Do not invent work.
 
@@ -47,18 +46,18 @@ The materiality bar, and the false-confidence trap it exists to prevent, are in 
 
 ### 3. Confirm what each delta touches
 
-The report resolves every `reqId` to its check module, Standard section, tier, `since`, and provenance by parsing [`docs/reference/universal-checks.md`](../../docs/reference/universal-checks.md) and joining `scripts/lib/registry.mjs` at run time. It is not a second copy of that mapping, so it cannot drift from the checks.
+The report resolves every `reqId` to its check module, Standard section, kind (core or house), `since`, and provenance from the code of the rules at run time, so it cannot drift from them. [The rules](../../docs/reference/rules.md) lists them for a reader.
 
 Two outputs deserve attention:
 
 - **`touches: no check encodes this today`** is the most interesting line the tool prints. The upstream names something the gate is blind to. That is a candidate new check, not a bug.
-- A delta on a `house`-provenance check (`U2`, `U5`) is weaker evidence than one on `vendor-cited` or `objective`, because a house rule was never claimed to mirror upstream.
+- A delta on a house rule, such as U2 (root agent guide) or U5 (description score), is weaker evidence than one on `vendor-cited` or `objective`, because a house rule was never claimed to mirror upstream.
 
 ### 4. Draft the ADR, and stop
 
-    npm run standards-watch -- --adr-draft --adr-number NNNN > docs/internal/decisions/NNNN-<slug>.md
+    npm run --silent standards-watch -- --adr-draft --adr-number NNNN > docs/internal/decisions/NNNN-<slug>.md
 
-Pick `NNNN` as the next free number in `docs/internal/decisions/`. The skeleton fills the evidence (artifacts, blob SHAs, the delta table, the burndown policy) and leaves every judgment section marked `TO BE COMPLETED`. Complete those, following [askit-decision](../askit-decision/SKILL.md) conventions: MADR structure, a `## TL;DR` immediately under the title (`G10` requires it), `Status: Proposed`.
+Pick `NNNN` as the next free number in `docs/internal/decisions/`. The option `--silent` keeps npm's own lines out of the file. The skeleton fills the evidence (artifacts, blob SHAs, the delta table, the burndown policy) and leaves every judgment section marked `TO BE COMPLETED`. Complete those, following [askit-decision](../askit-decision/SKILL.md) conventions: MADR structure, a `## TL;DR` immediately under the title, because G10 (docs sections) looks for that heading, `Status: Proposed`.
 
 Per delta, the ADR must say which of three outcomes applies:
 
@@ -70,9 +69,9 @@ Then **stop**. Open the ADR for review. Do not touch a check module, `STANDARD.m
 
 ### 5. Re-pin, only after the ADR is accepted
 
-    npm run standards-watch -- --emit-pin --by "<name>"
+    npm run --silent standards-watch -- --emit-pin --by "<name>"
 
-This prints the proposed pin to stdout and writes nothing. Redirect it yourself, review the diff, and land it in the same pull request as the accepted ADR so the pin and the decision move together. Preserve the human-authored fields: `about`, `conventions`, `touches`, and per-artifact `notes` and `role` survive a re-pin untouched, and the `touches` map is the one place a new upstream field earns its mapping to a `reqId`.
+This prints the proposed pin to stdout and writes nothing. Redirect it yourself to a new file, and not to the pin, because the shell empties that file before the command reads it. Copy `verified.repoHeadSha` over by hand if you keep that field; the printed pin leaves it out. Review the diff, and land it in the same pull request as the accepted ADR so the pin and the decision move together. Preserve the human-authored fields: `about`, `conventions`, `touches`, and per-artifact `notes` and `role` survive a re-pin untouched, and the `touches` map is the one place where a new upstream field gets its mapping to a `reqId`.
 
 The pin format, and how to add or remove a watched artifact, are in [references/pin-format.md](references/pin-format.md).
 

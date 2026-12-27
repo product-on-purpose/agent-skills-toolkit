@@ -12,14 +12,14 @@ User asked: "Build a complete evidence set for askit-build-statusline - golden e
 | Target skill | `askit-build-statusline` |
 | Mode | create |
 | Source for skill behavior | `skills/askit-build-statusline/SKILL.md` and `skills/askit-build-statusline/references/statusline-recipe.md` |
-| Example threads (ADR 0021) | greenfield Bronze plugin adding a statusline; toolkit self-hosting (Gold) |
+| Example threads (ADR 0021) | a new plugin adding a statusline; the toolkit checking itself |
 | Drift rule to encode | a script with a slow external call is an error (not merely stale), because the recipe's no-network-calls constraint is load-bearing; a sample that claims it works is worse than no sample |
 
 ---
 
 ## Output
 
-These files live as fenced blocks because creating them for real would change `askit-build-statusline`'s graded component set (Standard sec 7.2). The paths shown are where they would be written.
+These files live as fenced blocks because creating them for real would change `askit-build-statusline`'s own files (Standard sec 7.2). The paths shown are where they would be written.
 
 ---
 
@@ -213,7 +213,7 @@ The recipe states plainly: "No network calls, no slow subshells; read-only and f
 - **3 goldens + 1 anti-example (Standard sec 7.2):** Each golden demonstrates a distinct, realistic input/output pair - model only, context budget, cwd+model - covering the three main fields the recipe names (`model`, `cwd`, and context budget). The anti-example defines the scope boundary (network calls are off-limits) so the description's trigger surface is explicit.
 - **Drift is an error, not staleness (Standard sec 7.2, sec 8.3):** Each golden names its specific drift signal: the session JSON field it depends on. A sample that reads `session.model` but the field is now `session.activeModel` actively lies about what works - the validate mode must treat it as an error, not a stale note.
 - **20+ balanced triggering eval cases (Standard sec 8.3):** 24 cases, 12 positive and 12 negative. Negatives include near-misses that use the word "status" in other senses (git status, conformance status, README badge) so the description neither under- nor over-fires. The last negative (`Configure the Codex tui.status_line option`) guards the F-06 asymmetry boundary (sec 2.3): this skill does NOT author Codex's built-in picker config.
-- **Example-threads (ADR 0021):** The three goldens follow two of the three bounded threads: a new Bronze plugin adding a statusline (goldens 1 and 3) and a context-budget monitor that any Gold plugin would want (golden 2). They compose naturally - a real plugin might wire all three reads into one script.
+- **Example-threads (ADR 0021):** The three goldens follow two of the three bounded threads: a new plugin adding a statusline (goldens 1 and 3) and a context-budget monitor that any larger plugin would want (golden 2). They compose naturally - a real plugin might wire all three reads into one script.
 - **Drift rule stated for each golden:** Every golden names its breaking field so the validate mode has a mechanically checkable claim, not just "it worked once."
 
 ## Verification
@@ -232,8 +232,8 @@ node -e "const d=JSON.parse(require('fs').readFileSync('<path>','utf8')); consol
 cases: 24 positive: 12 negative: 12
 ```
 
-Run against the scratchpad copy at `C:/Users/jpris/AppData/Local/Temp/claude/.../scratchpad/statusline-trigger.eval.json` - real output, not invented.
+Run against the scratchpad copy at `<scratch>/statusline-trigger.eval.json` - real output, not invented.
 
 ### Link verification
 
-No relative markdown links written in this file. Reference doc paths are cited as inline code (`skills/askit-build-statusline/references/statusline-recipe.md`, `agents/_chain-permitted.yaml`), not as clickable links, so U6 cannot produce a false finding and no path resolution is required.
+No relative markdown links written in this file. Reference doc paths are cited as inline code (`skills/askit-build-statusline/references/statusline-recipe.md`, `agents/_chain-permitted.yaml`), not as clickable links, so U6 (links resolve) cannot produce a false finding and no path resolution is required.

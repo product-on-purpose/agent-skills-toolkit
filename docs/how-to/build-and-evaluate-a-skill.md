@@ -12,7 +12,7 @@ run the craft pass once it is clean.
 
 ```mermaid
 flowchart LR
-  C["1. Create<br/>askit-build-skill (create)<br/>scaffolds SKILL.md from template"] --> E["2. Evaluate<br/>npx agent-skills-toolkit evaluate<br/>per-rule findings + tier"]
+  C["1. Create<br/>askit-build-skill (create)<br/>scaffolds SKILL.md from template"] --> E["2. Evaluate<br/>npx agent-skills-toolkit evaluate<br/>per-rule findings and a result"]
   E --> I["3. Improve<br/>askit-build-skill (improve)<br/>fixes what evaluate flagged"]
   I --> E
   E -->|0 errors| D["Done: a conformant skill"]
@@ -31,9 +31,8 @@ Run the assessment:
 
     npx agent-skills-toolkit evaluate skills/<name>
 
-You get per-rule findings and a result. A single skill directory is assessed at the component level: only
-the core rules that apply to a skill run, because a skill folder has no `library.json` that could ask for
-more. Add `--profile house` for this project's own rules, such as the description score.
+You get per-rule findings and a result. A single skill directory is assessed on its own, so only
+the core rules that apply to a skill run. Add `--profile house` to run U5 (description score) too.
 
 ## 3. Improve
 
@@ -41,7 +40,7 @@ Invoke `askit-build-skill` (improve mode). It reads the evaluate report and fixe
 what it flags - tightening the description, adding samples, or moving depth into
 `references/`.
 
-Repeat evaluate until the report is clean (`0 error(s)`).
+Repeat evaluate until the report says `0 error(s)`. Read the warnings too, because they do not fail a skill.
 
 ## 4. Optional: the craft pass
 
@@ -59,7 +58,7 @@ Three properties make it safe to accept:
   link, a formatting repair, a missing bookkeeping field) is SAFE; everything else -
   anything touching instructions, procedure, or meaning - is JUDGMENT and is reported
   but never edited. An unrecognized finding defaults to JUDGMENT.
-- **It cannot change your grade.** The review renders beside the verdict through the
+- **It cannot change the result.** The review renders beside the verdict through the
   advisory path, never into it.
 
 Only the SAFE subset is applied, only with your explicit consent, and the gate re-runs
@@ -69,4 +68,4 @@ afterwards to confirm it is still clean.
 
 - [`askit-evaluate` reference](../reference/askit-evaluate.md)
 - [`askit-build-skill` reference](../reference/askit-build-skill.md)
-- [Conformance and tiers](../explanation/conformance-and-tiers.md)
+- [Core rules and house rules](../explanation/core-and-house-rules.md)

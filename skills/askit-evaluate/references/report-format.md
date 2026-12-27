@@ -1,57 +1,87 @@
 # evaluate report format
 
-`node scripts/evaluate.mjs <path> --json` returns:
+`npx agent-skills-toolkit evaluate <path> --json` prints one object. The fields to read first:
 
-- `scope`: "plugin" | "component" | "unknown"
+- `schemaVersion`: 2. The JSON schema is `schemas/report.v2.json`.
+- `scope`: "plugin" | "component" | "unknown" (a catalogue has a document of its own)
 - `target`: the evaluated path
-- `findings`: array of `{ check, severity, message, file, reqId }`
-- `byRule`: findings grouped by requirement id (e.g. `U5`) or check id
 - `result`: "pass" | "fail" | "could-not-run"
 - `verdict`: the result as one sentence, with the rules that ran and how many did not
-- `tier`, `satisfies`, `blocked`: present for plugin scope only, and retired. For a plugin that declares no tier, `tier` is `"none"` and the other two are empty. The next major version removes all three; read `result`
-- `summary`: `{ errors, warns }`
+- `tierRetirementNotice`: a sentence when `library.json` still has a `tier`, and empty or missing otherwise. It says that the tier switches no rule on any more, and what to do
+- `exitCode`: 0 for a pass, with or without warnings; 1 for a fail; 2 when the check could not run
+- `summary`: `{ errors, warns, operatorErrors, operatorWarns }`. An operator error is a mistake in the settings, not in the plugin
+- `checks`: one entry per rule, `{ reqId, id, kind, outcome }`. `kind` is "core" or "house". `outcome` is "pass", "warn", "fail", "not-applicable", "not-run" or "waived-by-pin"
+- `findings`: one entry per finding, with `reqId`, `severity`, `effectiveSeverity`, `message` and `file`
+- `byRule`: the same findings, grouped by rule ID
+- `profile`, `mode`: which settings applied. The report uses the older names: `plain-plugin` for the profile `core`, and `askit-library` for `house`. A run that finds nothing to check has neither field
+- `health`, `advisoryFindings`: information beside the result, which never changes it
 
-Severity `error` fails a gate; `warn` is surfaced but does not fail. A lone component has no manifest, so no tier is reported.
+**Read `effectiveSeverity`, not `severity`.** The list also contains what a rule found that is switched off, such as a house rule that nobody asked for. Such a finding has the `effectiveSeverity` "off". It is not part of the result, so do not report it as a defect. An `effectiveSeverity` of "error" fails the check, and "warn" is shown and does not fail it. A finding with `suppressed: true` was waived, so it does not count either, even if its `effectiveSeverity` is "error". A finding with `operator: true` names a mistake in the command, the folder or the settings. When the result is "could-not-run", its message says what to correct.
+
+A single skill has no `library.json`, so only the core rules for a single skill run, plus the ones that the command asks for.
+
+## Does the plugin meet the core rules?
+
+A pass does not always answer that. In its own `askit.config.json`, a plugin can switch a core rule off, lower it to a warning, or waive what it found. The run then passes. The `verdict` shows only a rule that is switched off: "12 of 13 core rules (this plugin switched off U6)". A waived error leaves no trace in it.
+
+One command answers the question. For a plugin:
+
+```
+npx agent-skills-toolkit check <path> --profile core --mode published-verdict
+```
+
+For a single skill (a folder with its own `SKILL.md`) or a marketplace:
+
+```
+npx agent-skills-toolkit evaluate <path> --profile core --mode published-verdict
+```
+
+"Pass" or "Pass with warnings" means that the core rules hold, whatever the plugin switched off, lowered or waived in its own `askit.config.json`. "Fail" names the errors. If the plugin chose single house rules under `rules`, an error of one of them makes the run fail too, and `check` marks that error `house`. The same happens when the plugin raised U4 (name matches the folder), which is only a warning in the Standard. The report on a marketplace gives only the number of errors, so run the first command on the folder of each plugin that fails. "Could not run" is never a pass.
+
+The check reads skills only in `skills/<name>/`. A `SKILL.md` at the root beside a `library.json` is not read, so a pass says nothing about it.
+
+The edition in the `standard` field of `library.json` still counts. If it is an older one, an error of a newer rule is only a warning, and the line "Standard debt" counts these.
 
 ## Designed report formats (--format)
 
-`node scripts/evaluate.mjs <path> --format=<text|json|md|html> [--out <file>]` renders the SAME report object four ways, so the terminal, JSON, Markdown, and HTML never diverge:
+`npx agent-skills-toolkit evaluate <path> --format=<text|json|md|html> [--out <file>]` renders the SAME report object four ways, so the terminal, JSON, Markdown, and HTML never diverge:
 
-- `text` (default): the terminal summary (`formatReport`).
+- `text` (default): the terminal summary.
 - `json`: the raw object (`--json` is an alias for `--format=json`).
 - `md`: a Markdown report for PR review and for agents to read.
-- `html`: a self-contained HTML page for a non-engineer (inline CSS, one small inline script for the TOC scroll-spy, the copy-prompt buttons, and print; no external assets, no web fonts).
+- `html`: a self-contained HTML page for a non-engineer (inline CSS, one small inline script for the table of contents, the copy buttons, and print; no external assets, no web fonts).
 
-With `--out <file>` the report is written to the file and a `Wrote <file>` line is printed to stderr; without it the report goes to stdout. The process exit code always reflects the deterministic gate, never the chosen format, so rendering a report never masks a failing gate.
+Only `evaluate` makes these reports. A plugin that has no `library.json`, no `AGENTS.md` and no `skills/` folder can only be checked with `check`, so it has no designed report.
 
-The HTML and Markdown share one 10-section information architecture: (01) masthead and verdict, (02) executive summary, (03) what was evaluated, (04) methodology and scope, (05) tier-compliance evidence ledger, (06) the climb and burndown, (07) improvement path with copy-paste prompts, (08) insights, (09) evidence and sources, (10) report metadata. The HTML is a linear scroll with a left-docked sticky table of contents and a print affordance; nothing is hidden behind tabs or accordions. The spine and the Standard version are read from the live registry and `library.json` at render time, never hard-coded.
+With `--out <file>` the report is written to the file and a `Wrote <file>` line is printed to stderr; without it the report goes to stdout. The exit code always reflects the result, never the chosen format, so rendering a report never hides a failure.
 
-The renderer (`scripts/lib/report-render.mjs`) is a pure projection over the deterministic conformance object: it adds no finding, runs no model, and never changes the tier or the gate exit code. Sample templates that show the target visual language live under `docs/internal/template/`.
+The HTML and Markdown share seven sections: (01) Summary, (02) What was checked, (03) The rules, (04) What to fix, (05) How to read this report, (06) Why each rule matters, (07) Health (informational). The HTML is one long page with a table of contents at the side and a print button; nothing is hidden behind tabs. The rules and the edition of the Standard are read when the report is made, never hard-coded.
+
+The renderer adds no finding, runs no model, and never changes the result or the exit code.
 
 ## Report types (--report)
 
-`node scripts/evaluate.mjs <path> --report=<conformance|migration|release> [--target-tier=<tier>]` selects which report object the chosen format renders. All three reuse the one renderer (the same information architecture), parameterized by report type:
+`npx agent-skills-toolkit evaluate <path> --report=<conformance|release>` selects what the chosen format renders:
 
-- `conformance` (default): the tier-compliance evaluation above.
-- `migration`: a gap-by-tier assessment. Sections 06 and 07 become a staged plan from the current tier to `--target-tier` (default `advanced`), one copy-paste prompt per blocker. Built by `scripts/lib/migrate-report.mjs`.
-- `release`: a release-readiness assessment with a deterministic go / no-go (go only when the gate is clean, the version-bearing manifests agree, and a RELEASE-NOTES.md is present, mirroring the `release.yml` guard). Built by `scripts/lib/release-report.mjs`.
+- `conformance` (default): the report above.
+- `release`: the same report, with a deterministic go / no-go for a release on top. It says go only when three things are true. The check passes. `library.json`, `package.json`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` all exist and carry the same version. A `RELEASE-NOTES.md` is present. So a plugin without one of the four files always gets a no-go, even if it never needed that file. The text format does not show the go / no-go, and the exit code does not change with it. Add `--format=md`, `html` or `json`, and read `release.goNoGo` in the JSON.
 
-Each report is a pure decorator over the conformance object: it adds a typed `migration` or `release` block, never a model judgment, and never changes the gate exit code. Combine with `--format` and `--out`, for example `--report=migration --target-tier=advanced --format=html --out plan.html`.
+Combine with `--format` and `--out`, for example `--report=release --format=html --out release.html`.
 
 ## Advisory report types (review, behavioral)
 
-`--report=review` and `--report=behavioral` render the two ADVISORY reports. Unlike conformance/migration/release (deterministic decorators over the gate), their content is produced by an LLM layer at runtime (`askit-reviewer` and `askit-quality-grader`) and supplied to the renderer via a file:
+`--report=review` and `--report=behavioral` render the two ADVISORY reports. A model produces their content (`askit-reviewer` and `askit-quality-grader`), and the renderer reads it from a file:
 
 ```
-node scripts/evaluate.mjs <path> --report=review --advisory <file.json> --format=html --out review.html
+npx agent-skills-toolkit evaluate <path> --report=review --advisory <file.json> --format=html --out review.html
 ```
 
-`--advisory <file.json>` carries the advisory block the skill produced: `{ "review": { model, effort, date, findings: [...] }, "insights": [...] }` for review, or `{ "behavioral": { model, effort, date, cases: [...], summary } }` for behavioral. The renderer merges it onto the conformance object.
+`--advisory <file.json>` carries the block the skill produced: `{ "review": { model, effort, date, findings: [...] }, "insights": [...] }` for review, or `{ "behavioral": { model, effort, date, cases: [...], summary } }` for behavioral.
 
-The renderer holds the advisory layer to the linter-vs-judge discipline (Design Principle 3 / ADR 0023):
+The renderer keeps the advisory part apart from the result (Design Principle 3 / ADR 0023, the linter and the judge):
 
-- The deterministic conformance grade in the masthead and ledger is the gate's; the advisory layer NEVER changes it or the gate exit code.
-- The advisory content renders in a clearly-labeled block ("Review (advisory)" / "Behavioral evidence (advisory)"), and the methodology section carries a provenance stamp naming the generating model, effort, and date.
-- Review findings carry a per-finding `provenance` (objective / vendor-cited / house-preference) so a reader knows which survive a re-run; behavioral cases carry a fire/no-fire and an output-quality verdict.
+- The advisory part NEVER changes the result or the exit code.
+- It renders in a block of its own ("Review (advisory)" / "Behavioral evidence (advisory)"), which names the model, the effort and the date.
+- Review findings carry a `provenance` (objective / vendor-cited / house-preference), so a reader knows which would survive a second run. Behavioral cases carry a fire/no-fire and an output-quality verdict.
 
-A review or behavioral report therefore shows the same deterministic verdict as a conformance report, with a stamped advisory layer beside it, never on top of it. The public reference is [`docs/reference/evaluation-reports.md`](../../../docs/reference/evaluation-reports.md).
+The public reference is [`docs/reference/evaluation-reports.md`](../../../docs/reference/evaluation-reports.md).

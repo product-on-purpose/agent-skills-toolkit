@@ -87,7 +87,7 @@ test("I: precedence is per-rule override > profile > declared", () => {
   assert.equal(prof.effectiveSeverity, "off");
 });
 
-// --- C: a profile downgrades the house/library-ladder checks (integration) -------------------------
+// --- C: a profile downgrades the house rules (integration) -------------------------
 
 test("C: the plain-plugin profile turns the house checks off, so a house-only plugin grades clean", () => {
   // A minimal plugin fails only HOUSE checks (S1-S3, G2/G4/G5: no agent-targets/prefix/components, no CI,

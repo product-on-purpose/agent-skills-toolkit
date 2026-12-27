@@ -10,13 +10,13 @@ tags: [governance, standard, upstream, agentskills]
 
 Run the upstream spec watcher, read what changed and which checks it lands on, and re-pin once the ADR is accepted.
 
-[`STANDARD.md`](../../STANDARD.md) sec 6 says the Universal tier MUST track agentskills.io as it evolves. `askit-standards-watch` is how that obligation is discharged: it fetches the four watched artifacts, compares their git blob SHA-1 against the committed pin at `foundation/claims/upstream-pin.json`, reports which checks any delta lands on, and stops. The human decides; the tool does not apply anything.
+[`STANDARD.md`](../../STANDARD.md) sec 6 says that Section 3.1 and the core rules that rest on it MUST track agentskills.io as it evolves. `askit-standards-watch` is how that obligation is discharged: it fetches the four watched artifacts, compares their git blob SHA-1 against the committed pin at `foundation/claims/upstream-pin.json`, reports which checks any delta lands on, and stops. The human decides; the tool does not apply anything.
 
 ## 1. When to run
 
-Nothing schedules this automatically. The natural moments are:
+In this toolkit's own repository, the workflow `standards-watch.yml` runs the watch once a month. It opens an issue when the upstream moved, or when the watch refused to run. Two moments also deserve a run by hand:
 
-- **Before cutting a Standard MINOR release.** A clean run is evidence that the Universal tier is still written against the current upstream.
+- **Before cutting a Standard MINOR release.** A clean run is evidence that the core rules are still written against the current upstream.
 - **When you hear the upstream has moved.** If a commit to `agentskills/agentskills` shows up in your feed, run the watch before doing anything else.
 
 If you are not about to cut a release and have not heard of a change, there is no reason to run.
@@ -31,16 +31,16 @@ The command fetches the watched artifacts, hashes them, and prints a verdict.
 
 **Outcome `unchanged` (exit 0)** - the most common case. Every watched artifact hashes to its pinned value. Stop; there is nothing to do.
 
-Output captured 2026-07-27:
+Output captured 2026-12-27:
 
 ```
 upstream standards watch - agentskills.io
-pin verified 2026-07-27 | run 2026-07-27
+pin verified 2026-08-11 | run 2026-12-27
 
 VERDICT: unchanged
 
 Watched artifacts
-  unchanged docs/specification.mdx  (20cf9f6b6723)
+  unchanged docs/specification.mdx  (d9a2db099d90)
   unchanged skills-ref/src/skills_ref/validator.py  (22cf6f8ae5f9)
   unchanged skills-ref/src/skills_ref/models.py  (77fa89ed2ccc)
   unchanged skills-ref/src/skills_ref/parser.py  (690c14e27b61)
@@ -65,57 +65,76 @@ Exit 2 prints a single error line to stderr and exits without any report:
 standards-watch REFUSED: the '### Frontmatter' section was not found in the specification; the extractor cannot locate the field contract
 ```
 
-The three causes the message will name:
+The message names one of these causes:
 
 - **Extraction failed** - the upstream restructured the specification's headings or tables so the extractor cannot find its anchors. Nothing about the run is trustworthy, including the parts that appeared to work. Fixing this requires updating the extractor, which is a code change with its own review, not a documentation task.
-- **Fetch failed** - a watched file returned a 404, meaning the upstream renamed or removed a normative artifact.
-- **The run could not start at all** - a dependency the CLI needs (for example the `yaml` package) was not installed, so Node could not even load the tool before a single line of it ran. This is REFUSED too, printed in the same shape as the other two causes: a run that never started proved nothing about the pin.
+- **Fetch failed** - a watched file could not be read. The message names the HTTP code. A 404 means that the upstream renamed or removed a normative artifact. A 503 usually means that the server was busy.
+- **The pin is wrong** - the pin is missing or is not valid JSON, one of its `touches` lists names a rule that does not exist, or `touches` has the wrong shape. The tool finds this before it fetches anything. The message names the place, so correct it in the pin.
+- **The run could not start at all** - a dependency the CLI needs (for example the `yaml` package) was not installed, so Node could not even load the tool before a single line of it ran. This is REFUSED too, printed in the same shape as the other causes: a run that never started proved nothing about the pin.
 
-Do not treat REFUSED as "try again later." Investigate the message, then fix what it names.
+After a 503, wait a minute and run the watch again. For any other cause, investigate the message, then fix what it names.
 
-## 3. What to do with needs-review
+## 3. What to do with a change
 
-This is the substantive step. The tool found a change, located where it is, mapped it to the checks it lands on, and deliberately stopped. It will not tell you whether the change is normative; only a person reading the upstream diff can decide that.
+This is the substantive step. The tool found a change, located where it is, mapped it to the rules it lands on, and deliberately stopped. A `material-change` means that the structure of the specification moved, for example a field or its constraint. A `needs-review` means that only prose moved. In both cases, a person has to read the upstream diff and decide what it means.
 
 ### Reproduce the worked example
 
-A real upstream change is pinned in the examples directory. Running the watcher against the historical pin reproduces detection of the genuine 2026-05-16 event:
+The examples directory holds an old pin, from 2026-05-15. Running the watcher against it reports everything that the upstream changed since then:
 
 ```
 node scripts/standards-watch.mjs . --pin skills/askit-standards-watch/examples/pin-historical-2026-05-15.json
 ```
 
-**The watcher ships with the plugin, not with the npm package**, which carries the grading gate and `STANDARD.md` only. Ask your agent to run `askit-standards-watch` if you installed that way.
+**The watcher ships with the plugin, not with the npm package**, which carries the check and `STANDARD.md`, but not this watcher. Ask your agent to run `askit-standards-watch` if you installed that way.
 
-Output captured 2026-07-27:
+Output captured 2026-12-27:
 
 ```
 upstream standards watch - agentskills.io
-pin verified 2026-05-15 | run 2026-07-27
+pin verified 2026-05-15 | run 2026-12-27
 
-VERDICT: needs-review
+VERDICT: material-change
 
 Watched artifacts
-  CHANGED   docs/specification.mdx  (a45ead394920 -> 20cf9f6b6723)
+  CHANGED   docs/specification.mdx  (a45ead394920 -> d9a2db099d90)
   unchanged skills-ref/src/skills_ref/validator.py  (22cf6f8ae5f9)
   unchanged skills-ref/src/skills_ref/models.py  (77fa89ed2ccc)
   unchanged skills-ref/src/skills_ref/parser.py  (690c14e27b61)
 
-Needs a human read (1) - located, deliberately NOT classified
+Material deltas (1) - decided structurally, no judgment applied
+  - [field-constraint-changed] metadata
+    `metadata` constraints changed
+        was: Arbitrary key-value mapping for additional metadata.
+        now: Arbitrary key-value mapping for additional metadata (a map from string keys to string values).
+    touches: U3
+
+Needs a human read (3) - located, deliberately NOT classified
+  - [section-body-changed] ### Frontmatter
+    the body of "### Frontmatter" changed (16ac77639d18fae8 -> e07743a7fdf80b0a); read the diff and decide whether it is normative
+    touches: U3
   - [section-body-changed] #### `name` field
     the body of "#### `name` field" changed (a1044f25ca27d099 -> 5f781114ba5da147); read the diff and decide whether it is normative
     touches: U3, U4
+  - [section-body-changed] ## Optional directories
+    the body of "## Optional directories" changed (e3b0c44298fc1c14 -> a1214eb3733c23a2); read the diff and decide whether it is normative
+    touches: no check encodes this today
 
-Checks a delta lands on (resolved from docs/reference/universal-checks.md)
+Rules this change lands on
   U3  scripts/checks/frontmatter-valid.mjs
-      Every component's frontmatter parses and carries a `name` and a `description`
-      Standard sec 3.1 | tier universal | since 0.x | vendor-cited
+      Every skill's header parses, and has a name, and a description within the length limit. The characters and the length of the name are checked only where it equals the folder name. Where it differs, U4 (name matches folder) reports that instead.
+      Standard sec 3.1, 3.8 | core rule | since 0.x | vendor-cited
   U4  scripts/checks/name-matches-dir.mjs
-      A component's declared `name` equals its directory in kebab-case
-      Standard sec 3.1 | tier universal | since 0.x | vendor-cited
+      A skill's name equals its folder name.
+      Standard sec 3.1 | core rule | since 0.x | vendor-cited
+
+Deltas no check covers (1) - the gap list, and the most interesting output here
+  - [section-body-changed] ## Optional directories
 ```
 
-The tool reports one `section-body-changed` delta: the body of the `#### name field` section changed. It resolved that delta to `U3` (U3 frontmatter-valid) and `U4` (U4 name-matches-dir). Then it stopped.
+The end of the output, with its limits and the next step, is left out here. Your run can show more changes than this one, because it compares the old pin with the upstream of today.
+
+Each entry names one place that changed and the rules it touches. The rest of this section follows one of the four: the change to the `name` field, which the upstream made on 2026-05-16. It touches U3 (valid header) and U4 (name matches folder). The tool names the place and stops there.
 
 ### Read the upstream diff
 
@@ -130,9 +149,9 @@ The change: one line inside the `#### name field` section:
 + May only contain unicode lowercase alphanumeric characters (`a-z`, `0-9`) and hyphens (`-`)
 ```
 
-The frontmatter field table did not change. Its `name` row already read "Lowercase letters, numbers, and hyphens only." A watcher that only compared the table would have seen nothing. The per-section body hash caught it.
+This commit did not change the frontmatter field table. Its `name` row already read "Lowercase letters, numbers, and hyphens only." A watcher that only compared the table would have seen nothing. The per-section body hash caught it.
 
-This is the honest picture of what the job feels like: the change is one line, the table summary is unchanged, and the tool correctly refused to say whether it mattered.
+This is typical of the job. The change is one line, the table says the same as before, and the tool leaves the judgment to you.
 
 ### Apply the materiality questions
 
@@ -156,11 +175,15 @@ Once you have decided (re-pin only, track it, or defer with a reason), update th
 npm run standards-watch -- --emit-pin --by "Your Name"
 ```
 
-Review the output, then redirect it yourself and save:
+Save it to a new file, and move that file into place when the command has succeeded:
 
 ```
-npm run standards-watch -- --emit-pin --by "Your Name" > foundation/claims/upstream-pin.json
+npm run --silent standards-watch -- --emit-pin --by "Your Name" > new-pin.json
+mv new-pin.json foundation/claims/upstream-pin.json
+git diff foundation/claims/upstream-pin.json
 ```
+
+Do not send the output straight to `upstream-pin.json`. The shell empties that file first, and the command then cannot read the old pin. The flag `--silent` keeps the two lines out that npm prints before it runs a script.
 
 Commit the new pin in the same PR as the accepted ADR (or on its own when the decision is re-pin only with no ADR). The two move together: the pin records a decision, and the decision explains the pin.
 
@@ -174,11 +197,11 @@ The most important output the tool can produce is this line:
 touches: no check encodes this today
 ```
 
-It appears when a delta lands in a field, directory, or section whose `touches` map is empty. It means the upstream now requires or names something the Universal gate cannot see. That is not a bug in the tool; it is the gap list.
+It appears when a delta lands in a field, directory, or section whose `touches` map is empty. It means the upstream now requires or names something that no rule here can see. That is not a bug in the tool; it is the gap list.
 
-Example: if the upstream added a required `schema-version` frontmatter field with an empty `touches` array in the pin, the report would say `touches: no check encodes this today` for that delta. The Universal tier has no check for this field, so a plugin missing it would pass the gate undetected.
+Example: if the upstream added a required `schema-version` frontmatter field with an empty `touches` array in the pin, the report would say `touches: no check encodes this today` for that delta. No rule checks this field, so a plugin missing it would pass undetected.
 
-The ADR outcome for a gap-list finding is `track it`, not `re-pin only`. The Standard MINOR that introduces the new check ships it as a `warn` for one release before it becomes a gate-failing `error`, giving downstream libraries a migration window (Standard sec 7.7).
+The ADR outcome for a gap-list finding is `track it`, not `re-pin only`. The Standard MINOR that introduces the new rule ships it as a `warn` for one release before it becomes an `error` that fails the check. That gives plugins time to adapt (Standard sec 7.7).
 
 ## See also
 

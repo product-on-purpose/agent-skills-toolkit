@@ -105,7 +105,7 @@ node -e "JSON.parse(require('fs').readFileSync('<settings-path>','utf8')); conso
 OK
 ```
 
-Run against `C:/Users/jpris/AppData/Local/Temp/claude/.../scratchpad/code-guardian-settings.json` - real output, not invented.
+Run against `<scratch>/code-guardian-settings.json` - real output, not invented.
 
 ### Link verification
 

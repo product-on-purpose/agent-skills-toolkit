@@ -16,4 +16,4 @@ pages; it never scaffolds or fixes anything itself.
 - `SKILL.md` - the skill definition (frontmatter plus the three-mode procedure).
 - `references/` - which existing skill or docs page answers which adopter situation, and the roadmap
   file's shape, loaded on demand.
-- `evals/` - skill triggering eval set (Standard sec 8.3; graded by G3).
+- `evals/` - skill triggering eval set (Standard sec 8.3).

@@ -13,7 +13,7 @@ export function check(ctx) {
   }
   if (ctx.skills.length === 0) {
     // U2, the anatomy requirement this module owns. It carried U8 (manifest-drift, a different check's
-    // requirement) from the first Bronze bootstrap, so the one anatomy warning was filed, resolved, and
+    // requirement) from this repository's first bootstrap, so the one anatomy warning was filed, resolved, and
     // configured under the wrong reqId.
     out.push(finding(meta.id, SEVERITY.WARN, "No skills found under skills/. A plugin may be empty, but conformance is only meaningful once skills exist.", { file: "skills/", reqId: "U2" }));
   }

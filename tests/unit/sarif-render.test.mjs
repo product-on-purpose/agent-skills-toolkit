@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { renderSarif } from "../../scripts/lib/sarif-render.mjs";
-import { RULES_URL } from "../../scripts/lib/run-result.mjs";
+import { LIMITATIONS_URL, RULES_URL } from "../../scripts/lib/run-result.mjs";
 import { runGate } from "../../scripts/check.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { CHECKS } from "../../scripts/lib/registry.mjs";
@@ -115,6 +115,10 @@ test("renderSarif's rule catalog covers every registered check, deduplicated by 
   });
 });
 
+test("the page that every advisory rule links to is the page about the limits", () => {
+  assert.equal(LIMITATIONS_URL, "https://product-on-purpose.github.io/agent-skills-toolkit/explanation/limitations/");
+});
+
 test("renderSarif maps effectiveSeverity to level: error -> error, warn -> warning", () => {
   inFixture(({ ctx, r }) => {
     const results = renderSarif(ctx, r).runs[0].results;
@@ -144,6 +148,15 @@ test("renderSarif renders an advisory finding as level note with an askit/adviso
     assert.equal(res.properties["askit/advisory"], "ADV1");
     assert.equal(res.properties["askit/aboveDeclaredTier"], undefined, "an advisory result must never also carry askit/aboveDeclaredTier");
     assert.equal(res.locations[0].physicalLocation.artifactLocation.uri, "skills/widget/SKILL.md");
+  });
+});
+
+test("provenance sorts the rules into 13 core and 22 house rules once the advisory ones are left out, as the changelog says", () => {
+  inFixture(({ ctx, r }) => {
+    const rules = renderSarif(ctx, { findings: r.findings, advisoryFindings: [] }).runs[0].tool.driver.rules;
+    const real = rules.filter((rule) => rule.properties.advisory !== true);
+    assert.ok(real.length < rules.length, "the control: there are advisory ones to leave out");
+    assert.deepEqual([real.filter((x) => x.properties.provenance !== "house").length, real.filter((x) => x.properties.provenance === "house").length], [13, 22]);
   });
 });
 

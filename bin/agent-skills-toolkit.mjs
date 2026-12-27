@@ -122,7 +122,7 @@ if (first !== undefined && Object.hasOwn(RETIRED, first)) {
   if (existsSync(first) && statSync(first).isDirectory()) {
     process.stderr.write(
       `agent-skills-toolkit: "${first}" is both a subcommand and a directory here; running the ` +
-      `SUBCOMMAND. To grade that directory instead, write "./${first}" or "agent-skills-toolkit check ./${first}".
+      `SUBCOMMAND. To check that directory instead, write "./${first}" or "agent-skills-toolkit check ./${first}".
 `
     );
   }

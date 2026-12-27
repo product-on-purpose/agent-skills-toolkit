@@ -14,9 +14,9 @@ export const meta = { id: "components-index", reqId: "S3", since: "0.x", provena
  * The workflow half of the components mirror is a NEW SUBRULE under an existing reqId, so it needs
  * finding-level migration metadata of its own (ADR 0044 point 4, ADR 0047). `S3`'s `meta.since` is
  * `0.x` - it describes when the CHECK appeared and says nothing about when a rule inside it did - so
- * without this the subrule would arrive with no window at all and cost a live family member a tier
- * on the day it landed. Measured, not assumed: unwindowed it took `thinking-framework-skills` from
- * Convergent to Universal on 9 new errors; windowed it moves no verdict at all.
+ * without this the subrule would arrive with no window at all and fail a live family member
+ * on the day it landed. Measured, not assumed: unwindowed it gave `thinking-framework-skills`
+ * 9 new errors; windowed it moved no verdict at all.
  *
  * The `reason` is ACTIVATION-NEUTRAL by construction: it states what the migration is ABOUT and never
  * claims a cap is currently in force, because under `--strict` the pin is undefined, nothing binds,
@@ -118,7 +118,7 @@ export function check(ctx) {
     }
   }
   // Workflows: the bidirectional mirror, same shape as skills/subagents/commands above, but every
-  // finding carries the migration window (ADR 0047). Workflows were the only Convergent component
+  // finding carries the migration window (ADR 0047). Workflows were the only component type
   // with no mirror between manifest and disk, so a plugin could ship nine and declare none and be
   // told nothing - the `U13` argument (a component on disk but unregistered ships invisibly) applied
   // to a component type that was simply forgotten.

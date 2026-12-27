@@ -14,7 +14,7 @@ A subagent is a bounded delegate with its own tools and prompt, defined in `agen
 As of Codex CLI v0.135, a distributed plugin cannot register Codex subagents (`plugin.json` has no `agents` field; `[agents.*]` is user/project `config.toml` only). So a subagent shipped in a plugin targets Claude. Declare `agent-targets: [claude]`. There is no Codex artifact to generate.
 
 ## Chain safety (sec 3.6)
-If a subagent (or a skill) invokes another component, that invocation MUST be permitted by `agents/_chain-permitted.yaml` (`caller: [callee, ...]`). Tooling flags a declared-but-unpermitted invocation as an orphan (S4) and a contract entry pointing at a missing component as a phantom.
+If a subagent (or a skill) invokes another component, that invocation MUST be permitted by `agents/_chain-permitted.yaml` (`caller: [callee, ...]`). The house rule S4 (agent chains) flags a declared-but-unpermitted invocation as an orphan, and a contract entry pointing at a missing component as a phantom.
 
 ## Tool scoping (sec 9)
 Grant the fewest tools that let the role do its job. A read-only assessor needs read + the ability to run the validator, not write access. Document why each tool is present.

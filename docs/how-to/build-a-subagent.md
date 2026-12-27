@@ -1,6 +1,6 @@
 ---
 title: "Build a subagent"
-description: "A walkthrough of creating a conformant `agents/<name>.md` delegate, wiring it into"
+description: "Create an `agents/<name>.md` delegate, wire it into the chain contract, and pass the house rules that check it."
 audience: engineer
 level: intermediate
 ---
@@ -8,7 +8,8 @@ level: intermediate
 # How to build a subagent
 
 A walkthrough of creating a conformant `agents/<name>.md` delegate, wiring it into
-the chain contract, and reaching 0 S3/S4 errors.
+the chain contract, and passing the two house rules that check it: S3 (component list) and
+S4 (agent chains).
 
 ## When to reach for a subagent vs a skill
 
@@ -21,10 +22,9 @@ a separate focus point.
 
 Examples from this toolkit: `askit-skill-author` carries `Read`/`Write`/`Edit`/`Bash`
 for scaffolding; `askit-evaluator` carries only `Read`/`Bash` and is intentionally
-prevented from mutating what it grades.
+prevented from changing what it checks.
 
-The Claude-only constraint (Standard sec 3.3) applies: Codex v0.135 plugins cannot
-ship subagents (`plugin.json` has no `agents` field; `[agents.*]` is a user-level
+The Claude-only constraint (Standard sec 3.3) applies: Codex plugins cannot ship subagents (`plugin.json` has no `agents` field; `[agents.*]` is a user-level
 `config.toml` concern). Declare `agent-targets: [claude]` in the frontmatter. No
 Codex artifact is generated.
 
@@ -62,7 +62,8 @@ Add the subagent to `library.json` under `components.subagents`:
 
 S3 checks that every on-disk `agents/<name>.md` (with a valid frontmatter `name`)
 is declared here, and that every declared entry exists on disk. An undeclared
-subagent or a dangling declaration both fail S3.
+subagent or a dangling declaration both fail S3. The rule compares names only, so check the
+`path` yourself.
 
 ## 3. Add to the chain contract (if it invokes another component)
 
@@ -83,8 +84,9 @@ omit `chain:` from the frontmatter.
 
     npx agent-skills-toolkit evaluate . --json --profile house
 
-Look at the findings array. An S3 error means the `components.subagents` index is
-out of sync with disk - check the declared name and path match exactly. An S4 orphan
+Both rules are house rules, so the command adds `--profile house`. Look at the findings
+array. An S3 error means the `components.subagents` index is out of sync with disk:
+compare the declared names with the files. An S4 orphan
 means a `chain:` entry has no corresponding contract permission - add the line to
 `_chain-permitted.yaml`. An S4 phantom means the contract names something not on
 disk - fix the name or create the missing component.
@@ -96,12 +98,12 @@ Iterate until no finding names your subagent. The rest of the list is house rule
 Because `agent-targets: [claude]` is the only valid declaration for a
 plugin-distributed subagent, `askit-build-subagent` never calls `gen-manifest.mjs`
 for the subagent itself. The plugin's own per-target manifests (`.claude-plugin/` and
-`.codex-plugin/`) are unaffected. The S6 per-target manifest check remains at the
-plugin level; component-level S6 coverage for subagents is a later phase.
+`.codex-plugin/`) are unaffected. S6 (manifest per agent) looks at those two manifests and
+not at single subagents.
 
 ## See also
 
 - [`askit-build-subagent` reference](../reference/askit-build-subagent.md)
 - [`askit-build-skill` reference](../reference/askit-build-skill.md)
-- [Silver checks reference](../reference/silver-checks.md)
+- [The rules](../reference/rules.md#house-rules)
 - [How to build and evaluate a skill](build-and-evaluate-a-skill.md)

@@ -43,7 +43,7 @@ A **watch** re-checks something already written down - `askit-standards-watch` a
 
 ## What it will not do
 
-Decide anything. It does not edit the capability matrix, a check, the Standard, a vendor claim, or a component's frontmatter. **A survey that also proposed changes would be graded on how much it found**, and a survey graded on volume stops reporting "nothing material" - which is its most common and most useful result.
+Decide anything. It does not edit the capability matrix, a check, the Standard, a vendor claim, or a component's frontmatter. **A survey that also proposed changes would be judged on how much it found**, and a survey judged on volume stops reporting "nothing material" - which is its most common and most useful result.
 
 It also cannot see a capability the vendor shipped and documented nowhere. That gap closes only by probing, which is a different mechanism with a different cost.
 

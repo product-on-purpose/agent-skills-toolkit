@@ -15,9 +15,9 @@ Every claim about another tool was verified against that tool's own primary sour
 
 These five dimensions are where the tools differ most. Cells are terse; each traces to a dated profile in [`docs/internal/research/tool-profiles/`](../internal/research/tool-profiles/) carrying its own citation and confidence. "(M)" marks a cell the source profile rated medium confidence.
 
-| Tool | Unit of evaluation | Tiered and climbable | Verdict basis | Cross-agent emission | Self-proving |
+| Tool | Unit of evaluation | Score or rank | Verdict basis | Cross-agent emission | Self-proving |
 |---|---|---|---|---|---|
-| **agent-skills-toolkit** | whole-library | tiered with burndown | deterministic | multi-format native | yes (self-validates in CI) |
+| **agent-skills-toolkit** | whole-library | pass or fail only | deterministic | multi-format native | yes (self-validates in CI) |
 | ccpi | per-plugin | score + badge tiers | hybrid (deterministic gate + advisory LLM) | single-format (Claude) | yes (CI self-grades) |
 | plugin-eval | per-skill | score + badge tiers | hybrid (3-layer + LLM judge) | multi-format native | partial |
 | skill-check | per-skill | score, no tiers | deterministic | none | no |
@@ -30,17 +30,17 @@ These five dimensions are where the tools differ most. Cells are terse; each tra
 
 A few dimensions outside this table are worth naming because they cut both ways:
 
-- **Output formats.** `skill-check` and `skills-check` emit **SARIF** and GitHub annotations; askit emits human, HTML, Markdown, JSON, **SARIF and GitHub annotations** (corrected 2026-09-09 - this line said askit had no SARIF, which stopped being true when SARIF shipped). A difference that remains, and it is askit's own choice: a finding **above the tier a plugin declares** is emitted as a SARIF `note` and a `::notice` rather than an error, because it cannot affect that plugin's grade and a reviewer should not read it in the same colour as something that can.
-- **Security.** `skills-validator` and `skills-check` scan for pipe-to-shell installers (`curl | bash`) and dangerous commands; askit currently scans for committed secrets only.
-- **Versioning.** `skills-check` verifies a declared version bump against the actual content diff (deterministically); askit enforces semver but does not yet check the bump against the diff.
+- **Output formats.** `skill-check` and `skills-check` emit **SARIF** and GitHub annotations; askit emits human, HTML, Markdown, JSON, **SARIF and GitHub annotations** (corrected 2026-09-09 - this line said askit had no SARIF, which stopped being true when SARIF shipped).
+- **Security.** `skills-validator` and `skills-check` scan for pipe-to-shell installers (`curl | bash`) and dangerous commands. askit screens for both in its advisory layer, so they are reported beside the result and never fail it. Its core rule `U11` (MCP servers) fails a secret in an MCP server definition.
+- **Versioning.** `skills-check` verifies a declared version bump against the actual content diff (deterministically); askit checks that the version is semver, with the house rule `U1` (library manifest), and does not yet check the bump against the diff.
 
-askit has recorded each of these as a concrete enhancement to adopt, rather than claiming a lead it does not have.
+askit recorded each of these as a concrete enhancement to adopt, rather than claiming a lead it did not have. The first two have shipped since then, and the third has not.
 
 ## Where askit fits (our read)
 
 > This section is interpretation, not part of the neutral table above.
 
-The honest finding is that **no single dimension is uniquely askit's** - several tools overlap on any one of them. What is unoccupied is the **combination**: askit is the only tool that is, at once, whole-library in scope, tiered with a burndown you can climb, decided by a deterministic model-free gate, emitted natively for more than one agent, self-proving in its own CI, and split by provenance (which findings are portable-objective versus house conventions).
+The honest finding is that **no single dimension is uniquely askit's** - several tools overlap on any one of them. What is unoccupied is the **combination**: askit is the only tool that is, at once, whole-library in scope, explicit about which rules ran and which did not, decided by a deterministic model-free gate, emitted natively for more than one agent, self-proving in its own CI, and split by provenance (which findings are portable-objective versus house conventions).
 
 The nearest neighbours make the shape of that gap concrete, from their own sources:
 
@@ -53,7 +53,7 @@ The nearest neighbours make the shape of that gap concrete, from their own sourc
 
 ### The vendor's own `claude plugin eval` is beside askit, not a row in the table above
 
-Claude Code ships its own evaluator, `claude plugin eval`, and it is a different tool from the third-party `plugin-eval` row in the matrix above - same name, unrelated project. **[ADR 0064 (the vendor's `claude plugin eval` is beside askit's tier, not versus it)](../internal/decisions/0064-the-vendors-plugin-eval-is-beside-askits-tier-not-versus.md)** rules the posture: the two answer different questions, so the right framing is BESIDE and not versus, and the guidance is to run both. askit's tier is structural, deterministic, and library-scope - it grades every component in a plugin, or every plugin in a library, against a fixed, portable rulebook with no model judgment. `claude plugin eval` is behavioural, judged, and single-plugin - verified against the vendor's own documentation on 2026-12-25, it runs each case several times in an isolated session that loads the target plugin and none of your other installed plugins, and by default also without the plugin, so that the report shows what the plugin adds. It scores the one target plugin with graders (including an LLM judge) rather than checking a library's structure. Run askit's tier to know whether a library conforms to a portable standard; run `claude plugin eval` to know whether one plugin's behaviour, judged against cases its own author wrote, scores well. Neither answer substitutes for the other.
+Claude Code ships its own evaluator, `claude plugin eval`, and it is a different tool from the third-party `plugin-eval` row in the matrix above - same name, unrelated project. **[ADR 0064 (the vendor's plugin eval is beside the check)](../internal/decisions/0064-the-vendors-plugin-eval-is-beside-askits-tier-not-versus.md)** rules the posture: the two answer different questions, so the right framing is BESIDE and not versus, and the guidance is to run both. askit's check is structural, deterministic, and library-scope - it checks every component in a plugin, or every plugin in a library, against a fixed, portable rulebook with no model judgment. `claude plugin eval` is behavioural, judged, and single-plugin - verified against the vendor's own documentation on 2026-12-25, it runs each case several times in an isolated session that loads the target plugin and none of your other installed plugins, and by default also without the plugin, so that the report shows what the plugin adds. It scores the one target plugin with graders (including an LLM judge) rather than checking a library's structure. Run askit's check to know whether a library conforms to a portable standard; run `claude plugin eval` to know whether one plugin's behaviour, judged against cases its own author wrote, scores well. Neither answer substitutes for the other.
 
 ### What we are not claiming
 
@@ -65,4 +65,4 @@ The point of this comparison is that you can check it. Each competitor claim tra
 
 The strongest proof is not a table about other tools but askit grading real libraries. Those graded reports (askit's deterministic gate run against real third-party plugins) will be published in an **Evaluation Reports showcase** at `/evaluation-reports/` as that corpus run is completed (note: this route is not yet live), so you can see the grader working on code it did not write rather than take our word for it.
 
-Because adoption numbers and versions move, this comparison is refreshed on a cadence (see [the refresh runbook](../internal/research/REFRESH.md)); for the normative definition of the tiers askit grades against, see [the Standard](../../STANDARD.md) and [conformance and tiers](conformance-and-tiers.md).
+Because adoption numbers and versions move, this comparison is refreshed on a cadence (see [the refresh runbook](../internal/research/REFRESH.md)); for what askit checks, see [the Standard](../../STANDARD.md) and [core rules and house rules](core-and-house-rules.md).

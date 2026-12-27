@@ -8,15 +8,15 @@ title: "foundation - what this Standard rests on, and how we know"
 
 > **Every claim the Standard rests on is traceable to a first-party source, with a date and a method - and where it is not, the record says so.**
 
-The second clause carries the weight. A folder that records only what it can support is a folder that hides its gaps, and a hidden gap in the evidence under a tier boundary is worse than a visible one.
+The second clause carries the weight. A folder that records only what it can support is a folder that hides its gaps, and a hidden gap in the evidence under a rule is worse than a visible one.
 
 Ratified by [ADR 0055 (the `foundation/` layout)](../docs/internal/decisions/0055-the-evidence-gets-an-address-and-gate-readership-is-recorded-not-inferred.md). Migrated 2026-08-20 as v1.16.0 W2.
 
 ## Why this exists at all
 
-**The tier ladder is defined in terms of vendor capability.** [`STANDARD.md`](../STANDARD.md) sec 2.2 defines Convergent as *"Concepts both CC and CX support, but in different formats"*, and sec 2.3 defines Advanced as *"Deep, lifecycle, and often agent-specific capability."* Both sentences are claims about software this project does not control.
+**Two of the Standard's groups of components are defined by what vendors support.** [`STANDARD.md`](../STANDARD.md) sec 2.2 (components that need one format per agent) covers *"Concepts both CC and CX support, but in **different formats**"*. Sec 2.3 (lifecycle and agent-specific capabilities) covers *"Deep, lifecycle, and often agent-specific capability."* Both sentences are claims about software this project does not control.
 
-So the tier boundaries are a **synthesis of vendor capability**, and the quality of the ladder is bounded by the quality of that synthesis. Before this folder existed, that synthesis lived inside one skill's `references/` folder, guarded by nothing, and no artifact recorded which vendor fact each boundary actually rests on.
+So those groups are a **synthesis of vendor capability**, and they are only as good as that synthesis. Before this folder existed, that synthesis lived inside one skill's `references/` folder, guarded by nothing, and no artifact recorded which vendor fact each rule actually rests on.
 
 ## How to read it, in two questions
 
@@ -38,7 +38,7 @@ So the tier boundaries are a **synthesis of vendor capability**, and the quality
 
 **`stale` is not `wrong`, and `unknown` is not `stale`** ([ADR 0054](../docs/internal/decisions/0054-a-component-records-what-agent-version-it-was-checked-against.md)). A record missing a date or a method is a prompt to go and look, not a defect to be cleared by deleting the row.
 
-**A missing boundary gets a row saying `unverified`, never an omitted row.** An absent row reads as "no boundary here"; an `unverified` row reads as "a boundary nobody has grounded", which is the finding.
+**A fact that nothing grounds gets a row saying `unverified`, never an omitted row.** An absent row reads as "nothing here rests on a vendor"; an `unverified` row reads as "something nobody has grounded", which is the finding.
 
 **A backticked claim id near the words "claim" or "pin" is a CITATION, and it must resolve.** Added 2026-08-31 after four surfaces in this directory and the backlog spent six days asserting that a claim id was pinned when `git log -S` shows it never existed in the ledger at any commit. `scripts/check-claim-citations.mjs` now runs in `npm test` and exits 1 on a citation naming no claim. Two practical consequences for anyone writing here: **name a claim id in backticks only when you mean the ledger entry**, and when a pin was attempted and withdrawn, say that in words rather than leaving the id in backticks - a citation that survives its claim is exactly the failure this guard exists to stop. If a kebab-case name that is NOT a claim id trips it, the remedy is one line in that script's `KNOWN_NON_CLAIM` map saying what the name actually is.
 
@@ -55,4 +55,4 @@ ADRs, the backlog, release plans and `STATUS.md` stay in [`../docs/internal/`](.
 - `claims/` - the machine-checkable subset, with a per-file record of which gates read it.
 - `sources/` - one record per first-party surface: what was read, which version, when, and by what method.
 - `surveys.md` - the append-only dated record of what the agent platforms shipped, newest first.
-- `synthesis/` - what this project concluded from layer 1, including the capability matrix the tier ladder depends on.
+- `synthesis/` - what this project concluded from layer 1, including the capability matrix that section 2 of the Standard rests on.

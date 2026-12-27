@@ -4,6 +4,8 @@
 > toolkit always passes its own checks" is true for **every phase that has
 > checks**, and the one gap is named honestly rather than hidden.
 
+> This is a record of the first weeks of the project. It speaks of tiers, which [ADR 0067 (retire the tiers)](decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md) later retired.
+
 ## The paradox
 
 `agent-skills-toolkit`'s central credibility proof is that it validates itself

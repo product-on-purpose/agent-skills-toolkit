@@ -46,27 +46,27 @@ test("warnings alone do not fail the gate", () => {
   }
 });
 
-test("gateExitFromFindings: a convergent error counts even for a caller that still passes a universal tier (ADR 0067)", () => {
+test("gateExitFromFindings: an S error counts, also for an older caller that still passes the lowest tier (ADR 0067)", () => {
   const findings = [{ check: "x", severity: "error", message: "m", file: null, reqId: "S1" }];
   const { exitCode, errorCount } = gateExitFromFindings(findings, "universal");
   assert.equal(exitCode, 1);
   assert.equal(errorCount, 1);
 });
 
-test("gateExitFromFindings: universal-declared, universal error -> exit 1", () => {
+test("gateExitFromFindings: a U error counts, also for a caller that still passes a tier", () => {
   const findings = [{ check: "x", severity: "error", message: "m", file: null, reqId: "U1" }];
   const { exitCode, errorCount } = gateExitFromFindings(findings, "universal");
   assert.equal(exitCode, 1);
   assert.equal(errorCount, 1);
 });
 
-test("gateExitFromFindings: no declared tier -> all errors count (back-compat)", () => {
+test("gateExitFromFindings: an S error counts when the second argument is undefined", () => {
   const findings = [{ check: "x", severity: "error", message: "m", file: null, reqId: "S1" }];
   const { exitCode } = gateExitFromFindings(findings, undefined);
   assert.equal(exitCode, 1);
 });
 
-test("gateExitFromFindings: convergent-declared, convergent error -> exit 1", () => {
+test("gateExitFromFindings: an S error counts for a caller that still passes the tier it belonged to", () => {
   const findings = [{ check: "x", severity: "error", message: "m", file: null, reqId: "S1" }];
   const { exitCode } = gateExitFromFindings(findings, "convergent");
   assert.equal(exitCode, 1);

@@ -16,10 +16,10 @@ And a second diagram using the longer `stateDiagram-v2` keyword:
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Bronze
-  Bronze --> Silver
-  Silver --> Gold
-  Gold --> [*]
+  [*] --> Draft
+  Draft --> Reviewed
+  Reviewed --> Published
+  Published --> [*]
 ```
 
 A branded diagram that opens with an `%%{init}%%` theming directive and a `%%` comment whose prose

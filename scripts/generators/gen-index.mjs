@@ -81,7 +81,7 @@ export function selfValidationLine(declared) {
 
 /**
  * Render INDEX.md, the human navigation map, deterministically from library.json + component
- * frontmatter. INDEX is a generated artifact at Gold (G4): edit the source (frontmatter,
+ * frontmatter. INDEX is a generated artifact, and G4 (index current) checks it: edit the source (frontmatter,
  * library.json, or this generator), not the output. Editorial narrative lives in README.md
  * (overview) and AGENTS.md (agent guidance), not here. Components are name-sorted and rendered
  * as links to their on-disk paths so the map stays click-through; the output is stable for the

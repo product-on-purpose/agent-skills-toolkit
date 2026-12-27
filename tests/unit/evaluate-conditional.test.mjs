@@ -17,7 +17,7 @@ const SILVER = path.join(FIXTURES, "golden/silver-fixture");       // has enumer
 function optsFor(r, target, reportType = "conformance") {
   const lib = JSON.parse(readFileSync(path.join(target, "library.json"), "utf8"));
   const forGate = r.findings.filter((f) => !f.suppressed).map((f) => ({ ...f, severity: f.effectiveSeverity ?? f.severity }));
-  const { exitCode } = gateExitFromFindings(forGate, lib.tier);
+  const { exitCode } = gateExitFromFindings(forGate);
   return { library: lib, date: "2026-01-01", exitCode, reportType };
 }
 

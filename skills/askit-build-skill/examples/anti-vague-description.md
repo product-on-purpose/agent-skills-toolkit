@@ -1,6 +1,6 @@
 # Anti-example: the vague description, and the 1.00 that is worse
 
-**Demonstrates the mistake:** shipping a skill whose description names a topic instead of an output and a trigger, and then the deeper mistake of authoring to the `U5` scorer until it reads 1.00 without the description getting any more findable.
+**Demonstrates the mistake:** shipping a skill whose description names a topic instead of an output and a trigger, and then the deeper mistake of authoring to the scorer of `U5` (description score) until it reads 1.00 without the description getting any more findable.
 **Provenance:** authored by `askit-build-skill` create mode on 2026-07-26 during the SP2b metered authoring pass; raw run artifact under the gitignored `_local/audit/eval-runs/2026-07-26/`.
 
 ## Input
@@ -123,40 +123,26 @@ Rung 4 is the point of this anti-example. It has the same score as the corrected
 
 ## How to detect it
 
-Grading the wrong skill exactly as create-mode step 6 does:
+Assess the wrong skill with the command of create-mode step 6. Without `--json` it prints this:
 
 ```
-$ node scripts/evaluate.mjs _local/audit/eval-runs/2026-07-26/runbook-helper --json
-      "message": "description scores 0.00 (< 0.7); state what it does AND when to use it, with concrete trigger keywords (Standard sec 8.1).",
-      "file": "SKILL.md",
-      "reqId": "U5",
-      "provenance": "house",
-      "effectiveSeverity": "warn",
-  "summary": {
-    "errors": 0,
-    "warns": 1
-  },
+$ npx agent-skills-toolkit evaluate <scratch>/runbook-helper --profile house
+Evaluating (component): <scratch>/runbook-helper
+  [warn] U5: description scores 0.00 (< 0.7); state what it does AND when to use it, with concrete trigger keywords (Standard sec 8.1).  -> SKILL.md
+Pass with warnings: 4 core rules for a single skill, and 1 house rule this run chose. No Standard edition claimed.
+0 error(s), 1 warning(s).
 ```
 
 And the corrected skill:
 
 ```
-$ node scripts/evaluate.mjs _local/audit/eval-runs/2026-07-26/runbook-to-checklist --json
-{
-  "scope": "component",
-  "target": "_local/audit/eval-runs/2026-07-26/runbook-to-checklist",
-  "findings": [],
-  "byRule": {},
-  "summary": {
-    "errors": 0,
-    "warns": 0
-  },
-  "profile": "askit-library",
-  "mode": "local"
-}
+$ npx agent-skills-toolkit evaluate <scratch>/runbook-to-checklist --profile house
+Evaluating (component): <scratch>/runbook-to-checklist
+Pass: 4 core rules for a single skill, and 1 house rule this run chose. No Standard edition claimed.
+0 error(s), 0 warning(s).
 ```
 
-**What the gate catches:** one warning. `U5` scores the description at 0.00 and says so. That is the whole of it.
+**What the gate catches:** one warning. `U5` scores the description at 0.00 and says so. That is the whole of it. `U5` is a house rule, so without `--profile house` the wrong skill gets a plain "Pass".
 
 **What the gate cannot catch:**
 
