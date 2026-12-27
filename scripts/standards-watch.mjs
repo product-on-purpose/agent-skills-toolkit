@@ -44,8 +44,9 @@ const USAGE = `Usage: node scripts/standards-watch.mjs [root] [options]
   --by <name>           recorded as verified.by when emitting a pin
   -h, --help            this message
 
-Exit: 0 unchanged or cosmetic-only | 1 a human must look | 2 refused - could not verify, OR the run
-      could not start at all (for example a missing dependency)
+Exit: 0 unchanged or cosmetic-only | 1 a human must look | 2 refused - could not verify, OR the pin
+      names a rule that does not exist, OR the run could not start at all (for example a missing
+      dependency)
 
 This command never writes a file. It cannot amend a check or STANDARD.md; the Standard grows only
 by ADR with the sec 7.7 warn-first burndown.`;
@@ -119,7 +120,7 @@ async function main() {
     return 0;
   }
 
-  const report = buildReport({ root, pin, observed });
+  const report = buildReport({ pin, observed });
   if (opts.adrDraft) console.log(renderAdrDraft(report, { number: opts.adrNumber }));
   else if (opts.json) console.log(JSON.stringify(report, null, 2));
   else console.log(renderReport(report));

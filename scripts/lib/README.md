@@ -37,6 +37,7 @@ The shared library the checks, generators, and gate import: findings, frontmatte
 - `report-meta.mjs` - the per-reqId explanation table (why-it-matters, fix prompt, effort) the evaluation report renderer joins at render time.
 - `report-shared.mjs` - the escaping, page style, seal, section shell and shared blocks that both report renderers use.
 - `result-render.mjs` - the report renderer for a plugin or a single skill: a result, the rules behind it, and the rules that did not run (ADR 0067).
+- `rule-text.mjs` - RULE_TEXT: the text of every rule in one place (name, sentence, severity, section of the Standard, what it looks at, how to fix it), and ruleTextProblems(), which names a rule without a complete entry. Imports nothing, so that the write-incapable `standards-watch.mjs` can read it.
 - `run-result.mjs` - the result of a run in words and in one machine value, and which core and house rules were in force. Every surface that states a result takes it from here.
 - `report-render.mjs` - renderMarkdown() and renderHtml(): send an evaluate() report object to the renderer for its scope. It also holds the renderer for a marketplace.
 - `resolve-config.mjs` - resolveFindings(): profile + per-rule override + suppressions + published-verdict clamp, then the Standard ceiling last (ADR 0044).

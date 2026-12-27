@@ -1,7 +1,8 @@
 // what-it-is:   the rule page generator and its drift guard (ADR 0067)
-// what-it-does: joins the check registry and the profiles with one plain sentence per rule and renders
-//               docs/reference/rules.md: the core rules, the house rules, the four results and how to switch
-//               a house rule on; with no --write it fails when the committed page is out of date
+// what-it-does: joins the check registry and the profiles with the text of each rule (lib/rule-text.mjs) and
+//               renders docs/reference/rules.md: the core rules, the house rules, each rule in detail, how to
+//               switch a house rule on, and the four results; with no --write it fails when the committed page is
+//               out of date
 // why:          which rules run by default is a fact about the code (provenance and the plain-plugin
 //               profile). A hand-written list of it would be the first thing to go stale, and every report
 //               links to this page
@@ -12,78 +13,47 @@ import path from "node:path";
 import { CHECKS, provenanceByReq } from "./lib/registry.mjs";
 import { PROFILE_ALIASES, PROFILES } from "./lib/profiles.mjs";
 import { normalizeArgPath } from "./lib/fs-utils.mjs";
+import { RULE_TEXT, ruleTextProblems } from "./lib/rule-text.mjs";
+import { BASELINE } from "./lib/standard-version.mjs";
 
 export const PAGE = "docs/reference/rules.md";
 
-/**
- * What each rule checks, in one sentence. `finding` is the severity the check itself gives its finding;
- * tests/unit/gen-rules.test.mjs compares it with what the check really emits. `also` names an exception.
- */
-export const RULE_TEXT = Object.freeze({
-  U3: { name: "valid header", checks: "Every skill's header parses, and has a name, and a description within the length limit. The characters and the length of the name are checked only where it equals the folder name. Where it differs, U4 (name matches folder) reports that instead.", finding: "error" },
-  U4: { name: "name matches folder", checks: "A skill's name equals its folder name.", finding: "error" },
-  U6: { name: "links resolve", checks: "Every relative link of the form `[text](path)` in a `SKILL.md`, and in the Markdown files directly in its `references/`, leads to something that exists.", finding: "error" },
-  U7: { name: "body length", checks: "A skill's body stays within 500 lines.", finding: "warn" },
-  U8: { name: "manifests agree", checks: "`library.json` and the native manifests can be read, and carry the same name and version.", finding: "error", also: "A name that differs only warns." },
-  U9: { name: "package version", checks: "`package.json`, where it has a version, carries the version of `library.json`.", finding: "error" },
-  U11: { name: "MCP servers", checks: "Every MCP server definition is well-formed, and has no recognizable secret in its `env`, its `bearer_token` or its URL.", finding: "error", also: "An HTTP server with no address only warns." },
-  U12: { name: "diagrams", checks: "Every Mermaid diagram is structurally valid.", finding: "error" },
-  U13: { name: "skills registered", checks: "Where a manifest lists the skills, every skill on disk is listed and every listed skill exists.", finding: "error" },
-  U14: { name: "refused agent fields", checks: "No agent declares a field that Claude Code refuses for security reasons.", finding: "error" },
-  U15: { name: "agents folder", checks: "No `README.md` and no Markdown file with a leading underscore lies under `agents/`, because Claude Code loads each one as a subagent.", finding: "error" },
-  U17: { name: "marketplace file", checks: "A marketplace file can be read and does not mix two kinds of source.", finding: "error" },
-  U18: { name: "command size", checks: "A command stays under the size at which Codex silently skips it. It runs only when `library.json` names `codex` in `agent-targets`.", finding: "warn" },
-  U1: { name: "library manifest", checks: "`library.json` exists and has a name, a version, a description and a Standard edition.", finding: "error" },
-  U2: { name: "root agent guide", checks: "A root `AGENTS.md` exists.", finding: "error", also: "A plugin with no skills only warns." },
-  U5: { name: "description score", checks: "A skill description says what the skill does and when to use it, by this toolkit's own score.", finding: "warn" },
-  U16: { name: "header placement", checks: "Governance keys such as `version` sit under `metadata` in a skill's header.", finding: "error" },
-  S1: { name: "agent targets", checks: "`library.json` names the agents the plugin supports.", finding: "error" },
-  S2: { name: "name prefix", checks: "`library.json` declares a name prefix, and every skill, command and subagent carries it.", finding: "error" },
-  S3: { name: "component list", checks: "The component list in `library.json` matches the files on disk.", finding: "error" },
-  S4: { name: "agent chains", checks: "Every call that a component declares is permitted, and the contract names only components that exist.", finding: "error" },
-  S5: { name: "workflow steps", checks: "Every workflow step names a skill that exists.", finding: "error" },
-  S6: { name: "manifest per agent", checks: "Every supported agent has its own manifest file. It needs `agent-targets` (S1).", finding: "error" },
-  S7: { name: "command mapping", checks: "Every command names the one skill or workflow it runs.", finding: "error" },
-  S8: { name: "status agrees", checks: "A component's status in its header matches `library.json`.", finding: "error" },
-  G1: { name: "hook write-ups", checks: "Every hook says what it is and what it fires on.", finding: "error" },
-  G2: { name: "check in CI", checks: "A CI workflow calls this toolkit's check.", finding: "error" },
-  G3: { name: "chain tests", checks: "Every chain and every hook is named in an eval file under `evals/`.", finding: "error" },
-  G4: { name: "index current", checks: "The generated `INDEX.md` is up to date.", finding: "error" },
-  G5: { name: "release notes", checks: "A `RELEASE-NOTES.md` exists beside the changelog.", finding: "error" },
-  G6: { name: "retirement details", checks: "A deprecated component names its replacement and the version that removes it.", finding: "error" },
-  G7: { name: "docs headers", checks: "Every published docs page has the header fields this toolkit uses.", finding: "error" },
-  G8: { name: "folder READMEs", checks: "Each folder that the check looks at has a README that lists its contents.", finding: "error" },
-  G9: { name: "source headers", checks: "Every source file in `scripts/`, `site/scripts/` and `hooks/` starts with this toolkit's four-line header.", finding: "error" },
-  G10: { name: "docs sections", checks: "All four documentation sections have content, and the architecture pages link up.", finding: "error" },
-});
-
 const BASIS = { objective: "a plain defect", "vendor-cited": "a runtime's documentation" };
 const EFFECT = { error: "Fails", warn: "Warns", off: "Off" };
-const DETAILS = { U: "universal-checks.md", S: "silver-checks.md", G: "gold-checks.md" };
 
-/** Every rule as one record, in registry order. Throws when the registry and RULE_TEXT name different rules. */
-export function ruleRecords(checks = CHECKS, provenance = provenanceByReq()) {
-  const known = new Set(checks.map((m) => m.meta.reqId));
-  const missing = [...known].filter((id) => !RULE_TEXT[id]);
-  const stale = Object.keys(RULE_TEXT).filter((id) => !known.has(id));
-  if (missing.length || stale.length) {
-    throw new Error(`RULE_TEXT does not match the registry: no sentence for ${missing.join(", ") || "none"}; a sentence for a rule that is gone: ${stale.join(", ") || "none"}`);
-  }
+/** Every rule as one record, in registry order. Throws when the text does not describe exactly these rules. */
+export function ruleRecords(checks = CHECKS, provenance = provenanceByReq(), text = RULE_TEXT) {
+  const problems = ruleTextProblems(checks.map((m) => m.meta.reqId), text);
+  if (problems.length) throw new Error(`scripts/lib/rule-text.mjs does not match the registry: ${problems.join("; ")}`);
   const core = PROFILES[PROFILE_ALIASES.core].rules;
   return checks.map(({ meta }) => ({
-    reqId: meta.reqId, id: meta.id, ...RULE_TEXT[meta.reqId],
+    reqId: meta.reqId, id: meta.id, since: meta.since, ...text[meta.reqId],
     house: provenance.get(meta.reqId) === "house",
     basis: BASIS[provenance.get(meta.reqId)] ?? null,
     // What the core rules do with it: their own severity, unless the profile says otherwise (U4 warns there).
-    underCore: core[meta.reqId] ?? RULE_TEXT[meta.reqId].finding,
+    underCore: core[meta.reqId] ?? text[meta.reqId].finding,
   }));
 }
 
 const number = (r) => Number(r.reqId.slice(1));
 const order = (a, b) => "USG".indexOf(a.reqId[0]) - "USG".indexOf(b.reqId[0]) || number(a) - number(b);
 const table = (head, rows) => [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.join(" | ")} |`)].join("\n");
-const ruleCell = (r) => `[\`${r.reqId}\`](${DETAILS[r.reqId[0]]}) ${r.name}`;
+// GitHub and the site both make this anchor from the heading, as long as a name holds only letters, digits, hyphens
+// and spaces. tests/unit/gen-rules.test.mjs checks that.
+const heading = (r) => `${r.reqId} ${r.name}`;
+const ruleCell = (r) => `[\`${r.reqId}\`](#${heading(r).toLowerCase().replace(/ /g, "-")}) ${r.name}`;
 const effect = (severity, r) => `${EFFECT[severity]}${r.also ? `. ${r.also}` : ""}`;
+
+const sections = (list) => `section${list.length > 1 ? "s" : ""} ${list.join(" and ")}`;
+// "0.x" is no edition. It marks the rules that are older than edition 0.10.
+const cameIn = (since) => (since === BASELINE ? "an edition before 0.10" : `edition ${since}`);
+const detail = (r) => `#### ${heading(r)}
+
+- **What it looks at:** ${r.looksAt}
+- **How to fix it:** ${r.fix}
+- **Stated in:** the Standard, ${sections(r.standard)}.
+- **Came in with:** ${cameIn(r.since)}.
+- **Code:** \`scripts/checks/${r.id}.mjs\``;
 
 /** The whole page. Pure: the same registry and profiles always give the same text. */
 export function renderRules(records = ruleRecords()) {
@@ -114,6 +84,30 @@ A rule that warns does not fail a plugin. To make it block, set it to \`error\` 
 
 ${table(["Rule", "What it checks", "Effect once switched on"], house.map((r) => [ruleCell(r), r.checks, effect(r.finding, r)]))}
 
+## Each rule in detail
+
+These words always mean the same thing below:
+
+- A **skill** is a folder directly in \`skills/\` that contains a \`SKILL.md\`. A skill in a deeper folder is not seen.
+- A **subagent** is an \`.md\` file in \`agents/\` or in a folder below it.
+- A **command** is an \`.md\` file directly in \`commands/\`, and a **workflow** is one directly in \`_workflows/\`.
+- A \`README.md\` and a file whose name begins with an underscore are none of these three.
+- The **header** is the block between two lines of \`---\` at the top of a file.
+
+No core rule reports a missing \`library.json\`, but the house rule U1 (library manifest) does. Rules that need a setting in that file, such as S1 (agent targets) and S2 (name prefix), then check nothing.
+
+**Stated in** names the sections of [the Standard](../../STANDARD.md) that ask for the rule. **Came in with** names the edition of the Standard that first had it. If \`library.json\` pins an older edition, an error of the rule is only a warning, unless the check runs with \`--strict\`.
+
+There is no U10. That rule (no dashes) was retired in edition 0.11, and its number is not used again.
+
+### Core rules in detail
+
+${core.map(detail).join("\n\n")}
+
+### House rules in detail
+
+${house.map(detail).join("\n\n")}
+
 ## Switch on house rules
 
 Name the ones you want in \`askit.config.json\`, at the root of the plugin. This keeps the core rules and adds two house rules:
@@ -125,7 +119,7 @@ Name the ones you want in \`askit.config.json\`, at the root of the plugin. This
 }
 \`\`\`
 
-Both \`error\` and \`warn\` switch a rule on. With \`error\` its findings are errors, and with \`warn\` they are warnings. A finding that the Standard added or tightened after the edition in \`library.json\` only warns, unless the check runs with \`--strict\`. The last column of the table above says what happens under the profile \`house\`.
+Both \`error\` and \`warn\` switch a rule on. With \`error\` its findings are errors, and with \`warn\` they are warnings. A finding that the Standard added or tightened after the edition in \`library.json\` only warns, unless the check runs with \`--strict\`. The last column of the table under [House rules](#house-rules) says what happens under the profile \`house\`.
 
 To run all of them, use \`"profile": "house"\` there, or \`--profile house\` for one run:
 

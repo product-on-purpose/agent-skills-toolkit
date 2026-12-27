@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readdirSync, readFileSync } from "node:fs";
-import { PAGE, renderRules, ruleRecords, RULE_TEXT } from "../../scripts/gen-rules.mjs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { PAGE, renderRules, ruleRecords } from "../../scripts/gen-rules.mjs";
+import { RULE_FIELDS, RULE_TEXT, ruleTextProblems } from "../../scripts/lib/rule-text.mjs";
 import { CHECKS, provenanceByReq } from "../../scripts/lib/registry.mjs";
 import { describeRules, RULES_URL, tierRetirementNotice } from "../../scripts/lib/run-result.mjs";
 import { configFrom } from "../../scripts/lib/config.mjs";
@@ -50,8 +51,55 @@ test("RED: moving a rule between the sets, or adding one, changes the page or st
   const moved = new Map(provenanceByReq()).set("G4", "objective");
   assert.notEqual(renderRules(ruleRecords(CHECKS, moved)), read(PAGE));
   const extra = { meta: { ...CHECKS[0].meta, reqId: "U99" } };
-  assert.throws(() => ruleRecords([...CHECKS, extra]), /no sentence for U99/);
-  assert.throws(() => ruleRecords(CHECKS.slice(1)), /for a rule that is gone/);
+  assert.throws(() => ruleRecords([...CHECKS, extra]), /there is no text for U99/);
+  assert.throws(() => ruleRecords(CHECKS.slice(1)), /there is a text for U1, a rule that is gone/);
+});
+
+test("every rule of the registry has a complete text, and each missing field is named", () => {
+  const ids = CHECKS.map((c) => c.meta.reqId);
+  assert.deepEqual(ruleTextProblems(ids), []);
+  assert.deepEqual([...RULE_FIELDS].sort(), ["checks", "finding", "fix", "looksAt", "name", "standard"]);
+  for (const field of RULE_FIELDS) {
+    for (const empty of [undefined, "", " ", []]) {
+      const text = { ...RULE_TEXT, G4: { ...RULE_TEXT.G4, [field]: empty } };
+      assert.deepEqual(ruleTextProblems(ids, text), [`the text for G4 has no "${field}"`]);
+      assert.throws(() => ruleRecords(CHECKS, provenanceByReq(), text), /the text for G4 has no/, "the page is not made from half a text");
+    }
+  }
+  assert.deepEqual(ruleTextProblems(ids, { ...RULE_TEXT, G4: { ...RULE_TEXT.G4, standard: "5" } }), ['the text for G4 has no "standard"'], "the sections are a list");
+});
+
+/** The anchor that GitHub and the site give a heading of this page. */
+const anchor = (title) => title.toLowerCase().replace(/[^a-z0-9 -]/g, "").replace(/ /g, "-");
+
+/** What is wrong with the links of one page: an anchor with no heading, two headings with one anchor, or a missing file. */
+function brokenLinks(page, dir) {
+  const anchors = [...page.matchAll(/^#{1,6} (.+)$/gm)].map((m) => anchor(m[1]));
+  const targets = [...page.replace(/`[^`\n]*`/g, "").matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]).filter((t) => !/^https?:/.test(t));
+  return [
+    ...anchors.filter((a, i) => anchors.indexOf(a) !== i).map((a) => `two headings give #${a}`),
+    ...targets.filter((t) => (t.startsWith("#") ? !anchors.includes(t.slice(1)) : !existsSync(path.join(dir, t.split("#")[0])))),
+  ];
+}
+
+test("each rule in the two tables leads to its own part of the page, and no link of the page is broken", () => {
+  const page = read(PAGE);
+  const dir = path.join(REPO, path.dirname(PAGE));
+  const rows = [...page.matchAll(/^\| \[`([USG]\d+)`\]\(#([^)]+)\) ([^|]+) \|/gm)];
+  const details = page.split("\n## Each rule in detail\n")[1].split("\n## ")[0].split("\n#### ").slice(1);
+  assert.equal(rows.length, CHECKS.length);
+  for (const [, id, target, name] of rows) {
+    assert.equal(target, anchor(`${id} ${name}`), id);
+    const { meta } = CHECKS.find((c) => c.meta.reqId === id);
+    const part = details.find((d) => anchor(d.split("\n")[0]) === target);
+    assert.ok(part, `${id} has no part of its own`);
+    for (const text of [RULE_TEXT[id].looksAt, RULE_TEXT[id].fix, `scripts/checks/${meta.id}.mjs`]) assert.ok(part.includes(text), `${id}: ${text}`);
+    for (const section of RULE_TEXT[id].standard) assert.ok(part.includes(` ${section}`), `${id}: section ${section}`);
+    assert.match(part, meta.since === "0.x" ? /an edition before 0\.10\./ : new RegExp(`edition ${meta.since.replace(".", "\\.")}\\.`), `${id}: the edition`);
+  }
+  assert.deepEqual(brokenLinks(page, dir), []);
+  assert.deepEqual(brokenLinks(page.replace("#### G4 index current", "#### G4 index"), dir), ["#g4-index-current"], "RED: a link without its heading is seen");
+  assert.deepEqual(brokenLinks("## A\n\n### a\n\n[x](gone.md)\n", dir), ["two headings give #a", "gone.md"], "RED: the two other kinds are seen");
 });
 
 /** The rule counts one text states, as [stated, expected] pairs that differ. "2 house rules" of an example is not one. */

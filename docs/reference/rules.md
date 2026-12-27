@@ -17,19 +17,19 @@ The 22 **house rules** are this toolkit's own conventions. No runtime enforces t
 
 | Rule | What it checks | Based on | Effect |
 | --- | --- | --- | --- |
-| [`U3`](universal-checks.md) valid header | Every skill's header parses, and has a name, and a description within the length limit. The characters and the length of the name are checked only where it equals the folder name. Where it differs, U4 (name matches folder) reports that instead. | a runtime's documentation | Fails |
-| [`U4`](universal-checks.md) name matches folder | A skill's name equals its folder name. | a runtime's documentation | Warns |
-| [`U6`](universal-checks.md) links resolve | Every relative link of the form `[text](path)` in a `SKILL.md`, and in the Markdown files directly in its `references/`, leads to something that exists. | a plain defect | Fails |
-| [`U7`](universal-checks.md) body length | A skill's body stays within 500 lines. | a runtime's documentation | Warns |
-| [`U8`](universal-checks.md) manifests agree | `library.json` and the native manifests can be read, and carry the same name and version. | a plain defect | Fails. A name that differs only warns. |
-| [`U9`](universal-checks.md) package version | `package.json`, where it has a version, carries the version of `library.json`. | a plain defect | Fails |
-| [`U11`](universal-checks.md) MCP servers | Every MCP server definition is well-formed, and has no recognizable secret in its `env`, its `bearer_token` or its URL. | a plain defect | Fails. An HTTP server with no address only warns. |
-| [`U12`](universal-checks.md) diagrams | Every Mermaid diagram is structurally valid. | a plain defect | Fails |
-| [`U13`](universal-checks.md) skills registered | Where a manifest lists the skills, every skill on disk is listed and every listed skill exists. | a plain defect | Fails |
-| [`U14`](universal-checks.md) refused agent fields | No agent declares a field that Claude Code refuses for security reasons. | a runtime's documentation | Fails |
-| [`U15`](universal-checks.md) agents folder | No `README.md` and no Markdown file with a leading underscore lies under `agents/`, because Claude Code loads each one as a subagent. | a runtime's documentation | Fails |
-| [`U17`](universal-checks.md) marketplace file | A marketplace file can be read and does not mix two kinds of source. | a plain defect | Fails |
-| [`U18`](universal-checks.md) command size | A command stays under the size at which Codex silently skips it. It runs only when `library.json` names `codex` in `agent-targets`. | a runtime's documentation | Warns |
+| [`U3`](#u3-valid-header) valid header | Every skill's header parses, and has a name, and a description within the length limit. The characters and the length of the name are checked only where it equals the folder name. Where it differs, U4 (name matches folder) reports that instead. | a runtime's documentation | Fails |
+| [`U4`](#u4-name-matches-folder) name matches folder | A skill's name equals its folder name. | a runtime's documentation | Warns |
+| [`U6`](#u6-links-resolve) links resolve | Every relative link of the form `[text](path)` in a `SKILL.md`, and in the Markdown files directly in its `references/`, leads to something that exists. | a plain defect | Fails |
+| [`U7`](#u7-body-length) body length | A skill's body stays within 500 lines. | a runtime's documentation | Warns |
+| [`U8`](#u8-manifests-agree) manifests agree | `library.json` and the native manifests can be read, and carry the same name and version. | a plain defect | Fails. A name that differs only warns. |
+| [`U9`](#u9-package-version) package version | `package.json`, where it has a version, carries the version of `library.json`. | a plain defect | Fails |
+| [`U11`](#u11-mcp-servers) MCP servers | Every MCP server definition is well-formed, and has no recognizable secret in its `env`, its `bearer_token` or its URL. | a plain defect | Fails. An HTTP server with no address only warns. |
+| [`U12`](#u12-diagrams) diagrams | Every Mermaid diagram is structurally valid. | a plain defect | Fails |
+| [`U13`](#u13-skills-registered) skills registered | Where a manifest lists the skills, every skill on disk is listed and every listed skill exists. | a plain defect | Fails |
+| [`U14`](#u14-refused-agent-fields) refused agent fields | No agent declares a field that Claude Code refuses for security reasons. | a runtime's documentation | Fails |
+| [`U15`](#u15-agents-folder) agents folder | No `README.md` and no Markdown file with a leading underscore lies under `agents/`, because Claude Code loads each one as a subagent. | a runtime's documentation | Fails |
+| [`U17`](#u17-marketplace-file) marketplace file | A marketplace file can be read and does not mix two kinds of source. | a plain defect | Fails |
+| [`U18`](#u18-command-size) command size | A command stays under the size at which Codex silently skips it. It runs only when `library.json` names `codex` in `agent-targets`. | a runtime's documentation | Warns |
 
 A rule that warns does not fail a plugin. To make it block, set it to `error` as shown under [Switch on house rules](#switch-on-house-rules). The profile `house` does this for U4 (name matches folder).
 
@@ -37,28 +37,328 @@ A rule that warns does not fail a plugin. To make it block, set it to `error` as
 
 | Rule | What it checks | Effect once switched on |
 | --- | --- | --- |
-| [`U1`](universal-checks.md) library manifest | `library.json` exists and has a name, a version, a description and a Standard edition. | Fails |
-| [`U2`](universal-checks.md) root agent guide | A root `AGENTS.md` exists. | Fails. A plugin with no skills only warns. |
-| [`U5`](universal-checks.md) description score | A skill description says what the skill does and when to use it, by this toolkit's own score. | Warns |
-| [`U16`](universal-checks.md) header placement | Governance keys such as `version` sit under `metadata` in a skill's header. | Fails |
-| [`S1`](silver-checks.md) agent targets | `library.json` names the agents the plugin supports. | Fails |
-| [`S2`](silver-checks.md) name prefix | `library.json` declares a name prefix, and every skill, command and subagent carries it. | Fails |
-| [`S3`](silver-checks.md) component list | The component list in `library.json` matches the files on disk. | Fails |
-| [`S4`](silver-checks.md) agent chains | Every call that a component declares is permitted, and the contract names only components that exist. | Fails |
-| [`S5`](silver-checks.md) workflow steps | Every workflow step names a skill that exists. | Fails |
-| [`S6`](silver-checks.md) manifest per agent | Every supported agent has its own manifest file. It needs `agent-targets` (S1). | Fails |
-| [`S7`](silver-checks.md) command mapping | Every command names the one skill or workflow it runs. | Fails |
-| [`S8`](silver-checks.md) status agrees | A component's status in its header matches `library.json`. | Fails |
-| [`G1`](gold-checks.md) hook write-ups | Every hook says what it is and what it fires on. | Fails |
-| [`G2`](gold-checks.md) check in CI | A CI workflow calls this toolkit's check. | Fails |
-| [`G3`](gold-checks.md) chain tests | Every chain and every hook is named in an eval file under `evals/`. | Fails |
-| [`G4`](gold-checks.md) index current | The generated `INDEX.md` is up to date. | Fails |
-| [`G5`](gold-checks.md) release notes | A `RELEASE-NOTES.md` exists beside the changelog. | Fails |
-| [`G6`](gold-checks.md) retirement details | A deprecated component names its replacement and the version that removes it. | Fails |
-| [`G7`](gold-checks.md) docs headers | Every published docs page has the header fields this toolkit uses. | Fails |
-| [`G8`](gold-checks.md) folder READMEs | Each folder that the check looks at has a README that lists its contents. | Fails |
-| [`G9`](gold-checks.md) source headers | Every source file in `scripts/`, `site/scripts/` and `hooks/` starts with this toolkit's four-line header. | Fails |
-| [`G10`](gold-checks.md) docs sections | All four documentation sections have content, and the architecture pages link up. | Fails |
+| [`U1`](#u1-library-manifest) library manifest | `library.json` exists and has a name, a version, a description and a Standard edition. | Fails |
+| [`U2`](#u2-root-agent-guide) root agent guide | A root `AGENTS.md` exists. | Fails. A plugin with no skills only warns. |
+| [`U5`](#u5-description-score) description score | A skill description says what the skill does and when to use it, by this toolkit's own score. | Warns |
+| [`U16`](#u16-header-placement) header placement | Governance keys such as `version` sit under `metadata` in a skill's header. | Fails |
+| [`S1`](#s1-agent-targets) agent targets | `library.json` names the agents the plugin supports. | Fails |
+| [`S2`](#s2-name-prefix) name prefix | `library.json` declares a name prefix, and every skill, command and subagent carries it. | Fails |
+| [`S3`](#s3-component-list) component list | The component list in `library.json` matches the files on disk. | Fails |
+| [`S4`](#s4-agent-chains) agent chains | Every call that a component declares is permitted, and the contract names only components that exist. | Fails |
+| [`S5`](#s5-workflow-steps) workflow steps | Every workflow step names a skill that exists. | Fails |
+| [`S6`](#s6-manifest-per-agent) manifest per agent | Every supported agent has its own manifest file. It needs `agent-targets` (S1). | Fails |
+| [`S7`](#s7-command-mapping) command mapping | Every command names the one skill or workflow it runs. | Fails |
+| [`S8`](#s8-status-agrees) status agrees | A component's status in its header matches `library.json`. | Fails |
+| [`G1`](#g1-hook-write-ups) hook write-ups | Every hook says what it is and what it fires on. | Fails |
+| [`G2`](#g2-check-in-ci) check in CI | A CI workflow calls this toolkit's check. | Fails |
+| [`G3`](#g3-chain-tests) chain tests | Every chain and every hook is named in an eval file under `evals/`. | Fails |
+| [`G4`](#g4-index-current) index current | The generated `INDEX.md` is up to date. | Fails |
+| [`G5`](#g5-release-notes) release notes | A `RELEASE-NOTES.md` exists beside the changelog. | Fails |
+| [`G6`](#g6-retirement-details) retirement details | A deprecated component names its replacement and the version that removes it. | Fails |
+| [`G7`](#g7-docs-headers) docs headers | Every published docs page has the header fields this toolkit uses. | Fails |
+| [`G8`](#g8-folder-readmes) folder READMEs | Each folder that the check looks at has a README that lists its contents. | Fails |
+| [`G9`](#g9-source-headers) source headers | Every source file in `scripts/`, `site/scripts/` and `hooks/` starts with this toolkit's four-line header. | Fails |
+| [`G10`](#g10-docs-sections) docs sections | All four documentation sections have content, and the architecture pages link up. | Fails |
+
+## Each rule in detail
+
+These words always mean the same thing below:
+
+- A **skill** is a folder directly in `skills/` that contains a `SKILL.md`. A skill in a deeper folder is not seen.
+- A **subagent** is an `.md` file in `agents/` or in a folder below it.
+- A **command** is an `.md` file directly in `commands/`, and a **workflow** is one directly in `_workflows/`.
+- A `README.md` and a file whose name begins with an underscore are none of these three.
+- The **header** is the block between two lines of `---` at the top of a file.
+
+No core rule reports a missing `library.json`, but the house rule U1 (library manifest) does. Rules that need a setting in that file, such as S1 (agent targets) and S2 (name prefix), then check nothing.
+
+**Stated in** names the sections of [the Standard](../../STANDARD.md) that ask for the rule. **Came in with** names the edition of the Standard that first had it. If `library.json` pins an older edition, an error of the rule is only a warning, unless the check runs with `--strict`.
+
+There is no U10. That rule (no dashes) was retired in edition 0.11, and its number is not used again.
+
+### Core rules in detail
+
+#### U3 valid header
+
+- **What it looks at:** The rule reads the header of every skill. Where the name differs from the folder, it leaves the characters and the length of the name to U4 (name matches folder). It says nothing about a key that it does not know. No rule checks that a command or a subagent has a name.
+- **How to fix it:** Give the header a `name` and a `description`. A name has 1 to 64 characters: small letters, digits, and single hyphens between them. A description has 1 to 1024 characters. If the header does not parse, look for a value that contains a colon and a space, and put quotes around that value. `askit-build-skill` in improve mode works through these findings.
+- **Stated in:** the Standard, sections 3.1 and 3.8.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/frontmatter-valid.mjs`
+
+#### U4 name matches folder
+
+- **What it looks at:** The rule compares the `name` in the header of every skill with the name of its folder. Capital and small letters count as different.
+- **How to fix it:** Set `name` to the name of the folder. If you rename the folder instead, correct the entry in `library.json` too.
+- **Stated in:** the Standard, section 3.1.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/name-matches-dir.mjs`
+
+#### U6 links resolve
+
+- **What it looks at:** The rule reads `SKILL.md` and the `.md` files directly in `references/`. It does not read a deeper folder, another file of the skill, a command or a subagent. It skips links in code, web addresses, paths that begin with `/`, and paths that contain a curly bracket. It does not check that the heading after a `#` exists.
+- **How to fix it:** Correct the path, or create the file. A path starts at the folder of the file that contains the link, so a file in `references/` reaches the skill with `../SKILL.md`. The rule takes the path as it is written, so remove a title in quotes after it, and rename a file whose name needs `%20`.
+- **Stated in:** the Standard, section 2.5.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/reference-links.mjs`
+
+#### U7 body length
+
+- **What it looks at:** The rule counts the lines of every `SKILL.md` below its header. It does not count words or tokens. It does not read commands or subagents.
+- **How to fix it:** Move the longest parts into files in `references/`, and link to them.
+- **Stated in:** the Standard, sections 1 and 3.1.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/instruction-budget.mjs`
+
+#### U8 manifests agree
+
+- **What it looks at:** The rule reads `library.json`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`, where they exist. It compares the name and the version, and no other field. A native manifest without a version is reported when `library.json` has one.
+- **How to fix it:** If a file cannot be read, correct its JSON by hand. If the values differ, set the right ones in `library.json` and run `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`. The command writes nothing and names the field when a native manifest would lose a value that `library.json` does not have.
+- **Stated in:** the Standard, section 5.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/manifest-drift.mjs`
+
+#### U9 package version
+
+- **What it looks at:** The rule reads the `package.json` beside `library.json`. It checks nothing when one of the two files has no version. A `package.json` that is not valid JSON is reported too.
+- **How to fix it:** Correct the JSON if it is not valid, and set both versions to the same number. The one in `library.json` is the one that counts. `askit-release` sets both when it raises the version.
+- **Stated in:** the Standard, section 2.5.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/version-match.mjs`
+
+#### U11 MCP servers
+
+- **What it looks at:** The rule reads every server in `.mcp.json`. It looks for a secret in `env`, in `bearer_token` and in the URL, and not in `args` or `headers`. In `env` it sees a secret only when the name suggests one, such as `API_KEY`. The value also needs at least 16 characters, and only letters, digits, hyphens and underscores. It does not start the server.
+- **How to fix it:** Give a local server a `command`, and a remote server a `url` that begins with `https://` or `http://`. Take a secret out of the file and name an environment variable instead, such as `"API_KEY": "${API_KEY}"`. A secret that was committed stays in the Git history, so replace it. `askit-build-mcp` in improve mode corrects the file.
+- **Stated in:** the Standard, sections 3.9 and 9.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/mcp-valid.mjs`
+
+#### U12 diagrams
+
+- **What it looks at:** The rule reads every `mermaid` block that is fenced with backticks, in all `.md` and `.mdx` files of the plugin. It skips a block in an HTML comment, and folders such as `node_modules`, `dist` and `_local`. It checks the structure only, so a diagram that passes can still fail to render.
+- **How to fix it:** Begin the block with a known type of diagram, such as `flowchart` or `sequenceDiagram`. Close every bracket, every quotation mark and the block itself. Use spaces and no tabs. Put a label that contains a bracket in quotes, such as `A["f(x"]`.
+- **Stated in:** the Standard, section 2.1.
+- **Came in with:** edition 0.10.
+- **Code:** `scripts/checks/mermaid-valid.mjs`
+
+#### U13 skills registered
+
+- **What it looks at:** The rule compares the folders in `skills/` with `components.skills` in `library.json`. Without that list, it uses `.claude-plugin/marketplace.json` if an entry there points below `skills/`. Where neither file lists skills, it checks nothing. An entry in `library.json` counts by its `path` and not by its `name`.
+- **How to fix it:** Add an entry for the skill, with a `path` such as `skills/acme-notes`. Remove an entry whose folder is gone.
+- **Stated in:** the Standard, section 2.1.
+- **Came in with:** edition 0.12.
+- **Code:** `scripts/checks/skill-registration.mjs`
+
+#### U14 refused agent fields
+
+- **What it looks at:** The rule reads the header of every `.md` file in `agents/` and in the folders below it, including a `README.md`. A field counts even when it is empty. The rule skips a header that does not parse, and no other rule reports that header.
+- **How to fix it:** Remove `hooks`, `mcpServers` and `permissionMode` from the header. Declare a hook in `hooks/hooks.json` and a server in `.mcp.json` instead, for the whole plugin.
+- **Stated in:** the Standard, section 2.1.
+- **Came in with:** edition 0.13.
+- **Code:** `scripts/checks/agent-restricted-fields.mjs`
+
+#### U15 agents folder
+
+- **What it looks at:** The rule looks at the names of the `.md` files in `agents/` and in the folders below it. It reports a `README.md`, and a name that begins with an underscore. Any other `.md` file there counts as a subagent, even if it is only a note.
+- **How to fix it:** Move the file out of `agents/`. The text of a `README.md` can go into `AGENTS.md` or into the README of the plugin. If the file is meant to be a subagent, take the underscore out of its name. An entry in `library.json` alone does not end the finding.
+- **Stated in:** the Standard, section 3.3.
+- **Came in with:** edition 0.14.
+- **Code:** `scripts/checks/agents-dir-registerable.mjs`
+
+#### U17 marketplace file
+
+- **What it looks at:** The rule reads `.claude-plugin/marketplace.json`, if it exists. One kind of entry has a `source` below `skills/`, and the other kind has any other `source`. The rule also reports a missing `plugins` list and an entry without a `source`. It does not check whether a source leads anywhere.
+- **How to fix it:** Correct the JSON, and give every entry in `plugins` a `source`. If the file mixes the two kinds, keep one kind and move the other to a marketplace of its own.
+- **Stated in:** the Standard, section 12.
+- **Came in with:** edition 0.14.
+- **Code:** `scripts/checks/catalogue-manifest-shape.mjs`
+
+#### U18 command size
+
+- **What it looks at:** In a plugin that names `codex` in `agent-targets`, the rule measures every command file. It reports one that has more than 4000 bytes. Codex applies that limit to the skill that it makes from the command, and the rule does not see that skill. A file just below the limit can still be too large.
+- **How to fix it:** Split the command, or move most of its text into the skill that it runs.
+- **Stated in:** the Standard, section 3.2.
+- **Came in with:** edition 0.16.
+- **Code:** `scripts/checks/command-size-cap.mjs`
+
+### House rules in detail
+
+#### U1 library manifest
+
+- **What it looks at:** The rule reads `library.json` at the root of the plugin. The version needs three numbers, such as `1.0.0`. Of the name, the description and the edition, the rule checks only that they are there. If the file has a `selfValidation`, its value has to be `npx` or `vendored`.
+- **How to fix it:** Add the field that is missing, correct its value, or create the file. `askit-init-plugin` writes one for a new plugin.
+- **Stated in:** the Standard, sections 5 and 5.1.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/library-json.mjs`
+
+#### U2 root agent guide
+
+- **What it looks at:** The rule checks that `AGENTS.md` exists at the root of the plugin. It does not read the file, so an empty file, a dead link and a wrong count all pass. The rule also warns when the plugin has no skill.
+- **How to fix it:** Write an `AGENTS.md`. `askit-build-agents-md` does this. The warning ends when the plugin has its first skill.
+- **Stated in:** the Standard, section 3.10.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/anatomy.mjs`
+
+#### U5 description score
+
+- **What it looks at:** The rule scores the words in the description of every skill. It cannot tell whether the description is true. The score reads English only. A description in another language is not scored, and the check prints how many it left out.
+- **How to fix it:** Say what the skill does, with a verb such as `Creates` or `Reviews`. Say when to use it, with words such as `Use when the user asks for`. Leave out empty words such as `helps with`, and placeholders such as `TODO`.
+- **Stated in:** the Standard, sections 3.1 and 8.1.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/description-score.mjs`
+
+#### U16 header placement
+
+- **What it looks at:** The rule looks for these keys outside `metadata` in the header of every skill: `version`, `updated`, `audience`, `category`, `agent-targets`, `status`, `deprecated-by`, `remove-in` and `chain`. It says nothing about any other key, such as `verified-against`. It does not read the headers of commands and subagents.
+- **How to fix it:** Move the key under `metadata`. If `metadata` already has a value for it, remove the one outside.
+- **Stated in:** the Standard, section 3.7.
+- **Came in with:** edition 0.14.
+- **Code:** `scripts/checks/metadata-placement.mjs`
+
+#### S1 agent targets
+
+- **What it looks at:** The rule reads `agent-targets` in `library.json`. It has to be a list that names `claude`, `codex` or both. The rule does not check that the plugin works on these agents. When the file is missing, the rule checks nothing, and U1 (library manifest) reports that.
+- **How to fix it:** Add `"agent-targets": ["claude", "codex"]`, or name only the agent that the plugin supports.
+- **Stated in:** the Standard, sections 2.2 and 5.1.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/agent-targets.mjs`
+
+#### S2 name prefix
+
+- **What it looks at:** The rule reads `prefix` in `library.json`. It compares it with the folder name of every skill and the file name of every command and subagent. For a subagent in a folder below `agents/`, the folder needs the prefix. The rule does not look at workflows, hooks and MCP servers, or at the `name` in a header. When the file is missing, the rule checks nothing, and U1 (library manifest) reports that.
+- **How to fix it:** Add a prefix in small letters that ends in a hyphen, such as `"prefix": "acme-"`. Then rename each component that does not carry it: its folder or file, the `name` in its header, and its entry in `library.json`.
+- **Stated in:** the Standard, sections 5.1 and 8.2.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/prefix.mjs`
+
+#### S3 component list
+
+- **What it looks at:** The rule compares the names under `components` in `library.json` with the skills, subagents, commands, workflows and MCP servers on disk. It does not look at hooks and chain contracts. It does not check the `path` or the `version` of an entry. When `library.json` is missing, the rule checks nothing, and U1 (library manifest) reports that.
+- **How to fix it:** Add an entry for each component that is missing, and remove the entry of one that is gone. No command writes this list for you. For a skill, write the `path` too, because U13 (skills registered) reads it.
+- **Stated in:** the Standard, sections 3.4 and 5.1.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/components-index.mjs`
+
+#### S4 agent chains
+
+- **What it looks at:** The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow.
+- **How to fix it:** Add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.
+- **Stated in:** the Standard, section 3.6.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/chain-contract.mjs`
+
+#### S5 workflow steps
+
+- **What it looks at:** The rule reads `steps` in the header of every workflow. A step is the name of a skill, or an entry with a `skill`. A workflow whose steps are only in its text passes.
+- **How to fix it:** Correct the name in the step, or create the skill. A step cannot name a subagent.
+- **Stated in:** the Standard, section 3.4.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/workflow-skills.mjs`
+
+#### S6 manifest per agent
+
+- **What it looks at:** The rule looks for `.claude-plugin/plugin.json` when `agent-targets` names `claude`, and for `.codex-plugin/plugin.json` when it names `codex`. If `.mcp.json` has a server, each of these files also needs `"mcpServers": "./.mcp.json"`. The rule does not check the format of any other component.
+- **How to fix it:** Run `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`.
+- **Stated in:** the Standard, sections 2.2 and 3.9.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/per-target-presence.mjs`
+
+#### S7 command mapping
+
+- **What it looks at:** The rule reads the header of every command. It needs a `description`, and a `maps-to` that names one skill or one workflow on disk. The rule does not judge what the description says. It does not notice when a skill and a workflow have the same name.
+- **How to fix it:** Add the `description` or the `maps-to` that is missing, or correct the name in `maps-to`. If the header does not parse, correct that first. `askit-build-command` in improve mode does this.
+- **Stated in:** the Standard, section 3.2.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/command-contract.mjs`
+
+#### S8 status agrees
+
+- **What it looks at:** The rule reads the `status` under `metadata` in the header of every skill, subagent and command that `library.json` lists. A header without a status passes. The rule does not look at workflows, hooks and MCP servers.
+- **How to fix it:** Set the `status` in the header and the `status` of the entry to the same value.
+- **Stated in:** the Standard, section 5.1.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/components-mirror.mjs`
+
+#### G1 hook write-ups
+
+- **What it looks at:** The rule reads `hooks/hooks.json`. Every hook on `PreToolUse` or `PostToolUse` needs a `matcher`, and every action needs one of the types `command`, `http`, `mcp_tool`, `prompt` and `agent`. In a plugin for Codex, the rule also reports the types `prompt` and `agent`, because Codex skips them. The rule does not check that the scope and the failure behavior are written down, although the Standard asks for both.
+- **How to fix it:** Correct what the finding names: the JSON, the `matcher`, the list of actions or the `type`. In a plugin for Codex, use the type `command` in place of `prompt` or `agent`. `askit-build-hook` in improve mode works through these findings.
+- **Stated in:** the Standard, section 3.5.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/hook-documentation.mjs`
+
+#### G2 check in CI
+
+- **What it looks at:** The rule reads the text of the workflow files in `.github/workflows/`. It accepts `npx agent-skills-toolkit`, the installed command, the GitHub Action, `node scripts/check.mjs`, and an npm script that runs one of them. It does not see which command, folder or rules the workflow names, whether the workflow ever starts, or whether it passes.
+- **How to fix it:** Add a step with `run: npx agent-skills-toolkit check .`, or use the Action as [Run the gate in GitHub Actions](../how-to/run-the-gate-in-github-actions.md) shows.
+- **Stated in:** the Standard, section 4.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/self-hosting.mjs`
+
+#### G3 chain tests
+
+- **What it looks at:** The rule reads the calls in `agents/_chain-permitted.yaml` and the events in `hooks/hooks.json`. Each of them has to stand under `covers` in a file `evals/*.eval.json`. The rule also reports a file that it cannot read, or that names a call or an event that is gone. It does not check whether a file contains a case, or whether CI runs one.
+- **How to fix it:** Add a file for the call or the event, as [Add eval coverage](../how-to/add-eval-coverage.md) shows. Correct or remove a file that the rule cannot read, or that names something that is gone.
+- **Stated in:** the Standard, section 8.3.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/library-regression.mjs`
+
+#### G4 index current
+
+- **What it looks at:** The rule compares `INDEX.md` with what the generator writes today from `library.json` and the headers. It does not compare `manifest.generated.json` or the native manifests. U8 (manifests agree) compares the name and the version of the native manifests.
+- **How to fix it:** Run `npx agent-skills-toolkit gen-index . --write`. Do not edit `INDEX.md` by hand.
+- **Stated in:** the Standard, sections 5 and 10.3.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/index-drift.mjs`
+
+#### G5 release notes
+
+- **What it looks at:** The rule checks that `RELEASE-NOTES.md` is at the root of the plugin, that it is not empty, and that it is not a copy of `CHANGELOG.md`. It does not check whether the text is written for users, or whether it is up to date.
+- **How to fix it:** Write a `RELEASE-NOTES.md` that tells users what changed for them. `askit-release` does this in its notes mode.
+- **Stated in:** the Standard, section 10.6.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/release-notes.mjs`
+
+#### G6 retirement details
+
+- **What it looks at:** The rule reads the `status` of every entry under `components` in `library.json`. The status can be `active`, `deprecated` or `experimental`, or it can be missing. The rule does not check that the replacement exists. It does not check when the component is removed, or whether the changelog says so.
+- **How to fix it:** Give the deprecated entry a `deprecated-by` with the name of the replacement, and a `remove-in` with the version that removes it. Correct a status that is none of the three. `askit-deprecate` records these fields.
+- **Stated in:** the Standard, section 7.5.
+- **Came in with:** an edition before 0.10.
+- **Code:** `scripts/checks/deprecation.mjs`
+
+#### G7 docs headers
+
+- **What it looks at:** The rule reads every `.md` file in `docs/`, except those in `docs/internal/`. It does not read `.mdx` files. It does not judge how a description is written, and it does not check `doc-role`.
+- **How to fix it:** Add or correct the `title`, `description`, `audience` or `level`. Write `tags`, if there are any, as a list. [Frontmatter taxonomy](frontmatter-taxonomy.md) lists the values. Take a colon that is followed by a space out of a description.
+- **Stated in:** the Standard, section 8.4.
+- **Came in with:** edition 0.10.
+- **Code:** `scripts/checks/docs-frontmatter.mjs`
+
+#### G8 folder READMEs
+
+- **What it looks at:** The rule looks at `scripts/` and its folders `checks/`, `generators/` and `lib/`. It also looks at `templates/`, `evals/`, `hooks/`, `.github/workflows/`, `site/scripts/`, each folder directly in `skills/`, and each folder directly in `docs/` except `internal/`. It looks at no other folder, and it does not check what a README says about a file.
+- **How to fix it:** Write a `README.md` with a `title` in its header and a heading `## Inventory`. Below that heading, list every file and folder that is directly in the folder, each with its name in backticks. `askit-build-docs` does this in its folder-readme mode.
+- **Stated in:** the Standard, section 2.6.
+- **Came in with:** edition 0.10.
+- **Code:** `scripts/checks/folder-readme.mjs`
+
+#### G9 source headers
+
+- **What it looks at:** The rule reads the first 30 lines of every `.mjs`, `.js` and `.py` file in `scripts/`, `site/scripts/` and `hooks/`, and in the folders below them. It looks at no other folder and no other type of file. It does not judge what the header says.
+- **How to fix it:** Start the file with four comment lines that begin with `what-it-is:`, `what-it-does:`, `why:` and `used-by:`. Write a text after each colon.
+- **Stated in:** the Standard, section 2.6.
+- **Came in with:** edition 0.10.
+- **Code:** `scripts/checks/source-doc.mjs`
+
+#### G10 docs sections
+
+- **What it looks at:** The rule checks nothing without a `docs/` folder. With one, it needs a page in each of `docs/tutorials/`, `docs/how-to/`, `docs/reference/` and `docs/explanation/`. It needs exactly one page with `doc-role: architecture-overview`, and exactly one with `doc-role: architecture-detailed`. The first has to link to the second, and a link in a code block counts too. Every decision record in `docs/internal/decisions/`, such as `0001-name.md`, needs a heading `## TL;DR`.
+- **How to fix it:** Add the page, the `doc-role`, the link or the heading that the finding names. If two pages have the same `doc-role`, take it out of one.
+- **Stated in:** the Standard, section 2.6.
+- **Came in with:** edition 0.10.
+- **Code:** `scripts/checks/docs-presence.mjs`
 
 ## Switch on house rules
 
@@ -71,7 +371,7 @@ Name the ones you want in `askit.config.json`, at the root of the plugin. This k
 }
 ```
 
-Both `error` and `warn` switch a rule on. With `error` its findings are errors, and with `warn` they are warnings. A finding that the Standard added or tightened after the edition in `library.json` only warns, unless the check runs with `--strict`. The last column of the table above says what happens under the profile `house`.
+Both `error` and `warn` switch a rule on. With `error` its findings are errors, and with `warn` they are warnings. A finding that the Standard added or tightened after the edition in `library.json` only warns, unless the check runs with `--strict`. The last column of the table under [House rules](#house-rules) says what happens under the profile `house`.
 
 To run all of them, use `"profile": "house"` there, or `--profile house` for one run:
 

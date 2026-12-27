@@ -1,7 +1,8 @@
 // what-it-is:   the deterministic half of the upstream standards watch (STANDARD.md sec 6)
-// what-it-does: reads the upstream pin, extracts a structural surface from the fetched agentskills.io
-//               specification, classifies each delta as material / review / cosmetic, resolves the
-//               reqIds a delta touches, and renders the report, the ADR skeleton, and a proposed re-pin
+// what-it-does: reads the upstream pin and refuses one that names an unknown rule, extracts a structural surface
+//               from the fetched agentskills.io specification, classifies each delta as material / review /
+//               cosmetic, resolves the reqIds a delta touches from the registry and lib/rule-text.mjs, and
+//               renders the report, the ADR skeleton, and a proposed re-pin
 // why:          sec 6 says that sec 3.1 and the core rules on it MUST track agentskills.io, but nothing pinned the upstream,
 //               so "has the spec changed" was unanswerable; this makes the detection half deterministic
 //               and, deliberately, write-incapable, so a watcher can propose but never amend the Standard
@@ -17,11 +18,10 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { CHECKS, ruleKind } from "./registry.mjs";
 import { escapeMdCell } from "./md-escape.mjs";
+import { RULE_TEXT, ruleTextProblems } from "./rule-text.mjs";
 
 /** The tracked upstream pin, relative to the plugin root. */
 export const PIN_REL = "foundation/claims/upstream-pin.json";
-/** The existing reqId reference table this module joins against instead of duplicating. */
-export const UNIVERSAL_CHECKS_REL = "docs/reference/universal-checks.md";
 /** The pin document schema this module understands. */
 export const PIN_SCHEMA = "askit-upstream-pin/1";
 
@@ -221,6 +221,7 @@ export function readPin(root, pinRel = PIN_REL) {
     refuse(`${pinRel} is not valid JSON: ${e.message}`, "bad-pin");
   }
   validatePin(pin, pinRel);
+  refuseUnknownRules(pin, reqIdIndex(), pinRel);
   return pin;
 }
 
@@ -242,38 +243,41 @@ export function validatePin(pin, label = PIN_REL) {
 
 /* ------------------------------------------------------------- reqId join */
 
-const TABLE_ROW_RE = /^\|\s*(U\d+|S\d+|G\d+)\s*\|\s*`([^`]+)`\s*\|\s*(.+?)\s*\|\s*([^|]*?)\s*\|/;
+/**
+ * The reqId -> {module, what, standardSection, kind, since, provenance} map, for every rule of the registry. The
+ * sentence and the sections come from rule-text.mjs, the text that docs/reference/rules.md is generated from, and
+ * the rest comes from the check's own meta. No page is read, so moving or deleting one cannot break the watch.
+ */
+export function reqIdIndex(checks = CHECKS, text = RULE_TEXT) {
+  const problems = ruleTextProblems(checks.map((m) => m.meta.reqId), text);
+  if (problems.length) refuse(`scripts/lib/rule-text.mjs does not match the registry: ${problems.join("; ")}`, "no-check-reference");
+  return new Map(checks.map(({ meta }) => [meta.reqId, {
+    reqId: meta.reqId,
+    module: `scripts/checks/${meta.id}.mjs`,
+    what: text[meta.reqId].checks,
+    standardSection: `sec ${text[meta.reqId].standard.join(", ")}`,
+    kind: ruleKind(meta.reqId),
+    since: meta.since,
+    provenance: meta.provenance ?? "objective",
+  }]));
+}
 
 /**
- * The reqId -> {module, what, standardSection} map, PARSED from docs/reference/universal-checks.md
- * rather than restated here, joined with each check module's own meta (since, provenance) and with its
- * kind, core or house, from the registry. Deliberately not a second copy of a mapping that already exists
- * in two places: a duplicate would drift the first time a check moved.
+ * Refuses a pin with a `touches` list that names a rule nobody has. Every list is read, not only those of the parts
+ * that changed: a wrong ID would otherwise stay unnoticed until upstream moves, and then the report would leave out
+ * the rule that was meant (AC-4.13). readPin() calls this, so the CLI stops before it fetches anything.
  */
-export function reqIdIndex(root) {
-  const full = path.join(root, UNIVERSAL_CHECKS_REL);
-  let text;
-  try {
-    text = readFileSync(full, "utf8");
-  } catch {
-    refuse(`${UNIVERSAL_CHECKS_REL} not found; the reqId mapping is read from it, never restated, so the run cannot resolve what a delta touches`, "no-check-reference");
+export function refuseUnknownRules(pin, index = reqIdIndex(), label = PIN_REL) {
+  const lists = [
+    ...pin.artifacts.map((a) => [`artifacts "${a.path}"`, a.touches]),
+    ...Object.entries(pin.touches ?? {}).flatMap(([part, map]) => Object.entries(map ?? {}).map(([subject, list]) => [`touches.${part} "${subject}"`, list])),
+  ];
+  for (const [where, list] of lists) {
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) refuse(`${label}: ${where} must be a list of rule IDs`, "bad-pin");
+    const unknown = list.filter((id) => !index.has(id));
+    if (unknown.length) refuse(`${label}: ${where} names ${unknown.join(", ")}, and no rule has that ID. Correct it in the pin`, "no-check-reference");
   }
-  const byReq = new Map();
-  for (const line of text.split(/\r?\n/)) {
-    const m = TABLE_ROW_RE.exec(line.trim());
-    if (!m) continue;
-    byReq.set(m[1], { reqId: m[1], module: m[2], what: m[3], standardSection: m[4] });
-  }
-  if (byReq.size === 0) {
-    refuse(`no reqId rows parsed from ${UNIVERSAL_CHECKS_REL}; the reference table shape changed and the mapping cannot be trusted`, "no-check-reference");
-  }
-  for (const mod of CHECKS) {
-    const meta = mod.meta;
-    if (!meta?.reqId) continue;
-    const row = byReq.get(meta.reqId);
-    if (row) Object.assign(row, { kind: ruleKind(meta.reqId), since: meta.since, provenance: meta.provenance ?? "objective" });
-  }
-  return byReq;
 }
 
 /* ------------------------------------------------------------------ diff */
@@ -367,12 +371,12 @@ export function diffSurface(pinned, observed, pin, artifactDefault) {
 /**
  * Build the full watch report from the pin plus the observed artifact bytes.
  * @param {object} args
- * @param {string} args.root plugin root (for the reqId join)
  * @param {object} args.pin  the validated pin document
  * @param {Map<string,{bytes:Buffer,text:string}>} args.observed keyed by artifact path
  */
-export function buildReport({ root, pin, observed }) {
-  const index = reqIdIndex(root);
+export function buildReport({ pin, observed }) {
+  const index = reqIdIndex();
+  refuseUnknownRules(pin, index);
   const artifacts = [];
   let material = [];
   let review = [];
@@ -405,7 +409,7 @@ export function buildReport({ root, pin, observed }) {
   }
 
   const reqIds = [...new Set([...material, ...review].flatMap((d) => d.touches ?? []))].sort();
-  const impacts = reqIds.map((r) => index.get(r) ?? { reqId: r, module: "(unmapped)", what: "no row in docs/reference/universal-checks.md", standardSection: "", kind: "", since: "", provenance: "" });
+  const impacts = reqIds.map((r) => index.get(r));
   const unmappedDeltas = [...material, ...review].filter((d) => (d.touches ?? []).length === 0);
 
   const verdict = material.length > 0 ? "material-change"
@@ -472,11 +476,11 @@ export function renderReport(report) {
   }
   if (report.impacts.length > 0) {
     L.push("");
-    L.push("Checks a delta lands on (resolved from docs/reference/universal-checks.md)");
+    L.push("Rules this change lands on");
     for (const i of report.impacts) {
       L.push(`  ${i.reqId}  ${i.module}`);
       L.push(`      ${i.what}`);
-      L.push(`      Standard ${i.standardSection || "(unmapped)"} | ${i.kind ? `${i.kind} rule` : "?"} | since ${i.since || "?"} | ${i.provenance || "?"}`);
+      L.push(`      Standard ${i.standardSection} | ${i.kind} rule | since ${i.since} | ${i.provenance}`);
     }
   }
   if (report.unmappedDeltas.length > 0) {

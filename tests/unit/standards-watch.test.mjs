@@ -1,17 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import {
   PIN_SCHEMA, PIN_REL, StandardsWatchError, buildReport, diffSurface, emitPin, exitCodeFor,
-  extractSurface, gitBlobSha, normalizeBody, readPin, renderAdrDraft, renderReport, reqIdIndex, validatePin,
+  extractSurface, gitBlobSha, normalizeBody, readPin, refuseUnknownRules, renderAdrDraft, renderReport, reqIdIndex, validatePin,
 } from "../../scripts/lib/standards-watch.mjs";
+import { CHECKS, ruleKind } from "../../scripts/lib/registry.mjs";
+import { RULE_TEXT } from "../../scripts/lib/rule-text.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const LIB = path.join(REPO_ROOT, "scripts/lib/standards-watch.mjs");
 const CLI = path.join(REPO_ROOT, "scripts/standards-watch.mjs");
+const TEXT = path.join(REPO_ROOT, "scripts/lib/rule-text.mjs");
 
 /* ------------------------------------------------------------------------
  * The enforcement proof. The watcher's whole value rests on it proposing and
@@ -27,7 +33,7 @@ const WRITE_APIS = [
   "writeSync", "openSync", "mkdtempSync", "symlinkSync", "linkSync", "chmodSync", "utimesSync",
 ];
 
-for (const [label, file] of [["scripts/lib/standards-watch.mjs", LIB], ["scripts/standards-watch.mjs", CLI]]) {
+for (const [label, file] of [["scripts/lib/standards-watch.mjs", LIB], ["scripts/standards-watch.mjs", CLI], ["scripts/lib/rule-text.mjs", TEXT]]) {
   test(`${label} references no filesystem write API (the watcher proposes, it never amends)`, () => {
     const src = readFileSync(file, "utf8");
     const hits = WRITE_APIS.filter((api) => new RegExp(`\\b${api}\\s*\\(`).test(src));
@@ -43,8 +49,12 @@ for (const [label, file] of [["scripts/lib/standards-watch.mjs", LIB], ["scripts
   });
 }
 
-test("neither module imports child_process (no shelling out to a writer either)", () => {
-  for (const file of [LIB, CLI]) {
+test("the module with the text of the rules imports nothing at all, so the watch cannot get a writer from it", () => {
+  assert.doesNotMatch(readFileSync(TEXT, "utf8"), /^\s*import\b|\bimport\s*\(|\bfrom\s+["']/m);
+});
+
+test("no module imports child_process (no shelling out to a writer either)", () => {
+  for (const file of [LIB, CLI, TEXT]) {
     assert.ok(!/node:child_process/.test(readFileSync(file, "utf8")), `${file} imports child_process`);
   }
 });
@@ -219,14 +229,14 @@ const asObserved = (text) => new Map([["docs/specification.mdx", { bytes: Buffer
 test("an unchanged blob short-circuits to verdict unchanged and exit 0", () => {
   const text = spec({ fields: BASE_FIELDS });
   const pin = { ...PIN, artifacts: [{ ...PIN.artifacts[0], blobSha: gitBlobSha(Buffer.from(text, "utf8")) }] };
-  const report = buildReport({ root: REPO_ROOT, pin, observed: asObserved(text) });
+  const report = buildReport({ pin, observed: asObserved(text) });
   assert.equal(report.verdict, "unchanged");
   assert.equal(exitCodeFor(report), 0);
 });
 
 test("bytes that move without moving the surface are reported as cosmetic, not as a change to act on", () => {
   const text = spec({ fields: BASE_FIELDS }).replace('title: "Specification"', 'title: "Specification "');
-  const report = buildReport({ root: REPO_ROOT, pin: PIN, observed: asObserved(text) });
+  const report = buildReport({ pin: PIN, observed: asObserved(text) });
   assert.equal(report.verdict, "cosmetic-only");
   assert.equal(exitCodeFor(report), 0);
   assert.equal(report.cosmetic.length, 1);
@@ -234,7 +244,7 @@ test("bytes that move without moving the surface are reported as cosmetic, not a
 
 test("a material change sets verdict material-change, exit 1, and resolves the checks it lands on", () => {
   const text = spec({ fields: BASE_FIELDS.map((f) => (f.field === "name" ? { ...f, constraints: "Max 32 characters." } : f)) });
-  const report = buildReport({ root: REPO_ROOT, pin: PIN, observed: asObserved(text) });
+  const report = buildReport({ pin: PIN, observed: asObserved(text) });
   assert.equal(report.verdict, "material-change");
   assert.equal(exitCodeFor(report), 1);
   assert.deepEqual(report.impacts.map((i) => i.reqId).sort(), ["U3", "U4"]);
@@ -242,16 +252,26 @@ test("a material change sets verdict material-change, exit 1, and resolves the c
   assert.match(renderReport(report), /\| core rule \| since /, "the text names the kind of each rule it lands on");
 });
 
-test("a delta on an ID with no row gets no kind, so it is not reported as a core rule", () => {
-  const pin = {
-    ...PIN,
-    artifacts: [...PIN.artifacts, { path: "skills-ref/src/skills_ref/validator.py", role: "reference-implementation", rawUrl: "https://example.invalid/v.py", blobSha: "1".repeat(40), structural: false, touches: ["U99"] }],
+test("a pin that names an unknown rule is refused, wherever it stands and although nothing upstream moved", () => {
+  const text = spec({ fields: BASE_FIELDS });
+  const same = { ...PIN, artifacts: [{ ...PIN.artifacts[0], blobSha: gitBlobSha(Buffer.from(text, "utf8")) }] };
+  assert.equal(buildReport({ pin: same, observed: asObserved(text) }).verdict, "unchanged", "the pin itself is good");
+  const wrong = {
+    "artifacts": (p) => { p.artifacts[0].touches = ["U3", "U99"]; },
+    "touches.fields": (p) => { p.touches.fields.name = ["U99"]; },
+    "touches.directories": (p) => { p.touches.directories = { "assets/": ["U6", "U99"] }; },
+    "touches.sections": (p) => { p.touches.sections = { "### Some section": ["U99"] }; },
   };
-  const observed = asObserved(spec({ fields: BASE_FIELDS }));
-  observed.set("skills-ref/src/skills_ref/validator.py", { bytes: Buffer.from("changed", "utf8"), text: "changed" });
-  const report = buildReport({ root: REPO_ROOT, pin, observed });
-  assert.equal(report.impacts.find((i) => i.reqId === "U99").kind, "");
-  assert.match(renderReport(report), /\(unmapped\) \| \? \| since \?/);
+  for (const [where, change] of Object.entries(wrong)) {
+    const pin = structuredClone(same);
+    change(pin);
+    const refused = (e) => e instanceof StandardsWatchError && e.code === "no-check-reference" && e.message.includes(where) && /names U99, and no rule has that ID/.test(e.message);
+    assert.throws(() => buildReport({ pin, observed: asObserved(text) }), refused, where);
+    assert.throws(() => refuseUnknownRules(pin), refused, where);
+  }
+  const text99 = structuredClone(same);
+  text99.touches.fields.name = "U3";
+  assert.throws(() => refuseUnknownRules(text99), (e) => e.code === "bad-pin" && /touches\.fields "name" must be a list of rule IDs/.test(e.message));
 });
 
 test("a non-structural artifact is escalated whole, never parsed", () => {
@@ -263,7 +283,7 @@ test("a non-structural artifact is escalated whole, never parsed", () => {
   const observed = asObserved(text);
   observed.set("docs/specification.mdx", { bytes: Buffer.from(text, "utf8"), text });
   observed.set("skills-ref/src/skills_ref/validator.py", { bytes: Buffer.from("MAX_NAME = 64\n"), text: "MAX_NAME = 64\n" });
-  const report = buildReport({ root: REPO_ROOT, pin, observed });
+  const report = buildReport({ pin, observed });
   const esc = report.review.find((r) => r.kind === "artifact-changed");
   assert.ok(esc, "a changed reference implementation must be escalated");
   assert.match(esc.detail, /does not parse it/);
@@ -271,7 +291,7 @@ test("a non-structural artifact is escalated whole, never parsed", () => {
 
 test("a partial fetch REFUSES; a missing artifact can never read as no change", () => {
   assert.throws(
-    () => buildReport({ root: REPO_ROOT, pin: PIN, observed: new Map() }),
+    () => buildReport({ pin: PIN, observed: new Map() }),
     (e) => e instanceof StandardsWatchError && e.code === "fetch-incomplete",
   );
 });
@@ -279,13 +299,13 @@ test("a partial fetch REFUSES; a missing artifact can never read as no change", 
 test("a structural artifact with no recorded surface REFUSES instead of diffing against nothing", () => {
   const pin = { ...PIN, surface: undefined };
   assert.throws(
-    () => buildReport({ root: REPO_ROOT, pin, observed: asObserved(spec({ fields: BASE_FIELDS })) }),
+    () => buildReport({ pin, observed: asObserved(spec({ fields: BASE_FIELDS })) }),
     (e) => e instanceof StandardsWatchError && e.code === "bad-pin",
   );
 });
 
 test("every report restates its limits, so a machine consumer cannot mistake it for a verdict", () => {
-  const report = buildReport({ root: REPO_ROOT, pin: PIN, observed: asObserved(spec({ fields: BASE_FIELDS })) });
+  const report = buildReport({ pin: PIN, observed: asObserved(spec({ fields: BASE_FIELDS })) });
   assert.equal(report.limits.length, 3);
   assert.ok(report.limits.some((l) => /never classified|not classified/i.test(l)));
   assert.match(renderReport(report), /Limits/);
@@ -393,28 +413,73 @@ test("emitPin keeps lastUpstreamCommit when the artifact's bytes did NOT move", 
 
 /* -------------------------------------------------------------- reqId join */
 
-test("reqIdIndex reads the existing reference table rather than restating the mapping", () => {
-  const index = reqIdIndex(REPO_ROOT);
-  const u6 = index.get("U6");
-  assert.match(u6.module, /reference-links\.mjs/);
-  assert.match(u6.standardSection, /sec 3\.1/);
-  assert.equal(u6.kind, "core", "the kind comes from the check module's own meta, not from the doc");
-  assert.equal(index.get("U5").kind, "house", "a house rule is not reported as a core rule");
-  assert.ok(["objective", "vendor-cited", "house"].includes(u6.provenance));
+test("reqIdIndex resolves every rule of the registry, from the code alone", () => {
+  const index = reqIdIndex();
+  assert.deepEqual([...index.keys()], CHECKS.map((c) => c.meta.reqId));
+  for (const { meta } of CHECKS) {
+    assert.deepEqual(index.get(meta.reqId), {
+      reqId: meta.reqId, module: `scripts/checks/${meta.id}.mjs`, what: RULE_TEXT[meta.reqId].checks,
+      standardSection: `sec ${RULE_TEXT[meta.reqId].standard.join(", ")}`, kind: ruleKind(meta.reqId),
+      since: meta.since, provenance: meta.provenance ?? "objective",
+    });
+    assert.ok(readFileSync(path.join(REPO_ROOT, index.get(meta.reqId).module), "utf8").includes(`"${meta.reqId}"`), `${meta.reqId}: the file is that check`);
+  }
+  assert.equal(index.get("U3").standardSection, "sec 3.1, 3.8");
+  assert.deepEqual([index.get("U6").kind, index.get("U5").kind], ["core", "house"]);
 });
 
-test("reqIdIndex refuses if the reference table it reads is not there", () => {
-  assert.throws(
-    () => reqIdIndex(path.join(REPO_ROOT, "tests")),
-    (e) => e instanceof StandardsWatchError && e.code === "no-check-reference",
-  );
+test("reqIdIndex refuses when a rule has no complete text", () => {
+  const { G4, ...rest } = RULE_TEXT;
+  for (const text of [rest, { ...rest, G4: { ...G4, checks: "" } }]) {
+    assert.throws(() => reqIdIndex(CHECKS, text), (e) => e instanceof StandardsWatchError && e.code === "no-check-reference" && /G4/.test(e.message));
+  }
+});
+
+/** Runs the CLI against a folder that holds the pin and nothing else, with a local server in place of upstream. */
+async function runWatch(change, args = []) {
+  const root = mkdtempSync(path.join(tmpdir(), "askit-standards-watch-"));
+  const seen = [];
+  const server = createServer((req, res) => { seen.push(req.url); res.end(spec({ fields: BASE_FIELDS.slice(0, 1) })); });
+  try {
+    await new Promise((done) => { server.listen(0, "127.0.0.1", done); });
+    const pin = structuredClone(PIN);
+    pin.artifacts[0].rawUrl = `http://127.0.0.1:${server.address().port}/spec`;
+    change(pin);
+    mkdirSync(path.dirname(path.join(root, PIN_REL)), { recursive: true });
+    writeFileSync(path.join(root, PIN_REL), JSON.stringify(pin));
+    const child = spawn(process.execPath, [CLI, root, ...args]);
+    const out = { stdout: "", stderr: "" };
+    for (const k of ["stdout", "stderr"]) child[k].setEncoding("utf8").on("data", (d) => { out[k] += d; });
+    const code = await new Promise((done, fail) => { child.on("error", fail); child.on("close", done); });
+    return { code, seen, ...out };
+  } finally {
+    server.closeAllConnections();
+    await new Promise((done) => { server.close(done); });
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+test("the CLI resolves every rule with no page on disk, and refuses an unknown one before it fetches", async () => {
+  const all = await runWatch((pin) => { pin.touches.fields.name = CHECKS.map((c) => c.meta.reqId); pin.touches.fields.description = pin.touches.fields.name; });
+  assert.equal(all.code, 1, all.stderr);
+  assert.deepEqual(all.seen, ["/spec"], "the control: a good pin does fetch");
+  assert.match(all.stdout, /Rules this change lands on/);
+  for (const { meta } of CHECKS) assert.ok(all.stdout.includes(`scripts/checks/${meta.id}.mjs`), `${meta.reqId} is in the report`);
+  assert.doesNotMatch(all.stdout, /unmapped|undefined/);
+  for (const args of [[], ["--emit-pin"]]) {
+    const wrong = await runWatch((pin) => { pin.touches.sections = { "### Some section": ["U99"] }; }, args);
+    assert.equal(wrong.code, 2);
+    assert.deepEqual(wrong.seen, [], "nothing was fetched");
+    assert.match(wrong.stderr, /names U99, and no rule has that ID\. Correct it in the pin/);
+    assert.equal(wrong.stdout, "");
+  }
 });
 
 /* --------------------------------------------------------------- ADR draft */
 
 test("the ADR draft is a Proposed MADR skeleton with the judgment left to a human", () => {
   const text = spec({ fields: [...BASE_FIELDS, { field: "schema-version", required: "Yes", constraints: "Must be 1." }] });
-  const report = buildReport({ root: REPO_ROOT, pin: PIN, observed: asObserved(text) });
+  const report = buildReport({ pin: PIN, observed: asObserved(text) });
   const adr = renderAdrDraft(report, { number: "0099" });
   assert.match(adr, /^# 0099 - /);
   assert.match(adr, /^## TL;DR$/m, "docs-presence (G10) requires every ADR to carry a TL;DR");
