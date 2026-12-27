@@ -1,5 +1,6 @@
 // what-it-is:   the frontmatter-valid check (U3)
-// what-it-does: asserts each component's SKILL.md or agent frontmatter parses and carries a valid name and description
+// what-it-does: asserts each skill's SKILL.md frontmatter parses and carries a valid name and description. It reads no
+//               command, agent or workflow
 // note:         it validates the REQUIRED keys and says nothing about any other key, BY DECISION (ADR 0050). The
 //               frontmatter vocabulary is OPEN: an unknown key is permitted and is neither
 //               validated nor interpreted. Strictness was measured and rejected - 44.9% of 2342 skills across
