@@ -7,6 +7,7 @@
 // why:          enforces the Standard requirement S3 deterministically, one module per reqId, so the gate stays model-free
 // used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
+import { acceptsFlatServers } from "./mcp-valid.mjs";
 
 export const meta = { id: "components-index", reqId: "S3", since: "0.x", provenance: "house" };
 
@@ -141,7 +142,11 @@ export function check(ctx) {
     }
   }
   const declaredMcp = Array.isArray(components.mcpServers) ? components.mcpServers : [];
-  const onDiskMcpNames = new Set((ctx.mcpServers || []).map((s) => s.name));
+  // A declared server may stand in a file without the "mcpServers" wrapper, if U11 (MCP servers) accepts that file.
+  // The loop below, which reports a server that is NOT declared, leaves those out: they were never read before, so
+  // that would be a new error.
+  const flatServers = acceptsFlatServers(ctx.mcpFlatServers) ? ctx.mcpFlatServers : [];
+  const onDiskMcpNames = new Set([...(ctx.mcpServers || []), ...flatServers].map((s) => s.name));
   const declaredMcpNames = new Set();
   for (const c of declaredMcp) {
     if (!c || typeof c.name !== "string") {
