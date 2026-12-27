@@ -15,16 +15,16 @@ Every result covers less than it may seem to. *A result covers the rules that ra
 
 Find the lines that fit your plugin.
 
-- **Nothing changes for you if all three of these are true.** Your `library.json` has no `tier`. You do not check a marketplace. No script or workflow of yours reads a report of this toolkit, runs one of its commands about tiers (`tier-report`, `evaluate --target-tier`, `evaluate --report=migration`), or gives `--mode` or `--profile` more than once. The same rules run as in 1.24.0, and you have nothing to do.
+- **Nothing changes for you if all three of these are true.** Your `library.json` has no `tier`. You do not check a marketplace. No script or workflow of yours reads a report of this toolkit, runs one of its commands about tiers (`tier-report`, `evaluate --target-tier`, `evaluate --report=migration`), or gives `--mode` or `--profile` more than once. The same rules run as in 1.24.0, and you have nothing to do. One of them reports less: U16 (header placement), if you switched it on, no longer asks you to move a `tier` in the header of a skill.
 - **Your `library.json` has a `tier`.** The house rules of that tier do not run any more. Do these four things, in this order:
   1. Run `npx agent-skills-toolkit@2.0.0 check .` and read the warnings about `askit.config.json`. Correct each setting that it names.
-  2. Decide which house rules you want to keep, and name them in `askit.config.json`. If your tier was the highest one, `advanced`, you can write `"profile": "house"` to keep all of them. With a lower tier, name the rules one by one. That profile runs all 22 house rules, also those that your tier never asked for, and their errors count.
+  2. Decide which house rules you want to keep, and name them in `askit.config.json`. If your tier was the highest one, `advanced`, you can write `"profile": "house"` to keep all of them. With a lower tier, name the rules one by one. That profile switches on all 22 house rules, also those that your tier never asked for, and their errors count.
   3. Take the `tier` out of `library.json`.
-  4. If your plugin has a `manifest.generated.json`, or an `INDEX.md` that says at its top that `gen-index` generated it, generate the file again. Correct an `INDEX.md` that you wrote yourself by hand, because the command replaces the whole file.
+  4. If your plugin has a `manifest.generated.json`, or an `INDEX.md` that says at its top that `gen-index` generated it, generate the file again. The command replaces the whole file. So run `npx agent-skills-toolkit gen-index .` without `--write` first, which only prints the new text, and compare it with yours. Correct an `INDEX.md` that you wrote yourself by hand.
 
   [Drop the tier](docs/how-to/drop-the-tier.md) shows each step. You can also do all of this before you update.
 - **You check a marketplace.** The result has new words, a member can make a marketplace fail that passed before, and one exit code changed. The next section and the tables below say how.
-- **Your check failed with 1.24.0 and passes now.** That does not mean that the plugin was repaired. The rule that failed it may be a house rule that no longer runs. Step 2 above brings it back. Or it may be U4 (a skill's name equals the name of its folder). U4 is a core rule and still runs, but it only warns now, also for a plugin with a `tier`. To let it fail the check as before, write `"U4": "error"` under `rules` in `askit.config.json`.
+- **Your check failed with 1.24.0 and passes now.** That does not mean that the plugin was repaired. The rule that failed it may be a house rule that no longer runs. Step 2 above brings it back. Or it may be U4 (a skill's name equals the name of its folder). U4 is a core rule and still runs, but it only warns now, also for a plugin with a `tier`. Only the profile `house` makes it an error. To let it fail the check as before, write `"U4": "error"` under `rules` in `askit.config.json`.
 - **A workflow of yours reads the output `tier` of the GitHub Action.** Read `result` in its place. GitHub does not report an error for an output that is gone. It gives you an empty text, so search your workflows for `outputs.tier`.
 - **A script of yours runs `tier-report`, or reads a JSON report.** Look up each name under "What was removed" below.
 - **Your CI generates `INDEX.md` or `manifest.generated.json` again and compares it with the committed file.** If the file names a tier, generate it once with this version. Commit it in the same change that moves to this version.
@@ -134,7 +134,7 @@ GitHub may show some alerts as closed after the update, because their house rule
 |---|---|
 | The export `agent-skills-toolkit/tier-report`, with `computeTierReport` and `humanLine` | `evaluate()` from `agent-skills-toolkit/evaluate`, and there `result` and `verdict` |
 | `sectionFindings` | `printableFindings`, which returns one list |
-| The tier as the second argument of `gateExitFromFindings` | `runGate(<path>).exitCode`. Do not give the raw findings to `gateExitFromFindings`: it counts the errors of every rule, also of those that are not switched on |
+| The tier as the second argument of `gateExitFromFindings` | The `exitCode` that `runGate()` or `evaluate()` returns, called with the same options as before, for example `runGate(<path>, undefined, { profile: "house" }).exitCode`. Do not give raw findings to `gateExitFromFindings`: it counts the errors of every rule, also of those that are not switched on |
 | The tier as the second argument of `standardDebtLine` and `format` | Call them with the findings only |
 | `heldBackByTier` in what `runGate()` returns | Nothing. No error is held back by a tier any more |
 
