@@ -310,7 +310,7 @@ export const ALLOW = [
 
   // --- the living internal pages, outside their dated records ---
   { file: "docs/internal/DESIGN.md", text: "**Tiers are retired.**", why: "says that the design below is history" },
-  { file: "docs/internal/STATUS.md", text: "release A of the plan to retire the tiers", why: "names the plan" },
+  { file: "docs/internal/STATUS.md", text: ["release B of the plan to retire the tiers", "the major version that removes the tiers"], why: "names the plan" },
   { file: "docs/internal/STATUS.md", text: "`universal-checks.md` had stopped at `U13`", why: "what an old release corrected in a page that is gone" },
   { file: "docs/internal/roadmap.md", text: ["its subject ended when the tiers were retired", "the tiers are retired.**", "that made the `tier` field optional", "is moot since the tiers were retired", "The tiers were retired in December 2026"], why: "says which plans ended with the tiers" },
 
@@ -324,7 +324,7 @@ export const ALLOW = [
 
   // --- the changelog and the release notes: the one version that retires the tiers ---
   { file: ["CHANGELOG.md", "RELEASE-NOTES.md"], only: RETIRING, text: TIER_WORD, why: "the section about the version that retires them says what went and what to do" },
-  { file: ["CHANGELOG.md", "RELEASE-NOTES.md"], only: RETIRING, text: [/Bronze, Silver,? (?:and|or) Gold/, /Universal, Convergent,? (?:and|or) Advanced/, "UNIVERSAL_CHECKS_REL", "asks for less than Bronze did", "asked for all three from Silver up", "names Bronze or Silver", "- Advanced (Gold)\"", "\"tier universal\"", "**Tier:** Gold (advanced).", "/reference/universal-checks/", "/reference/silver-checks/", "/reference/gold-checks/", "/how-to/climb-from-bronze-to-silver/", "/tutorials/climb-to-gold/", "/tutorials/start-a-plugin-and-reach-bronze/"], why: "the same section, where it names an old level or an old address" },
+  { file: ["CHANGELOG.md", "RELEASE-NOTES.md"], only: RETIRING, text: [/Bronze, Silver,? (?:and|or) Gold/, /Universal, Convergent,? (?:and|or) Advanced/, "UNIVERSAL_CHECKS_REL", "If your tier was the highest one, `advanced`", "asks for less than Bronze did", "asked for all three from Silver up", "names Bronze or Silver", "- Advanced (Gold)\"", "\"tier universal\"", "**Tier:** Gold (advanced).", "/reference/universal-checks/", "/reference/silver-checks/", "/reference/gold-checks/", "/how-to/climb-from-bronze-to-silver/", "/tutorials/climb-to-gold/", "/tutorials/start-a-plugin-and-reach-bronze/"], why: "the same section, where it names an old level or an old address" },
   { file: "RELEASE-NOTES.md", text: "Entries for 1.24.0 and earlier speak of tiers, which are retired", why: "the header says how to read the older notes" },
 
   // --- pages that tell a reader what to do with a leftover field ---

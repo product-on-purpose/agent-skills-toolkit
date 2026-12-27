@@ -9,13 +9,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-27
+
 **What you have to do when you update from 1.24.0:**
 
-- **Your plugin has no `tier`, you do not check a marketplace, and no script or workflow of yours reads a report of this toolkit.** Nothing.
-- **Your `library.json` has a `tier`.** Run `npx agent-skills-toolkit check .` once after the update and read the warnings. The check runs the 13 core rules now, so it may report less than before. A check that passed can also start to fail, in two cases. In the first, `askit.config.json` already asks for house rules above that tier: their errors count now, and the check exits 1. In the second, the file has a setting that the check cannot use, about which 1.24.0 only warned: the check exits 2. Choose the house rules that you want to keep in `askit.config.json`, or all of them with `"profile": "house"`. Then take the `tier` out. [How to drop the tier](docs/how-to/drop-the-tier.md) has the four steps, and you can take them before you update.
+- **Your plugin has no `tier`, you do not check a marketplace, and no script or workflow of yours reads a report of this toolkit, runs one of its commands about tiers, or gives `--mode` or `--profile` more than once.** Nothing. U16 (header placement), if you switched it on, reports less: it no longer asks you to move a `tier`.
+- **Your `library.json` has a `tier`.** Run `npx agent-skills-toolkit check .` once after the update and read the warnings. The check runs the 13 core rules now, so it may report less than before. A check that passed can also start to fail, in two cases. In the first, `askit.config.json` or the option `--profile house` already asks for house rules above that tier: their errors count now, and the check exits 1. In the second, the file has a setting that the check cannot use, about which 1.24.0 only warned: the check exits 2. Choose the house rules that you want to keep in `askit.config.json`. `"profile": "house"` switches on all 22 of them, also those above a lower tier. Then take the `tier` out. [How to drop the tier](docs/how-to/drop-the-tier.md) has the four steps, and you can take them before you update.
 - **The check stops with exit code 2.** Correct the setting in `askit.config.json` that the message names.
-- **Your CI generates `INDEX.md` or `manifest.generated.json` again and compares.** Generate and commit both files in the change that moves to the new version, if they name a tier.
-- **You check a marketplace.** The run exits 2, and no longer 1, when none of the members could be found on this machine. A member with a `tier` that is one of the two cases above can make a marketplace fail that passed before. Its words for the result are new.
+- **Your CI generates `INDEX.md` or `manifest.generated.json` again and compares.** Generate and commit both files in the change that moves to the new version, if they name a tier. `gen-index` replaces the whole file. Run it without `--write` first and compare, and correct an `INDEX.md` that you wrote yourself by hand.
+- **You check a marketplace.** The run exits 2, and no longer 1, when none of the members could be found on this machine and the catalogue has no error. A member with a `tier` that is one of the two cases above can make a marketplace fail that passed before. Its words for the result are new.
 - **A script or a workflow reads a JSON report, the badge file or the `tier` output of the Action, or uses an export or a command about tiers.** Look it up in the [table under Compatibility](#compatibility).
 
 ### Changed
@@ -89,7 +91,7 @@ This table is for scripts and workflows that were written for version 1.24.0 or 
 
 | What changed | Use this instead | What an old script sees |
 |---|---|---|
-| Command `agent-skills-toolkit tier-report` | `check`, or `check --json` | Exit code 2, one line on stderr that names `check`, and nothing on stdout |
+| Command `agent-skills-toolkit tier-report` | `check`, or `check --json`. It exits 1 for a failure and 2 when it could not run. `tier-report` exited 0 for a plugin with a `tier`, whatever it found, so a step that only makes a report has to allow the other codes | Exit code 2, one line on stderr that names `check`, and nothing on stdout |
 | `node scripts/tier-report.mjs`, run by its path | `node scripts/check.mjs` | The same |
 | `npm run tier-report`, in a clone of this repository | `npm run check` | npm says that the script is missing, and exits 1 |
 | `evaluate --target-tier` | `evaluate --profile house` | Exit code 2 and a message that names the command. Nothing is checked |
@@ -100,7 +102,8 @@ This table is for scripts and workflows that were written for version 1.24.0 or 
 | npm export `agent-skills-toolkit/tier-report` | `evaluate()` from `agent-skills-toolkit/evaluate` | The import fails with `ERR_PACKAGE_PATH_NOT_EXPORTED` |
 | `computeTierReport` or `humanLine`, imported from the file by its path | `evaluate()` from `scripts/evaluate.mjs` | A named import fails, because the file does not provide that export. `import()` and `import * as` succeed with nothing in them, print the message, and set the exit code of the script to 2 |
 | `sectionFindings`, exported by `agent-skills-toolkit` | `printableFindings`, which returns one list | A named import fails, because the file does not provide that export |
-| The tier as the second argument of `gateExitFromFindings`, `standardDebtLine` and `format`, exported by `agent-skills-toolkit` | Call them with the findings only | The argument is ignored. `gateExitFromFindings` counts every error, also of a rule above that tier, so its `exitCode` can be 1 where it was 0 |
+| The tier as the second argument of `gateExitFromFindings`, exported by `agent-skills-toolkit` | The `exitCode` that `runGate()` or `evaluate()` returns, called with the same options as before | The argument is ignored. The function counts every error, also of a rule that is not switched on, so its `exitCode` can be 1 where it was 0 |
+| The tier as the second argument of `standardDebtLine` and `format`, exported by `agent-skills-toolkit` | Call them with the findings only | The argument is ignored |
 | `heldBackByTier` in what `runGate()` returns | Nothing. No tier holds an error back, so `errorCount` has them all | The field is missing |
 | The option `noTier` of `formatOperatorBlock` and `formatAdvisorySection`, and the tier as the second argument of `formatGithubAnnotations`, exported by `agent-skills-toolkit` | Leave the option out, and give `formatGithubAnnotations` `undefined` as its second argument. Its third one keeps its place | They are ignored, and the text never speaks of a tier. A finding of a rule above that tier was a `::notice::` and is an `::error::` or a `::warning::` now |
 | A saved report about a plugin or a skill, from 1.13.0 to 1.23.0, or from 1.24.0 for a plugin with a tier, given to `formatReport` from `agent-skills-toolkit/evaluate` | Run `evaluate` again on the same folder | "No result in this report." stands where the result was. The findings are still printed |

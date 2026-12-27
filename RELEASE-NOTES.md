@@ -4,6 +4,180 @@ Curated, user-facing highlights. For the full technical history see [`CHANGELOG.
 
 Every result covers less than it may seem to. *A result covers the rules that ran and nothing else. It is deterministic and reproducible. It is not a content review, a safety audit, or a statement that the skills work.* See [what a result does not cover](docs/explanation/limitations.md). Entries for 1.24.0 and earlier speak of tiers, which are retired. This note stays in the header so that no release body picks it up.
 
+## 2.0.0 - 2026-12-27
+
+[![npm](https://img.shields.io/npm/v/agent-skills-toolkit?label=npm&color=cb3837)](https://www.npmjs.com/package/agent-skills-toolkit)
+[![standard](https://img.shields.io/badge/Standard-0.19-6b4fa8)](https://product-on-purpose.github.io/agent-skills-toolkit/reference/rules/)
+
+**The tiers are gone.** This is a major version. Every plugin is now checked against the same 13 core rules. You choose which of the 22 house rules run as well. A `tier` in `library.json` no longer chooses anything. No rule was added, and no rule became stricter.
+
+### What you have to do
+
+Find the lines that fit your plugin.
+
+- **Nothing changes for you if all three of these are true.** Your `library.json` has no `tier`. You do not check a marketplace. No script or workflow of yours reads a report of this toolkit, runs one of its commands about tiers (`tier-report`, `evaluate --target-tier`, `evaluate --report=migration`), or gives `--mode` or `--profile` more than once. The same rules run as in 1.24.0, and you have nothing to do. One of them reports less: U16 (header placement), if you switched it on, no longer asks you to move a `tier` in the header of a skill.
+- **Your `library.json` has a `tier`.** The house rules of that tier do not run any more. Do these four things, in this order:
+  1. Run `npx agent-skills-toolkit@2.0.0 check .` and read the warnings about `askit.config.json`. Correct each setting that it names.
+  2. Decide which house rules you want to keep, and name them in `askit.config.json`. If your tier was the highest one, `advanced`, you can write `"profile": "house"` to keep all of them. With a lower tier, name the rules one by one. That profile switches on all 22 house rules, also those that your tier never asked for, and their errors count.
+  3. Take the `tier` out of `library.json`.
+  4. If your plugin has a `manifest.generated.json`, or an `INDEX.md` that says at its top that `gen-index` generated it, generate the file again. The command replaces the whole file. So run `npx agent-skills-toolkit gen-index .` without `--write` first, which only prints the new text, and compare it with yours. Correct an `INDEX.md` that you wrote yourself by hand.
+
+  [Drop the tier](docs/how-to/drop-the-tier.md) shows each step. You can also do all of this before you update.
+- **You check a marketplace.** The result has new words, a member can make a marketplace fail that passed before, and one exit code changed. The next section and the tables below say how.
+- **Your check failed with 1.24.0 and passes now.** That does not mean that the plugin was repaired. The rule that failed it may be a house rule that no longer runs. Step 2 above brings it back. Or it may be U4 (a skill's name equals the name of its folder). U4 is a core rule and still runs, but it only warns now, also for a plugin with a `tier`. Only the profile `house` makes it an error. To let it fail the check as before, write `"U4": "error"` under `rules` in `askit.config.json`.
+- **A workflow of yours reads the output `tier` of the GitHub Action.** Read `result` in its place. GitHub does not report an error for an output that is gone. It gives you an empty text, so search your workflows for `outputs.tier`.
+- **A script of yours runs `tier-report`, or reads a JSON report.** Look up each name under "What was removed" below.
+- **Your CI generates `INDEX.md` or `manifest.generated.json` again and compares it with the committed file.** If the file names a tier, generate it once with this version. Commit it in the same change that moves to this version.
+
+### A check that passed with 1.24.0 can fail now
+
+This can happen to two kinds of plugin. Both have a `tier` in `library.json`.
+
+1. **The plugin has a low tier and also asks for house rules above it.** An example is a plugin with the lowest tier that switches on G5 (release notes) as an error. Another example is such a plugin with `"profile": "house"`. Version 1.24.0 did not count those errors, and it said how many would start to count. They count now, and the check exits with 1. Repair what the rule found, or set the rule to `"warn"` or `"off"`.
+2. **The plugin has a setting in `askit.config.json` that the check cannot use.** Examples are a rule ID or a severity that does not exist, an unknown profile, and a waiver that names no rule. Version 1.24.0 printed a warning and went on. This version stops with exit code 2 and names the setting. Correct or remove it.
+
+**The same two cases reach a marketplace through its members.** When you run `evaluate` on the folder of a marketplace, one member of either kind makes the whole marketplace fail with exit code 1. The marketplace report of version 1.24.0 showed neither the warning about a member's setting nor the number of errors that would start to count. So you may see both cases now for the first time. A marketplace also exits with 2, and no longer with 1, when none of its members could be found on your machine and its catalogue has no error. An entry whose local folder does not exist is such an error, and still gives 1.
+
+**A CI step can also fail for a reason that is not in the plugin:**
+
+- It runs `tier-report`, `evaluate --target-tier` or `evaluate --report=migration`. All three exit with 2 and name the command to use.
+- It runs the check with `--profile house` or `--profile askit-library`, or the GitHub Action with such a `profile`, on a plugin with a low `tier`. This is the first case above, asked for on the command line. The errors above the tier count now, and the check exits with 1.
+- It generates `INDEX.md` or `manifest.generated.json` again and compares, as described above. This happens once.
+- It gives `--mode` or `--profile` more than once. If one of the values is missing or wrong, the check stops with exit code 2. It used to run with other options than you meant. If all values are right, `evaluate` now uses the last one, as `check` does. So other rules can run, and the result can change **in both directions**: a check that failed before can pass. Give each option once.
+
+### Settings that 1.24.0 ignored without a word
+
+If your plugin has a `tier`, 1.24.0 skipped some mistakes in `askit.config.json` and said nothing about them:
+
+- a file that contains only `null`
+- a key that the check does not know, such as `profil`, or a key that is written twice
+- an empty list as `rules`, or an extra key inside one rule
+- a waiver for a rule that does not exist, or with a key that the check does not know
+- a waiver whose `file` or `message` is not text
+
+This version prints a warning for each of them and goes on. The next major version will stop the run. **Correct them before you take the `tier` out.** Without a `tier`, every one of them stops the run at once with exit code 2, as it did in 1.24.0.
+
+**A correction.** [ADR 0067 (retire the tiers)](docs/internal/decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md) is the decision behind this change. It says that 1.24.0 tells you in advance about both kinds of plugin named above. That is true for house rules above a tier, and for the settings that 1.24.0 warned about. It is not true for the settings in this list, because 1.24.0 said nothing about them. An accepted decision record is not edited, so the correction stands here.
+
+### When you get this version
+
+| How you use the toolkit | What happens |
+|---|---|
+| `npx agent-skills-toolkit` without a version | You get 2.0.0 the next time you run it. There is one exception: if the package is installed in that folder or globally, `npx` uses the installed copy. |
+| `npx agent-skills-toolkit@1.24.0`, or `@1` | You stay on 1.24.0. |
+| `"agent-skills-toolkit": "^1.24.0"` in a `package.json` | You stay on 1.24.0 until you change that line. |
+| The GitHub Action at `@v1.24.0` or at a commit | You stay on it until you change the line. There is no moving tag such as `v1` or `v2`. |
+| The GitHub Action at `@main` | You already run this code. |
+| The plugin for Claude Code, from the `product-on-purpose` marketplace | You get 2.0.0 when you update the marketplace and the plugin. |
+
+Version 1.24.0 stays available and keeps working. If a check runs in more than one place, move all places at the same time. While the plugin has a `tier`, 1.24.0 calls an `INDEX.md` from this version out of date (rule G4, index current).
+
+### What was removed, and what to use in its place
+
+The [table under Compatibility in the changelog](CHANGELOG.md#compatibility) also says what an old script sees in each case.
+
+**Commands and options**
+
+For a plugin with a `tier`, `tier-report` ended with exit code 0 whatever it found. `check` ends with 1 for a failure and with 2 when it could not run. A step that only makes a report has to allow that, or it stops before the report is used.
+
+| Removed | Use this |
+|---|---|
+| `agent-skills-toolkit tier-report` | `agent-skills-toolkit check`, or `check --json` for a script |
+| `node scripts/tier-report.mjs` | `node scripts/check.mjs` |
+| `npm run tier-report`, in a clone of this repository | `npm run check` |
+| `evaluate --target-tier` | `evaluate --profile house` |
+| `evaluate --report=migration` | `evaluate --profile house` |
+
+**The GitHub Action**
+
+| Removed | Use this |
+|---|---|
+| The output `tier` | The output `result`: `pass`, `fail` or `could-not-run` |
+
+**JSON reports.** The new format has `"schemaVersion": 2`. [`schemas/report.v2.json`](schemas/report.v2.json) describes it. The first four rows are about plugins and single skills. The next three are about marketplaces.
+
+| Removed | Use this |
+|---|---|
+| `tierReport` in `check --json`, with everything in it | `result` and `verdict` |
+| `tier`, `satisfies` and `blocked` in `evaluate --json` | `result` and `verdict` |
+| `blockedFindings` in `evaluate --json` | The errors in `findings` of `evaluate --profile house --json` |
+| `checks[].tier` in `evaluate --json` | `checks[].kind`: `core` or `house` |
+| The words `green`, `red` and `unknown` as the `verdict` of a marketplace | `result`. The field `verdict` is a sentence now |
+| `members[].declaredTier`, `members[].earnedTier` and `members[].noTier` of a marketplace | `members[].result` |
+| `summary.tierDistribution` of a marketplace | Count the values of `members[].result` |
+| `gate.tier` in the records of `scripts/eval-run.mjs` | The counts of errors and warnings in the same record |
+| `impacts[].tier` in the JSON of `scripts/standards-watch.mjs` | `impacts[].kind` |
+
+One field kept its name and changed its meaning. `summary.errors` in `evaluate --json` counts only what is wrong with the plugin. What is wrong with the run is in `summary.operatorErrors`. So a run that stopped can have `summary.errors: 0`. Read `result` or `exitCode` to learn whether the plugin passed.
+
+**Lines in the text output.** A script should read the JSON report, because these lines can change in any version.
+
+| Removed | Use this |
+|---|---|
+| The line that starts with "Tier:" in `check` and `evaluate` | The line that starts with "Pass", "Fail" or "Could not run" |
+| "Real issues" and "Profile conformance" in `evaluate` | The line that starts with "Errors from core rules:" |
+| "Collection verdict: GREEN", "RED" or "UNKNOWN" for a marketplace | "Collection verdict: Pass", "Pass with warnings", "Fail" or "Could not run" |
+
+**SARIF, the format for code scanning**
+
+| Removed | Use this |
+|---|---|
+| `askit/aboveDeclaredTier` on a result | Nothing. A rule that runs now reports an error or a warning. A rule that does not run reports nothing |
+| `declaredTier` on a run | `result` and `verdict` on the same run |
+| `tier` on a rule | `provenance` on the same rule. The value `house` marks a house rule. Leave out the entries with `advisory: true`, which are no rules |
+
+GitHub may show some alerts as closed after the update, because their house rules no longer run. Some alerts of a plugin with a `tier` may appear once as closed and once as new.
+
+**The npm package, used as a library**
+
+| Removed | Use this |
+|---|---|
+| The export `agent-skills-toolkit/tier-report`, with `computeTierReport` and `humanLine` | `evaluate()` from `agent-skills-toolkit/evaluate`, and there `result` and `verdict` |
+| `sectionFindings` | `printableFindings`, which returns one list |
+| The tier as the second argument of `gateExitFromFindings` | The `exitCode` that `runGate()` or `evaluate()` returns, called with the same options as before, for example `runGate(<path>, undefined, { profile: "house" }).exitCode`. Do not give raw findings to `gateExitFromFindings`: it counts the errors of every rule, also of those that are not switched on |
+| The tier as the second argument of `standardDebtLine` and `format` | Call them with the findings only |
+| `heldBackByTier` in what `runGate()` returns | Nothing. No error is held back by a tier any more |
+
+**Files that some scripts use by their path.** Files below `scripts/lib/` are internal, and any version may change them.
+
+| Removed | Use this |
+|---|---|
+| `scripts/lib/tier.mjs` | Nothing. To learn whether a rule is a core rule or a house rule, read `checks[].kind` in the report |
+| `scripts/lib/tier-scope.mjs` | `RESULT_SCOPE_SENTENCE` and `LIMITATIONS_URL` in `scripts/lib/run-result.mjs` |
+| `scripts/lib/migrate-report.mjs` | `evaluate --profile house` |
+| `scripts/gen-tier-badge.mjs`, in a clone of this repository | `scripts/gen-result-badge.mjs` |
+| `meta.tier` in the files below `scripts/checks/` | `meta.provenance`. The value `house` marks a house rule |
+
+**Generated files**
+
+| Removed | Use this |
+|---|---|
+| The level in a generated `INDEX.md` | Nothing. An older file that names one stays valid |
+| `tier` in `manifest.generated.json` | Nothing. An older file that has it stays valid |
+
+**This project's website**
+
+| Removed or replaced | Use this |
+|---|---|
+| The field `tier` in the badge file | `result`. The address `badges/tier.json` still works, and `badges/result.json` is the new one |
+| `tier`, `satisfies`, `blocked`, `declaredTier` and `declaredTierValid` in the public result file | `result`, `verdict`, `errors` and `warnings`. The address `reports/tier-report.json` still works, and `reports/result.json` is the new one |
+| The pages `/reference/universal-checks/`, `/reference/silver-checks/`, `/reference/gold-checks/` and `/tiers/` | [The rules](docs/reference/rules.md). The old addresses lead there |
+| The page `/explanation/conformance-and-tiers/` | [Core rules and house rules](docs/explanation/core-and-house-rules.md). The old address leads there |
+| The pages `/how-to/climb-from-bronze-to-silver/` and `/tutorials/climb-to-gold/` | [Add house rules](docs/how-to/add-house-rules.md). The old addresses lead there |
+| The page `/tutorials/start-a-plugin-and-reach-bronze/` | [Start a plugin](docs/tutorials/start-a-plugin.md). The old address leads there |
+
+### Also in this version
+
+- **Every rule is explained.** [The rules](docs/reference/rules.md) says for each of the 35 rules what it looks at, what it does not see, and how to repair a finding.
+- **The skills run commands that work in your plugin.** They use `npx agent-skills-toolkit`. Before, some of them named a script that only this repository has.
+- **`askit-migrate` and `askit-onboard` work in one order:** first the core rules, then the house rules that you choose. Choosing none is a normal answer.
+- **Standard edition 0.19** describes core rules and house rules. You do not have to raise the edition that your plugin names. Edition 0.19 itself adds no finding. An older edition can hold findings back, and those count once you raise it.
+- **Several crashes are gone.** An odd value in `askit.config.json` now gets a message that names it.
+
+### How this was checked
+
+We ran 91 plugin folders through 1.24.0 and this version, with the same commands: 728 comparisons. The folders are the test plugins of this project, its seven released plugins, and older copies of those seven. In 27 comparisons a pass became a fail, and each of them belongs to the first case above. We also tried each kind of wrong setting with and without a `tier`, in 144 runs. None of the seven released plugins changed its result.
+
 ## 1.24.0 - 2026-12-25
 
 [![npm](https://img.shields.io/npm/v/agent-skills-toolkit?label=npm&color=cb3837)](https://www.npmjs.com/package/agent-skills-toolkit)

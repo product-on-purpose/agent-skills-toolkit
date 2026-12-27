@@ -6,7 +6,7 @@
 
 ## The one-paragraph version
 
-The toolkit is a quality bar for AI skill libraries: it grades a plugin Bronze, Silver, or Gold against a written Standard, using a deterministic, model-free gate. It went public and installable at **v1.0.0**, hardened its own docs and gate through **v1.1-v1.4**, then turned outward at **v1.5.x** - learning to grade plugins it does not own, and improving itself from what those real plugins revealed. At **v1.6.0** it grew the Standard for the first time since v0.11 - adding a check that catches plugins shipping skills they never registered (invisible to installers) - and at **v1.6.1** it paid the price of turning outward, correcting the false alarms and the misleading output that grading five real repositories exposed. **v1.7.0** made its own front page true and guarded it, and **v1.8.0** turned thirteen scaffolders into teachers while making the AI review layer measurable. Throughout, it self-grades Gold on every build, with a recorded feedback loop driving its improvements.
+The toolkit is a quality bar for AI skill libraries: it checks a plugin against a written Standard, using a deterministic, model-free gate. Up to v1.24.0 it also graded a plugin Bronze, Silver, or Gold, and v2.0.0 removed those tiers. It went public and installable at **v1.0.0**, hardened its own docs and gate through **v1.1-v1.4**, then turned outward at **v1.5.x** - learning to grade plugins it does not own, and improving itself from what those real plugins revealed. At **v1.6.0** it grew the Standard for the first time since v0.11 - adding a check that catches plugins shipping skills they never registered (invisible to installers) - and at **v1.6.1** it paid the price of turning outward, correcting the false alarms and the misleading output that grading five real repositories exposed. **v1.7.0** made its own front page true and guarded it, and **v1.8.0** turned thirteen scaffolders into teachers while making the AI review layer measurable. Throughout, it checks itself against its own Standard on every build, with a recorded feedback loop driving its improvements.
 
 ## The timeline at a glance
 
@@ -172,9 +172,8 @@ rendering at warn until 0.14 so nobody is gated on our defect.
 baseline, except two that gain one capped warning each from the `G4` migration. Zero verdicts moved.
 
 ## Where we are now
-- Version **1.24.0, shipped 2026-12-25** (tagged at `b703d79`, on npm, and pinned by the
-  `product-on-purpose` marketplace from registry 1.142.0). Standard **0.18**, **35-check spine**, **3 scopes** (plugin, component, marketplace), **27
-  skills**, suite **2125 tests, 2121 pass, 0 failures, 4 skipped**, gate **Advanced 0/0**,
+- Version **2.0.0, cut 2026-12-27**. Standard **0.19**, **35 rules** (13 core rules and 22 house rules), **3 scopes** (plugin, component, marketplace), **27
+  skills**, suite **2267 tests, 2263 pass, 0 failures, 4 skipped**, the own check **0 errors, 0 warnings** with all 35 rules on,
   `release-ready` all seven gates green with a GitHub token. Full detail in [`STATUS.md`](STATUS.md),
   which is the live state this file's own convention points readers to. **This line read `1.17.0` from
   2026-08-28 until 2026-10-23**, unrefreshed through v1.17.1, v1.18.0, v1.19.0, and v1.20.0 - the same
@@ -185,11 +184,11 @@ baseline, except two that gain one capped warning each from the `G4` migration. 
 ## What's next, and why (the roadmap, in priority order)
 **The plan lives in [`roadmap.md`](roadmap.md); this section only says where it points.** Until
 2026-10-30 this section still described the v1.6.0 program and the v1.13.0 and v1.14.0 cuts, all long
-shipped. As of 2026-12-25:
+shipped. As of 2026-12-27:
 
-**First: retire the tiers.** [ADR 0067](decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md) comes ahead of the list below, and it gives the number 0.18 to the
-edition that makes the tier optional. v1.24.0 is release A. The seven plugins of this family drop their tiers
-next, and then a major version removes the tiers from the toolkit.
+**Retiring the tiers is done with v2.0.0.** [ADR 0067](decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md) is carried out: v1.24.0 made the tier optional, the seven
+plugins of this family dropped theirs, and v2.0.0 removes the tiers from the toolkit. The entries below were
+written before that and still speak of tiers.
 
 1. **Own plugins first is done.** Every plugin in the `product-on-purpose` marketplace pins Standard
    0.17 at its latest release, and each earns its declared tier. *Why it came first:* a toolkit that
@@ -457,3 +456,19 @@ code 2. 81 plugins that declare a tier were compared with v1.23.0 over four comm
 fixes found nine more. Two were ways a malformed setting could widen a waiver or switch a rule off without
 a word, and one made `tier-report` grade the wrong folder. The review of the release pull request found three
 more, among them an `evaluate` that ignored a misspelled `--profile`.
+
+### v2.0.0 - core rules for everyone (2026-12-27)
+
+**What:** a major, release B of the plan that retires the tiers. Every plugin is checked against the same 13
+core rules, and a `tier` in `library.json` chooses nothing. The 22 house rules run when somebody asks for
+them. Standard 0.19 describes this. No rule was added, and no rule became stricter.
+
+**Value, plainly:** there is one answer to the question "does this plugin work", and it is the same for
+everybody. The documentation explains each rule and says what it does not see. The skills give commands that
+work in other people's plugins, and they leave alone what already works there.
+
+**Value, for engineers:** the code that computed a tier is gone, with its command, its options and its report
+fields. The JSON report has format 2 with a schema. A compatibility table lists every removed command, output,
+export and field with its replacement. 91 plugin folders were compared with v1.24.0 in 728 runs: 27 went
+from pass to fail, and all of them are plugins that declare a low tier and also ask for house rules above it.
+A test keeps the retired words out of current pages, scripts and skills.
