@@ -23,13 +23,13 @@ Verbose, generated-looking AGENTS.md files measurably reduce agent task success 
 
 renders the component list from `library.json` so it cannot drift. Regenerate it when components change instead of hand-editing.
 
-**This generator ships with the plugin, not with the npm package.** The npm package carries the grading gate and `STANDARD.md` only. If you installed that way and want the component section kept current, ask your agent to run `askit-build-agents-md` in improve mode instead.
+**This generator ships with the plugin, not with the npm package.** The npm package carries the check and `STANDARD.md`, but not this generator. If you installed that way and want the component section kept current, ask your agent to run `askit-build-agents-md` in improve mode instead.
 
 ## 4. Validate
 
-    node scripts/evaluate.mjs . --json
+    node scripts/evaluate.mjs . --json --profile house
 
-AGENTS.md presence is checked by U2 (anatomy); the description and instruction-budget rules apply.
+U2 (root agent guide) checks that `AGENTS.md` exists. It is a house rule, so the command above adds `--profile house`.
 
 ## See also
 

@@ -1,6 +1,6 @@
 ---
 title: Getting started
-description: Grade an existing plugin, or scaffold a new one, with the toolkit.
+description: Check an existing plugin, or scaffold a new one, with the toolkit.
 ---
 
 The toolkit is a Claude Code and Codex plugin. Its validation spine is plain Node (the only runtime dependency is a YAML parser), so the gate runs anywhere Node 22.12+ does.
@@ -19,23 +19,31 @@ The toolkit installs from the `product-on-purpose` marketplace:
 
 You add the marketplace by its repo path and install the plugin by the marketplace identity (`@product-on-purpose`): the path is the address, the identity is the brand. The same package is a Codex plugin, so Codex discovers the skills from its `.codex-plugin/plugin.json`.
 
-## Grade what you have
+## Check what you have
 
 From a plugin repo, run the conformance gate:
 
 ```bash
-node scripts/check.mjs
+npx agent-skills-toolkit check .
 ```
 
-It prints the tier your plugin earns and the burndown to the next one. For a richer report (per-rule findings, remediation), use the `askit-evaluate` skill, which runs the same deterministic core and presents it.
+It prints one result and the rules that ran. On a new plugin from `templates/seed-plugin`, the end of the output reads:
+
+```text
+Pass: 13 core rules. 22 house rules not run.
+
+0 error(s), 0 warning(s).
+```
+
+Pass and Pass with warnings exit 0, Fail exits 1, and Could not run exits 2. To run every house rule as well, add `--profile house`. For a richer report (per-rule findings, remediation), use the `askit-evaluate` skill, which runs the same deterministic core and presents it.
 
 ## Adopt an existing repo
 
-Point `askit-migrate` at a foreign or ad-hoc skills repo. Its `assess` mode inventories the components and reports the gap by tier; `plan` produces a staged Bronze-to-Silver roadmap naming the skill or check that closes each step; `adopt` writes the minimal `library.json` + `AGENTS.md` so the conformance core can grade it.
+Point `askit-migrate` at a foreign or ad-hoc skills repo. Its `assess` mode inventories the components and reports what the core rules need, then the house rules you want; `plan` produces a staged roadmap naming the skill or check that closes each step; `adopt` writes the minimal `library.json` + `AGENTS.md` so the repo is ready to check.
 
 ## Start a new plugin
 
-Run `askit-init-plugin` to onboard and scaffold a Bronze-anatomy starting point (interview, questionnaire, or hybrid mode), then add components with the `askit-build-*` skills and climb tiers as you go.
+Run `askit-init-plugin` to onboard and scaffold a starting point (interview, questionnaire, or hybrid mode), then add components with the `askit-build-*` skills and switch on house rules as you need them.
 
 ## Where the full docs live
 

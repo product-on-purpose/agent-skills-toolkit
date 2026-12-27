@@ -2,8 +2,7 @@
 name: askit-onboard
 description: Assesses where an adopter stands with this toolkit's plugin and skills, then plans a personalized roadmap through a short interview and reports the next step on a return visit. Use when a user asks how to get started with this toolkit, wants a tailored adoption plan rather than generic docs, or comes back later asking what to do next; it routes to the existing assess, build, and migrate skills and to existing how-to and tutorial pages, and never scaffolds or fixes anything itself.
 metadata:
-  version: 0.1.0
-  tier: universal
+  version: 0.2.0
   audience: beginner
   chain: askit-explorer
 ---
@@ -14,7 +13,9 @@ metadata:
 Onboard a PERSON into using this toolkit well, over weeks rather than one session. Three modes:
 `assess` surveys where the adopter stands today; `plan` interviews briefly and writes a personalized
 roadmap file into the adopter's own repository, after they confirm it; `next` is the re-entry point
-that reads that roadmap on a later visit and names one next step. Depth beyond this file lives in
+that reads that roadmap on a later visit and names one next step. The roadmap has a fixed order: first
+the plugin passes the core rules, then the adopter chooses house rules, if any, and then they add what
+they miss. Depth beyond this file lives in
 [references/routing-map.md](references/routing-map.md) (which skill or docs page answers which
 situation) and [references/roadmap-format.md](references/roadmap-format.md) (the roadmap file's
 shape).
@@ -47,12 +48,14 @@ pages that are actually on disk under [`docs/how-to/`](../../docs/how-to/README.
 2. Survey it read-only: dispatch the `askit-explorer` subagent (the declared chain) when running in a
    harness that can dispatch it; otherwise perform the walk inline with `Glob`/`Grep`/`Read`. Either
    way, the question is the same: does a `library.json` exist, which component types are present and
-   where, which `agent-targets` are declared, and has the repo ever been graded.
-3. If a `library.json` exists, run `node scripts/evaluate.mjs <repo> --json` (via `askit-evaluate`) to
-   get the result and findings rather than re-deriving them. If none exists, report the
-   pre-manifest state the way `askit-migrate` (assess mode) does - this skill reads that state, it does
-   not write the fix.
-4. Report: the result (or "pre-manifest"), component inventory, and which capability-map regions
+   where, which `agent-targets` are declared, and which house rules does `askit.config.json` name.
+3. Run `npx agent-skills-toolkit check <repo>` to get the result and the findings rather than
+   re-deriving them. This works without a `library.json`. If the result is "Could not run",
+   nothing was found in the standard folders: an empty repo goes to `askit-init-plugin`, and a repo with
+   skills in other folders goes to `askit-migrate`. This skill reads that state, it does not write the
+   fix.
+4. Report: the result line as written, which house rules are switched on (none is a normal answer), the
+   component inventory, and which capability-map regions
    (per `askit-capability-advisor` / `askit-capability-gap-analysis`, if already run) the adopter has
    and has not touched. This is the read-only survey; it produces no file.
 
@@ -60,11 +63,14 @@ pages that are actually on disk under [`docs/how-to/`](../../docs/how-to/README.
 1. Run (or reuse a fresh) `assess`, so the plan is grounded in the adopter's actual state rather than a
    generic checklist.
 2. Interview briefly, in the voice of `askit-init-plugin`'s interview mode: what is the adopter trying
-   to do (ship a new plugin, migrate an existing repo, switch on a house rule, add one component type), how much
-   time do they have, and which of the doors in
+   to do (ship a new plugin, migrate an existing repo, add one component type, hold the plugin to more
+   than the core rules), how much time do they have, and which of the doors in
    [references/routing-map.md](references/routing-map.md) sound relevant. Skip questions whose answers
    are already in context.
-3. Pick the matching doors and sequence them into an ordered roadmap: for each step, name the skill or
+3. Pick the matching doors and sequence them into an ordered roadmap. If the plugin does not pass the
+   core rules, passing them is the first step. The choice of house rules is a step of its own and comes
+   after it: `askit-migrate` (plan mode) helps to choose, and choosing none completes the step. New
+   components and house rules for them come last. For each step, name the skill or
    docs page that does it (never this skill), a one-line reason it is next, and what "done" looks like
    for that step (reusing the done-condition style `docs/internal/roadmap.md` uses for its own open
    items).
@@ -77,8 +83,9 @@ pages that are actually on disk under [`docs/how-to/`](../../docs/how-to/README.
 1. Read `.askit/onboarding-roadmap.md` from the adopter's repository. If it does not exist, say so and
    suggest `plan` mode instead; `next` has nothing to re-enter without a roadmap.
 2. Find the first step not yet marked done. If the roadmap's own "done" condition for that step is
-   something this skill can check mechanically (a file now exists, `askit-evaluate` now
-   reports a pass), check it and mark completed steps along the way; otherwise ask the adopter to confirm.
+   something this skill can check mechanically (a file now exists, the check now passes, its result line
+   names the number of house rules the adopter chose), check it and mark completed steps along the way;
+   otherwise ask the adopter to confirm.
 3. Name exactly one next step - the skill or docs page to go to, and why it is next - rather than
    re-presenting the whole roadmap. Offer to re-run `plan` mode if the adopter's goals have changed
    enough that the roadmap itself should be redone, rather than silently rewriting it here.

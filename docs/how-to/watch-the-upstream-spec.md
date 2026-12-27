@@ -10,13 +10,13 @@ tags: [governance, standard, upstream, agentskills]
 
 Run the upstream spec watcher, read what changed and which checks it lands on, and re-pin once the ADR is accepted.
 
-[`STANDARD.md`](../../STANDARD.md) sec 6 says the Universal tier MUST track agentskills.io as it evolves. `askit-standards-watch` is how that obligation is discharged: it fetches the four watched artifacts, compares their git blob SHA-1 against the committed pin at `foundation/claims/upstream-pin.json`, reports which checks any delta lands on, and stops. The human decides; the tool does not apply anything.
+[`STANDARD.md`](../../STANDARD.md) sec 6 says that Section 3.1 and the core rules that rest on it MUST track agentskills.io as it evolves. `askit-standards-watch` is how that obligation is discharged: it fetches the four watched artifacts, compares their git blob SHA-1 against the committed pin at `foundation/claims/upstream-pin.json`, reports which checks any delta lands on, and stops. The human decides; the tool does not apply anything.
 
 ## 1. When to run
 
 Nothing schedules this automatically. The natural moments are:
 
-- **Before cutting a Standard MINOR release.** A clean run is evidence that the Universal tier is still written against the current upstream.
+- **Before cutting a Standard MINOR release.** A clean run is evidence that the core rules are still written against the current upstream.
 - **When you hear the upstream has moved.** If a commit to `agentskills/agentskills` shows up in your feed, run the watch before doing anything else.
 
 If you are not about to cut a release and have not heard of a change, there is no reason to run.
@@ -85,7 +85,7 @@ A real upstream change is pinned in the examples directory. Running the watcher 
 node scripts/standards-watch.mjs . --pin skills/askit-standards-watch/examples/pin-historical-2026-05-15.json
 ```
 
-**The watcher ships with the plugin, not with the npm package**, which carries the grading gate and `STANDARD.md` only. Ask your agent to run `askit-standards-watch` if you installed that way.
+**The watcher ships with the plugin, not with the npm package**, which carries the check and `STANDARD.md`, but not this watcher. Ask your agent to run `askit-standards-watch` if you installed that way.
 
 Output captured 2026-07-27:
 
@@ -174,9 +174,9 @@ The most important output the tool can produce is this line:
 touches: no check encodes this today
 ```
 
-It appears when a delta lands in a field, directory, or section whose `touches` map is empty. It means the upstream now requires or names something the Universal gate cannot see. That is not a bug in the tool; it is the gap list.
+It appears when a delta lands in a field, directory, or section whose `touches` map is empty. It means the upstream now requires or names something that no core rule can see. That is not a bug in the tool; it is the gap list.
 
-Example: if the upstream added a required `schema-version` frontmatter field with an empty `touches` array in the pin, the report would say `touches: no check encodes this today` for that delta. The Universal tier has no check for this field, so a plugin missing it would pass the gate undetected.
+Example: if the upstream added a required `schema-version` frontmatter field with an empty `touches` array in the pin, the report would say `touches: no check encodes this today` for that delta. No core rule checks this field, so a plugin missing it would pass undetected.
 
 The ADR outcome for a gap-list finding is `track it`, not `re-pin only`. The Standard MINOR that introduces the new check ships it as a `warn` for one release before it becomes a gate-failing `error`, giving downstream libraries a migration window (Standard sec 7.7).
 

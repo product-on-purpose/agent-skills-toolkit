@@ -11,7 +11,7 @@ User asked: "Create a subagent for askit-build-samples validate mode. It should 
 |---|---|
 | Name (kebab-case, equals file basename) | `askit-samples-validator` |
 | Bounded job | Drift detection: re-run a skill's `examples/` and `evals/` against current behavior; report each case that no longer holds as an error |
-| Narrowest tools | `Read` (inspect evidence files), `Bash` (run `node scripts/evaluate.mjs` when a drift case requires a gate pass) |
+| Narrowest tools | `Read` (inspect evidence files), `Bash` (run `npx agent-skills-toolkit evaluate` when a drift case requires a gate pass) |
 | Chain (invoked components) | `askit-evaluator` - delegates conformance gate runs when drift touches a Standard requirement |
 | Targets | Claude only (`agent-targets: [claude]`) - Codex v0.135 plugins cannot ship subagents (Standard sec 3.3) |
 | Parent skill | `askit-build-samples` validate mode |
@@ -20,7 +20,7 @@ User asked: "Create a subagent for askit-build-samples validate mode. It should 
 
 ## Output
 
-These artifacts live as fenced blocks because creating them for real would change the plugin's graded component set (S3 `components-index` would gain a new subagent entry; S4 `chain-contract` would need the new `_chain-permitted.yaml` edge). The paths shown are where they would be written.
+These artifacts live as fenced blocks because creating them for real would change the plugin's set of components (S3 `components-index` would gain a new subagent entry; S4 `chain-contract` would need the new `_chain-permitted.yaml` edge). The paths shown are where they would be written.
 
 ---
 
@@ -47,7 +47,7 @@ metadata:
 The delegated drift-detection role behind `askit-build-samples` validate mode. Reads the skill's `examples/` goldens and anti-examples and re-runs the `evals/` triggering set, reporting any case where the current behavior no longer matches the authored evidence. Read-only for all direct checks; delegates conformance assessment to `askit-evaluator` when a finding requires a gate run.
 
 ## Tools
-`Read` to inspect `examples/` and `evals/` files; `Bash` to run `node scripts/evaluate.mjs <target> --json` for drift that touches a Standard requirement. Chain to `askit-evaluator` when a drift case requires a full conformance pass (Standard sec 7.2, 8.3). No write access: drift detection must not mutate the evidence it is checking.
+`Read` to inspect `examples/` and `evals/` files; `Bash` to run `npx agent-skills-toolkit evaluate <target> --json` for drift that touches a Standard requirement. Chain to `askit-evaluator` when a drift case requires a full conformance pass (Standard sec 7.2, 8.3). No write access: drift detection must not mutate the evidence it is checking.
 
 ## Steps
 1. Read each file under `skills/<name>/examples/` and compare its stated output against the current skill body and references.
@@ -104,7 +104,7 @@ A `chain` declaration creates a G3 `library-regression` obligation: there must b
   "cases": [
     {
       "given": "a validate-mode run where a golden sample's stated output diverges from the skill's current gate result",
-      "expect": "askit-samples-validator delegates to askit-evaluator, which runs node scripts/evaluate.mjs and returns findings; askit-samples-validator reports those findings as drift errors"
+      "expect": "askit-samples-validator delegates to askit-evaluator, which runs npx agent-skills-toolkit evaluate and returns findings; askit-samples-validator reports those findings as drift errors"
     },
     {
       "given": "a validate-mode run where all golden samples and eval expectations still match current behavior",

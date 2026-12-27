@@ -4,7 +4,7 @@ title: Hooks
 
 # Hooks
 
-The toolkit's event-driven hooks. The toolkit ships one demonstrative hook so its own Gold `G1` (hook-documentation) check grades a real artifact instead of passing vacuously, and so the `askit-build-hook` skill has a worked example to point at. See Standard sec 3.5 for the hook component contract.
+The toolkit's event-driven hooks. The toolkit ships one demonstrative hook so that its own G1 (hook write-ups) rule reads a real artifact instead of passing with nothing to read, and so that the `askit-build-hook` skill has a worked example to point at. See Standard sec 3.5 for the hook component contract.
 
 ## Inventory
 

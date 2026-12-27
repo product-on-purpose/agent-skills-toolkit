@@ -23,7 +23,7 @@ Invoke `askit-release` (version mode). It takes the max component bump since the
 
 ## Marketplace
 
-Register only at the first Gold `v1.0.0` tag (D8). A pre-Gold release is a labeled `0.x`.
+Register a plugin in a marketplace at its first tagged release, and not before (Standard sec 12; D8, marketplace timing).
 
 ## See also
 

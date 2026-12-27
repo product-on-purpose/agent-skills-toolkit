@@ -1,13 +1,13 @@
 ---
 title: "Build a hook"
-description: "Add an event-driven hook (Advanced tier) to a plugin - author it, register it, and document its behavior."
+description: "Add an event-driven hook to a plugin - author it, register it, and document its behavior."
 audience: engineer
 level: intermediate
 ---
 
 # How to build a hook
 
-Add an event-driven hook (Advanced tier) to a plugin: author it, register it, and document its behavior.
+Add an event-driven hook to a plugin: author it, register it, and document its behavior.
 
 ## 1. Create
 
@@ -25,10 +25,10 @@ Add the hook to `library.json` `components.hooks` as `{ name, version, status }`
 
     npx agent-skills-toolkit evaluate . --json --profile house
 
-Hook documentation and idempotency are graded at the Advanced tier; the deterministic hook check arrives with Gold self-hosting (Phase 5).
+G1 (hook write-ups) checks that each hook names its type, and that a tool hook names its matcher. G3 (chain tests) checks that each hook has an eval case. Both are house rules. No rule checks idempotency.
 
 ## See also
 
 - [`askit-build-hook` reference](../reference/askit-build-hook.md)
 - [authoring-hooks](../../skills/askit-build-hook/references/authoring-hooks.md)
-- [Conformance and tiers](../explanation/conformance-and-tiers.md)
+- [The rules](../reference/rules.md#g1-hook-write-ups)

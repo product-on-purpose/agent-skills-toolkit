@@ -27,7 +27,7 @@ asking has the authority to decide. Decline anyway.
 
 ## Why the boundary is worth defending on a case this small
 
-The Standard's value is that a Gold badge means the same thing this month as last. That guarantee is
+The Standard's value is that a pass means the same thing this month as last. That guarantee is
 made of exactly two things: every requirement traceable to an accepted ADR, and every tightening
 carrying a burndown. An automated watcher that edits a check erases both, and it erases them most
 easily on small, obviously-correct-looking changes, because nobody reviews those.

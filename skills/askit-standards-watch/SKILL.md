@@ -1,16 +1,15 @@
 ---
 name: askit-standards-watch
-description: Checks whether the pinned agentskills.io upstream specification has changed, reports which Universal conformance checks each delta lands on, and drafts a proposal ADR without editing a check or the Standard. Use when asking if the upstream spec has moved, before cutting a Standard minor version, or when re-pinning the agentskills.io revision the Universal tier tracks.
+description: Checks whether the pinned agentskills.io upstream specification has changed, reports which of this toolkit's rules each delta lands on, and drafts a proposal ADR without editing a check or the Standard. Use when asking if the upstream spec has moved, before cutting a Standard minor version, or when re-pinning the agentskills.io revision the Standard tracks.
 metadata:
-  version: 0.1.1
-  tier: universal
+  version: 0.1.2
   audience: advanced
 ---
 
 # askit-standards-watch
 
 ## Purpose
-[STANDARD.md](../../STANDARD.md) sec 6 states, as normative text, that **where agentskills.io evolves the Universal tier MUST track it; higher tiers remain this Standard's domain.** Tracking is only auditable against a recorded starting point. This skill owns that starting point (`foundation/claims/upstream-pin.json`), detects when the upstream has moved away from it, maps each delta to the checks it lands on, and produces a **proposal**. It never applies one.
+[STANDARD.md](../../STANDARD.md) sec 6 states, as normative text, that **where agentskills.io evolves, Section 3.1 and the core rules that rest on it MUST track it; the rest remains this Standard's domain.** Tracking is only auditable against a recorded starting point. This skill owns that starting point (`foundation/claims/upstream-pin.json`), detects when the upstream has moved away from it, maps each delta to the checks it lands on, and produces a **proposal**. It never applies one.
 
 ## When to use
 When someone asks whether the upstream spec has changed, before cutting a Standard MINOR, on a periodic governance sweep, or when re-pinning the upstream revision after an ADR is accepted.
@@ -47,7 +46,7 @@ The materiality bar, and the false-confidence trap it exists to prevent, are in 
 
 ### 3. Confirm what each delta touches
 
-The report resolves every `reqId` to its check module, Standard section, tier, `since`, and provenance by parsing [`docs/reference/universal-checks.md`](../../docs/reference/universal-checks.md) and joining `scripts/lib/registry.mjs` at run time. It is not a second copy of that mapping, so it cannot drift from the checks.
+The report resolves every `reqId` to its check module, Standard section, kind (core or house), `since`, and provenance from the code of the rules at run time, so it cannot drift from them. [The rules](../../docs/reference/rules.md) lists them for a reader.
 
 Two outputs deserve attention:
 

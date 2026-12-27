@@ -1,13 +1,13 @@
 ---
 title: "Scaffold a new plugin"
-description: "Start a new, gradeable plugin with `askit-init-plugin`."
+description: "Start a new plugin that passes the check, with `askit-init-plugin`."
 audience: engineer
 level: intermediate
 ---
 
 # How to scaffold a new plugin
 
-Start a new, gradeable plugin with `askit-init-plugin`.
+Start a new plugin that passes the check, with `askit-init-plugin`.
 
 ## Pick a mode
 

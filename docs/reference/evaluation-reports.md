@@ -1,9 +1,9 @@
 ---
 title: "Evaluation reports (--format, --report)"
-description: "Render a plugin's evaluation as a designed HTML page or Markdown twin, in five report types, all over the one deterministic report object."
+description: "Render a plugin's evaluation as a designed HTML page or Markdown twin, in four report types, all over the one deterministic report object."
 audience: engineer
 level: intermediate
-tags: [evaluate, report, html, markdown, migration, release, review, behavioral]
+tags: [evaluate, report, html, markdown, release, review, behavioral]
 ---
 
 # Evaluation reports (`--format`, `--report`)
@@ -30,33 +30,31 @@ With `--out <file>` the report is written to the file and a `Wrote <file>` line 
 
 ## Report types (`--report`)
 
-`--report=<conformance|migration|release|review|behavioral>` selects which report object the format renders. All five reuse one renderer (the same 10-section information architecture), parameterized by report type. The first three are deterministic; the last two carry an advisory layer.
+`--report=<conformance|release|review|behavioral>` selects which report object the format renders. All four use one renderer, parameterized by report type. The first two are deterministic; the last two carry an advisory layer. A marketplace has only the conformance report.
 
 | Report | What it shows | Source |
 |---|---|---|
-| `conformance` (default) | the tier-compliance evaluation: verdict, evidence ledger, the climb, and a copy-paste fix per gap | `evaluate.mjs` |
-| `migration` | a gap-by-tier plan: sections 06/07 become a staged ladder from the current tier to `--target-tier` (default `advanced`), one prompt per blocker | `migrate-report.mjs` |
+| `conformance` (default) | the rule check: the result, one row for each rule with its evidence, what to fix, and the health number | `evaluate.mjs` |
 | `release` | a release-readiness go / no-go: clean gate AND version-consistent manifests AND a `RELEASE-NOTES.md` present (mirrors the `release.yml` guard) | `release-report.mjs` |
 | `review` | an advisory qualitative review beside the deterministic verdict | `askit-reviewer` (LLM), via `--advisory` |
 | `behavioral` | advisory fire/no-fire and output-quality evidence beside the deterministic verdict | `askit-quality-grader` (LLM), via `--advisory` |
 
-The conformance, migration, and release reports are pure decorators over the deterministic object: they add a typed block and never run a model or change the gate exit code. Example:
+The conformance and release reports are pure decorators over the deterministic object: they add a typed block and never run a model or change the exit code. Example:
 
 ```
-npx agent-skills-toolkit evaluate <path> --report=migration --target-tier=advanced --format=html --out plan.html
 npx agent-skills-toolkit evaluate <path> --report=release --format=md
 ```
 
 ## The deterministic / advisory boundary
 
-Three layers, not two (ADR 0063, an advisory layer beside the tier). The conformance gate alone decides the tier (Design Principle 3 / ADR 0023). Beside it sit two advisory layers, both outside the verdict and never inside `findings[]`, but different in how they are produced:
+Three layers, not two (ADR 0063, the advisory layer and health number). The check alone decides the result (Design Principle 3 and ADR 0023). Beside it sit two advisory layers, both outside the result and never inside `findings[]`, but different in how they are produced:
 
-- **The deterministic advisory layer (`ADV1`-`ADV4`).** Computed by this process, with no model and no sampling - re-running the gate reproduces it exactly, the same as the conformance checks. It travels on the report object's own `advisoryLayer` / `advisoryFindings` fields, turned off with `--no-advisory`, and rendered in its own "Advisory" section (never merged into the evidence ledger above it). See [limitations.md section 2](../explanation/limitations.md) for the OTHER advisory layer's measured limits, which do not apply to this one.
+- **The deterministic advisory layer (`ADV1`-`ADV4`).** Computed by this process, with no model and no sampling - running the check again reproduces it exactly. It travels on the report object's own `advisoryLayer` / `advisoryFindings` fields, turned off with `--no-advisory`, and rendered in its own "Advisory" section (never merged into the table of rules). See [limitations.md section 2](../explanation/limitations.md) for the OTHER advisory layer's measured limits, which do not apply to this one.
 - **The model-judgment advisory layer (`review` / `behavioral`, below).** Judged by a model at runtime over sampled inputs - not reproducible, and the layer the rest of this section describes.
 
 The review and behavioral reports add the model-judgment layer, so the renderer keeps it strictly beside the verdict, never on top of it:
 
-- The graded verdict in the masthead and the evidence ledger is the gate's, and the advisory layer NEVER changes it or the gate exit code.
+- The result at the top of the report and the table of rules come from the check, and the advisory layer NEVER changes them or the exit code.
 - The advisory content renders in a clearly-labeled block, and the methodology section is stamped with the generating model, effort, and date so a reader knows it is judgment, not a reproducible gate result.
 - Review findings carry a `provenance` tag (objective / vendor-cited / house-preference), echoing the gate's own [provenance taxonomy](gate-config.md#provenance), so a reader knows which findings survive a re-run.
 

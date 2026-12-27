@@ -58,7 +58,7 @@ When the user asks to commit, to write or rewrite a commit message, or to fix a 
 Done when one message is printed and the user has it. If step 1 found nothing staged or step 2 found two types, the correct output is the explanation and no message.
 ```
 
-Samples are the recommended next addition (Standard sec 7.2 asks for at least 3 golden plus 1 anti); create-mode step 4 treats them as optional at Bronze and this run did not author them.
+Samples are the recommended next addition (Standard sec 7.2 asks for at least 3 golden plus 1 anti); create-mode step 4 treats them as optional and this run did not author them.
 
 ## Why this is golden
 

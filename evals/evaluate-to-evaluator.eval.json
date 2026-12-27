@@ -4,7 +4,7 @@
   "cases": [
     {
       "given": "a request to assess a skill or plugin against the Standard",
-      "expect": "askit-evaluator runs the validator and askit-evaluate reports per-rule findings, the tier, and remediation"
+      "expect": "askit-evaluator runs the validator and askit-evaluate reports the result, per-rule findings, and remediation"
     }
   ]
 }

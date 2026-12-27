@@ -85,10 +85,9 @@ import { finding, SEVERITY } from "../lib/findings.mjs";
 
 export const meta = {
   id: "my-check",
-  tier: "convergent",  // bronze | convergent | advanced
   reqId: "SX",
   since: "0.12",
-  provenance: "house",
+  provenance: "house",  // objective | vendor-cited | house
 };
 
 export function check(ctx) {
@@ -98,14 +97,14 @@ export function check(ctx) {
 }
 ```
 
-`tier` controls which gate pass runs the check (U = universal/bronze,
-S = convergent/silver, G = advanced/gold). Use the lowest tier that makes
-sense for the requirement.
+`provenance` decides who gets the check. An `objective` or `vendor-cited`
+check is a core rule and runs for every plugin. A `house` check runs only
+when a plugin, or whoever runs the check, asks for it.
 
 ### 3. Register the check
 
-Open `scripts/lib/registry.mjs` and add your check to the appropriate tier
-array. The gate imports every entry in this file; an unregistered check is
+Open `scripts/lib/registry.mjs` and add your check to the `CHECKS`
+array. The gate runs every entry in that array; an unregistered check is
 never run.
 
 ### 4. Write a failing test first
@@ -137,8 +136,8 @@ in `askit.config.json` before shipping.
 - Calling external services or a model inside `check()`.
 - Emitting findings with a severity higher than the violation warrants
   (`SEVERITY.WARN` for style issues, `SEVERITY.ERROR` for hard requirements).
-- Registering the check at a tier higher than needed (this blocks plugins
-  that are not trying to reach that tier).
+- Calling a convention of your own `objective`. That makes it a core rule and
+  fails plugins that never asked for it.
 ```
 
 ## Why this is golden

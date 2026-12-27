@@ -2,8 +2,7 @@
 name: askit-release
 description: Builds and validates a plugin's release by computing the version, promoting the changelog, curating the release notes, and running the readiness gate, to the Advanced Skill Library Standard. Use when cutting a release, bumping the plugin version, updating the changelog or release notes, or checking release readiness.
 metadata:
-  version: 0.1.0
-  tier: universal
+  version: 0.1.1
   audience: advanced
 ---
 
@@ -23,10 +22,10 @@ When the user asks to cut or tag a release, bump the version, update the CHANGEL
 1. Promote `[Unreleased]` to a dated `[X.Y.Z]` section (Keep a Changelog) and leave a fresh empty `[Unreleased]`.
 
 ## notes mode
-1. Curate `RELEASE-NOTES.md`: a user-facing, highlights-first entry for the version, distinct from the full CHANGELOG (sec 10.6 / Gold G5).
+1. Curate `RELEASE-NOTES.md`: a user-facing, highlights-first entry for the version, distinct from the full CHANGELOG (sec 10.6; the house rule G5 (release notes) checks that it exists).
 
 ## gate mode
-1. Run the release-readiness gate (ADR 0022 / `docs/internal/RELEASE.md`): version consistency (U9), a dated CHANGELOG section, RELEASE-NOTES present, README status current, generated surfaces drift-free (INDEX and manifests, G4), the conformance gate green (`node scripts/check.mjs`), and the manual Codex round-trip recorded. Stop with an actionable message on any failure.
+1. Run the release-readiness gate (ADR 0022 / `docs/internal/RELEASE.md`): version consistency (U9), a dated CHANGELOG section, RELEASE-NOTES present, README status current, generated surfaces drift-free (INDEX and manifests, G4), the conformance check green (`npx agent-skills-toolkit check .`), and the manual Codex round-trip recorded. Stop with an actionable message on any failure.
 
 ## Scope
-`library.json` is the version source of truth; `package.json` follows (U9). The release-readiness gate is built incrementally (ADR 0022): version + dash + CHANGELOG-section now, the full Advanced gate at Gold. Marketplace registration happens only at the first Gold tag (D8); release does not register before then.
+`library.json` is the version source of truth; `package.json` follows (U9). The checks in gate mode are steps for you to carry out; the npm package has no command that runs them all. Register a plugin in a marketplace at its first tagged release, not before (Standard sec 12).

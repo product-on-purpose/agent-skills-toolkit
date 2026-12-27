@@ -113,8 +113,8 @@ test("each rule in the two tables leads to its own part of the page, and no link
 
 /** The rule counts one text states, as [stated, expected] pairs that differ. "2 house rules" of an example is not one. */
 function wrongCounts(text, core, house) {
-  const stated = (re) => [...text.matchAll(re)].map((m) => Number(m[1]));
-  return [...stated(/\b(\d+) core rules\b/gi).filter((n) => n !== core), ...stated(/\b(?:the|all) (\d+) (?:\*\*)?house rules\b/gi).filter((n) => n !== house)];
+  const stated = (re) => [...text.matchAll(re)].map((m) => Number(m[1] ?? m[2]));
+  return [...stated(/\b(?:all|has|with) (\d+) rules\b|\bthe (\d+) rules do not change\b/gi).filter((n) => n !== core + house), ...stated(/\b(\d+) core rules\b(?! for a single skill)/gi).filter((n) => n !== core), ...stated(/\b(?:the|all) (\d+) (?:\*\*)?house rules\b/gi).filter((n) => n !== house)];
 }
 
 test("every page that says how many core or house rules there are says the right number", () => {
@@ -122,7 +122,7 @@ test("every page that says how many core or house rules there are says the right
   const house = records.filter((r) => r.house).length;
   const core = records.length - house;
   const under = (dir) => readdirSync(path.join(REPO, dir), { recursive: true }).map((f) => `${dir}/${f}`.replace(/\\/g, "/")).filter((f) => f.endsWith(".md") && !f.includes("/internal/"));
-  const files = ["README.md", "QUICKSTART.md", "STANDARD.md", "AGENTS.md", ...under("docs"), ...under("skills"), ...under("commands")];
+  const files = ["README.md", "QUICKSTART.md", "STANDARD.md", "AGENTS.md", ...under("docs"), ...under("skills"), ...under("commands"), "site/src/content/docs/catalog.md"];
   const naming = files.filter((f) => /\d+ core rules/.test(read(f)));
   assert.ok(naming.length >= 6, `only ${naming.length} pages name a count, so this scan is not reaching them`);
   assert.deepEqual(files.flatMap((f) => wrongCounts(read(f), core, house).map((n) => `${f}: ${n}`)), []);

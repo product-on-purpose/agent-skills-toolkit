@@ -21,7 +21,7 @@ a separate focus point.
 
 Examples from this toolkit: `askit-skill-author` carries `Read`/`Write`/`Edit`/`Bash`
 for scaffolding; `askit-evaluator` carries only `Read`/`Bash` and is intentionally
-prevented from mutating what it grades.
+prevented from changing what it checks.
 
 The Claude-only constraint (Standard sec 3.3) applies: Codex v0.135 plugins cannot
 ship subagents (`plugin.json` has no `agents` field; `[agents.*]` is a user-level
@@ -103,5 +103,5 @@ plugin level; component-level S6 coverage for subagents is a later phase.
 
 - [`askit-build-subagent` reference](../reference/askit-build-subagent.md)
 - [`askit-build-skill` reference](../reference/askit-build-skill.md)
-- [Silver checks reference](../reference/silver-checks.md)
+- [The rules](../reference/rules.md#house-rules)
 - [How to build and evaluate a skill](build-and-evaluate-a-skill.md)

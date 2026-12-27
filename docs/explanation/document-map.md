@@ -54,33 +54,28 @@ the first.
 
 | Your question | Go to | Kind |
 |---|---|---|
-| What do Bronze, Silver, and Gold actually require? | [`STANDARD.md`](../../STANDARD.md) sec 2 | Normative |
-| The same thing, in plain language | [Conformance and tiers](conformance-and-tiers.md) | Normative |
+| What do the core rules and the house rules require? | [`STANDARD.md`](../../STANDARD.md) sec 2 | Normative |
+| The same thing, in plain language | [Core rules and house rules](core-and-house-rules.md) | Normative |
 | What must a skill, command, subagent, hook, or MCP server contain? | [`STANDARD.md`](../../STANDARD.md) sec 3 | Normative |
 | What fields belong in `library.json`? | [`STANDARD.md`](../../STANDARD.md) sec 5.1 | Normative |
 | What does a plugin's directory layout look like? | [`STANDARD.md`](../../STANDARD.md) sec 10 | Normative |
 | How do I read the report the tools produce? | [Evaluation reports](../reference/evaluation-reports.md) | Reference |
 
-The tiers are cumulative, so nothing done for Bronze is rework at Silver or Gold. Section
-2.6 of the Standard freezes the Gold criteria as ten testable requirements rather than
-aspirations, and names what each is satisfied by.
+The 13 core rules run for every plugin. The 22 house rules run only when a plugin or a run asks for them.
 
 ## 2. What backs a claim
 
-A tier is only as good as the checks under it. These pages break the spine down check by
-check, so any single finding can be traced to the rule that produced it.
+A result is only as good as the checks under it. The rules page lists every rule, so any single finding can be traced to the rule that produced it.
 
 | Your question | Go to | Kind |
 |---|---|---|
-| What are the Bronze checks? | [Universal checks](../reference/universal-checks.md) | Verification |
-| What are the Silver checks? | [Silver checks](../reference/silver-checks.md) | Verification |
-| What are the Gold checks? | [Gold checks](../reference/gold-checks.md) | Verification |
+| What does each rule check, and how do I fix it? | [The rules](../reference/rules.md) | Verification |
 | A check failed and I do not understand why | [Troubleshoot the gate](../how-to/troubleshoot-the-gate.md) | Instructional |
 | How do I know the grader itself is any good? | [How the toolkit is validated and improved](validation-and-improvement.md) | Legitimacy |
-| What does the toolkit score against itself? | [`INDEX.md`](../../INDEX.md) header, and `npx agent-skills-toolkit tier-report --json` | Verification |
+| Does the toolkit pass its own check? | [`INDEX.md`](../../INDEX.md) header, and `npx agent-skills-toolkit check . --json` | Verification |
 
-The strongest single piece of evidence is that the toolkit is graded by its own gate at the
-top tier and would fail its own build if it slipped. [Validation and
+The strongest single piece of evidence is that the toolkit runs its own gate with every rule on
+and would fail its own build if one of them failed. [Validation and
 improvement](validation-and-improvement.md) explains that argument and its limits, including
 how a surprising finding gets verified by hand before any check is "fixed".
 
@@ -94,28 +89,28 @@ how a surprising finding gets verified by hand before any check is "fixed".
 | Quick answers to the obvious objections | [FAQ](faq.md) | Legitimacy |
 | How is the toolkit built, and why that way? | [Architecture](architecture.md), then [Architecture internals](architecture-internals.md) | Legitimacy |
 
-Read [limitations](limitations.md) before you rely on a grade for anything that matters. It
+Read [limitations](limitations.md) before you rely on a result for anything that matters. It
 is the page that says which limits are deliberate and which are simply not built yet, and
 it is deliberately unflattering.
 
 ## 4. What the qualifiers mean
 
-A result carries more than a tier. These pages define the words attached to it.
+A result carries more than the word Pass or Fail. These pages define the words attached to it.
 
 | Your question | Go to | Kind |
 |---|---|---|
 | What do `error` and `warn` mean, and what actually fails CI? | [Gate configuration](../reference/gate-config.md) | Qualifier |
 | What is a profile, a suppression, or a Standard version pin? | [Gate configuration](../reference/gate-config.md) | Qualifier |
-| Why did a check not run against my plugin at all? | [`STANDARD.md`](../../STANDARD.md) sec 4.5, and the conditional column in the per-tier check pages | Qualifier |
+| Why did a check not run against my plugin at all? | [The rules](../reference/rules.md), and [`STANDARD.md`](../../STANDARD.md) sec 4.5 | Qualifier |
 | Why is a brand new rule only a warning? | [`STANDARD.md`](../../STANDARD.md) sec 7.7 | Qualifier |
 | What frontmatter must a docs page carry? | [Docs frontmatter taxonomy](../reference/frontmatter-taxonomy.md) | Qualifier |
 | A document used a word I do not know | [Glossary](glossary.md) | Qualifier |
 | What will an advisory run cost me in tokens? | [Token usage estimates](../reference/token-usage-estimates.md) | Qualifier |
 
 Three qualifiers do most of the work and are easy to miss. **Conditional** checks fire only
-when the plugin has the thing being checked, so absence is not failure. The **declared tier**
-is a ceiling: the gate fails only on errors at or below the tier you claim, which is what
-lets a plugin climb without ever shipping a red build. And a new requirement ships as a
+when the plugin has the thing being checked, so absence is not failure. A **house rule** runs
+only when the plugin or the run switches it on, and a rule that did not run is never counted as
+passed. And a new requirement ships as a
 **warning for one minor version** before it gates, so a check exists before it can break
 anyone.
 
@@ -125,10 +120,9 @@ Learning, in order, from nothing:
 
 | Step | Go to |
 |---|---|
-| Install it and grade something | [Quick start](../../QUICKSTART.md) |
-| Scaffold a plugin and pass the check | [Start a plugin and pass the check](../tutorials/start-a-plugin-and-reach-bronze.md) |
+| Install it and check something | [Quick start](../../QUICKSTART.md) |
+| Scaffold a plugin and pass the check | [Start a plugin and pass the check](../tutorials/start-a-plugin.md) |
 | Turn an idea into a conformant skill | [Build your first skill](../tutorials/build-your-first-skill.md) |
-| Walk all three tiers end to end | [Climb a plugin from Bronze to Gold](../tutorials/climb-to-gold.md) |
 
 Task-shaped recipes, grouped by the job in front of you:
 
@@ -136,7 +130,7 @@ Task-shaped recipes, grouped by the job in front of you:
 |---|---|
 | **Start something** | [Scaffold a plugin](../how-to/scaffold-a-plugin.md), [adopt a foreign repo](../how-to/adopt-a-foreign-repo.md), [stand up a marketplace](../how-to/stand-up-a-marketplace.md), [stand up a docs site](../how-to/stand-up-a-docs-site.md) |
 | **Build a component** | [Skill](../how-to/build-and-evaluate-a-skill.md), [AGENTS.md](../how-to/build-agents-md.md), [command](../how-to/build-a-command.md), [subagent](../how-to/build-a-subagent.md), [workflow](../how-to/build-a-workflow.md), [chain contract](../how-to/build-a-chain-contract.md), [hook](../how-to/build-a-hook.md), [MCP server](../how-to/build-an-mcp-server.md), [status line](../how-to/build-a-statusline.md), [output style](../how-to/build-an-output-style.md), [settings](../how-to/build-settings.md), [samples](../how-to/build-samples.md) |
-| **Climb a tier** | [Choose agent targets](../how-to/choose-agent-targets.md), [emit for multiple agents](../how-to/emit-for-multiple-agents.md), [Bronze to Silver](../how-to/climb-from-bronze-to-silver.md), [add eval coverage](../how-to/add-eval-coverage.md), [troubleshoot the gate](../how-to/troubleshoot-the-gate.md) |
+| **Check more than the core rules** | [Add house rules](../how-to/add-house-rules.md), [choose agent targets](../how-to/choose-agent-targets.md), [emit for multiple agents](../how-to/emit-for-multiple-agents.md), [drop the tier](../how-to/drop-the-tier.md), [add eval coverage](../how-to/add-eval-coverage.md), [troubleshoot the gate](../how-to/troubleshoot-the-gate.md) |
 | **Operate a plugin** | [Cut a release](../how-to/cut-a-release.md), [record a decision](../how-to/record-a-decision.md), [manage the backlog](../how-to/manage-the-backlog.md), [deprecate a component](../how-to/deprecate-a-component.md), [manage templates](../how-to/manage-templates.md), [manage several plugins](../how-to/manage-multiple-plugins.md), [watch the upstream spec](../how-to/watch-the-upstream-spec.md) |
 
 Every skill also has a one-page reference at `docs/reference/askit-*.md` describing its

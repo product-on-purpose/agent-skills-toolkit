@@ -4,7 +4,7 @@ title: "skills/askit-standards-watch - folder guide"
 
 # skills/askit-standards-watch
 
-The askit-standards-watch skill. Checks whether the pinned agentskills.io upstream specification has changed, reports which Universal conformance checks each delta lands on, and drafts a proposal ADR without editing a check or the Standard. Use when asking if the upstream spec has moved, before cutting a Standard minor version, or when re-pinning the agentskills.io revision the Universal tier tracks.
+The askit-standards-watch skill. Checks whether the pinned agentskills.io upstream specification has changed, reports which of this toolkit's rules each delta lands on, and drafts a proposal ADR without editing a check or the Standard. Use when asking if the upstream spec has moved, before cutting a Standard minor version, or when re-pinning the agentskills.io revision the Standard tracks.
 
 ## Inventory
 

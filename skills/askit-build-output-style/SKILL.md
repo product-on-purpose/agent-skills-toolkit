@@ -2,8 +2,7 @@
 name: askit-build-output-style
 description: Creates and improves Claude Code output styles (Claude-only response-mode definitions) to the Advanced Skill Library Standard. Use when you need to author a custom output style for Claude Code, define a response mode, or improve an existing output style.
 metadata:
-  version: 0.1.0
-  tier: universal
+  version: 0.1.1
   audience: advanced
 ---
 
@@ -20,7 +19,7 @@ When the user asks to create, scaffold, write, or improve a Claude Code output s
 2. Scaffold the output-style markdown (copy `templates/output-style.md`): a name, a description of when it applies, and the response-formatting instructions.
 3. Declare `agent-targets: [claude]` (Claude-only) and state the asymmetry plainly; do not emit a Codex artifact.
 4. Register it in `library.json` `components.outputStyles` as `{ name, version, status }`.
-5. Evaluate (`node scripts/evaluate.mjs . --json --profile house`).
+5. Evaluate (`npx agent-skills-toolkit evaluate . --json --profile house`).
 
 ## improve mode
 1. Run evaluate and read findings.
@@ -28,4 +27,4 @@ When the user asks to create, scaffold, write, or improve a Claude Code output s
 3. Re-run to confirm.
 
 ## Scope
-Claude-only (sec 2.3). The build SKILL is portable, but the artifact it produces runs only on Claude Code; state this clearly rather than silently emitting nothing for other targets (the F-06 expectation-setting principle). Output styles are an Advanced, agent-specific capability.
+Claude-only (sec 2.3). The build SKILL is portable, but the artifact it produces runs only on Claude Code; state this clearly rather than silently emitting nothing for other targets (the F-06 expectation-setting principle). Output styles exist on one agent only.

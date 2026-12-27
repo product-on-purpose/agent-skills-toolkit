@@ -1,6 +1,6 @@
 ---
 title: "Frequently asked questions"
-description: "Answers common questions about the toolkit, cross-agent support, deterministic grading, and the tier model."
+description: "Answers common questions about the toolkit, cross-agent support, deterministic checking, and core and house rules."
 audience: both
 level: beginner
 ---
@@ -8,14 +8,14 @@ level: beginner
 # Explanation: frequently asked questions
 
 Short, accurate answers to the questions people ask first. For the normative
-detail behind any answer, see [`STANDARD.md`](../../STANDARD.md); for the tier
-mechanics, see [conformance and tiers](conformance-and-tiers.md).
+detail behind any answer, see [`STANDARD.md`](../../STANDARD.md); for what a
+result means, see [core rules and house rules](core-and-house-rules.md).
 
 ## Is this Claude-only?
 
 No. The toolkit is cross-agent: it targets **Claude Code and Codex** as
 first-class, and stays compatible with the broader agentskills.io ecosystem at
-the Universal (Bronze) tier. You author one canonical `library.json`, and the
+first-class, and stays compatible with the broader agentskills.io ecosystem through the core rules on skills. You author one canonical `library.json`, and the
 native per-agent manifests are generated from it, so the two agents stay in
 lockstep rather than drifting into a secretly-Claude-only plugin.
 
@@ -25,16 +25,16 @@ that Codex either realizes differently or does not have an equivalent for. That
 is a property of the agents, not a limit of the toolkit. Skills - the portable
 core - run unchanged on both.
 
-## Do I have to run a Node command to grade a plugin?
+## Do I have to run a Node command to check a plugin?
 
 No. The everyday path is the **`askit-evaluate`** skill (or the
-`/askit-evaluate` command): invoke it, or just ask your agent to "grade this
-plugin against the Standard," and it reports the tier, the burndown to the next
-tier, and per-rule remediation.
+`/askit-evaluate` command): invoke it, or just ask your agent to "check this
+plugin against the Standard," and it reports the result, the rules that ran, and
+a fix for each finding.
 
 Under the hood the same checks are also a portable script
 (`npx agent-skills-toolkit`), which is the CI engine. As the README puts it under
-"why a script, not only a skill": a model can present the grade, but only a
+"why a script, not only a skill": a model can present the result, but only a
 deterministic gate with a real exit code can run in CI and let a plugin prove
 itself. The skill is the door; the script is the engine, and both run the same
 checks. You only reach for the script directly when you want grading in CI, a
@@ -48,37 +48,27 @@ They live on two different axes, and the vocabulary keeps them apart on purpose.
   the one version, and is the thing you install. A *component* (a skill, command,
   subagent, hook, workflow, chain contract, or MCP server) is the unit of reuse
   that sits inside it.
-- A **skill library** is quality: the grade a plugin earns by conforming to the
-  Standard (Bronze, Silver, or Gold). It is not a separate artifact you install.
-  An *advanced skill library* is simply a plugin that has climbed to the high
-  tiers.
+- A **skill library** is quality: the designation for a plugin that conforms to
+  the Standard. It is not a separate artifact you install. The *advanced skill
+  library* of the Standard's title is a plugin that goes beyond a flat
+  collection of standalone skills.
 
 The path is **loose components into a plugin into a skill library**. The same
-plugin becomes a skill library by earning a grade; nothing new gets created.
+plugin becomes a skill library by passing the check; nothing new gets created.
 
-## Why tiers?
+## Why core rules and house rules?
 
-Tiers turn "best-in-class" from an opinion into a worklist. A bare folder of
-skills is loose components; the tiers (Bronze, Silver, Gold) are the rungs that
-make it a coherent, portable, governed plugin, one rung at a time. Each rung
-certifies a concrete capability:
+The core rules are what every plugin needs, whoever wrote it. There are 13 of them. Each rests on what a vendor documents or on a plain defect, such as a link that points to nothing.
 
-- **Bronze (Universal)** makes a plugin *portable* - identical files that run on
-  any compliant agent.
-- **Silver (Convergent)** makes it *genuinely cross-agent* - the multi-agent
-  machinery emitted in the right format for each agent.
-- **Gold (Advanced)** makes it *self-proving* - hooks, self-hosting CI, eval and
-  regression coverage, and a release and deprecation story.
+The house rules are conventions of this Standard, and there are 22 of them. A plugin switches on the ones that protect something it has. Examples are `S3` (component list) for a plugin that keeps a component index, and `G2` (check in CI) for a plugin that wants every change checked.
 
-Because the tier report names exactly what blocks the next rung, the climb is a
-to-do list rather than a guess, and the same ladder serves both a beginner and an
-advanced maintainer.
+Because the split is by where a rule comes from, the check can tell a maintainer what is broken without asking them to adopt anything.
 
-## Why deterministic grading instead of an LLM judge?
+## Why a deterministic check instead of an LLM judge?
 
 Trust and CI exit codes. A deterministic Node gate produces the same result every
 run and exits non-zero on a real failure, which is what lets a plugin prove itself
-in CI (Gold's `G2`, self-hosting CI). An LLM opinion cannot serve as a build gate
+in CI (the house rule `G2`, check in CI). An LLM opinion cannot serve as a build gate
 because it is not reproducible and has no exit code.
 
 Judgment-based evaluation does exist in the toolkit - the behavioral and
@@ -101,27 +91,22 @@ deterministic core stays offline and model-free.
 
 A linter checks one file at a time. This gate grades the **whole library at
 once** - the manifest, every component, cross-agent emission, CI, and lifecycle -
-and reports the single tier the plugin earns. The unit of governance is the
+and reports one result for the plugin. The unit of governance is the
 library, not the skill. Rules like manifest-matches-disk, chain-contract
 integrity, and self-hosting CI only make sense at the library level; a per-skill
 linter has no way to express them.
 
-## Can a Bronze plugin become Gold without rework?
+## Can I add house rules later?
 
-Yes. The tiers are **monotonic**: each includes everything below it, so a Bronze
-plugin grows into Silver and then Gold by *adding* the machinery each tier
-certifies, never by redoing the earlier work. The beginner's first Bronze plugin
-is the exact foundation the advanced track builds on. The bar rises, and the
-earlier work still counts.
+Yes. A house rule only adds a check. It never changes what the core rules ask, so nothing you did before is redone. List a rule under `rules` in `askit.config.json`, or set `"profile": "house"` to run all of them.
 
-In practice you run `askit-evaluate` (or `npx agent-skills-toolkit`) at any point to
-see the highest tier you satisfy and the burndown of what blocks the next one,
-then close that list at your own pace while CI stays green throughout the climb.
+To see what a house rule would report before you keep it, run
+`npx agent-skills-toolkit . --profile house`.
 
 ## The gate says my plugin has 0 errors. Is it good?
 
 No. It says the plugin has the shape the Standard requires. The gate never reads
-for sense, so a plugin can pass every check at Gold and still contain a skill
+for sense, so a plugin can pass every rule and still contain a skill
 whose instructions are wrong. That boundary is deliberate and is set out in
 [what this toolkit cannot do](limitations.md#1-the-gate-checks-structure-never-quality).
 The judgment pass is `--report=review`, and it renders beside the verdict rather
@@ -129,12 +114,13 @@ than inside it.
 
 ## The gate reported hundreds of errors on someone else's plugin. Did I break it?
 
-Almost certainly you used the wrong profile. The default ladder includes
-`house`-provenance checks that encode this project's own conventions, and a
-plugin that never adopted the Standard has no reason to satisfy them. Grade a
-plugin you do not own with `--profile plain-plugin`. On one real third-party
-target the same tree scored **10 errors** under `plain-plugin` and **1034**
-under the full ladder.
+Check whether house rules ran. The result line names them. By default only the 13
+core rules run, and a plugin that never adopted the Standard is asked nothing
+more. House rules run when you pass `--profile house` or when the plugin's own
+`askit.config.json` asks for them. Pass `--profile core` to switch off every
+house rule that the plugin does not name itself. In an earlier measurement on one
+real third-party target, the same tree scored **10 errors** without the house
+rules and **1034** with them.
 
 ## It printed a clean pass but I do not think it read anything
 
@@ -148,22 +134,18 @@ Probably not, and the checks have been calibrated for exactly this. Links inside
 fenced or inline code are stripped before `U6` scans. Mermaid blocks that are
 pure `{{PLACEHOLDER}}` template slots, or commented out in HTML, are skipped by
 `U12`. If a check fires on genuinely non-live content outside those cases, that
-is worth reporting: the principle is that a check validates live content only.
+## Why does the check say that my description was not scored?
 
-## Why is my non-English skill description capped below the bar?
-
-Because `U5` currently assumes English, and this is a known defect rather than a
-judgment about your description. Its use-when trigger pattern is English-only, so
-a description in another language cannot earn that 0.35 and is capped at 0.65
-against a 0.7 bar. Measured on a French corpus, the pattern matched **0 of 346**.
-`U5` is `house` provenance, so `--profile plain-plugin` drops it entirely, and it
-warns rather than errors. Tracked as [E14, U5 assumes English and is unpassable in a language it does not know](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
+Because `U5` (description score) reads English only. It does not score a
+description in another language, and it says so: "1 description(s) NOT SCORED".
+That is not a finding, and it does not change the result. `U5` is a house rule,
+so you see this only when the plugin or the run switches it on.
 
 ## Does it work on a plugin that is not JavaScript?
 
 Yes. The Standard is about structure, not implementation language, and a plugin
-whose scripts are Python is graded the same way. Two practical notes: the gate
-itself needs Node to run, and `G8` (folder-readme) will ask you to document every
+whose scripts are Python is checked the same way. Two practical notes: the gate
+itself needs Node to run, and `G8` (folder READMEs), a house rule, asks you to document every
 folder, which is how build-artifact directories such as `__pycache__` tend to
 surface. Gitignore those rather than documenting them.
 
@@ -191,10 +173,10 @@ behind means inheriting warnings you never earned.
 ## Where do I go next?
 
 - [what this toolkit cannot do](limitations.md) - the honest boundary, in full.
-- [conformance and tiers](conformance-and-tiers.md) - how the checks and the tier
-  report fit together.
+- [core rules and house rules](core-and-house-rules.md) - which rules run, and what a
+  result says.
 - [`STANDARD.md`](../../STANDARD.md) - the normative (RFC-2119) Standard every tool
   here enforces.
-- [`docs/how-to/`](../how-to/) - task guides for building components and climbing
-  tiers.
+- [`docs/how-to/`](../how-to/) - task guides for building components and choosing
+  what gets checked.
 - [`docs/reference/`](../reference/) - the per-component and per-check reference.

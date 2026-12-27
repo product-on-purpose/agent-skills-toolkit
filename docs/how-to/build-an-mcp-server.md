@@ -36,4 +36,4 @@ Never commit a credential. Use an env-var reference: `"MY_TOKEN": ""` under `env
 ## See also
 
 - [`askit-build-mcp` reference](../reference/askit-build-mcp.md)
-- [Conformance and tiers](../explanation/conformance-and-tiers.md)
+- [The rules](../reference/rules.md#u11-mcp-servers)

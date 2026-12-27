@@ -27,7 +27,7 @@ The seven askit subagents are bounded, read-only or narrowly scoped delegates th
 
 **Purpose.** A bounded, read-only discovery delegate. Surveys a repository broadly and returns a structural map of its components and layout: what component types are present, where they live, what manifests exist, and what conventions the repo follows. It reads excerpts to locate and classify, not whole files, and never edits. The broad counterpart to `askit-file-search` (which resolves a single known query).
 
-**Parent skill.** `askit-onboard` (assess mode), where a foreign repo must be surveyed before a tier
+**Parent skill.** `askit-onboard` (assess mode), where a foreign repo must be surveyed before a result
 can be reported. `askit-migrate` (assess mode) is the same shape of discovery problem but still
 declares no `chain:` today.
 

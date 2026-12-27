@@ -31,4 +31,4 @@ The same format the G3 `library-regression` check validates and the behavioral r
 
 ## Example-threads (the validation triad)
 
-Per ADR 0021, samples anchor to three bounded end-to-end threads rather than isolated snippets: a greenfield Bronze plugin built from scratch, the `pm-skills` adopt-and-grade thread (an existing repo brought to conformance via `askit-migrate`), and the toolkit itself as the Gold reference. Each thread exercises the skills in a realistic arc, so samples demonstrate composition, not just unit behavior.
+Per ADR 0021, samples anchor to three bounded end-to-end threads rather than isolated snippets: a new plugin built from scratch, the `pm-skills` adoption thread (an existing repo brought to conformance via `askit-migrate`), and the toolkit itself, which switches on every house rule. Each thread exercises the skills in a realistic arc, so samples demonstrate composition, not just unit behavior.

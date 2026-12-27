@@ -26,10 +26,10 @@ askit-build-skill:
 
     npx agent-skills-toolkit evaluate . --json --profile house
 
-Resolve any S4 findings: an **orphan** (a `chain:` invocation not permitted) means add the `caller: [callee]` line; a **phantom** (an entry naming a missing component) means fix the name, remove the entry, or create the component. Iterate to `0 error(s)`.
+Resolve any S4 (agent chains) findings: an **orphan** (a `chain:` invocation not permitted) means add the `caller: [callee]` line; a **phantom** (an entry naming a missing component) means fix the name, remove the entry, or create the component. Iterate until no finding names your chain.
 
 ## See also
 
 - [`askit-build-chain-contract` reference](../reference/askit-build-chain-contract.md)
 - [authoring-chain-contracts](../../skills/askit-build-chain-contract/references/authoring-chain-contracts.md)
-- [Silver checks reference](../reference/silver-checks.md)
+- [The rules](../reference/rules.md#s4-agent-chains)

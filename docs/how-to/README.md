@@ -7,10 +7,11 @@ level: beginner
 
 # docs/how-to
 
-Task-oriented guides for building each component type and climbing from one tier to the next.
+Task-oriented guides for building each component type, running the check and releasing.
 
 ## Inventory
-
+- `add-eval-coverage.md` - the "add eval coverage" page.
+- `add-house-rules.md` - switching on the house rules that fit a plugin.
 - `add-eval-coverage.md` - the "add eval coverage" page.
 - `adopt-a-foreign-repo.md` - the "adopt a foreign repo" page.
 - `build-a-chain-contract.md` - the "build a chain contract" page.
@@ -26,7 +27,6 @@ Task-oriented guides for building each component type and climbing from one tier
 - `build-samples.md` - the "build samples" page.
 - `build-settings.md` - the "build settings" page.
 - `choose-agent-targets.md` - the "choose agent targets" page.
-- `climb-from-bronze-to-silver.md` - the "climb from bronze to silver" page.
 - `cut-a-release.md` - the "cut a release" page.
 - `deprecate-a-component.md` - the "deprecate a component" page.
 - `drop-the-tier.md` - moving a plugin from a tier to the core rules plus the house rules it needs.

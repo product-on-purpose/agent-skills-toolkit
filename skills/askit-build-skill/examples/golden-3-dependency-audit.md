@@ -78,7 +78,7 @@ This skill declares `metadata.chain: dep-risk-analyst` in its frontmatter (a str
 shape - see `authoring-chain-contracts.md` for why). That declaration is one of three places the
 delegation has to be written down: the contract at `agents/_chain-permitted.yaml` must permit
 `dependency-audit -> dep-risk-analyst`, and `evals/` must carry a set whose `covers.chain` is that
-pair, or the Gold regression check (G3) reports the edge as uncovered.
+pair, or the house rule G3 (chain tests) reports the edge as uncovered.
 ```
 
 ### `agents/_chain-permitted.yaml`
@@ -131,7 +131,7 @@ verdict.
 
 ### `evals/dependency-audit-to-risk-analyst.eval.json`
 
-The `G3` consequence. At Gold, every permitted edge MUST carry at least one eval case, and the `covers.chain` pair is how the check finds it. The shape is the one in [samples-format.md](../../askit-build-samples/references/samples-format.md); this repo's own chain evals, for example `evals/build-skill-to-author.eval.json`, are the same shape:
+The `G3` consequence. When G3 (chain tests) is switched on, every permitted edge MUST carry at least one eval case, and the `covers.chain` pair is how the check finds it. The shape is the one in [samples-format.md](../../askit-build-samples/references/samples-format.md); this repo's own chain evals, for example `evals/build-skill-to-author.eval.json`, are the same shape:
 
 ```json
 {
@@ -160,7 +160,7 @@ The `G3` consequence. At Gold, every permitted edge MUST carry at least one eval
 |---|---|---|---|
 | The declaration | `chain:` in the caller's frontmatter | `S4` | Nothing. A skill that delegates without declaring it is invisible to both checks; the declaration is what starts the chain of enforcement. |
 | The permission | `agents/_chain-permitted.yaml` | `S4` | An orphan error: the component declares an invocation the contract does not permit. |
-| The coverage | `evals/*.eval.json` with `covers.chain` | `G3` | An uncovered-edge error at Gold: the permitted edge carries no regression case. |
+| The coverage | `evals/*.eval.json` with `covers.chain` | `G3` | An uncovered-edge error, when `G3` is switched on: the permitted edge carries no regression case. |
 
 Note the asymmetry in the first row. `S4` and `G3` both key off what is declared, so an undeclared delegation is not caught by anything. Declaring the chain is what buys the enforcement.
 
@@ -168,7 +168,7 @@ Note the asymmetry in the first row. `S4` and `G3` both key off what is declared
 
 - **The delegation boundary is drawn where the answer stops being deterministic,** and step 3 states the two cases where dispatching is the wrong call, so the skill does not pay for a subagent it does not need.
 - **All three halves agree, and the agreement is verified by the real checks** (`S4` and `G3`) rather than asserted, including a transcript of each check failing when one half is removed.
-- **The subagent contract closes the failure mode the delegation introduces.** Rule 2 in the callee and step 4 in the caller both refuse an unevidenced `unreachable`, which is the recorded cheap-tier failure pattern: a confident all-clear that nothing supports.
+- **The subagent contract closes the failure mode the delegation introduces.** Rule 2 in the callee and step 4 in the caller both refuse an unevidenced `unreachable`, which is the recorded failure pattern of cheap models: a confident all-clear that nothing supports.
 - **The eval set is real coverage, not a placeholder.** The three cases exercise the dispatch, the evidence rule, and the no-dispatch path, which is what makes it a regression signal (Standard sec 8.3, `G3`).
 - **Frontmatter and layout conform:** `name` equals the directory (`U4`), `metadata.chain` is a comma-separated string (the recommended shape) per sec 3.6, `metadata.version` is present per sec 3.7, and the contract lives at the plugin level per sec 10.1.
 
@@ -201,7 +201,7 @@ Removing the eval file and re-running `G3`:
   {
     "check": "library-regression",
     "severity": "error",
-    "message": "chain \"dependency-audit -> dep-risk-analyst\" has no eval/regression case under evals/ (every chained invocation MUST carry at least one eval case at Gold - G3). Add evals/<name>.eval.json with \"covers\": { \"chain\": [\"dependency-audit\", \"dep-risk-analyst\"] }.",
+    "message": "chain \"dependency-audit -> dep-risk-analyst\" has no eval/regression case under evals/ (every chained invocation MUST carry at least one eval case - G3). Add evals/<name>.eval.json with \"covers\": { \"chain\": [\"dependency-audit\", \"dep-risk-analyst\"] }.",
     "file": "evals/",
     "reqId": "G3"
   }

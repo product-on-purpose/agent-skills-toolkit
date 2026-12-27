@@ -11,7 +11,6 @@ import { renderIndex, parseArgs, publishedResult, RESULT_FILES } from "../../scr
 import { renderBanner } from "../../scripts/gen-family-registry.mjs";
 import { runGate } from "../../scripts/check.mjs";
 import { edited, withFiles, withPlugin } from "./_tierless-plugin.mjs";
-import { TIER_SCOPE_SENTENCE, LIMITATIONS_URL } from "../../scripts/lib/tier-scope.mjs";
 import { RESULT_SCOPE_SENTENCE, RULES_URL } from "../../scripts/lib/run-result.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -159,7 +158,6 @@ test("RS-D3 / RS-E3: the index carries the result-scope sentence and links what 
   assert.ok(html.includes("Pass: 13 core rules."), "the claim itself");
   assert.ok(html.includes(RESULT_SCOPE_SENTENCE), "the concession must travel with the claim");
   assert.ok(html.includes(RULES_URL), "and it must link the page that says more");
-  assert.ok(!html.includes(TIER_SCOPE_SENTENCE) && !html.includes(LIMITATIONS_URL), "and it speaks of no tier");
   assert.ok(html.includes("abc1234"), "the page names the commit it describes");
   assert.ok(html.includes("2026-09-02"), "and the date it was measured");
 });
@@ -173,19 +171,6 @@ test("RS-E3: the scope sentence is ONE canonical wording, not a paraphrase per s
     "A result covers the rules that ran and nothing else. It is deterministic and reproducible. " +
       "It is not a content review, a safety audit, or a statement that the skills work.",
   );
-  // The committed documents still quote the tier sentence, so its wording stays pinned while they do.
-  //
-  // W6 finding 9 (pre-merge adversarial review): "A report also carries a health number" was false on
-  // two of the surfaces that print this constant - scripts/gha-step-summary.mjs's job summary and the
-  // generated family-registry page carry no health field at all. Naming the artifact that DOES ("The
-  // full evaluation report") keeps the sentence true everywhere it is printed.
-  assert.equal(
-    TIER_SCOPE_SENTENCE,
-    "This tier reports structural conformance to a written Standard - deterministic and reproducible; " +
-      "it is not a content review, a safety audit, or a statement that the skills work. The full " +
-      "evaluation report also carries a health number beside the tier (ADR 0063); it is informational " +
-      "and never changes this tier.",
-  );
 });
 
 test("RS-E3: every generated page and document carries one of the two canonical sentences, and quotes it verbatim", () => {
@@ -195,7 +180,7 @@ test("RS-E3: every generated page and document carries one of the two canonical 
   // its acceptance criterion five - which is what a count maintained by hand does. The fix is not a better
   // count: it is one exported constant, so a surface either imports it or is caught here. The sixth
   // placement, the cohort page header, ships at cut 5 because that page does not exist yet.
-  const has = (rel) => readFileSync(path.join(REPO, rel), "utf8").includes(TIER_SCOPE_SENTENCE);
+  const has = (rel) => readFileSync(path.join(REPO, rel), "utf8").includes(RESULT_SCOPE_SENTENCE);
   assert.ok(has("README.md"), "the README status block presents a tier and must qualify it");
   assert.ok(has("RELEASE-NOTES.md"), "release notes name a tier to the least technical audience this project has");
   assert.ok(has("docs/reference/family-registry.md"), "the registry presents six tiers at once");
@@ -217,8 +202,8 @@ test("RS-E3: the standing note stays OUT of any extracted release body", () => {
   const notes = readFileSync(path.join(REPO, "RELEASE-NOTES.md"), "utf8");
   const firstHeading = notes.indexOf("\n## ");
   assert.ok(firstHeading > 0, "expected at least one version section");
-  assert.ok(notes.slice(0, firstHeading).includes(TIER_SCOPE_SENTENCE), "the note must precede every version section");
-  assert.ok(!notes.slice(firstHeading).includes(TIER_SCOPE_SENTENCE), "and appear in none of them");
+  assert.ok(notes.slice(0, firstHeading).includes(RESULT_SCOPE_SENTENCE), "the note must precede every version section");
+  assert.ok(!notes.slice(firstHeading).includes(RESULT_SCOPE_SENTENCE), "and appear in none of them");
 });
 
 test("RS-D3: the index offers the registry only when a registry was actually measured", () => {

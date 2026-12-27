@@ -8,9 +8,9 @@ The Advanced Skill Library Standard defines how to structure a plugin as an adva
 ## The two-axis model
 
 - **Structure:** a *component* (the atomic building block and unit of reuse) sits inside a *plugin* (the package with a manifest and the one version, the unit of release), which a *marketplace* catalogs.
-- **Quality:** a *skill library* is not a separate artifact. It is the grade a plugin earns by conforming - Bronze, Silver, or Gold.
+- **Quality:** a *skill library* is not a separate artifact. It is the designation for a plugin that conforms to the Standard.
 
-So the path is: loose components, then a plugin, then a graded library.
+So the path is: loose components, then a plugin, then a skill library.
 
 ## Components
 

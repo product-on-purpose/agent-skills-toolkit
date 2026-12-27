@@ -172,30 +172,30 @@ rubric dimension 3.)*
 
 - `name` MUST equal the directory in kebab-case (`U4`); `description` MUST be present and the
   frontmatter MUST parse (`U3`). These two own the identity; everything else is metadata.
-- `metadata.version` is REQUIRED on every component at every tier (sec 3.7). A `HISTORY.md` is
-  recommended at Bronze and required at Silver and above, and when it exists the frontmatter version
-  MUST equal its latest entry.
+- `metadata.version` is REQUIRED on every component (sec 3.7). A `HISTORY.md` is
+  recommended (sec 7.3), and when it exists the frontmatter version SHOULD equal its latest entry. No
+  rule checks either.
 - Layout (sec 10.2): `SKILL.md` canonical, then optional `HISTORY.md`, `README.md`, `references/`,
   `examples/`, `output/`, `evals/`, `assets/`.
-- `compatibility` is how a skill declares an environment requirement, and it is what a tier claim
-  reads (sec 2.4). Omit it if the skill is genuinely portable; do not use it as a notes field.
+- `compatibility` is how a skill declares an environment requirement, and it tells
+  the reader what the skill needs. Omit it if the skill is genuinely portable; do not use it as a notes field.
 
 ## Multi-agent emission
 
 A plugin declares its targets in `library.json` `agent-targets` (`["claude", "codex"]`). `SKILL.md`
 files are portable and shared: they live once under the plugin's `skills/` and are never duplicated
-per agent, which is what anchors the Universal tier (sec 3.1). Only the native manifests differ, and
+per agent (sec 3.1). Only the native manifests differ, and
 they are **generated**, never hand-edited:
 
-    node scripts/generators/gen-manifest.mjs <plugin> --write --target=all
+    npx agent-skills-toolkit gen-manifest <plugin> --write --target=all
 
 `--target=claude` or `--target=codex` writes just one. Three checks hold this together, and it is
 worth knowing which one is talking to you: `S6` requires each declared target to have its native
 manifest on disk; `U8` requires each manifest's `name` and `version` to match `library.json`, with
 version drift an **error** because it is the exact invariant the release tag guard enforces; and
 `U13` requires every skill on disk to be registered in the enumerating manifest and every registered
-skill to exist. `U13` is new at Standard 0.12 and ships as a warn for that minor before becoming an
-error at 0.13 (sec 7.7 burndown), so a warn today is a deadline, not an opinion.
+skill to exist. `U13` (skills registered) fails the check. A plugin that still names edition 0.12 of the
+Standard gets a warning instead (sec 7.7). `S6` is a house rule; the other two are core rules.
 
 The reason drift matters more than it looks: an unregistered skill ships invisibly to installers. A
 real plugin was measured registering 47 of its 49 on-disk skills, so its two newest skills were
@@ -203,10 +203,10 @@ undeliverable and nobody would ever file a bug about it (sensor reading 12, now 
 
 ## The exit test
 
-1. `node scripts/evaluate.mjs skills/<name> --json --profile house` until it reports 0 errors. That closes conformance.
+1. `npx agent-skills-toolkit evaluate skills/<name> --json --profile house` until it reports 0 errors. That closes conformance.
 2. Then, and only then, the craft review: the five dimensions in
    [skill-craft-rubric.md](skill-craft-rubric.md), offered as improve-mode phase 2 by
-   [the skill itself](../SKILL.md). It is advisory and structurally cannot move the grade.
+   [the skill itself](../SKILL.md). It is advisory and cannot change the result.
 
 A skill that passes step 1 and fails step 2 is a conformant skill that teaches badly. That is the
 whole reason this page and the rubric are two documents.
@@ -215,6 +215,6 @@ whole reason this page and the rubric are two documents.
 
 - [STANDARD.md](../../../STANDARD.md) - sec 1 (principles), 3.1 (skill spec), 7.2 (samples), 8.1
   (description bar), 8.3 (eval coverage), 10.2 (per-component layout).
-- [Universal checks](../../../docs/reference/universal-checks.md) - what each `U#` finding means.
+- [The rules](../../../docs/reference/rules.md) - what each rule checks.
 - [samples-format.md](../../askit-build-samples/references/samples-format.md) - the samples and
   eval-set formats.

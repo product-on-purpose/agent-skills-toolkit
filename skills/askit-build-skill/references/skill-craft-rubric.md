@@ -7,7 +7,7 @@ The procedure that dispatches it is in [the skill itself](../SKILL.md); the conf
 top of is [the authoring guide](authoring-guide.md) and [STANDARD.md](../../../STANDARD.md).
 
 Everything produced against this rubric is **advisory**. It is rendered beside the verdict through
-`evaluate.mjs --report=review` and structurally cannot move the grade or the gate exit code
+`evaluate.mjs --report=review` and cannot change the result or the exit code
 (ADR 0037, the craft pass). Nothing is edited without the user's consent, and only the mechanical
 subset is ever offered for an automatic fix.
 
@@ -19,7 +19,7 @@ subset is ever offered for an automatic fix.
    unquoted judgment is not reviewable, and a reviewer who cannot quote the defect has not found one.
 3. Verify before asserting. If a claim needs a fact you cannot check (a statute, an API shape, a
    version number), say it is unverified. Do not invent a correction. This is the recorded failure
-   mode of cheap-tier review (`docs/internal/eval-runs/METHODOLOGY.md`).
+   mode of review by a cheap model (`docs/internal/eval-runs/METHODOLOGY.md`).
 4. Emit findings in the contract at the end of this page, so the partitioner can split them.
 5. Never recommend a gate change from this seat. If a check looks wrong, say so as an observation;
    calibrating a check is an ADR decision made against the corpus, not an advisory call.

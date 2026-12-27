@@ -2,8 +2,7 @@
 name: askit-build-subagent
 description: Creates and improves Claude subagents (agents/<name>.md) to the Advanced Skill Library Standard. Use when you need to author a new subagent, scaffold an agents/ delegate, declare its tools and chain, or raise an existing subagent's conformance.
 metadata:
-  version: 0.2.3
-  tier: universal
+  version: 0.2.4
   audience: intermediate
 ---
 
@@ -22,10 +21,10 @@ When the user asks to create, scaffold, write, or improve a subagent (an `agents
 4. Do **not** write `hooks`, `mcpServers`, or `permissionMode`. Claude Code states plainly that "for security reasons, plugin subagents don't support the `hooks`, `mcpServers`, or `permissionMode` frontmatter fields" ([subagents documentation](https://code.claude.com/docs/en/sub-agents#choose-the-subagent-scope), read 2026-09-28). Writing one does not configure anything; the runtime ignores it, and the author is left believing otherwise. The runtime also ignores `initialPrompt` on a plugin agent ([plugin components](https://code.claude.com/docs/en/plugins/components#frontmatter-fields-in-plugin-agents)), so leave that out too. The supported set is `name`, `description`, `model`, `effort`, `maxTurns`, `autoCompactWindow`, `tools`, `disallowedTools`, `skills`, `memory`, `background`, `omitClaudeMd`, `isolation` (whose only valid value is `worktree`), `color`, and the `cacheTtl` key of `experimental`. Marketplace scope reports this across every member of a catalogue.
 5. Register the subagent in `library.json` `components.subagents` as `{ name, path, version, status }`.
 6. If the subagent declares a `chain`, add the entry to `agents/_chain-permitted.yaml` (`<name>: [<invoked>, ...]`) so S4 has no orphan.
-7. Assess with `node scripts/evaluate.mjs . --json --profile house` and iterate until no finding names the new subagent (S3 components index + S4 chain contract must be clean). Without `--profile house` the run covers only the core rules and the house rules this plugin chose, so it would not check the registration.
+7. Assess with `npx agent-skills-toolkit evaluate . --json --profile house` and iterate until no finding names the new subagent (S3 components index + S4 chain contract must be clean). Without `--profile house` the run covers only the core rules and the house rules this plugin chose, so it would not check the registration.
 
 ## improve mode
-1. Run `node scripts/evaluate.mjs . --json --profile house` and read the report.
+1. Run `npx agent-skills-toolkit evaluate . --json --profile house` and read the report.
 2. For each finding: an S3 error -> declare/undeclare the subagent in `components.subagents` to match disk; an S4 orphan -> add the missing `caller -> callee` to `agents/_chain-permitted.yaml`; an S4 phantom (the contract names a component not on disk) -> remove that contract entry, fix a misspelled name, or create the missing component. For any other finding, read its message and apply the fix it states.
 3. Re-run evaluate to confirm.
 

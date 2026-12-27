@@ -61,8 +61,7 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { CHECKS } from "./lib/registry.mjs";
-import { TIER_NAME, TIER_SUB, TIER_ORDER } from "./lib/retired-tier.mjs";
+import { CHECKS, ruleKind } from "./lib/registry.mjs";
 import { extractLabeledCounts, INT_TOKEN_SRC, normalizeCount } from "./lib/stated-counts.mjs";
 
 const dir = process.argv[2] ? path.resolve(process.argv[2]) : process.cwd();
@@ -181,37 +180,12 @@ if (typeof libStandard === "string") {
 // contradictory one passed - the second claim was never inspected). Exactly one claim is required:
 // a section describing present state that states two grades at once is a defect in its own right,
 // even when both claims happen to be identical, not a parsing inconvenience to tolerate.
-const declaredTier = lib?.tier ?? null;
-if (declaredTier != null) {
-  const wantName = TIER_NAME[declaredTier] ?? declaredTier; // e.g. "Gold"
-  const wantSub = TIER_SUB[declaredTier] ?? declaredTier;   // e.g. "Advanced"
-  const foreignTokens = TIER_ORDER
-    .filter((t) => t !== declaredTier)
-    .flatMap((t) => [TIER_NAME[t], TIER_SUB[t]]);
-  const tierClaims = [...statusBody.matchAll(/\*\*Tier\*\*\s*[-:]\s*([^\n]+)/gi)].map((m) => m[1].trim());
-  if (tierClaims.length === 0) {
-    failures.push(
-      `README.md  "## Status" has no tier claim (library.json declares tier "${declaredTier}" = ${wantSub} (${wantName}))`
-    );
-  } else if (tierClaims.length > 1) {
-    failures.push(
-      `README.md  "## Status" has ${tierClaims.length} tier claims (${tierClaims.map((c) => `"${c}"`).join(", ")}); exactly one is required so the front door cannot state two grades at once`
-    );
-  } else {
-    const claim = tierClaims[0];
-    const namesOwnTier = new RegExp(`\\b(${wantName}|${wantSub})\\b`, "i").test(claim);
-    const namesForeignTier = foreignTokens.length > 0
-      && new RegExp(`\\b(${foreignTokens.join("|")})\\b`, "i").test(claim);
-    if (!namesOwnTier) {
-      failures.push(
-        `README.md  "## Status" tier claim "${claim}" does not match library.json tier "${declaredTier}" (${wantSub} (${wantName}))`
-      );
-    } else if (namesForeignTier) {
-      failures.push(
-        `README.md  "## Status" tier claim "${claim}" names both the declared tier "${declaredTier}" (${wantSub} (${wantName})) and a different tier - a contradictory claim`
-      );
-    }
-  }
+const profileOfConfig = (d) => { try { return JSON.parse(readFileSync(path.join(d, "askit.config.json"), "utf8")).profile ?? null; } catch { return null; } };
+if (lib?.name === "agent-skills-toolkit" && ["house", "askit-library"].includes(profileOfConfig(dir))) {
+  const core = CHECKS.filter((c) => ruleKind(c.meta.reqId) === "core").length;
+  const want = `all ${CHECKS.length}: ${core} core rules and ${CHECKS.length - core} house rules`;
+  const claims = [...statusBody.matchAll(/\*\*Rules\*\*\s*-\s*([^.\n]+)/g)].map((m) => m[1].trim());
+  if (claims.length !== 1 || claims[0] !== want) failures.push(`README.md  "## Status" has to state the rules once, as "**Rules** - ${want}."`);
 }
 
 // 3. The declared skill count must match library.json. Every occurrence in the section is checked
@@ -390,49 +364,6 @@ if (lib?.name === "agent-skills-toolkit" && spineClaimFiles.length < 5) {
     `at least 5 present-tense pages state the spine size, so this means the scan stopped seeing them, not that the claims went away. ` +
     `Write a spine claim as "N-check spine", "N spine checks", or "the spine is N checks" so it stays visible to this guard.`
   );
-}
-
-// ---------------------------------------------------------------------------
-// The universal-checks page's stated RANGE must match the registry.
-//
-// This page has now drifted twice, and the second time is why this guard exists rather than a third hand
-// fix. v1.15.0 found it listing checks only to `U13` and repaired the TABLE; the prose two paragraphs above
-// the table still read "the Universal set is `U1-U9` and `U11-U13`" while the page's own frontmatter said
-// sixteen. **A page contradicting itself about its own subject is worse than one that is merely stale**,
-// and this one is public.
-//
-// **The first version of this guard could not fail, and its mutation test is what said so.** It compared
-// the highest `U<n>` named ANYWHERE on the page against the registry - but the table lists every check, so
-// the table saturates that maximum and stale prose sails past. Exactly the class this repository grades
-// others on, caught before it shipped only because reverting the fix was tried.
-//
-// The rule that works targets the shape the page actually uses. `U10` was retired in Standard v0.11, so the
-// set is described as two ranges either side of it, and it is the SECOND that goes stale: every
-// `U11-U<n>` on the page must end at the registry's highest U rule. Narrow on purpose - it polices
-// one number, the one a reader uses to decide whether the page is complete. Scoped to this repository by
-// name, on the same reasoning as the spine-claim floor above.
-if (lib?.name === "agent-skills-toolkit") {
-  const ucPath = path.join(dir, "docs", "reference", "universal-checks.md");
-  if (existsSync(ucPath)) {
-    const highest = Math.max(
-      ...CHECKS.filter((c) => c.meta?.reqId?.startsWith("U")).map((c) => Number(String(c.meta.reqId).slice(1)))
-    );
-    const ranges = [...readFileSync(ucPath, "utf8").matchAll(/\bU11\s*-\s*U?(\d+)\b/g)].map((m) => Number(m[1]));
-    if (ranges.length === 0) {
-      failures.push(
-        `docs/reference/universal-checks.md no longer states the universal range as "U11-U<n>", so the guard ` +
-        `that keeps it matching the registry cannot see it. Restore the range, or update this check.`
-      );
-    }
-    for (const end of new Set(ranges.filter((n) => n !== highest))) {
-      failures.push(
-        `docs/reference/universal-checks.md states the universal range ending at U${end} while the registry ` +
-        `carries U rules up to U${highest}. A public page that stops short of the spine tells a ` +
-        `reader the set is smaller than it is. Fix EVERY statement of the range - the last repair fixed the ` +
-        `table and left the prose, which is why this is a guard rather than a third hand correction.`
-      );
-    }
-  }
 }
 
 // ---------------------------------------------------------------------------

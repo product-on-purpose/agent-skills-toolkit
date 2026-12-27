@@ -1,6 +1,6 @@
 ---
 title: "Why a standard, and what it delivers"
-description: "The case for grading a skill library against a written standard, the outcomes it produces, and who benefits, for technical and non-technical readers alike."
+description: "The case for checking a skill library against a written standard, the outcomes it produces, and who benefits, for technical and non-technical readers alike."
 audience: both
 level: beginner
 tags: [value, rationale, outcomes, benefits, standard, quality, trust]
@@ -38,11 +38,11 @@ The deeper issue is that all of these failures are **silent**. Software that bre
 
 Right now "high-quality skill library" means whatever the speaker wants. The [Advanced Skill Library Standard](../../STANDARD.md) writes it down in normative language: what a skill MUST have, what it SHOULD have, what is optional. Once it is written down, you can disagree with it in specifics, which is far more useful than everyone silently meaning different things.
 
-### 2. A ladder instead of a cliff
+### 2. A short list for everyone, and more by choice
 
-The Standard has three tiers - **Bronze**, **Silver**, **Gold** - and they are cumulative. Bronze is the portable floor: your skills are well-formed, your links work, your descriptions say when to use them. Silver adds cross-agent readiness. Gold adds documentation depth and governance.
+The Standard has two kinds of rule. The 13 **core rules** run for every plugin: your skills are well-formed, your links work, your manifests agree. The 22 **house rules** are conventions of this Standard, such as a component list, release notes or folder READMEs, and you switch on the ones you want.
 
-The ladder matters because "you are not compliant" is demoralizing and useless, while "you are Bronze, and these four things get you to Silver" is a to-do list. Nothing you do at Bronze is rework later. You climb, you never restart.
+The split matters because "you are not compliant" is demoralizing and useless, while "these two links are broken" is a fix you can make today. Adding a house rule later never undoes earlier work.
 
 ### 3. An answer that does not depend on who is asking
 
@@ -56,10 +56,10 @@ This is the part most tools get wrong. If you point a house standard at someone 
 
 | What you run | What you get |
 |---|---|
-| Default (`askit-library`) | Full house ladder: real defects **and** Standard adoption |
-| `--profile plain-plugin` | Portable correctness only. Real defects. Nothing about house conventions. |
+| Default (`core`, also called `plain-plugin`) | The 13 core rules. Real defects. Nothing about house conventions. |
+| `--profile house` | The same real defects **and** what adopting the Standard would need. |
 
-On a real outside repository those two numbers were **159** and **11**. The 11 were genuinely broken links. The other 148 were "you have not adopted this Standard," which was never that maintainer's problem. Being able to say which is which, credibly, is the difference between a useful review and an insulting one.
+In an earlier measurement on a real outside repository, the two numbers were **159** with the house rules and **11** without them. The 11 were genuinely broken links. The other 148 were "you have not adopted this Standard," which was never that maintainer's problem. Being able to say which is which, credibly, is the difference between a useful review and an insulting one.
 
 ## What you get out of it
 
@@ -67,26 +67,26 @@ On a real outside repository those two numbers were **159** and **11**. The 11 w
 
 - **A gate you can put in CI.** `npx agent-skills-toolkit .` exits non-zero on failure. Wire it to a pull request and quality stops being a review-time argument.
 - **Findings with a location and a rule.** Every finding names the requirement it violates, the file, and what to do. Not "this could be better."
-- **A tier report that is a work queue.** It tells you the highest tier you satisfy and exactly what blocks the next one.
+- **A result that names what to fix.** It says which rules ran, which did not, and what each finding needs.
 - **Configurability that does not require a fork.** Per-rule severity, named profiles, a suppressions baseline, and a version pin so rules written after your code do not retroactively fail it.
 - **Builders that produce conformant output by construction**, so you are not fixing gate failures you could have avoided.
 - **One source library, multiple agents.** Components are emitted in the right format for Claude Code and Codex from a single definition.
 
 ### If you do not write code
 
-- **A grade you can act on.** Bronze, Silver, or Gold, with a plain list of what stands between you and the next one.
+- **A result you can act on.** Pass, Pass with warnings, Fail or Could not run, with a plain list of what to fix.
 - **A shareable report.** A self-contained HTML page with a glossary explaining every check in one line, so you can read the result without having read the Standard.
-- **Confidence that "we improved quality" is a claim with evidence behind it.** The grade moved, or it did not.
+- **Confidence that "we improved quality" is a claim with evidence behind it.** The result changed, or it did not.
 - **A migration path for work already done.** Pointing the toolkit at an existing pile of skills produces a staged plan, not a demand that you start over.
 - **A cost you can predict.** Grading and reporting cost **zero** model tokens, always. Only the optional AI review layer costs anything, and its measured range is published.
 
 ## The outcomes to expect, honestly
 
-**What this reliably delivers.** Structural defects found in seconds. Silent shipping failures caught. A defensible, repeatable quality bar. A concrete climb path. Cross-agent output from one source. Zero-cost grading.
+**What this reliably delivers.** Structural defects found in seconds. Silent shipping failures caught. A defensible, repeatable quality bar. A concrete list of fixes. Cross-agent output from one source. Zero-cost checking.
 
-**What it does not deliver, and no tool of this kind can.** It cannot tell you whether a skill is a *good idea*, whether its advice is *correct*, or whether your library is the right shape for your team. It checks structure and portability, not wisdom. The optional AI review layer offers judgment, and is deliberately built so that it can never move the deterministic grade - because a grade that changes depending on which model ran it is not a grade.
+**What it does not deliver, and no tool of this kind can.** It cannot tell you whether a skill is a *good idea*, whether its advice is *correct*, or whether your library is the right shape for your team. It checks structure and portability, not wisdom. The optional AI review layer offers judgment, and is deliberately built so that it can never change the deterministic result - because a result that depends on which model ran it cannot be trusted.
 
-**What it costs you.** Adopting a standard means writing a manifest, declaring a tier, and fixing what the gate finds. For a healthy repo that is usually a short afternoon. For a large or long-neglected one it is a staged project, which is precisely why the ladder exists.
+**What it costs you.** Adopting a standard means writing a manifest, choosing house rules, and fixing what the gate finds. For a healthy repo that is usually a short afternoon. For a large or long-neglected one it is a staged project, which is precisely why you can add house rules one at a time.
 
 **One honest caveat.** A deterministic checker is not an infallible checker. This one has needed several precision corrections in its short life, each time because a real repository showed it flagging something valid. That loop - grade real work, verify surprises by hand, correct the checker behind tests - is documented in [How the toolkit is validated and improved](validation-and-improvement.md) and is a permanent cost of the design, not a phase it will grow out of. A tool that claimed otherwise would be lying.
 
@@ -95,13 +95,13 @@ On a real outside repository those two numbers were **159** and **11**. The 11 w
 Three properties, and the third is the one to weigh:
 
 1. **It grades whole libraries, not single skills.** Most tools validate one skill at a time. Coherence problems - a broken cross-reference, an unregistered skill, two skills that trigger on the same request - only exist at the library level.
-2. **The verdict never involves a model.** The grade is computed by code. The AI layer renders beside it and is structurally prevented from touching it.
-3. **The toolkit is built to its own Standard and self-validates at Gold in CI on every commit.** A quality standard whose author exempts themselves is marketing. This one does not get to.
+2. **The verdict never involves a model.** The result is computed by code. The AI layer renders beside it and is structurally prevented from touching it.
+3. **The toolkit is built to its own Standard and runs every one of its own rules in CI on every commit.** A quality standard whose author exempts themselves is marketing. This one does not get to.
 
 ## Where to go next
 
 - **Convinced, want to try it:** [Quick start](../../QUICKSTART.md)
-- **Want the tiers in detail:** [Conformance and tiers](conformance-and-tiers.md)
+- **Want to know what is checked:** [Core rules and house rules](core-and-house-rules.md)
 - **Want the normative rules:** [`STANDARD.md`](../../STANDARD.md)
 - **Want proof it works:** [How the toolkit is validated and improved](validation-and-improvement.md)
 - **Want to know how it compares:** [How agent-skills-toolkit compares](comparison.md)

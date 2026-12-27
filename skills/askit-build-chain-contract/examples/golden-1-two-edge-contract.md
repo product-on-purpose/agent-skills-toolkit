@@ -47,7 +47,7 @@ metadata:
 
 ### Step 2: diagnose the broken state before writing the contract
 
-Before the contract file exists, `node scripts/evaluate.mjs . --json --profile house` reports:
+Before the contract file exists, `npx agent-skills-toolkit evaluate . --json --profile house` reports:
 
 ```
 [S4] ORPHAN  skills/da-draft/SKILL.md   chain "da-draft -> da-writer" is not permitted by agents/_chain-permitted.yaml
@@ -62,7 +62,7 @@ An **orphan** is a `chain:` declaration in a skill's frontmatter that the contra
 ```yaml
 # Chain contract for doc-assistant.
 # One entry per caller; lists every callee that caller may invoke.
-# Re-run evaluate after editing: node scripts/evaluate.mjs . --json --profile house
+# Re-run evaluate after editing: npx agent-skills-toolkit evaluate . --json --profile house
 
 da-draft:
   - da-writer
@@ -115,7 +115,7 @@ Every permitted edge must have a corresponding `covers: { chain: [...] }` eval-s
 ### Step 6: confirm the gate is clean after the fix
 
 ```
-$ node scripts/evaluate.mjs . --json --profile house
+$ npx agent-skills-toolkit evaluate . --json --profile house
 {
   "result": "pass",
   "errors": 0,

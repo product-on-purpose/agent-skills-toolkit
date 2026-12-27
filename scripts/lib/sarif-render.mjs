@@ -62,7 +62,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECKS } from "./registry.mjs";
-import { LIMITATIONS_URL } from "./tier-scope.mjs";
+import { LIMITATIONS_URL } from "./run-result.mjs";
 import { metaFor } from "./report-meta.mjs";
 import { RULES_URL, verdictLine } from "./run-result.mjs";
 import { ADVISORY_REGISTRY } from "./advisory-registry.mjs";

@@ -109,8 +109,7 @@ not an error: the host supplies the endpoint at runtime. This is not a loophole,
 official convention. ADR 0030
 ([calibrate U6 and U11](../../../docs/internal/decisions/0030-calibrate-u6-reference-links-and-u11-mcp-valid.md))
 records that Anthropic's knowledge-work plugins ship `gmail` and `google calendar` as
-`{"type":"http","url":""}` suite-wide, and that erroring on it blocked the tier on 12 or more official
-plugins. If you are authoring one, type it `http` deliberately and say in the plugin docs which host
+`{"type":"http","url":""}` suite-wide, and that an error here failed 12 or more official plugins. If you are authoring one, type it `http` deliberately and say in the plugin docs which host
 resolves it. A genuinely underspecified server (no type, no command, no url) is still an error.
 
 ## Secrets (sec 9)
@@ -143,7 +142,7 @@ Two things follow.
 
 **Never hand-edit a generated manifest.** All three are satisfied by regenerating:
 
-    node scripts/generators/gen-manifest.mjs . --write --target=all
+    npx agent-skills-toolkit gen-manifest . --write --target=all
 
 A hand-edited generated file is itself an error at `G4` by design (sec 2.6). `library.json` is the
 authored source of truth; the native manifests are output.
@@ -153,7 +152,7 @@ as `.mcp.json` or `./../.mcp.json` fails even though it might resolve, which is 
 generated form is one string, and accepting variants would make drift undetectable.
 
 **Why version drift is an error and not a warn.** It is the exact invariant the release tag guard
-enforces, so a single `node scripts/check.mjs .` has to fail on it rather than leaving a green gate
+enforces, so a single `npx agent-skills-toolkit check .` has to fail on it rather than leaving a green gate
 that the tag job then rejects
 ([manifest-drift.mjs](../../../scripts/checks/manifest-drift.mjs) says so in its own comment).
 
@@ -187,7 +186,7 @@ the server offers, put that in the plugin's docs or the server's own README.
 
 ## Validate
 
-    node scripts/evaluate.mjs . --json --profile house
+    npx agent-skills-toolkit evaluate . --json --profile house
 
 Then, because the gate cannot: launch the server by hand from outside the plugin root and confirm it
 starts.
@@ -196,7 +195,7 @@ starts.
 
 - [STANDARD.md](../../../STANDARD.md) - sec 3.9 (MCP server), sec 9 (secrets and least privilege),
   sec 5.1 (`library.json` schema), sec 10.1 (layout).
-- [Universal checks](../../../docs/reference/universal-checks.md) - `U8`, `U11`, `U13`.
-- [Silver checks](../../../docs/reference/silver-checks.md) - `S3`, `S6`.
+- [The rules](../../../docs/reference/rules.md) - the core rules `U8` (manifests agree), `U11` (MCP servers) and `U13`
+  (skills registered), and the house rules `S3` (component list) and `S6` (manifest per agent).
 - [The builder pattern](../../../docs/reference/builder-pattern.md) - why MCP has no per-type render
   engine and the manifest pointer is the whole emission story.

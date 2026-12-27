@@ -9,42 +9,35 @@ level: intermediate
 
 The deterministic gate (`npx agent-skills-toolkit`) says whether a plugin passes and lists what to fix. Every finding carries a `reqId` (for example `U5`, `S3`, `G2`) and an inline `Standard sec` pointer. This page maps the findings you hit most often to their cause and the exact remediation, so you can read a failing reqId off the gate and go straight to the fix.
 
-The gate is judgment-free: it never decides quality, only conformance to the Standard. Description scoring and behavioral evaluation sit beside it (`askit-evaluate` / `/askit-evaluate`) and never gate pass/fail.
+The gate is judgment-free: it never decides quality, only conformance to the Standard. Behavioral evaluation and review sit beside it (`askit-evaluate` / `/askit-evaluate`) and never change the result.
 
 ## First, read the findings
 
 ```
-npx agent-skills-toolkit
+npx agent-skills-toolkit check .                  # the core rules, plus the house rules the plugin chose
+npx agent-skills-toolkit check . --profile house  # all 35 rules
 ```
 
-Each line is `[severity] check (reqId): message -> file`. Two things matter:
+Each line is `[severity/basis] check (reqId): message -> file`. Two things matter:
 
-- **Severity.** An `error` can fail the gate; a `warn` never does (warnings are surfaced, not blocking - Standard sec 4.5). `U5`, `U7`, and `U8` are warnings; most others are errors.
-- **Which rules ran.** A plugin without a tier runs [the core rules](../reference/rules.md) plus the house rules it chose, and any error fails it. The two points below about tiers do not apply to it.
-- **The declared-tier ceiling.** For a plugin that still declares a tier, the gate only fails on errors at or below the tier you declared in `library.json` (`tier`). A `convergent` error on a plugin that declares `universal` does not fail the gate - it shows up in the burndown to the next tier instead. See it as a to-do list:
+- **Severity.** An `error` can fail the gate; a `warn` never does (warnings are surfaced, not blocking - Standard sec 4.5). `U4 (name matches folder), U5 (description score), U7 (body length) and U18 (command size) warn. U8 (manifests agree) fails a different version and warns about a different name. The other rules fail. Under `--profile house`, U4 fails.
+- **Which rules ran.** A plugin runs the 13 [core rules](../reference/rules.md), plus the house rules it chose. Any error fails it. The last lines of the output say how many rules ran and how many house rules did not.
 
-```
-npx agent-skills-toolkit tier-report --json
-```
+Re-run the check after each fix.
 
-`blocked.convergent` and `blocked.advanced` each list the unmet `reqId: <message>` entries standing between this plugin and the next grade. The fix tables below are keyed to those same reqIds.
+## `U` rule findings
 
-Re-run the gate after each fix; the error count and the `blocked` lists shrink.
-
-## Universal (Bronze) findings
-
-These gate any plugin that declares `universal` or higher.
+U1 (library manifest), U2 (root agent guide), U5 (description score) and U16 (header placement) are house rules. The other `U` rules are core rules and run for every plugin.
 
 ### U1 - library.json missing or not valid
 
 - **Symptom:** `library.json is missing...` or `...is not valid JSON` or `...missing required field "<key>"`.
-- **Cause:** the manifest that makes a directory a plugin is absent, malformed, or missing one of the four required fields: `name`, `version`, `description`, `standard` (Standard sec 5.1). A bare folder of skills with no `library.json` is loose components, not a conformant plugin. `U1` is a house rule, so it runs only where a tier or your configuration switches it on.
-- **Fix:** scaffold one with `askit-init-plugin`, or add the missing field by hand. `version` must be semver; `standard` is the Standard version you target. A `tier` is optional and retired; if you still declare one, it must be `universal`, `convergent`, or `advanced`.
+- **Cause:** the manifest that makes a directory a plugin is absent, malformed, or missing one of the four required fields: `name`, `version`, `description`, `standard` (Standard sec 5.1). A bare folder of skills with no `library.json` is loose components, not a conformant plugin. `U1 (library manifest) is a house rule, so it runs only when you switch it on. Without it, a `library.json` that cannot be read is still reported, by U8 (manifests agree).
 
 ### U2 - AGENTS.md missing
 
-- **Symptom:** `AGENTS.md is required at the repository root at every tier`.
-- **Cause:** no root `AGENTS.md`, the agent navigation entrypoint required at every tier (Standard sec 3.10).
+- **Symptom:** `AGENTS.md is required at the repository root`.
+- **Cause:** no root `AGENTS.md`, the agent navigation entrypoint (Standard sec 3.10). U2 (root agent guide) is a house rule.
 - **Fix:** generate one with `askit-build-agents-md`. Keep its component counts in sync with the manifest - drift there is its own error class.
 
 ### U3 - frontmatter invalid
@@ -57,17 +50,17 @@ These gate any plugin that declares `universal` or higher.
 
 - **Symptom:** `frontmatter name "<x>" must equal the directory name "<y>"`.
 - **Cause:** the skill's frontmatter `name` differs from its parent directory name (Standard sec 3.1).
-- **Fix:** rename one to match the other. The directory name is usually the one to keep, since it carries the plugin `prefix`.
+- **Fix:** rename one to match the other. The directory name is usually the one to keep, since it carries the plugin `prefix`. U4 (name matches folder) only warns under the core rules. Set `"U4": "error"` under `rules` to make it fail.
 
 ### U5 - weak description (warn)
 
 - **Symptom:** `description scores 0.NN (< 0.7)...`.
-- **Cause:** the description does not clearly state **what** the component does and **when** to use it, or it leans on anti-pattern verbs ("helps with", "handles"), or it uses first person, angle brackets, or ALL-CAPS (Standard sec 8.1). This is a heuristic 0-1 score; below `0.7` it warns, never errors - description quality is judgment, so it must not hard-gate.
+- **Cause:** the description does not clearly state **what** the component does and **when** to use it, or it leans on anti-pattern verbs ("helps with", "handles"), or it uses first person, angle brackets, or ALL-CAPS (Standard sec 8.1). This is a heuristic 0-1 score; below `0.7` it warns, never errors - description quality is judgment, so it must not hard-gate. U5 (description score) is a house rule, so it runs only when you switch it on.
 - **Fix:** rewrite to lead with an action verb (creates, validates, generates...), add an explicit trigger ("use when..."), and include concrete keywords a user would actually say. `askit-build-skill` includes a description pass. To see the score and rationale beside the gate, run `askit-evaluate`.
 
 ### U6 - reference link does not resolve
 
-- **Symptom:** `reference link "<text>(<path>)" does not resolve`.
+- **Symptom:** `reference link "<path>" does not resolve`.
 - **Cause:** a relative markdown link in a `SKILL.md` body or a `references/*.md` file points at a path that does not exist. A `references/` file sits one directory deeper than `SKILL.md`, which is exactly where a copied `../../` prefix silently breaks (Standard sec 3.1).
 - **Fix:** correct the path (links resolve relative to the file they live in), or create the missing target. External `https:`/`mailto:`/anchor links are not checked.
 
@@ -77,7 +70,7 @@ These gate any plugin that declares `universal` or higher.
 - **Cause:** the `SKILL.md` body is long enough to spend context that progressive disclosure should defer (Standard sec 1, 3.1).
 - **Fix:** move deep procedural detail into `references/` (one level deep) and link to it. The body should carry the instructions; the references carry the depth.
 
-### U8 - native-manifest drift (warn)
+### U8 - native-manifest drift
 
 - **Symptom:** `.claude-plugin/plugin.json <field> "<x>" differs from library.json "<y>"...`.
 - **Cause:** a generated native manifest (`.claude-plugin/plugin.json` or `.codex-plugin/plugin.json`) has a `name` or `version` that no longer matches `library.json`, which is the single source of truth those files are generated from (Standard sec 5, G4). This usually means someone hand-edited a generated file, or bumped `library.json` without regenerating.
@@ -99,14 +92,14 @@ npx agent-skills-toolkit gen-manifest . --write --target=all
 - **Cause:** the portable MCP server definitions file is malformed or a server entry is not well-formed (Standard sec 3.9). Conditional: only fires when `.mcp.json` is present.
 - **Fix:** correct the `{ "mcpServers": { ... } }` shape, or regenerate the server entry with `askit-build-mcp`. Never commit secrets - use `env` indirection (Standard sec 9).
 
-## Silver (Convergent) findings
+## `S` rule findings (house rules)
 
-These appear in `blocked.convergent` until you declare `convergent`, then they gate.
+All the `S` rules are house rules. Each one runs only when you switch it on, under `rules` in `askit.config.json` or with `--profile house`.
 
 ### S1 - missing agent-targets
 
 - **Symptom:** `library.json is missing "agent-targets"` or `...must be a non-empty array`.
-- **Cause:** a Convergent plugin must declare which agents it emits for (Standard sec 5.1, 2.2).
+- **Cause:** S1 (agent targets) requires the plugin to declare which agents it emits for (Standard sec 5.1, 2.2).
 - **Fix:** add `"agent-targets": ["claude", "codex"]` (or just one). If you are unsure which to claim, see [choose-agent-targets](choose-agent-targets.md).
 
 ### S2 - missing prefix
@@ -119,7 +112,7 @@ These appear in `blocked.convergent` until you declare `convergent`, then they g
 
 - **Symptom:** `library.json components.skills declares "<x>" but it is not on disk` (phantom entry), or `skills/<x> exists on disk but is not declared` (undeclared component). The same applies to `subagents`, `commands`, and `mcpServers`.
 - **Cause:** the manifest's `components` index no longer mirrors what is on disk (Standard sec 5.1, 10.3). An undeclared component and a dangling declaration both fail.
-- **Fix:** add or remove the entry so the index matches disk, each entry carrying `{ name, path, version, status }`. Regenerating the manifest keeps the index honest:
+- **Fix:** add or remove the entry so the index matches disk, each entry carrying `{ name, path, version, status }`. Edit the list in `library.json` by hand. `gen-manifest` does not change it.
 
 ```
 npx agent-skills-toolkit gen-manifest . --write --target=all
@@ -128,8 +121,8 @@ npx agent-skills-toolkit gen-manifest . --write --target=all
 ### S8 - components entry does not mirror frontmatter
 
 - **Symptom:** `library.json components.<type> entry "<x>" declares status/tier "<a>" but the component's frontmatter declares metadata.status/tier "<b>"...`.
-- **Cause:** S3 checks that entries exist; S8 checks that an existing entry's `status` and `tier` match the component's own frontmatter (Standard sec 5.1). A component marked `deprecated` in its frontmatter while the manifest entry still says `active` is the exact drift that would let a deprecation slip past the G6 contract.
-- **Fix:** align the `library.json` entry's `status`/`tier` with the component frontmatter (or regenerate the manifest). If you are deprecating, drive it through `askit-deprecate` so both sides move together.
+- **Cause:** S3 checks that entries exist; S8 (status agrees) checks that an existing entry's `status` matches the component's own frontmatter (Standard sec 5.1). A component marked `deprecated` in its frontmatter while the manifest entry still says `active` is the exact drift that would let a deprecation slip past the G6 contract.
+- **Fix:** align the `library.json` entry's `status` with the component frontmatter. If you are deprecating, drive it through `askit-deprecate` so both sides move together.
 
 ### S4 - chain contract orphan or phantom
 
@@ -159,26 +152,26 @@ npx agent-skills-toolkit gen-manifest . --write --target=all
 - **Cause:** a command must carry a description meeting the 8.1 bar and a `maps-to` resolving to exactly one on-disk skill or workflow (Standard sec 3.2). Conditional: only fires when commands exist.
 - **Fix:** add the `description` and a `maps-to` naming the backing skill or workflow. `askit-build-command` writes both and checks the target resolves. See [build-a-command](build-a-command.md).
 
-## Gold (Advanced) findings
+## `G` rule findings (house rules)
 
-These appear in `blocked.advanced` until you declare `advanced`, then they gate. The full per-rule table is in [gold-checks](../reference/gold-checks.md).
+All the `G` rules are house rules, and each one runs only when you switch it on. The full list is in [the rules](../reference/rules.md#house-rules).
 
 ### G2 - no self-hosting CI
 
 - **Symptom:** `no CI workflow under .github/workflows/`, or `a CI workflow is present but none runs the conformance gate`.
-- **Cause:** Gold requires the plugin to ship CI that runs its own validators and passes (Standard sec 2.6 G2, sec 4). "Self-hosting" means the plugin proves itself with the same gate it ships.
+- **Cause:** G2 (check in CI) requires the plugin to ship CI that runs its own validators and passes (Standard sec 2.6 G2, sec 4). "Self-hosting" means the plugin proves itself with the same gate it ships.
 - **Fix:** add a workflow under `.github/workflows/` that runs `npx agent-skills-toolkit` (directly or via an npm script that resolves to it), and `npm test`. The CI config must only shell out to the portable scripts - it must contain no validation logic of its own (Standard sec 4.4), so any contributor reproduces a CI failure locally with the same command.
 
 ### G3 - a chain or hook has no eval
 
 - **Symptom:** `chain "<caller> -> <callee>" has no eval/regression case under evals/`, or `hook event "<x>" has no eval/regression case`, or `covers chain "<...>" but agents/_chain-permitted.yaml does not permit that edge` (a stale eval - the regression signal).
-- **Cause:** at Gold every permitted chain edge and every registered hook must carry at least one eval/regression case, executed in CI; and an eval covering an edge the contract no longer permits is the deterministic signal that a component or contract changed underneath it (Standard sec 2.6 G3, sec 8.3).
+- **Cause:** G3 (chain tests) requires at least one eval/regression case for every permitted chain edge and every registered hook, executed in CI; and an eval covering an edge the contract no longer permits is the deterministic signal that a component or contract changed underneath it (Standard sec 2.6 G3, sec 8.3).
 - **Fix:** add `evals/<name>.eval.json` declaring `"covers": { "chain": ["<caller>", "<callee>"] }` (or `{ "hook": "<event>" }`) for each uncovered edge; remove or update a stale eval whose covered edge is gone. `templates/eval-set.json` scaffolds the shape. See [add-eval-coverage](add-eval-coverage.md). G3 is presence-and-execution only; the multi-tier judging engine sits beside the gate, not inside it.
 
 ### G4 - INDEX drift
 
-- **Symptom:** `INDEX.md is out of date with library.json + component frontmatter (a hand-edited generated file is an error at Gold, Standard sec 2.6 G4)`.
-- **Cause:** `INDEX.md` is generated, never authored. The check regenerates it from `library.json` plus component frontmatter and compares. Any difference is an error at Gold. There are two ways to get one: someone edited `INDEX.md` by hand, or **the generator changed underneath a correct index**, which is what a toolkit upgrade can do.
+- **Symptom:** `INDEX.md is out of date with library.json + component frontmatter (a hand-edited generated file is an error, Standard sec 2.6 G4)`.
+- **Cause:** `INDEX.md` is generated, never authored. The check regenerates it from `library.json` plus component frontmatter and compares. Any difference is an error when G4 (index current) is on. There are two ways to get one: someone edited `INDEX.md` by hand, or **the generator changed underneath a correct index**, which is what a toolkit upgrade can do.
 - **Fix:** regenerate, then commit the result. Edit the source frontmatter or `library.json`, never `INDEX.md` itself.
 
 **If you are working inside this toolkit**, the generator is in your tree:
@@ -205,13 +198,13 @@ npm i -D agent-skills-toolkit
 node node_modules/agent-skills-toolkit/scripts/generators/gen-index.mjs . --write
 ```
 
-The root is **positional**, not a flag. On Windows, a backslash-spelled path is normalized to forward slashes automatically before it reaches anything else, so `C:\plugins\my-lib` and `C:/plugins/my-lib` resolve identically - you no longer have to remember to retype it. (Before v1.10.1, a backslash path on Windows was silently read as a different directory, and the gate could grade an empty tree and print a clean pass; if you hit that on an older version, updating the toolkit is the fix, not retyping the path.)
+The root is **positional**, not a flag. On Windows, a backslash-spelled path is normalized to forward slashes automatically before it reaches anything else, so `C:\plugins\my-lib` and `C:/plugins/my-lib` resolve identically - you no longer have to remember to retype it. (Before v1.10.1, a backslash path on Windows was silently read as a different directory, and the check could read an empty tree and print a clean pass; if you hit that on an older version, updating the toolkit is the fix, not retyping the path.)
 
 **Upgrading to v1.10.0 or later will put you here if your index was generated by an older toolkit.** Before v1.10.0 the generator emitted two boilerplate sections, `## Manifests` and `## Documentation and governance`, as fixed text describing *this toolkit's* layout rather than yours. If your plugin does not ship a `.codex-plugin/`, a `templates/`, a `STANDARD.md`, or a `docs/internal/`, your `INDEX.md` has been linking files you do not have. v1.10.0 made both sections filter by what is actually on disk.
 
 So a `G4` error after upgrading is not a regression. It is the first time the check has been able to tell you the index was wrong, because the old drift check compared your index against the same generator that wrote it, and wrong-but-consistent passed forever. Regenerating removes the dangling entries and nothing else. A plugin that *does* ship every artifact renders byte-identically to before and sees no drift at all.
 
-### Other Gold findings, in brief
+### Other `G` findings, in brief
 
 - **G1 - hook documentation:** a hook in `hooks/hooks.json` is missing a `type` per action or a `matcher` on a `PreToolUse`/`PostToolUse` event (Standard sec 2.6 G1, sec 3.5). Fix with `askit-build-hook`, which writes documented hook entries. See [build-a-hook](build-a-hook.md).
 - **G5 - RELEASE-NOTES missing:** add a curated, user-facing `RELEASE-NOTES.md`, distinct from `CHANGELOG.md` (Standard sec 10.6). `askit-release` curates it. See [cut-a-release](cut-a-release.md).
@@ -219,9 +212,9 @@ So a `G4` error after upgrading is not a regression. It is the first time the ch
 
 ## General workflow
 
-1. Run `npx agent-skills-toolkit .` (or `npx agent-skills-toolkit tier-report . --json` for the list of what is blocking you).
+1. Run `npx agent-skills-toolkit check .` (or add `--json` for a report that a script can read).
 2. For each finding, find its `reqId` above and apply the fix - usually an `askit-build-*` skill or a generator under `scripts/generators/`.
 3. Re-run the gate. When the error count is zero, the gate exits `0`.
-4. If your plugin still declares a tier and you want to climb: clear its `blocked.<tier>` list, then raise `tier` in `library.json`. The [Bronze-to-Silver](climb-from-bronze-to-silver.md) how-to walks that move; the same pattern climbs to Gold.
+4. To have more checked, switch on one house rule at a time under `rules` in `askit.config.json`, and fix what it reports. See [Add house rules](add-house-rules.md).
 
 If a finding cites a `Standard sec` you want to read in full, open [STANDARD.md](../../STANDARD.md) at that section - every message points at the rule it enforces.

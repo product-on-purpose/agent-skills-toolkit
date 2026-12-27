@@ -1,6 +1,6 @@
 ---
 title: "askit-standards-watch"
-description: "Watches the pinned agentskills.io upstream specification, maps each change to the Universal checks it touches, and proposes an ADR rather than applying one."
+description: "Watches the pinned agentskills.io upstream specification, maps each change to the U rules it touches, and proposes an ADR rather than applying one."
 audience: engineer
 level: advanced
 tags: [governance, standard, upstream, agentskills, adr]
@@ -8,17 +8,17 @@ tags: [governance, standard, upstream, agentskills, adr]
 
 # askit-standards-watch (reference)
 
-Watches the pinned agentskills.io upstream specification, maps each change to the Universal checks it touches, and proposes an ADR rather than applying one.
+Watches the pinned agentskills.io upstream specification, maps each change to the `U` rules it touches, and proposes an ADR rather than applying one.
 
 ## The obligation it discharges
 
-[`STANDARD.md`](../../STANDARD.md) sec 6 says, normatively: **where agentskills.io evolves, the Universal tier MUST track it; higher tiers remain this Standard's domain.** Tracking is only auditable against a recorded starting point, and until this skill shipped there was none. "Has the upstream spec changed since we wrote the Universal tier?" was not an answerable question.
+[`STANDARD.md`](../../STANDARD.md) sec 6 says, normatively: **Where agentskills.io evolves, Section 3.1 and the core rules that rest on it MUST track it; the rest remains this Standard's domain.** Tracking is only auditable against a recorded starting point, and until this skill shipped there was none. "Has the upstream spec changed since we wrote those rules?" was not an answerable question.
 
 ## The pin
 
-`foundation/claims/upstream-pin.json` records which upstream revision the Universal tier is written against.
+`foundation/claims/upstream-pin.json` records which upstream revision those rules are written against.
 
-It is **not** `library.json` `standard` (`"0.12"`), which versions this Standard's own ruleset and drives the sec 7.7 pinned-version gate. The two move independently.
+It is **not** the `standard` field of `library.json`, which versions this Standard's own ruleset and drives the sec 7.7 pinned-version gate. The two move independently.
 
 The upstream publishes no version number and cuts no tags or releases, so the pin is content-addressed: the **git blob SHA-1 of each watched file**, verifiable by anyone with `git hash-object` and no need to trust this toolkit. It pins per artifact rather than at repository HEAD on purpose. At the time of pinning, upstream HEAD had moved within the fortnight while the specification prose had not moved for two months and the reference validator had not moved for seven; a HEAD pin would have alarmed constantly and been muted.
 
@@ -52,7 +52,7 @@ When the extractor cannot find its anchors (the field table renamed, the directo
 
 ## Mapping a delta to a check
 
-The report resolves each `reqId` to its module, Standard section, tier, `since`, and provenance by parsing [`universal-checks.md`](universal-checks.md) and joining the check registry at run time. That mapping is read, never restated, so it cannot drift from the checks.
+The report resolves each `reqId` to its module, its Standard section, its kind (core or house), `since` and provenance from the code that [the rules](rules.md) is generated from. Nothing is read from a docs page, so the mapping cannot drift from the checks.
 
 One line is worth watching for: `touches: no check encodes this today`. It means the upstream now names something the gate is blind to. That is the gap list, and it is the most valuable output here.
 
@@ -66,6 +66,6 @@ The procedural half is a person holding the same line. A skill cannot bind a mod
 
 ## Related
 
-- [`universal-checks.md`](universal-checks.md) - what each `U#` finding means.
+- [The rules](rules.md) - what each rule checks.
 - [`askit-decision.md`](askit-decision.md) - the ADR and RFC path a proposal graduates through.
-- [conformance and tiers](../explanation/conformance-and-tiers.md) - how the tiers compose and how the burndown reads.
+- [Core rules and house rules](../explanation/core-and-house-rules.md) - why there are two kinds.

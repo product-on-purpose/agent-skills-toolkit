@@ -19,7 +19,7 @@ Invoke `askit-init-marketplace` (validate mode) to confirm every entry resolves 
 
 ## When to publish
 
-Scaffolding and validating the index is fine at any tier. Per decision D8, a plugin is registered in the marketplace only at its first Gold tag.
+Scaffolding and validating the index is fine at any time. Register a plugin in a marketplace at its first tagged release, and not before (Standard sec 12; D8, marketplace timing).
 
 ## See also
 

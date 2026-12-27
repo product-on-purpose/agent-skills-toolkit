@@ -14,7 +14,7 @@ Creates and validates a skill's samples and eval sets, following the builder pat
 - `validate`: re-run samples and evals against current behavior; drift is an error.
 
 ## Format
-The eval-set format is the one the G3 `library-regression` check validates and the behavioral runner executes (`covers` + `cases`). Full format + the example-threads convention: [samples-format](../../skills/askit-build-samples/references/samples-format.md).
+The eval-set format is the one that G3 (chain tests, the `library-regression` check), a house rule, validates and the behavioral runner executes (`covers` + `cases`). Full format + the example-threads convention: [samples-format](../../skills/askit-build-samples/references/samples-format.md).
 
 ## Boundaries
-Deterministic eval presence + regression is enforced by `library-regression` (G3); behavioral judging is the opt-in `askit-evaluate` behavioral mode (via `askit-quality-grader`), never the CI gate. See the [build-samples how-to](../how-to/build-samples.md).
+G3 (chain tests, the `library-regression` check) checks that chains and hooks have a case, when the plugin or the run switches it on. Behavioral judging is the opt-in `askit-evaluate` behavioral mode (via `askit-quality-grader`), never part of the check in CI. See the [build-samples how-to](../how-to/build-samples.md).

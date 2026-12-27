@@ -2,8 +2,7 @@
 name: askit-deprecate
 description: Validates and records a component's deprecation (status, replacement, and removal target) and keeps deprecated components validating until removal. Use when deprecating a component, recording its replacement, or checking the deprecation contract.
 metadata:
-  version: 0.1.0
-  tier: universal
+  version: 0.1.1
   audience: advanced
 ---
 
@@ -21,7 +20,7 @@ When deprecating a component, recording its replacement, or checking that deprec
 3. Point users at the replacement in the component's description or body; do not delete it yet.
 
 ## check mode
-1. Run `node scripts/check.mjs . --profile house` and read the G6 (`deprecation`) findings; G6 is a house rule, so a plain run leaves it out: every `deprecated` component declares `deprecated-by` + `remove-in`, and no component carries an invalid status.
+1. Run `npx agent-skills-toolkit check . --profile house` and read the G6 (`deprecation`) findings; G6 is a house rule, so a plain run leaves it out: every `deprecated` component declares `deprecated-by` + `remove-in`, and no component carries an invalid status.
 2. Confirm each deprecated component still passes its checks until `remove-in` (a deprecated component must keep validating during the migration window).
 
 ## Scope

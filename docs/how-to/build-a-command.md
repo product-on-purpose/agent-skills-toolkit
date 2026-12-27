@@ -104,6 +104,6 @@ changes, not when you add a command.
 
 - [`askit-build-command` reference](../reference/askit-build-command.md)
 - [`askit-build-skill` reference](../reference/askit-build-skill.md)
-- [Silver checks reference](../reference/silver-checks.md)
+- [The rules](../reference/rules.md#s7-command-mapping)
 - [Builder pattern reference](../reference/builder-pattern.md)
 - [How to build and evaluate a skill](build-and-evaluate-a-skill.md)

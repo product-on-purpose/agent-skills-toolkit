@@ -211,15 +211,15 @@ hook exists at all.
 Add the crash behavior to the failure line. "Denies on X with message Y; allows on a malformed payload
 so a hook bug cannot wedge the session" is a complete failure statement. "Blocks bad writes" is not.
 
-## Gold consequence
+## The eval that goes with a hook
 
-`G3` (library-regression) requires each registered hook **event** to carry at least one eval under
+The house rule `G3` (chain tests) requires each registered hook **event** to carry at least one eval under
 `evals/` declaring `"covers": { "hook": "<event>" }`. Adding a hook adds that obligation, so plan the
 eval with the hook rather than discovering it when the house rule `G3` runs.
 
 ## Validate
 
-    node scripts/evaluate.mjs . --json --profile house
+    npx agent-skills-toolkit evaluate . --json --profile house
 
 Hook documentation is checked by the house rule `G1`, and `G1` checks the registration's structure
 only. The four documented facts, the actionable message, idempotency, and the crash behavior are yours
@@ -227,8 +227,9 @@ to verify by hand and to state in the docs.
 
 ## See also
 
-- [STANDARD.md](../../../STANDARD.md) - sec 3.5 (hook spec), sec 2.3 and 2.6 (Advanced tier and `G1`),
+- [STANDARD.md](../../../STANDARD.md) - sec 3.5 (hook spec), sec 2.6 (the house rules, with `G1`),
   sec 9 (least privilege and fail safe).
-- [Gold checks](../../../docs/reference/gold-checks.md) - `G1` and the `G3` eval-set format.
+- [The rules](../../../docs/reference/rules.md) - `G1` (hook write-ups).
+- [Add eval coverage](../../../docs/how-to/add-eval-coverage.md) - the format of a `G3` (chain tests) case.
 - [hooks/README.md](../../../hooks/README.md) and
   [hooks/no-dashes.mjs](../../../hooks/no-dashes.mjs) - the worked hook, documented and implemented.

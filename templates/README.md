@@ -4,7 +4,7 @@ title: "templates - folder guide"
 
 # templates
 
-The seed templates the askit-* skills scaffold from: a Bronze-ready plugin seed plus a starter per component type.
+The seed templates the askit-* skills scaffold from: a seed plugin that passes the core rules, plus a starter per component type.
 
 ## Inventory
 

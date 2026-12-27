@@ -7,11 +7,11 @@ level: intermediate
 
 # Reference: docs frontmatter taxonomy
 
-The normative schema for the YAML frontmatter block at the top of every public documentation page in this repository. This is the **page** frontmatter taxonomy: every page under `docs/**` carries it **today**, and the `docs-frontmatter` check (`G7`) **enforces** it.
+The normative schema for the YAML frontmatter block at the top of every public documentation page in this repository. This is the **page** frontmatter taxonomy: every page under `docs/**` carries it **today**, and `G7` (docs headers), a house rule, checks it when switched on. This repository switches it on.
 
-> **Status.** The taxonomy is applied and **enforced** as of Standard v0.10: the `docs-frontmatter` check is `G7` (the spine is 35 checks, `U1-U9` + `U11-U17` + `S1-S8` + `G1-G10`). The related `docs-presence` (`G10`), folder-README (`G8`), and source-docblock (`G9`) checks are all live. See [How it is enforced](#how-it-is-enforced).
+> **Status.** The taxonomy has been in the Standard since v0.10, and `G7` (docs headers) checks it. `G10` (docs sections), `G8` (folder READMEs) and `G9` (source headers) are house rules too. See [How it is enforced](#how-it-is-enforced).
 
-It is distinct from the component frontmatter contract. The `frontmatter-valid` check (Bronze) validates a component's `SKILL.md` and agent frontmatter against the agentskills.io rules and Section 3.8 of the [Standard](../../STANDARD.md). The `docs-frontmatter` check (Gold, `G7`) validates this docs-page taxonomy. Different modules, different scopes, different requirement IDs - do not conflate them.
+It is distinct from the component frontmatter contract. `U3` (valid header), a core rule, validates a skill's `SKILL.md` header against the agentskills.io rules and Section 3.8 of the [Standard](../../STANDARD.md). `G7` (docs headers), a house rule, validates this docs-page taxonomy. Different modules, different scopes, different requirement IDs - do not conflate them.
 
 ## Scope
 
@@ -62,7 +62,7 @@ A value outside this set is a failure that names the field and the page.
 One of exactly three values, describing the assumed depth:
 
 - `beginner` - the on-ramp; no prior context assumed.
-- `intermediate` - assumes familiarity with the basics (tiers, components, the gate).
+- `intermediate` - assumes familiarity with the basics (components, rules, the check).
 - `advanced` - assumes a working multi-component plugin and lifecycle concerns.
 
 A value outside this set - for example `level: expert` - is a failure.
@@ -86,13 +86,12 @@ A full frontmatter block, with the optional fields included for illustration:
 
 ```yaml
 ---
-title: "Climb from Bronze to Silver"
-description: "Adds the multi-agent machinery to take a Bronze plugin cross-agent, used after a plugin parses and self-describes."
+title: "Choose your house rules"
+description: "Adds cross-agent house rules to a plugin, used after it passes the core rules."
 audience: engineer
 level: intermediate
 tags:
-  - tier
-  - convergent
+  - house-rules
   - cross-agent
 doc-role: architecture-detailed
 ---
@@ -103,7 +102,7 @@ A minimal block carries only the four required fields:
 ```yaml
 ---
 title: "Choose your agent targets"
-description: "Reports which component types each agent can run, used before deciding a plugin's targets and tier."
+description: "Reports which component types each agent can run, used before deciding a plugin's targets."
 audience: both
 level: beginner
 ---
@@ -111,16 +110,16 @@ level: beginner
 
 ## How it is enforced
 
-The taxonomy is documented here as a reference (the way a plugin ships a `frontmatter-schema` file). It is **applied today** - every `docs/**` page already carries it - and it is **enforced** by the `docs-frontmatter` check as of Standard v0.10, which reclassified the old `G7` tier-inclusion statement (now an unnumbered structural property) and assigned `G7` to this check. The spine is **35 checks (`U1-U9`, `U11-U18`, `S1-S8`, `G1-G10`)**; the related `docs-presence` (`G10`), folder-README (`G8`), and source-docblock (`G9`) checks are all live, `U13` (`skill-registration`) was added in Standard v0.12, and `U14` (`agent-restricted-fields`) in Standard v0.13.
+The taxonomy is documented here as a reference (the way a plugin ships a `frontmatter-schema` file). It is **applied today** - every `docs/**` page already carries it - and `G7` (docs headers) has checked it since Standard v0.10.
 
-The `docs-frontmatter` module (reqId `G7`, Gold tier):
+The `docs-frontmatter` module (reqId `G7`, a house rule):
 
 - walks `docs/**/*.md`, skips `docs/internal/**`, parse each page's frontmatter, and emits an `error` for any in-scope page missing a required field, carrying an out-of-vocabulary `audience` or `level`, with a `description` containing a colon-space, or with a non-array `tags`;
-- binds a plugin that declares `advanced` (below that tier the finding is a burndown item toward the next rung);
+- runs only when the plugin or the run switches it on;
 - is synchronous, deterministic, and zero-model, like every check in the spine: the gate decides pass or fail; judgment-based review sits beside it and never decides conformance.
 
 ## See also
 
 - [`STANDARD.md`](../../STANDARD.md) - the normative Standard. Section 8.1 defines the description bar this taxonomy's `description` field inherits; Section 3.8 defines the separate component frontmatter contract.
 - [`askit-build-docs`](askit-build-docs.md) - the skill that authors and refreshes docs pages and stands up the docs site.
-- [`askit-evaluate`](askit-evaluate.md) - grades a plugin against the Standard, including the docs-frontmatter check once it ships.
+- [`askit-evaluate`](askit-evaluate.md) - checks a plugin, and runs `G7` (docs headers) when it is switched on.

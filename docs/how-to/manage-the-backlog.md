@@ -11,7 +11,7 @@ Capture, triage, and prune work in the two backlogs (Standard sec 7.1).
 
 ## Capture a proposal (intake)
 
-Invoke `askit-backlog` (intake mode). For a NEW component it applies the why-gate - warranted? duplicate? really a mode of an existing skill? what tier and targets? - and records it in `docs/internal/backlog/new-components.md`. For a change to an EXISTING component it records the target, the change, a why, and a how-to-apply in `docs/internal/backlog/enhancements.md`.
+Invoke `askit-backlog` (intake mode). For a NEW component it applies the why-gate - warranted? duplicate? really a mode of an existing skill? which agents does it target? - and records it in `docs/internal/backlog/new-components.md`. For a change to an EXISTING component it records the target, the change, a why, and a how-to-apply in `docs/internal/backlog/enhancements.md`.
 
 ## Triage
 

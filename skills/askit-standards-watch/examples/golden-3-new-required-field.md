@@ -51,7 +51,7 @@ Three material deltas, decided without judgment:
 - `metadata` gained a cap. It lands on `U3`, which today validates only that `metadata` parses. A cap
   is a new constraint, so this is a candidate tightening.
 - `schema-version` is **required** and lands on nothing. `touches: no check encodes this today` is the
-  gap list: the Universal tier would need a new check to enforce a field the upstream now requires.
+  gap list: this toolkit would need a new core rule to enforce a field the upstream now requires.
 - `evals/` is a new required component type, likewise unencoded.
 
 The two review-class section changes are the same edits seen from the prose side. They are listed
@@ -63,7 +63,7 @@ structural layer is the thing that might miss something, never the other way rou
     node scripts/standards-watch.mjs . --snapshot-dir /tmp/snap --adr-draft --adr-number 0040 \
       > docs/internal/decisions/0040-track-upstream-schema-version.md
 
-Two of these three deltas would be new requirements at the Universal tier. Per `STANDARD.md` sec 7.7,
+Two of these three deltas would be new requirements for every skill. Per `STANDARD.md` sec 7.7,
 each ships as a `warn` for the Standard MINOR that introduces it and becomes a gate-failing `error` at
 the next, which is the migration window a downstream library is owed. The ADR names that schedule; the
 skill does not implement it.

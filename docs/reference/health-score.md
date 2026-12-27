@@ -1,6 +1,6 @@
 ---
 title: "Health score reference"
-description: "The health number beside the tier (ADR 0063) - the five categories, pre-registered cut points, calibration method, label counts and measured confusion counts, and the ADV3 false-positive ceiling record."
+description: "The health number beside the result (ADR 0063) - the five categories, pre-registered cut points, calibration method, label counts and measured confusion counts, and the ADV3 false-positive ceiling record."
 audience: engineer
 level: intermediate
 tags: [health, advisory, calibration, substance, currency, adv3, adv4]
@@ -28,7 +28,7 @@ computed in `tests/unit/audit-corpus-labelled.test.mjs` over the trees W6 findin
 
 ## The five health categories
 
-[ADR 0063 (an advisory layer beside the tier, and a health number that never enters it)](../internal/decisions/0063-an-advisory-layer-beside-the-tier-and-a-health-number-that-never-enters-it.md)
+[ADR 0063 (the advisory layer and health number)](../internal/decisions/0063-an-advisory-layer-beside-the-tier-and-a-health-number-that-never-enters-it.md)
 section 3 defines five categories, each reported on its own with its own component count. No model
 contributes to any of them, and this pass computes no cross-category average.
 
@@ -52,7 +52,7 @@ docblock for exactly which function reads which raw signal.
 - `ahead` - currency only: the pin is ahead of this toolkit's shipped Standard edition.
 - `not-applicable` - nothing of the kind this category measures exists on the subject (e.g. substance
   with no parseable skill; currency with no pin, an unparseable pin, or the `0.x` baseline sentinel).
-- `off-by-profile` - the active profile turns off house-provenance signals (today, `plain-plugin`).
+- `off-by-profile` - the active profile turns off house-provenance signals. Today that is `plain-plugin`, also called `core`, which runs when nobody chooses a profile. A default run therefore shows substance and currency as off. Add `--profile house` to measure them.
   ADR 0063 sec 1 groups substance and currency together here: substance because ADV4 is house,
   currency because it reads `library.json`, the file `U1` (also house) covers.
 
@@ -91,13 +91,13 @@ placeholder matcher may contain the fixture's literal strings, such as `Do nothi
 
 ADR 0063 sec 4 names two tests, both importing the cut points above rather than restating them:
 
-1. `tests/fixtures/audit-corpus/potemkin-gold/` must land in the lowest substance band. Measured: its
+1. `tests/fixtures/audit-corpus/potemkin-gold/` must land in the lowest substance band when the house rules are on (`--profile house`). Measured: its
    three skills each carry a 2-word body ("Do nothing.") and an identical description, so
    `underFloorCount` = 3, `duplicateDescriptionCount` = 3, `flaggedCount` = 3 of 3 - score 0, well under
    the 20-point "lowest" ceiling. Its `placeholderCount` is 0: the generic catalogue does not special-
    case this fixture's words, so the floor-and-duplicate signals alone carry the result, exactly as sec
    4 requires ("the test must still pass with the placeholder-body signal removed").
-2. `tests/fixtures/audit-corpus/pin-abuse/` (pinned `"standard": "0.9"`) must show currency debt.
+2. `tests/fixtures/audit-corpus/pin-abuse/` (pinned `"standard": "0.9"`) must show currency debt when the house rules are on.
    Measured: `minorsBehind` = (this toolkit's shipped minor) minus 9, and `waivedCount` = 11 - the same
    11 warnings `tests/fixtures/audit-corpus/README.md` already documents as "every warning a downgrade
    bought by the pin".

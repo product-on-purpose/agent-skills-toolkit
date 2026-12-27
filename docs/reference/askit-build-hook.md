@@ -1,13 +1,13 @@
 ---
 title: "askit-build-hook"
-description: "Authors a plugin's event-driven hooks (Advanced tier, Standard sec 3.5)."
+description: "Authors a plugin's event-driven hooks (Standard sec 3.5)."
 audience: engineer
 level: intermediate
 ---
 
 # askit-build-hook (reference)
 
-Authors a plugin's event-driven hooks (Advanced tier, Standard sec 3.5). The skill is portable; the hooks it authors are primarily a Claude capability with a Codex subset.
+Authors a plugin's event-driven hooks (Standard sec 3.5). The skill is portable; the hooks it authors are primarily a Claude capability with a Codex subset.
 
 ## Modes
 - `create`: interview (event, trigger/matcher, type, scope, failure behavior), author the hook + register it in `hooks/hooks.json` (using `${CLAUDE_PLUGIN_ROOT}`), declare it in `library.json` `components.hooks`, evaluate.
@@ -23,4 +23,4 @@ Authors a plugin's event-driven hooks (Advanced tier, Standard sec 3.5). The ski
 Claude: 31 events; types `command` / `http` / `mcp_tool` / `prompt` / `agent`. Codex: a smaller event set; verify current plugin-hook ingestion at build time (known caveat) and scope `agent-targets`. The wider agentskills.io ecosystem does not support hooks.
 
 ## Validation
-Hook conformance (documentation, idempotency, actionable messages) is graded at the Advanced tier; the deterministic hook check ships with Gold self-hosting (Phase 5), when the toolkit declares its own hooks. See [build-a-hook how-to](../how-to/build-a-hook.md) and [authoring-hooks](../../skills/askit-build-hook/references/authoring-hooks.md).
+G1 (hook write-ups), a house rule, checks that each entry in `hooks/hooks.json` says what it fires on and what it runs. It does not check idempotency or the block message. It runs only when the plugin or the run switches it on. See [build-a-hook how-to](../how-to/build-a-hook.md) and [authoring-hooks](../../skills/askit-build-hook/references/authoring-hooks.md).

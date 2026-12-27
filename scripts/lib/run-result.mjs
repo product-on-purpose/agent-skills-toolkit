@@ -66,6 +66,7 @@ export const NO_EDITION_CLAIMED = "No Standard edition claimed.";
 export const RULES_URL = "https://product-on-purpose.github.io/agent-skills-toolkit/reference/rules/";
 
 /** What a result does and does not say. */
+export const LIMITATIONS_URL = "https://product-on-purpose.github.io/agent-skills-toolkit/explanation/limitations/";
 export const RESULT_SCOPE_SENTENCE =
   "A result covers the rules that ran and nothing else. It is deterministic and reproducible. " +
   "It is not a content review, a safety audit, or a statement that the skills work.";

@@ -15,7 +15,7 @@ Invoke `askit-deprecate` (deprecate mode). Set the component's `status` to `depr
 
 ## Check the contract
 
-Invoke `askit-deprecate` (check mode), or run `npx agent-skills-toolkit`. The G6 `deprecation` check confirms every deprecated component declares `deprecated-by` + `remove-in` and that no status is invalid. A deprecated component must keep validating until `remove-in` - the migration window is the point.
+Invoke `askit-deprecate` (check mode), or run `npx agent-skills-toolkit check . --profile house`. G6 (retirement details) is a house rule. It confirms every deprecated component declares `deprecated-by` + `remove-in` and that no status is invalid. A deprecated component must keep validating until `remove-in` - the migration window is the point.
 
 ## Remove later
 
@@ -25,4 +25,4 @@ At the `remove-in` version, `askit-release` cuts the release that drops the comp
 
 - [`askit-deprecate` reference](../reference/askit-deprecate.md)
 - [deprecation-policy](../../skills/askit-deprecate/references/deprecation-policy.md)
-- [gold-checks](../reference/gold-checks.md)
+- [The rules](../reference/rules.md#g6-retirement-details)

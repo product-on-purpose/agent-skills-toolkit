@@ -4,7 +4,7 @@
   "cases": [
     {
       "given": "a request to assess where an adopter's plugin stands with this toolkit",
-      "expect": "askit-onboard surveys the repository via askit-explorer (inline when the harness cannot dispatch it) and reports the current tier and component inventory without writing any file"
+      "expect": "askit-onboard surveys the repository via askit-explorer (inline when the harness cannot dispatch it) and reports the result of the check and the component inventory without writing any file"
     }
   ]
 }

@@ -13,9 +13,10 @@ Creates and improves Claude subagents (`agents/<name>.md`) to the Standard. Clau
   to `agents/<name>.md` -> fill frontmatter (`name`, `description`, narrowest
   `tools`, optional `model`, `chain` only if it invokes another component) ->
   declare in `library.json components.subagents` -> if `chain` is declared, add the
-  entry to `agents/_chain-permitted.yaml` -> run `npx agent-skills-toolkit evaluate . --json`
-  to 0 errors (S3 + S4 must be clean).
-- **improve:** consume `npx agent-skills-toolkit evaluate . --json` -> resolve findings
+  entry to `agents/_chain-permitted.yaml` -> run `npx agent-skills-toolkit evaluate . --json --profile house`
+  and fix every finding that names the subagent. S3 (component list) and S4 (agent
+  chains) are house rules, so they do not run without that option.
+- **improve:** consume `npx agent-skills-toolkit evaluate . --json --profile house` -> resolve findings
   (S3 index drift, S4 orphan/phantom, description quality) -> re-evaluate to 0
   errors.
 - **Files touched:** `agents/<name>.md` (created or edited), `library.json`
@@ -38,4 +39,4 @@ S4 has two distinct failure modes:
   component. Fix: remove the stale entry, correct a misspelled name, or create the
   missing component.
 
-Both are S4 errors and block the convergent gate.
+Both are errors of S4 (agent chains). S4 is a house rule, so they fail the check only when the plugin or the run switches it on.

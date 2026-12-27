@@ -106,8 +106,8 @@ directions.
   `caller: [callee]`. Both halves must agree, which is exactly what `S4` then enforces for you.
 
 Getting it wrong in the "safe" direction is not free. A blanket contract entry for an invocation that
-does not exist becomes a phantom the day the callee is renamed, and at Gold it becomes an eval
-obligation: `G3` requires at least one `evals/*.eval.json` with `"covers": { "chain": [caller, callee] }`
+does not exist becomes a phantom the day the callee is renamed, and it becomes an eval
+obligation when the house rule `G3` (chain tests) is switched on: `G3` requires at least one `evals/*.eval.json` with `"covers": { "chain": [caller, callee] }`
 for **every edge in the contract**, and an eval covering an edge the contract no longer permits is
 itself a stale-case finding. So declare per edge, deliberately, and write down why.
 
@@ -132,14 +132,14 @@ these as MUSTs of your own:
 | Steps naming skills that do not exist yet | `S5` errors, but the deeper problem is that the workflow advertises capability the plugin does not have |
 | A workflow that restates its first skill's procedure | Two copies of one procedure, guaranteed to drift; the workflow owns the handoffs, the skill owns its own steps |
 | A step list in prose only, with no frontmatter `steps` | Silently unchecked by `S5`; a vacuous pass, not a pass |
-| Declaring `chain:` on every step "to be safe" | Manufactures phantoms and Gold `G3` eval obligations for invocations that never happen |
+| Declaring `chain:` on every step "to be safe" | Manufactures phantoms and `G3` eval obligations for invocations that never happen |
 | Shipping an empty `_chain-permitted.yaml` to clear the S4 error | The contract is a safety mechanism, not a file that has to exist; an empty one asserts "nothing chains" while a workflow says otherwise |
 | Exit criteria written as an outcome, not a condition | Nobody can tell whether the arc finished |
 | A one-step workflow | A command with `maps-to` is the artifact you wanted (sec 3.2) |
 
 ## Targets
 
-A workflow SHOULD declare which agent targets it supports (sec 3.4). Workflows are Convergent-tier and
+A workflow SHOULD declare which agent targets it supports (sec 3.4). Workflows are
 agent-agnostic in file form - one `_workflows/<name>.md`, no per-target render
 ([the builder pattern](../../../docs/reference/builder-pattern.md)) - so `agent-targets` is a claim
 about the **steps**, not about the file. If any step's skill is Claude-only in practice, or the arc
@@ -148,7 +148,7 @@ copying `[claude, codex]` from the template.
 
 ## Validate
 
-    node scripts/evaluate.mjs . --json --profile house
+    npx agent-skills-toolkit evaluate . --json --profile house
 
 Resolve `S5` (a step naming a skill not on disk: fix the name or create the skill) and `S4` (an orphan:
 add the `caller: [callee]` line; a phantom: correct or remove the entry). Iterate until neither names
@@ -159,9 +159,9 @@ contract entry, because that is the part the 0 does not cover.
 ## See also
 
 - [STANDARD.md](../../../STANDARD.md) - sec 3.4 (workflow), 3.6 (chain contract), 3.8 (frontmatter
-  contract), 2.2 (Convergent tier).
-- [Silver checks](../../../docs/reference/silver-checks.md) and
-  [Gold checks](../../../docs/reference/gold-checks.md) - `S4`, `S5`, and the `G3` eval-set format.
+  contract), 2.6 (the house rules).
+- [The rules](../../../docs/reference/rules.md) - `S4` (agent chains) and `S5` (workflow steps).
+- [Add eval coverage](../../../docs/how-to/add-eval-coverage.md) - the format of a `G3` (chain tests) case.
 - [authoring-chain-contracts.md](../../askit-build-chain-contract/references/authoring-chain-contracts.md):
   the contract's own shape and the orphan/phantom definitions.
 - [agents/_chain-permitted.yaml](../../../agents/_chain-permitted.yaml) - this toolkit's real contract.

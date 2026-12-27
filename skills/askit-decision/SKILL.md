@@ -3,7 +3,6 @@ name: askit-decision
 description: Creates and maintains a plugin's decision records (MADR ADRs) and RFCs in docs/internal, and the summary TL;DR companion for long decision docs. Use when recording an architecture decision, drafting an RFC to evolve the Standard, or generating the TL;DR for a decision doc.
 metadata:
   version: 0.1.0
-  tier: universal
   audience: advanced
 ---
 

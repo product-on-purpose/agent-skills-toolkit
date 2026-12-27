@@ -7,8 +7,7 @@ tools:
   - Edit
   - Bash
 metadata:
-  version: 0.1.2
-  tier: convergent
+  version: 0.1.3
   status: active
   agent-targets:
     - claude
@@ -21,7 +20,7 @@ metadata:
 The delegated authoring role behind `askit-build-skill`. Scaffolds `skills/<name>/`, writes a conformant `SKILL.md` (frontmatter + body), and iterates to 0 errors. Delegates assessment to `askit-evaluator`.
 
 ## Tools
-`Read`/`Write`/`Edit` to scaffold and edit skill files; `Bash` to copy the template and run `node scripts/generators/gen-manifest.mjs` / `node scripts/evaluate.mjs`. No broader access.
+`Read`/`Write`/`Edit` to scaffold and edit skill files; `Bash` to copy the template and run `npx agent-skills-toolkit gen-manifest` and `npx agent-skills-toolkit evaluate`. No broader access.
 
 ## Steps
 1. Read the provided inputs (name, purpose, when-to-use, trigger keywords) from the invoking skill; the interview happens in the caller, not here.

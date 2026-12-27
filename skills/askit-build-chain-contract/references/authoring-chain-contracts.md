@@ -1,6 +1,6 @@
 # Authoring a chain contract (reference)
 
-The bar for a conformant chain contract (Standard sec 3.6, Convergent tier).
+The bar for a conformant chain contract (Standard sec 3.6). S4 (agent chains), a house rule, checks it.
 
 ## Conditional MUST
 

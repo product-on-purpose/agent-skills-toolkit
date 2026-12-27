@@ -7,13 +7,13 @@
 
 The user asked:
 
-> Write AGENTS.md for my `issue-triage` plugin. It has three skills (it-classify, it-suggest-labels, it-draft-response), one Claude-only subagent (it-classifier) that it-classify delegates to, and one command /it-classify. Node 22+. The manifest source of truth is library.json; native manifests are generated. Run `npm test` and `node scripts/check.mjs .` to validate.
+> Write AGENTS.md for my `issue-triage` plugin. It has three skills (it-classify, it-suggest-labels, it-draft-response), one Claude-only subagent (it-classifier) that it-classify delegates to, and one command /it-classify. Node 22+. The manifest source of truth is library.json; native manifests are generated. Run `npm test` and `npx agent-skills-toolkit check .` to validate.
 
 | Interview question | Answer |
 |---|---|
 | What is the project? | `issue-triage`: three skills for GitHub issue routing, one Claude-only subagent |
 | Runtime? | Node >= 22.12.0; no build step |
-| Build / test / lint commands? | `npm test`; `node scripts/check.mjs .` |
+| Build / test / lint commands? | `npm test`; `npx agent-skills-toolkit check .` |
 | Source of truth / manifest? | `library.json`; `.claude-plugin/plugin.json` is generated from it |
 | Working scratch? | gitignored `_local/` |
 | Known gotcha? | Do not hand-edit the generated native manifest |
@@ -55,7 +55,7 @@ Do not invoke `it-classifier` directly; it is the bounded delegate behind
 - **Manifest:** `library.json` is the canonical source of truth. The native
   manifest (`.claude-plugin/plugin.json`) is GENERATED from it - do not edit
   it by hand. Regenerate after any component change:
-  `node scripts/generators/gen-manifest.mjs . --write --target=claude`
+  `npx agent-skills-toolkit gen-manifest . --write --target=claude`
 - **Component list (this section):** regenerated from the manifest via
   `node scripts/generators/sync-agents-md.mjs` - rerun after adding or removing
   components rather than hand-editing this list.
@@ -65,7 +65,7 @@ Do not invoke `it-classifier` directly; it is the bounded delegate behind
 ## Build / test / lint
 
 - `npm test` - run the unit suite.
-- `node scripts/check.mjs .` - the aggregate conformance gate; fails on any
+- `npx agent-skills-toolkit check .` - the conformance check; fails on any
   error and surfaces warnings. Run after any component change.
 
 ## Where to look

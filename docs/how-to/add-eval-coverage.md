@@ -1,17 +1,17 @@
 ---
 title: "Add eval coverage (G3)"
-description: "Give each chain and hook an eval case so the plugin clears the Gold G3 baseline (Standard sec 2.6, sec 8.3)."
+description: "Give each chain and hook an eval case, so that G3 (chain tests) passes (Standard sec 2.6, sec 8.3)."
 audience: engineer
 level: intermediate
 ---
 
 # How to add eval coverage (G3)
 
-Give each chain and hook an eval case so the plugin clears the Gold G3 baseline (Standard sec 2.6, sec 8.3).
+Give each chain and hook an eval case, so that G3 (chain tests) passes (Standard sec 2.6, sec 8.3).
 
 ## Find what is uncovered
 
-Run `npx agent-skills-toolkit` (or `npx agent-skills-toolkit evaluate <plugin> --json`). A plugin that declares `advanced` fails on each uncovered chain or hook; one that declares `universal`/`convergent` sees the same items in `tier-report` under `blocked.advanced` - the burndown to Gold. Each finding names the edge or event and the file to add.
+G3 (chain tests) is a house rule, so it runs only when you switch it on. Add `"rules": { "G3": "error" }` to `askit.config.json`, or add `--profile house` to one run. Then run `npx agent-skills-toolkit check .`. Each finding names the edge or the event and the file to add.
 
 ## Add a chain eval
 
@@ -37,5 +37,5 @@ If you remove or rename a component, the chain edge its eval covers disappears f
 
 ## See also
 
-- [`gold-checks` reference](../reference/gold-checks.md)
-- [climb-from-bronze-to-silver](climb-from-bronze-to-silver.md)
+- [The rules](../reference/rules.md#g3-chain-tests)
+- [Add house rules](add-house-rules.md)

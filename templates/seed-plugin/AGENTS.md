@@ -12,4 +12,4 @@ REPLACE - one or two lines on what this plugin is and the conventions an agent s
 
 ## Build and validate
 
-- Validate conformance: `node scripts/evaluate.mjs .` (once a validation spine is present).
+- Check the plugin: `npx agent-skills-toolkit check .`

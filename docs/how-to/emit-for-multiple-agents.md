@@ -61,9 +61,9 @@ fields" below.
 
 ## 3. Validate
 
-- `npx agent-skills-toolkit` runs S6 (per-target-presence): each declared target must
+- `npx agent-skills-toolkit check . --profile house` runs S6 (manifest per agent): each declared target must
   have its native manifest on disk.
-- U8 warns if a generated manifest's name/version drifts from `library.json` -
+- U8 (manifests agree) fails a manifest with a different version, and warns about a different name -
   regenerate to fix.
 
 ## 4. (Local) round-trip against Codex
@@ -78,7 +78,7 @@ Marketplace catalog generation (publishing many plugins) is a separate, later st
 ## 5. Adopting a plugin with hand-written manifest fields
 
 `askit-migrate`'s adopt mode writes the smallest `library.json` that makes a
-foreign repo gradeable: `name`, `version`, `description` and
+foreign repo checkable: `name`, `version`, `description` and
 `standard`. That thin manifest does not carry `homepage`, `repository`, `license`,
 `author`, `keywords`, or a Codex display name. The repo's existing
 `.claude-plugin/plugin.json` or `.codex-plugin/plugin.json` might already carry

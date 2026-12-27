@@ -30,10 +30,10 @@ This example uses a **genuine past change to the agentskills.io specification**,
     Checks a delta lands on (resolved from docs/reference/universal-checks.md)
       U3  scripts/checks/frontmatter-valid.mjs
           Every component's frontmatter parses and carries a `name` and a `description`
-          Standard sec 3.1 | tier universal | since 0.x | vendor-cited
+          Standard sec 3.1 | core rule | since 0.x | vendor-cited
       U4  scripts/checks/name-matches-dir.mjs
           A component's declared `name` equals its directory in kebab-case
-          Standard sec 3.1 | tier universal | since 0.x | vendor-cited
+          Standard sec 3.1 | core rule | since 0.x | vendor-cited
 
 Exit code `1`.
 

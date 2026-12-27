@@ -16,7 +16,7 @@ If you do nothing, you keep the contract you pinned. That is the whole point of 
 
 **An unpinned plugin gets no migration window.** If your `library.json` has no `standard` field, or its value is not a `MAJOR.MINOR` string, every requirement applies to you at full strength immediately - including the ones introduced in this release.
 
-This is not an oversight and it is not new in 0.13. A plugin that never declared which contract it adopted cannot be graded against the one it adopted, so the tooling grades it against the current one. The fix is one line:
+This is not an oversight and it is not new in 0.13. A plugin that never said which edition it adopted cannot be checked against that edition. The toolkit checks it against the current one. The fix is one line:
 
 ```json
 { "standard": "0.12" }
@@ -38,7 +38,7 @@ A skill directory that your manifest does not list ships but is invisible to ins
 
 If a component declares `metadata.chain` as a **string**, the resulting chain-contract findings were capped at `warn` while the string shape was newly readable. At 0.13 the cap lifts and they are errors like any other chain-contract failure.
 
-**Cost:** make sure `agents/_chain-permitted.yaml` exists and permits every edge your components declare, whichever shape they declare it in.
+**Cost:** make sure `agents/_chain-permitted.yaml` exists and permits every edge your components declare, whichever shape they declare it in. S4 (agent chains) is a house rule, so this applies only when your plugin or your run switches it on.
 
 ### 3. `U14` - plugin-shipped agents may not declare `hooks`, `mcpServers` or `permissionMode`
 
@@ -54,22 +54,22 @@ Claude Code refuses these three fields on an agent shipped inside a plugin, **fo
 
 ## What does NOT change when you adopt 0.13
 
-- **Your own local gate stays your own.** `askit.config.json` still scopes how the gate grades your repository. Per-rule severities, profiles and suppressions all work exactly as before in local mode.
+- **Your own local settings stay your own.** `askit.config.json` still says how the check treats your repository. Per-rule severities, profiles and suppressions all work exactly as before in local mode.
 - **A relaxation never needs a migration.** Removing a requirement cannot make a passing plugin fail, so relaxations ship without a window.
 
 ## Two things that change WITHOUT a pin change, and are outside the promise
 
 Stated plainly, because a guarantee whose exceptions are buried is not a guarantee:
 
-1. **`--strict` grades you against the newest spine by definition**, so it ignores your pin - and from 0.13 it also ignores the ceilings that would otherwise hold a tightening back. If you run `--strict` in your own CI at pin 0.12, `U13` and `S4` will fail there. That is the flag doing what it has always said it does; if you want your pin honoured, do not pass `--strict`.
+1. **`--strict` checks you against the newest edition**, so it ignores your pin. From 0.13 it also ignores the ceilings that would otherwise hold a tightening back. If you run `--strict` in your own CI at pin 0.12, `U13` (skills registered) will fail there. `S4` (agent chains) will fail there too if you switch it on. If you want your pin honoured, do not pass `--strict`.
 
-2. **A published verdict can now fail where it passed.** In `published-verdict` mode, a setting the graded subject wrote about itself can no longer weaken an objective or vendor-cited finding. Through 0.12 such a setting was merely clamped up to a `warn`, which meant turning the mode on could never fail a passing gate. From 0.13 it is discarded, and a subject-owned suppression is cleared rather than merely surfaced.
+2. **A published verdict can now fail where it passed.** In `published-verdict` mode, a setting that the checked plugin wrote about itself can no longer weaken an objective or vendor-cited finding. Through 0.12 such a setting was merely clamped up to a `warn`, which meant turning the mode on could never fail a passing run. From 0.13 it is discarded, and a suppression that the plugin owns is cleared.
 
-   You can still be **stricter** about yourself, and any setting the **grader** supplied is honoured in full. What changed is that a subject cannot grade itself leniently in the one mode built to publish a verdict about it.
+   You can still be **stricter** about yourself, and any setting that the person running the check supplied is honoured in full. What changed is that a plugin cannot be lenient with itself in the one mode built to publish a result about it.
 
 ## How to tell what it will cost you before you commit
 
-Grade yourself against the new spine without changing your pin:
+Check yourself against the newest edition without changing your pin:
 
 ```
 npx agent-skills-toolkit . --strict

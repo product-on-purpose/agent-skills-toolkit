@@ -12,10 +12,10 @@ existing skills and docs pages; it never scaffolds or fixes anything itself.
 
 ## Modes
 - `assess`: survey the adopter's repository read-only (via the `askit-explorer` subagent when the
-  harness can dispatch it, inline otherwise), report the current tier and component inventory, and
-  name which capability regions are untouched.
+  harness can dispatch it, inline otherwise), run the check, report its result, the house rules that
+  are switched on and the component inventory, and name which capability regions are untouched.
 - `plan`: interview briefly, pick the matching doors from the [routing map](../../skills/askit-onboard/references/routing-map.md),
-  and - only after the adopter confirms - write a personalized roadmap to `.askit/onboarding-roadmap.md`
+  put them in order (pass the core rules, choose house rules or none, then new components), and - only after the adopter confirms - write a personalized roadmap to `.askit/onboarding-roadmap.md`
   in the adopter's own repository.
 - `next`: read that roadmap back on a later visit and name exactly one next step, rather than
   re-presenting the whole plan.

@@ -1,16 +1,16 @@
 ---
 title: "askit-build-chain-contract"
-description: "Authors a plugin's chain contract (`agents/_chain-permitted.yaml`, Standard sec 3.6, Convergent tier) - the explicit declaration of which components may invoke which others."
+description: "Authors a plugin's chain contract (`agents/_chain-permitted.yaml`, Standard sec 3.6), the explicit declaration of which components may invoke which others."
 audience: engineer
 level: intermediate
 ---
 
 # askit-build-chain-contract (reference)
 
-Authors a plugin's chain contract (`agents/_chain-permitted.yaml`, Standard sec 3.6, Convergent tier): the explicit declaration of which components may invoke which others.
+Authors a plugin's chain contract (`agents/_chain-permitted.yaml`, Standard sec 3.6): the explicit declaration of which components may invoke which others.
 
 ## Modes
-- `create`: scan `metadata.chain` declarations, author `agents/_chain-permitted.yaml` (one entry per caller), optionally `agents/_pairing.yaml`, evaluate to a clean S4.
+- `create`: scan `metadata.chain` declarations, author `agents/_chain-permitted.yaml` (one entry per caller), optionally `agents/_pairing.yaml`, then run `npx agent-skills-toolkit evaluate . --profile house` until S4 (agent chains) is clean.
 - `improve`: resolve S4 orphans (add the permission) and phantoms (fix/remove the entry, or create the missing component).
 
 ## Rules (sec 3.6)
@@ -21,4 +21,4 @@ Authors a plugin's chain contract (`agents/_chain-permitted.yaml`, Standard sec 
 - The contract is agent-agnostic (one file, no per-target form).
 
 ## Validation
-S4 (`chain-contract` check) flags orphans and phantoms. See the [build-a-chain-contract how-to](../how-to/build-a-chain-contract.md) and [authoring-chain-contracts](../../skills/askit-build-chain-contract/references/authoring-chain-contracts.md).
+S4 (agent chains) flags orphans and phantoms. It is a house rule, so it runs only when the plugin or the run switches it on. See the [build-a-chain-contract how-to](../how-to/build-a-chain-contract.md) and [authoring-chain-contracts](../../skills/askit-build-chain-contract/references/authoring-chain-contracts.md).
