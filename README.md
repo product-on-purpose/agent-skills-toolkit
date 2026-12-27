@@ -240,7 +240,7 @@ The core rules are these:
 - **Manifests.** U8 (manifests agree), U9 (package version), U13 (skills registered) and U17 (marketplace file).
 - **Runtime limits.** U11 (MCP servers), U12 (diagrams), U14 (refused agent fields), U15 (agents folder) and U18 (command size).
 
-The house rules cover the manifest and the root agent guide, per-agent files, chains and hooks, generated files, CI, release notes and docs.
+The house rules cover the manifest and the root agent guide, names and skill descriptions, per-agent files, chains and hooks, generated files, CI, release notes and docs.
 
 To switch house rules on, name them in `askit.config.json` at the root of the plugin. This keeps the core rules and adds G4 (index current) and S3 (component list):
 
@@ -272,10 +272,10 @@ The `askit-build-*` family scaffolds and improves each component type to the Sta
 - **askit-build-command** - create or improve a Claude slash command that maps to a skill, giving it an explicit `/command` entry point.
 - **askit-build-mcp** - author or extend a portable `.mcp.json` server definition and wire the per-target `mcpServers` manifest pointer.
 - **askit-build-hook** - add event-driven hooks that guard tool or session events, inject context, and document failure behavior.
-- **askit-build-chain-contract** - declare permitted inter-component invocations in `agents/_chain-permitted.yaml`; resolves `S4` orphan or phantom findings.
+- **askit-build-chain-contract** - declare permitted inter-component invocations in `agents/_chain-permitted.yaml`; resolves the orphan and phantom findings of `S4` (agent chains).
 - **askit-build-agents-md** - author or sync `AGENTS.md`, the agent navigation entrypoint, aligning it with the component index.
 - **askit-build-output-style** - author or improve a Claude Code output style defining a response mode (Claude-only).
-- **askit-build-workflow** - formalize a recurring multi-skill sequence as a `_workflows` file with ordered steps and exit criteria; resolves `S5` findings.
+- **askit-build-workflow** - formalize a recurring multi-skill sequence as a `_workflows` file with ordered steps and exit criteria; resolves the findings of `S5` (workflow steps).
 - **askit-build-statusline** - author a Claude Code status line script and wire its settings registration (Claude-only).
 - **askit-build-settings** - author per-target settings and permissions, scope least-privilege allowlists, wire env vars, and register hooks.
 

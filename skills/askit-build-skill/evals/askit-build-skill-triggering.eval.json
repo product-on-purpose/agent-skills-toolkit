@@ -8,7 +8,7 @@
     { "query": "write a new skill for summarizing meeting notes", "should_trigger": true },
     { "query": "I want to add a skill that handles Jira ticket triage", "should_trigger": true },
     { "query": "make this skill better", "should_trigger": true },
-    { "query": "raise this skill's conformance level", "should_trigger": true },
+    { "query": "raise this skill's conformance", "should_trigger": true },
     { "query": "fix the U5 description warning on this skill", "should_trigger": true },
     { "query": "rewrite the description so it clears the 0.7 scoring bar", "should_trigger": true },
     { "query": "improve the askit-release skill until it passes the house rules too", "should_trigger": true },

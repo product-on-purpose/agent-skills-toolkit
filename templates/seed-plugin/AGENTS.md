@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Agent navigation entrypoint for this plugin (the agent-facing counterpart to `INDEX.md`).
+Agent navigation entrypoint for this plugin.
 
 ## What this is
 

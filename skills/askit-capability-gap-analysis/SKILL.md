@@ -49,7 +49,7 @@ Does the matrix have a row for this component type, a column for this agent, and
 Two standing obligations, both from the matrix's own audit:
 
 - **Every value carries the agent version it was confirmed against.** The matrix claimed for a long time to be "pinned to specific agent versions" while recording no version anywhere, which is a currency claim with no currency evidence.
-- **Cowork is modelled, but deliberately NOT as a column.** `U6` skips its `computer:` local-artifact scheme and `U11` tolerates its managed-connector pattern, so the gate already accommodates an agent the matrix did not model. The matrix records that in prose rather than a column, because Cowork is not a plugin-distribution target the way Claude Code and Codex are, and the matrix owns that modelling decision. **Do not add the column;** report the gap and let an ADR move the boundary if it should move.
+- **Cowork is modelled, but deliberately NOT as a column.** U6 (links resolve) skips its `computer:` local-artifact scheme and U11 (MCP servers) tolerates its managed-connector pattern, so the gate already accommodates an agent the matrix did not model. The matrix records that in prose rather than a column, because Cowork is not a plugin-distribution target the way Claude Code and Codex are, and the matrix owns that modelling decision. **Do not add the column;** report the gap and let an ADR move the boundary if it should move.
 
 ### 3. Ask the four questions in order, and stop at the first NO
 

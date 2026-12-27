@@ -11,11 +11,16 @@ Retire a component cleanly with `askit-deprecate`.
 
 ## Mark it (deprecate)
 
-Invoke `askit-deprecate` (deprecate mode). Set the component's `status` to `deprecated` in `library.json` (and its frontmatter `metadata.status`), and record `deprecated-by` (the replacement) and `remove-in` (the target plugin version for removal). Point users at the replacement in the component's description. Do not delete it yet.
+Invoke `askit-deprecate` (deprecate mode). Set the component's `status` to `deprecated` in `library.json` (and its frontmatter `metadata.status`). In the same entry of `library.json`, record `deprecated-by` (the replacement) and `remove-in` (the target plugin version for removal). Point users at the replacement in the component's description. Do not delete it yet.
 
 ## Check the contract
 
-Invoke `askit-deprecate` (check mode), or run `npx agent-skills-toolkit check . --profile house`. G6 (retirement details) is a house rule. It confirms every deprecated component declares `deprecated-by` + `remove-in` and that no status is invalid. A deprecated component must keep validating until `remove-in` - the migration window is the point.
+Invoke `askit-deprecate` (check mode), or run `npx agent-skills-toolkit check . --profile house`. Two house rules look at a deprecation:
+
+- G6 (retirement details) reports a deprecated entry in `library.json` without `deprecated-by` or `remove-in`, and a status that is not valid.
+- S8 (status agrees) reports an entry whose status differs from the one in the component's frontmatter.
+
+To keep them on, name both in `askit.config.json`, as [Add house rules](add-house-rules.md) shows. A deprecated component must keep validating until `remove-in`, because users need that time to move.
 
 ## Remove later
 

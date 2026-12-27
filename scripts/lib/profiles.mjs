@@ -4,15 +4,15 @@
 //               without editing source
 // why:          grading against the wrong rubric is the largest source of evaluator noise (linter-vs-judge
 //               note sec 1); a profile removes it up front, deterministically, and is the opt-in home ADR
-//               0028 named for house preferences (a toggle, not a universal law)
+//               0028 named for house preferences (a toggle, not a law for everybody)
 // used-by:      scripts/lib/config.mjs (validates the profile name), scripts/lib/resolve-config.mjs (applies it)
 import { HOUSE_ADVISORY_IDS } from "./advisory-registry.mjs";
 
 // The reqIds whose checks are askit-house conventions (provenance "house"): the askit manifest contract
 // (U1), the repo-root AGENTS.md anatomy file (U2) and the description-quality scorer (U5) - both
-// reclassified from portable to house per ADR 0029 - the entire Convergent set (S1-S8), and the entire
-// Gold set (G1-G10). plain-plugin turns these off so a vanilla plugin is graded only on the portable,
-// vendor-grounded universal checks. Listed as exact reqIds (never a wildcard) so adding a future check does
+// reclassified from portable to house per ADR 0029 - the placement of the header keys (U16), and every S
+// and G rule. plain-plugin turns these off so a vanilla plugin is checked only on the portable,
+// vendor-grounded core rules. Listed as exact reqIds (never a wildcard) so adding a future check does
 // not silently change a profile's meaning; the house-provenance.test.mjs invariant keeps this list in
 // lockstep with the per-check provenance so the two never drift.
 const HOUSE_REQIDS = [

@@ -19,7 +19,7 @@ const passes = (wf, scripts) => g2(plugin(wf, scripts)).length === 0;
 const wf = (runLine) => `name: ci\njobs:\n  build:\n    steps:\n${runLine}\n`;
 
 // ---------------------------------------------------------------------------------------------
-// AC1. The mention cases. E56's documented survivor first - this exact line satisfied a GOLD check.
+// AC1. The mention cases. E56's documented survivor first - this exact line satisfied G2 (check in CI).
 // ---------------------------------------------------------------------------------------------
 
 test("RS-B3/E56: the documented survivor no longer passes", () => {

@@ -91,7 +91,7 @@ export function rewriteTarget(target, srcFileAbs) {
 
   if (isPublicDocMd(repoRel)) {
     // Another published page: base-absolute route, trailing slash (Starlight serves slug/index.html),
-// keep the #anchor. e.g. docs/reference/rules.md -> /agent-skills-toolkit/reference/rules/
+    // keep the #anchor. e.g. docs/reference/rules.md -> /agent-skills-toolkit/reference/rules/
     const slug = repoRel.slice('docs/'.length).replace(/\.mdx?$/, '');
     return `${BASE}/${slug}/${anchor}`;
   }

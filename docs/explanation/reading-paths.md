@@ -8,7 +8,7 @@ tags: [navigation, orientation, reading-path, onboarding, docs-map]
 
 # Reading paths
 
-There are around 70 pages here. Almost nobody should read them in order. This page gives you a route.
+There are more than 80 pages here. Almost nobody should read them in order. This page gives you a route.
 
 Find the row that sounds most like you, read the pages in the order given, and stop when you have what you need. Every route is designed to be useful if you abandon it halfway.
 
@@ -31,10 +31,10 @@ You have ten minutes and a healthy scepticism.
 2. **[How agent-skills-toolkit compares](comparison.md)** - where this sits against the other tools in the space. Verified against primary sources, with the gaps labelled.
 3. **[How the toolkit is validated and improved](validation-and-improvement.md)** - the answer to "how do you know the grader is any good?"
 
-**Then just run it.** Grading costs nothing and takes seconds:
+**Then just run it.** A check costs no tokens and takes seconds:
 
 ```bash
-npx agent-skills-toolkit <any-plugin-path> --profile plain-plugin
+npx agent-skills-toolkit <any-plugin-path>
 ```
 
 ## 2. Non-engineer working with a team that uses it
@@ -64,12 +64,12 @@ You need to read the output, understand the results, and know what you are askin
 
 You have skills already. You want to know where you stand and what it costs.
 
-1. **Grade it first, before reading anything:**
+1. **Check it first, before reading anything:**
    ```bash
    npx agent-skills-toolkit <your-repo> --profile core    # what is broken
    npx agent-skills-toolkit <your-repo> --profile house   # + what every house rule would ask
    ```
-   The gap between those two numbers is the honest scope of the work. On real repos it is often 10x.
+   The first number is what to fix. The second adds every convention you could choose, and on real repos it is often ten times as large.
 2. **[Adopt a foreign repo](../how-to/adopt-a-foreign-repo.md)** - the procedure, using `askit-migrate` to write the minimal manifest and produce a staged plan.
 3. **[Add house rules](../how-to/add-house-rules.md)** - choose the ones that fit the repo.
 4. **[Troubleshoot the gate](../how-to/troubleshoot-the-gate.md)** - when a finding does not make sense.
@@ -78,7 +78,7 @@ You have skills already. You want to know where you stand and what it costs.
 ## 5. Grading a library you do not own
 
 1. **[Core rules and house rules](core-and-house-rules.md)** - which rules are fair to apply to someone else's plugin.
-2. **[Gate configuration](../reference/gate-config.md)** - read the `--profile plain-plugin` section carefully. It grades portable correctness only and writes nothing into their tree.
+2. **[Gate configuration](../reference/gate-config.md)** - read the section on profiles carefully. `--profile core` switches off every house rule that the plugin does not name itself, and the check writes nothing into their tree.
 3. **[Evaluation reports](../reference/evaluation-reports.md)** - generate something shareable rather than pasting terminal output.
 4. **[How the toolkit is validated and improved](validation-and-improvement.md)** - read the calibration section before you send anyone a finding.
 

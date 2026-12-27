@@ -19,7 +19,7 @@ User asked: "Build a complete evidence set for askit-build-statusline - golden e
 
 ## Output
 
-These files live as fenced blocks because creating them for real would change `askit-build-statusline`'s graded component set (Standard sec 7.2). The paths shown are where they would be written.
+These files live as fenced blocks because creating them for real would change `askit-build-statusline`'s own files (Standard sec 7.2). The paths shown are where they would be written.
 
 ---
 
@@ -232,8 +232,8 @@ node -e "const d=JSON.parse(require('fs').readFileSync('<path>','utf8')); consol
 cases: 24 positive: 12 negative: 12
 ```
 
-Run against the scratchpad copy at `C:/Users/jpris/AppData/Local/Temp/claude/.../scratchpad/statusline-trigger.eval.json` - real output, not invented.
+Run against the scratchpad copy at `<scratch>/statusline-trigger.eval.json` - real output, not invented.
 
 ### Link verification
 
-No relative markdown links written in this file. Reference doc paths are cited as inline code (`skills/askit-build-statusline/references/statusline-recipe.md`, `agents/_chain-permitted.yaml`), not as clickable links, so U6 cannot produce a false finding and no path resolution is required.
+No relative markdown links written in this file. Reference doc paths are cited as inline code (`skills/askit-build-statusline/references/statusline-recipe.md`, `agents/_chain-permitted.yaml`), not as clickable links, so U6 (links resolve) cannot produce a false finding and no path resolution is required.

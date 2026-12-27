@@ -10,7 +10,7 @@ One plugin version. Its bump is the MAX of the component bumps since the last re
 - else any component had a MINOR change -> plugin MINOR.
 - else -> plugin PATCH.
 
-`library.json` holds the version (source of truth); `package.json` must equal it (U9). This makes the public version deterministic, not a judgment call.
+`library.json` holds the version (source of truth); `package.json`, if there is one, must equal it, which U9 (package version) checks. This makes the public version deterministic, not a judgment call.
 
 ## CHANGELOG vs RELEASE-NOTES (sec 10.6)
 
@@ -20,7 +20,7 @@ One plugin version. Its bump is the MAX of the component bumps since the last re
 ## Release-readiness gate (ADR 0022)
 
 Before tagging, all must hold (see `docs/internal/RELEASE.md`):
-version consistency (U9), a dated CHANGELOG section, RELEASE-NOTES present, README status current, generated surfaces drift-free (G4), conformance gate green, and the manual Codex round-trip recorded. This toolkit's own repository runs these checks with `scripts/release-ready.mjs`, which the npm package does not contain.
+version consistency (U9), a dated CHANGELOG section, RELEASE-NOTES present, README status current, generated files up to date, conformance gate green, and the manual Codex round-trip recorded. G4 (index current) sees a stale `INDEX.md`, and U8 (manifests agree) sees a wrong name or version in a native manifest. Nothing compares the rest of the manifests, so generate them again and look at `git diff`. This toolkit's own repository runs these checks with `scripts/release-ready.mjs`, which the npm package does not contain.
 
 ## Marketplace timing
 

@@ -6,6 +6,8 @@ The bar for a conformant chain contract (Standard sec 3.6). S4 (agent chains), a
 
 A chain contract is required if and only if a component invokes another. A plugin with no inter-component invocation ships NO `_chain-permitted.yaml` - empty governance files are not conformance, they are noise. The contract binds exactly when there is an invocation to make safe.
 
+S4 is stricter in one case. As soon as the plugin has a workflow, S4 asks for the file, whether or not a component calls another. If none does, a file with only `{}` satisfies it.
+
 ## Format
 
 `agents/_chain-permitted.yaml`, one entry per caller:
@@ -33,6 +35,7 @@ S4 still reads `metadata.chain` written as a YAML list (unchanged), and the lega
 
 - **Orphan:** a `chain:` invocation in a component's frontmatter that is not permitted by the contract. Fix: add the `caller: [callee]` line.
 - **Phantom:** a contract entry naming a component that does not exist on disk. Fix: correct the name, remove the stale entry, or create the component.
+- **Missing file:** a component declares a `chain:`, or the plugin has a workflow, and the contract does not exist. S4 then gives this one error and no orphans. Fix: write the file.
 
 ## Severity of a STRING-shaped finding (ADR 0041, scheduled tightening)
 

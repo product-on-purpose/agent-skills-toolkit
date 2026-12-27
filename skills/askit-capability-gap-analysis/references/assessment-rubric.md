@@ -26,9 +26,9 @@ Each looked obviously right before it was measured. **If a recommendation depend
 
 ### Building for a population of zero
 
-The counterweight, and it cuts the other way. `E44` records a capability finding that is real, correctly analysed, and **deliberately not built**: `U5` should key off invocation control rather than component type, and the measured population declaring the relevant frontmatter is **0 of 2435 skills**. It is filed with a stated trigger - re-measure when either field appears in a corpus - rather than closed.
+The counterweight, and it cuts the other way. `E44` records a capability finding that is real, correctly analysed, and **deliberately not built**: `U5` (description score) should key off invocation control rather than component type, and the measured population declaring the relevant frontmatter is **0 of 2435 skills**. It is filed with a stated trigger - re-measure when either field appears in a corpus - rather than closed.
 
-A preventive rule is sometimes still right. `U17` shipped for a population of zero because it closed a routing hole where an author's file was read by nothing. **The distinction is whether the defect is silent**: a hole that produces no signal is worth pre-empting, and a capability nobody uses yet is worth waiting on.
+A preventive rule is sometimes still right. `U17` (marketplace file) shipped for a population of zero because it closed a routing hole where an author's file was read by nothing. **The distinction is whether the defect is silent**: a hole that produces no signal is worth pre-empting, and a capability nobody uses yet is worth waiting on.
 
 ## Severity, and why it is deliberately coarse
 

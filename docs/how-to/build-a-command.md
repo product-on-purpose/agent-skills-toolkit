@@ -1,6 +1,6 @@
 ---
 title: "Build a command"
-description: "A walkthrough of creating a conformant `commands/<name>.md` slash command, wiring"
+description: "Create a `commands/<name>.md` slash command, wire it to its backing skill, and pass the two house rules that check it."
 audience: engineer
 level: intermediate
 ---
@@ -8,7 +8,8 @@ level: intermediate
 # How to build a command
 
 A walkthrough of creating a conformant `commands/<name>.md` slash command, wiring
-it to its backing skill, and reaching 0 S3/S7 errors.
+it to its backing skill, and passing the two house rules that check it: S3 (component list)
+and S7 (command mapping).
 
 ## When to add a command
 
@@ -71,15 +72,15 @@ Add the command to `library.json` under `components.commands`:
 
 S3 checks that every on-disk `commands/<name>.md` is declared here and that every
 declared entry exists on disk. An undeclared command or a dangling declaration both
-fail S3.
+fail S3. The rule compares names only, so check the `path` yourself.
 
 ## 3. Validate
 
     npx agent-skills-toolkit evaluate . --json --profile house
 
-Look at the findings array. An S3 error means `components.commands` is out of sync
-with disk - check the declared name and path match exactly. An S7 error has three
-forms:
+Both rules are house rules, so the command adds `--profile house`. Look at the findings
+array. An S3 error means that `components.commands` is out of sync with disk: compare the
+declared names with the file names. An S7 error usually has one of three forms:
 
 - `missing "description"` - the frontmatter `description` is absent or empty; fill it.
 - `must declare "maps-to"` - the `maps-to` key is absent or empty; add it.
@@ -94,8 +95,8 @@ Iterate until no finding names your command. The rest of the list is house rules
 ## 4. Codex parity note
 
 Because Codex realizes a command as its backing skill (Standard sec 3.2), no Codex
-artifact exists for the command itself. The backing skill's entry in `.codex-plugin/plugin.json`
-is the Codex form. `askit-build-command` never calls `gen-manifest.mjs` for the
+artifact exists for the command itself. The Codex form is the backing skill, in the folder
+that `.codex-plugin/plugin.json` points to. `askit-build-command` never calls `gen-manifest.mjs` for the
 command; the plugin-level manifests (`.claude-plugin/` and `.codex-plugin/`) are
 unaffected. Run `gen-manifest.mjs --target=all` only when the backing skill itself
 changes, not when you add a command.

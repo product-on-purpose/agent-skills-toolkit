@@ -4,7 +4,7 @@
 //               when the path is under .claude-plugin/ or .codex-plugin/, or is INDEX.md; exits 0
 //               on a malformed payload so a hook bug cannot wedge the session.
 // why:          .claude-plugin/, .codex-plugin/, and INDEX.md are generator output (gen-manifest.mjs
-//               and gen-index.mjs); hand-editing them is a G4 error because the next generate run
+//               and gen-index.mjs); an edit by hand is lost, because the next generate run
 //               overwrites the file silently, discarding any manual changes without warning.
 // used-by:      hooks/hooks.json (PreToolUse, matcher Write|Edit|NotebookEdit); documented in hooks/README.md.
 
@@ -70,7 +70,7 @@ async function main() {
 
   const reason =
     `Blocked: '${filePath}' is inside ${gen.dir}, which is generator output. ` +
-    `Hand-editing generator-managed files is a G4 error: the next generate run will overwrite ` +
+    `Do not edit it by hand: the next generate run will overwrite ` +
     `your changes silently. To update, edit the source and regenerate: ${gen.generator}`;
 
   process.stdout.write(

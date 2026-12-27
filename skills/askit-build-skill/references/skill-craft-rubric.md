@@ -7,7 +7,7 @@ The procedure that dispatches it is in [the skill itself](../SKILL.md); the conf
 top of is [the authoring guide](authoring-guide.md) and [STANDARD.md](../../../STANDARD.md).
 
 Everything produced against this rubric is **advisory**. It is rendered beside the verdict through
-`evaluate.mjs --report=review` and cannot change the result or the exit code
+`npx agent-skills-toolkit evaluate --report=review` and cannot change the result or the exit code
 (ADR 0037, the craft pass). Nothing is edited without the user's consent, and only the mechanical
 subset is ever offered for an automatic fix.
 
@@ -29,7 +29,7 @@ subset is ever offered for an automatic fix.
 ### 1. Description and trigger quality
 
 The description is the only thing an agent reads when deciding whether to load the skill, so a weak
-one makes a good skill invisible. The deterministic scorer (U5) is a heuristic: it rewards an action
+one makes a good skill invisible. The deterministic scorer, U5 (description score), is a heuristic: it rewards an action
 verb, a use-when clause, and length. A description can score 1.00 and still be useless.
 
 Judge:
@@ -83,7 +83,7 @@ Progressive disclosure works only if the depth is findable. Judge:
 
 Every line in `SKILL.md` is paid for on every load. Judge:
 
-- Is the body well inside the budget (U7 warns above 500 lines), and is what is there load-bearing?
+- Is the body well inside the budget (U7, body length, warns above 500 lines), and is what is there load-bearing?
 - Is there restatement: the description repeated as an opening paragraph, a step explained twice, a
   preamble that says what the skill is about to say?
 - Would moving a block into `references/` cost nothing at the point of use? If so, move it.

@@ -12,10 +12,10 @@
 - `checks`: one entry per rule, `{ reqId, id, kind, outcome }`. `kind` is "core" or "house". `outcome` is "pass", "warn", "fail", "not-applicable", "not-run" or "waived-by-pin"
 - `findings`: one entry per finding, with `reqId`, `severity`, `effectiveSeverity`, `message` and `file`
 - `byRule`: the same findings, grouped by rule ID
-- `profile`, `mode`: which settings applied
+- `profile`, `mode`: which settings applied. The report uses the older names: `plain-plugin` for the profile `core`, and `askit-library` for `house`. A run that finds nothing to check has neither field
 - `health`, `advisoryFindings`: information beside the result, which never changes it
 
-**Read `effectiveSeverity`, not `severity`.** The list also contains what a house rule found although nobody asked for that rule. Such a finding has the `effectiveSeverity` "off". It is not part of the result, so do not report it as a defect. An `effectiveSeverity` of "error" fails the check, and "warn" is shown and does not fail it. A finding with `suppressed: true` was waived.
+**Read `effectiveSeverity`, not `severity`.** The list also contains what a house rule found although nobody asked for that rule. Such a finding has the `effectiveSeverity` "off". It is not part of the result, so do not report it as a defect. An `effectiveSeverity` of "error" fails the check, and "warn" is shown and does not fail it. A finding with `suppressed: true` was waived. A finding with `operator: true` names a mistake in the command, the folder or the settings. When the result is "could-not-run", its message says what to correct.
 
 A single skill has no `library.json`, so only the core rules for a single skill run, plus the ones that the command asks for.
 
@@ -39,7 +39,7 @@ The renderer adds no finding, runs no model, and never changes the result or the
 `npx agent-skills-toolkit evaluate <path> --report=<conformance|release>` selects what the chosen format renders:
 
 - `conformance` (default): the report above.
-- `release`: the same report, with a deterministic go / no-go for a release on top. It says go only when the check passes, the manifests that carry a version agree, and a `RELEASE-NOTES.md` is present.
+- `release`: the same report, with a deterministic go / no-go for a release on top. It says go only when three things are true. The check passes. `library.json`, `package.json`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` all exist and carry the same version. A `RELEASE-NOTES.md` is present. So a plugin without one of the four files always gets a no-go, even if it never needed that file.
 
 Combine with `--format` and `--out`, for example `--report=release --format=html --out release.html`.
 

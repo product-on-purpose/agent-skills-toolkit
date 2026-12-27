@@ -28,7 +28,7 @@ title: "Source record - Codex"
 
 ## Known asymmetries this surface establishes
 
-Recorded here because they are the load-bearing Codex facts, and because two of them are why several tier boundaries sit where they do.
+Recorded here because they are the load-bearing Codex facts, and because two of them are why several rules and component groups are drawn where they are.
 
 - **Codex ingests components ONLY via `.codex-plugin/plugin.json`.** Listing a component is not ingesting it, which is why round-trip tests must verify discovery rather than presence.
 - **Codex plugins ship skills, hooks and MCP servers, but NOT subagents.** Subagents are `config.toml` only; the plugin manifest has no `agents` field. **Established by round-trip experiment, then corroborated by a vendor list that contains no subagents.**

@@ -16,15 +16,15 @@ When the user asks to create, scaffold, write, or improve a Claude Code output s
 
 ## create mode
 1. Brief interview: the style's purpose (when Claude should use it), the response shape it enforces (structure, tone, length), and any required elements. Skip if in context.
-2. Scaffold the output-style markdown (copy `templates/output-style.md`): a name, a description of when it applies, and the response-formatting instructions.
+2. Scaffold `output-styles/<name>.md` (copy [`templates/output-style.md`](../../templates/output-style.md)): a name, a description of when it applies, and the response-formatting instructions.
 3. Declare `agent-targets: [claude]` (Claude-only) and state the asymmetry plainly; do not emit a Codex artifact.
 4. Register it in `library.json` `components.outputStyles` as `{ name, version, status }`.
-5. Evaluate (`npx agent-skills-toolkit evaluate . --json --profile house`).
+5. Run `npx agent-skills-toolkit check .` to see that the plugin still passes. No rule reads an output style, so compare the file yourself with the required elements in the reference.
 
 ## improve mode
-1. Run evaluate and read findings.
+1. Read the style against the required elements in the reference. No rule does this for you.
 2. Tighten the description (when-to-use) and the formatting instructions; remove ambiguity about when the style applies and what it requires.
-3. Re-run to confirm.
+3. Run `npx agent-skills-toolkit check .` to see that the plugin still passes.
 
 ## Scope
 Claude-only (sec 2.3). The build SKILL is portable, but the artifact it produces runs only on Claude Code; state this clearly rather than silently emitting nothing for other targets (the F-06 expectation-setting principle). Output styles exist on one agent only.

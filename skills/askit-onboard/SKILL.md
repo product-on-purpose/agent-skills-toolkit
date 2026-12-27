@@ -50,14 +50,14 @@ pages that are actually on disk under [`docs/how-to/`](../../docs/how-to/README.
    way, the question is the same: does a `library.json` exist, which component types are present and
    where, which `agent-targets` are declared, and which house rules does `askit.config.json` name.
 3. Run `npx agent-skills-toolkit check <repo>` to get the result and the findings rather than
-   re-deriving them. This works without a `library.json`. If the result is "Could not run",
-   nothing was found in the standard folders: an empty repo goes to `askit-init-plugin`, and a repo with
-   skills in other folders goes to `askit-migrate`. This skill reads that state, it does not write the
-   fix.
+   re-deriving them. This works without a `library.json`. If the result is "Could not run", read the
+   message. If it says that nothing was found, an empty repo goes to `askit-init-plugin`, and a repo
+   with skills in other folders goes to `askit-migrate`. If it names a setting in `askit.config.json`,
+   tell the adopter which one to correct. This skill reads that state, it does not write the fix.
 4. Report: the result line as written, which house rules are switched on (none is a normal answer), the
-   component inventory, and which capability-map regions
-   (per `askit-capability-advisor` / `askit-capability-gap-analysis`, if already run) the adopter has
-   and has not touched. This is the read-only survey; it produces no file.
+   component inventory, and which capability-map regions (per `askit-capability-advisor` /
+   `askit-capability-gap-analysis`, if already run) the adopter has and has not touched.
+   This is the read-only survey; it produces no file.
 
 ## plan mode
 1. Run (or reuse a fresh) `assess`, so the plan is grounded in the adopter's actual state rather than a
@@ -67,8 +67,9 @@ pages that are actually on disk under [`docs/how-to/`](../../docs/how-to/README.
    than the core rules), how much time do they have, and which of the doors in
    [references/routing-map.md](references/routing-map.md) sound relevant. Skip questions whose answers
    are already in context.
-3. Pick the matching doors and sequence them into an ordered roadmap. If the plugin does not pass the
-   core rules, passing them is the first step. The choice of house rules is a step of its own and comes
+3. Pick the matching doors and sequence them into an ordered roadmap. If there is no plugin yet, the
+   first step is `askit-init-plugin`. If the plugin does not pass the core rules, passing them is the
+   first step. The choice of house rules is a step of its own and comes
    after it: `askit-migrate` (plan mode) helps to choose, and choosing none completes the step. New
    components and house rules for them come last. For each step, name the skill or
    docs page that does it (never this skill), a one-line reason it is next, and what "done" looks like

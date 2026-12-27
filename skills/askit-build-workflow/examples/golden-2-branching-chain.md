@@ -44,13 +44,13 @@ steps:
 
 **Step 1: `askit-migrate` (assess mode)**
 
-Input: the foreign plugin root path. If the repo has no `library.json`, run `askit-migrate` adopt mode first to scaffold the minimal manifest, then restart at step 1.
+Input: the foreign plugin root path. The check needs no `library.json`, so the repo can be assessed as it is.
 
 Output: a gap report listing which rules fail and why, the core rules first and then the house rules the maintainer wants. The report includes a count of errors in skills.
 
 Artifact handed on: the count `skill_errors: N`, plus the list of skill directories that have errors.
 
-Exit criterion: the gap report is produced (exit 0 from `askit-migrate` assess). If the report cannot be produced because `library.json` is absent or unparseable, run `askit-migrate` adopt mode and re-run step 1.
+Exit criterion: the gap report is produced, with a result of Pass, Pass with warnings or Fail. If the result is "Could not run", read the message, correct what it names, and re-run step 1.
 
 Failure: if the repo structure is too non-standard for `askit-migrate` to map (for example, no `skills/` directory at all), halt and surface the raw directory listing to the maintainer before attempting any further assessment.
 
@@ -64,7 +64,7 @@ Output: an updated `SKILL.md` without those errors.
 
 Artifact handed on: the list of improved skill paths (one path per invocation; iterate over all skills with failures).
 
-Inter-component invocation: `askit-build-skill` dispatches `askit-skill-author` for the drafting work. This is a real inter-component invocation. `askit-build-skill` declares `metadata.chain: askit-skill-author, askit-reviewer` (a comma-separated string, the recommended shape) in its own frontmatter, and `agents/_chain-permitted.yaml` permits the edge under `askit-build-skill: [askit-skill-author, askit-reviewer]`. S4 enforces this: if the frontmatter declares the edge but the contract entry is missing or incomplete, S4 emits an orphan error. This invocation is governed; no additional contract entry is required in the adopting plugin's contract for a call that `askit-build-skill` governs internally.
+Inter-component invocation: `askit-build-skill` dispatches `askit-skill-author` for the drafting work. This is a real inter-component invocation. `askit-build-skill` declares `metadata.chain: askit-skill-author, askit-reviewer` (a comma-separated string, the recommended shape) in its own frontmatter, and `agents/_chain-permitted.yaml` permits the edge under `askit-build-skill: [askit-skill-author, askit-reviewer]`. The house rule S4 (agent chains) enforces this: if the frontmatter declares the edge but the contract entry is missing or incomplete, S4 emits an orphan error. This invocation is governed; no additional contract entry is required in the adopting plugin's contract for a call that `askit-build-skill` governs internally.
 
 Exit criterion: from the plugin root, `npx agent-skills-toolkit evaluate skills/<name>` reports 0 errors for the improved skill. Repeat for each skill in the failure list from step 1 before moving to step 3.
 
@@ -88,7 +88,7 @@ Assess must precede fix: you cannot know which skills to improve until you have 
 
 ## Why the frontmatter lists all three steps
 
-S5 validates only that each named skill exists on disk. Listing all three lets the gate confirm every skill is present regardless of which branch the runner takes. The branch logic lives in the body, not in the frontmatter; S5 does not read the body.
+S5 (workflow steps) validates only that each named skill exists on disk. Listing all three lets the gate confirm every skill is present regardless of which branch the runner takes. The branch logic lives in the body, not in the frontmatter; S5 does not read the body.
 
 ## Exit criteria
 
@@ -111,7 +111,7 @@ This entry already exists in this toolkit's `agents/_chain-permitted.yaml`. The 
 - **Inter-component invocation documented correctly (sec 3.4, 3.6):** step 2's body calls out exactly what S4 does and why: `askit-build-skill` has `metadata.chain: askit-skill-author, askit-reviewer` (string form) in its frontmatter; the contract has the matching entry; S4 enforces the edge. The workflow author does not need to add a new contract entry, but the body makes the invocation visible so a reader knows the arc is not purely runner-driven.
 - **`agent-targets: [claude]` narrowed honestly (sec 3.4):** step 2 uses `askit-build-skill`, which dispatches `askit-skill-author` as a subagent. Codex plugins cannot ship subagents (sec 3.3). Narrowing `agent-targets` to `[claude]` is accurate; copying `[claude, codex]` from the template would misrepresent the arc's capabilities.
 - **Body exit criteria are evaluable (craft doc):** "0 errors for the improved skill" and "no error in the report names a skill" are conditions a reader can check. "The step is done" is not.
-- **S5 (workflow-skills) would pass:** every skill in `steps` exists on disk. Verified by hand below.
+- **S5 would pass:** every skill in `steps` exists on disk. Verified by hand below.
 
 ## Verification
 

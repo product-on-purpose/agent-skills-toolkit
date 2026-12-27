@@ -160,7 +160,7 @@ test("isolateChangelogSection: returns null when the version heading is not pres
 //
 // Collects EVERY "| Tests |" row via matchAll, never just the first (round-6 adversarial review,
 // Finding 1: the identical first-match-only defect that round-5 fixed in check-readme-version.mjs's
-// tier-claim scan was reintroduced here, in a brand-new file, in the same commit).
+// claim scan was reintroduced here, in a brand-new file, in the same commit).
 
 test("isolateStatusTestsRows: finds the row whose first cell is exactly \"Tests\"", () => {
   const status = "| Fact | Value |\n|---|---|\n| Version | 1.10.1 |\n| Tests | 682, 0 failures (measured 2026-08-11) |\n| Spine | 30 checks |\n";

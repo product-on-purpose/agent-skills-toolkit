@@ -51,13 +51,13 @@ The report resolves every `reqId` to its check module, Standard section, kind (c
 Two outputs deserve attention:
 
 - **`touches: no check encodes this today`** is the most interesting line the tool prints. The upstream names something the gate is blind to. That is a candidate new check, not a bug.
-- A delta on a `house`-provenance check (`U2`, `U5`) is weaker evidence than one on `vendor-cited` or `objective`, because a house rule was never claimed to mirror upstream.
+- A delta on a house rule, such as U2 (root agent guide) or U5 (description score), is weaker evidence than one on `vendor-cited` or `objective`, because a house rule was never claimed to mirror upstream.
 
 ### 4. Draft the ADR, and stop
 
     npm run standards-watch -- --adr-draft --adr-number NNNN > docs/internal/decisions/NNNN-<slug>.md
 
-Pick `NNNN` as the next free number in `docs/internal/decisions/`. The skeleton fills the evidence (artifacts, blob SHAs, the delta table, the burndown policy) and leaves every judgment section marked `TO BE COMPLETED`. Complete those, following [askit-decision](../askit-decision/SKILL.md) conventions: MADR structure, a `## TL;DR` immediately under the title (`G10` requires it), `Status: Proposed`.
+Pick `NNNN` as the next free number in `docs/internal/decisions/`. The skeleton fills the evidence (artifacts, blob SHAs, the delta table, the burndown policy) and leaves every judgment section marked `TO BE COMPLETED`. Complete those, following [askit-decision](../askit-decision/SKILL.md) conventions: MADR structure, a `## TL;DR` immediately under the title, because G10 (docs sections) looks for that heading, `Status: Proposed`.
 
 Per delta, the ADR must say which of three outcomes applies:
 

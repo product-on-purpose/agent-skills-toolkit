@@ -30,7 +30,7 @@ Four things become effective the moment you pin `0.13`. Each is a `warn` until t
 
 ### 1. `U13` - every skill on disk must be registered
 
-A skill directory that your manifest does not list ships but is invisible to installers; a registered skill with no directory cannot be delivered. This was introduced at 0.12 as a warning, on a published schedule, and 0.13 is the version it was scheduled to gate at.
+`U13` (skills registered) is a core rule. A skill directory that your manifest does not list ships but is invisible to installers; a registered skill with no directory cannot be delivered. This was introduced at 0.12 as a warning, on a published schedule, and 0.13 is the version it was scheduled to gate at.
 
 **Cost:** register every `skills/<name>/` in `library.json` `components.skills[]` (or in your `.claude-plugin/marketplace.json` catalog), and remove entries that point at nothing.
 
@@ -42,13 +42,15 @@ If a component declares `metadata.chain` as a **string**, the resulting chain-co
 
 ### 3. `U14` - plugin-shipped agents may not declare `hooks`, `mcpServers` or `permissionMode`
 
-Claude Code refuses these three fields on an agent shipped inside a plugin, **for security reasons**, in the vendor's own words. The field is refused rather than ignored, and nothing tells the author - so an agent carrying one has configured something that is simply not in effect.
+`U14` (refused agent fields) is a core rule. Claude Code refuses these three fields on an agent shipped inside a plugin, **for security reasons**, in the vendor's own words. The field is refused rather than ignored, and nothing tells the author - so an agent carrying one has configured something that is simply not in effect.
 
 **Cost:** remove the field from the agent's frontmatter under `agents/`. If you genuinely need the behaviour, move it to a surface the runtime supports for plugins - a hook file, an MCP server declaration, or the consuming project's own settings - rather than the agent.
 
 ### 4. `library.json` gains an optional `selfValidation` field, and an unrecognised value is a finding
 
 `selfValidation` is a closed enum of `"vendored"` or `"npx"`, and **absent means `"npx"`**. It selects which self-validation command a generated `INDEX.md` names. Before 0.13 an unknown `library.json` field was simply ignored, so an arbitrary value was harmless; from 0.13 an unrecognised value is a finding.
+
+`U1` (library manifest) reports it. That is a house rule, so the finding appears only when your plugin or your run switches `U1` on.
 
 **Cost:** none, unless you already wrote a `selfValidation` value that is neither of the two. Most plugins should omit the field entirely.
 
@@ -75,7 +77,9 @@ Check yourself against the newest edition without changing your pin:
 npx agent-skills-toolkit . --strict
 ```
 
-Every finding that appears only under `--strict` is a finding that adopting 0.13 would make real. Fix those, then raise the pin.
+Every finding that is an error only under `--strict` is one that your pin holds back today. The newest edition is later than 0.13, so the list can hold more than 0.13 asks for.
+
+To see 0.13 alone, set `standard` to `0.13` in a working copy and run the check there without `--strict`. Fix what it reports, then raise the pin.
 
 If you would rather see the debt without the strictness, the ordinary run already reports it: any finding held back by your pin is listed as **Standard debt**, with the version at which it comes due.
 

@@ -18,7 +18,9 @@ export default defineConfig({
   // GitHub Pages project hosting: https://<org>.github.io/<repo>. The base path MUST be
   // present or project-page assets 404 (see docs-site-recipe.md).
   site: 'https://product-on-purpose.github.io',
-  base: '/agent-skills-toolkit', redirects: astroRedirects(),
+  base: '/agent-skills-toolkit',
+  // The addresses of pages that are gone. The map and its reason are in scripts/redirects.mjs.
+  redirects: astroRedirects(),
   integrations: [
     // astro-mermaid MUST come before starlight (integration-order rule). autoTheme follows
     // Starlight's light/dark. Brand the diagram line color (#5C7CFA) + system-ui font per the

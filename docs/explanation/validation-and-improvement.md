@@ -72,7 +72,7 @@ The toolkit has two layers, and the separation between them is deliberate.
 
 The eval-run loop is not theoretical. Recent releases came directly out of it:
 
-- **Grade a plugin you do not own, honestly (v1.5.0).** A single flag grades a third-party plugin on portable correctness only, without imposing the toolkit's house conventions. Pointed at a large public library, the result dropped from a wall of "you are missing our scaffolding" noise to the one finding that was a real defect.
+- **Check a plugin you do not own, honestly (v1.5.0).** A single flag made the toolkit check a third-party plugin on portable correctness only, without imposing its house conventions. That is the default today, and no flag is needed. Pointed at a large public library, the result dropped from a wall of "you are missing our scaffolding" noise to the one finding that was a real defect.
 - **Fewer false alarms on well-built plugins (v1.5.1-v1.5.2).** Several checks were recalibrated against real corpora so that good work stops collecting cosmetic warnings. The description-quality check alone went from flagging strong descriptions in bulk to flagging only the genuinely weak ones, measured across five real libraries.
 - **Honest, measured costs (v1.5.1-v1.5.2).** A reference page now states what an evaluation costs in plain numbers: the result and the report are free, and only the optional AI review uses a model, with the tradeoffs measured rather than guessed.
 
@@ -82,7 +82,7 @@ The eval-run loop is not theoretical. Recent releases came directly out of it:
 
 ### Self-grading, for engineers
 
-This is dogfooding enforced as a release gate. `npx agent-skills-toolkit .` exits non-zero on any error, the build requires it, and the suite of 400-plus tests includes a self-conformance check.
+This is dogfooding enforced as a release gate. `npx agent-skills-toolkit .` exits non-zero on any error, the build requires it, and the test suite includes a self-conformance check.
 
 The `G` rules (`G1`-`G10`) are non-vacuous: they check real artifacts (a real hook, generated index, release notes, source docblocks), not empty placeholders. "Pass: 13 core rules, and all 22 house rules this plugin chose" is a build status, not a brochure line.
 
@@ -90,7 +90,7 @@ The `G` rules (`G1`-`G10`) are non-vacuous: they check real artifacts (a real ho
 
 Each run is recorded with its target (pinned to a commit), the model and effort used, the measured token cost, and the findings, in a tracked evaluation-run record.
 
-Findings that warrant a change become an ADR plus a test-first fix; findings that do not are recorded with the reason. A calibration changes *how* a check fires, never *what* the standard requires, so a plugin graded the default way never moves.
+Findings that warrant a change become an ADR plus a test-first fix; findings that do not are recorded with the reason. A calibration changes *how* a check fires, never *what* the Standard requires.
 
 ---
 

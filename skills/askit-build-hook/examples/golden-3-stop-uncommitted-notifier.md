@@ -38,7 +38,7 @@ Registration entry for `hooks/hooks.json`:
 }
 ```
 
-Note: no `matcher` field. The `G1` check requires a matcher only on `PreToolUse` and `PostToolUse`; writing one on `Stop` would mislead a reader into thinking the hook is scoped when it is not.
+Note: no `matcher` field. The house rule `G1` (hook write-ups) requires a matcher only on `PreToolUse` and `PostToolUse`; writing one on `Stop` would mislead a reader into thinking the hook is scoped when it is not.
 
 Sibling script: `golden-3-stop-uncommitted-notifier.mjs`
 

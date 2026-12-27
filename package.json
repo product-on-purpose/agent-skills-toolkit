@@ -55,7 +55,6 @@
     "!scripts/lib/stated-counts.mjs",
     "!scripts/lib/rule-text.mjs",
     "!scripts/lib/standards-watch.mjs",
-    "!scripts/lib/rule-text.mjs",
     "!scripts/lib/vendor-watch.mjs",
     "!scripts/lib/release-ready.mjs",
     "!scripts/lib/release-notes-section.mjs",

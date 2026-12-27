@@ -34,7 +34,7 @@ const ORPHAN_ROOT = path.join(FIXTURES, "anti/chain-string-orphan-rules-error");
 // graded against the one it adopted. The last test in this file measures exactly that, so the property
 // is covered rather than merely asserted in a plan.
 
-test("E2E: string-shaped missing-contract finding, rules.S4 = error: exitCode 0, tier unchanged from the no-override baseline", () => {
+test("E2E: string-shaped missing-contract finding, rules.S4 = error: exitCode 0, result unchanged from the no-override baseline", () => {
   const ctx = loadPlugin(MISSING_CONTRACT_ROOT);
   const withOverride = runGate(MISSING_CONTRACT_ROOT, ctx);
   assert.equal(withOverride.exitCode, 0, "the migration cap must hold the string-shaped finding at warn despite rules.S4 = error");

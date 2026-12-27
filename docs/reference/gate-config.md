@@ -10,7 +10,7 @@ tags: [gate, config, profiles, suppressions, provenance]
 
 > **For a plugin with a `tier`, this page describes the version after 1.24.0, which is not released yet.** In 1.24.0 the `tier` still switches house rules on. For a plugin without one, this page describes 1.24.0 too, except that 1.24.0 crashes on a few odd values, such as a list as the `file` of a suppression.
 
-By default the check runs the 13 core rules, and none of the 22 house rules ([the rules](rules.md) lists both). An **optional** `askit.config.json` at the plugin root changes that without editing source: switch a house rule on, turn a rule down or off, or durably waive a known finding. A `tier` in `library.json` switches no rule on or off: tiers are retired, and version 1.24.0 was the last one that chose rules by the field ([Drop the tier](../how-to/drop-the-tier.md)). It has one effect left, on some mistakes in this file, and the next major version removes that too ([Schema](#schema)). The configuration is consumer-side and is NOT part of the plugin contract (STANDARD.md sec 7.7): a plugin is conformant or not independent of how a grader is configured.
+By default the check runs the 13 core rules, and none of the 22 house rules ([the rules](rules.md) lists both). An **optional** `askit.config.json` at the plugin root changes that without editing source: switch a house rule on, turn a rule down or off, or durably waive a known finding. A `tier` in `library.json` switches no rule on or off: tiers are retired, and version 1.24.0 was the last one that chose rules by the field ([Drop the tier](../how-to/drop-the-tier.md)). It has one effect left, on some mistakes in this file, and the next major version removes that too ([Schema](#schema)). The configuration is consumer-side and is NOT part of the plugin contract (STANDARD.md sec 7.7): a plugin conforms or not, however the person running the check sets it up.
 
 ## Schema
 
@@ -31,7 +31,11 @@ By default the check runs the 13 core rules, and none of the 22 house rules ([th
 
 All keys are optional; an absent file, an empty `{}`, or any absent key falls back to the documented default. A malformed file is surfaced as a finding, never a crash.
 
-**A problem in this file is an OPERATOR error, not a conformance defect of the plugin.** `askit.config.json` selects the rubric; it is not part of what is being checked.
+**A problem in this file is an OPERATOR error, not a conformance defect of the plugin.** `askit.config.json` selects the rubric; it is not part of what is being checked. Every finding about this file is labelled `[operator/...]` and is never counted as an error of the plugin, in either CLI.
+
+Most problems stop the run, such as a file that is not valid JSON, or a setting the check does not know. The rubric in force is then not the one you selected. So the run exits **2**, this CLI's code for an operator error, and not 1, which would say that the plugin failed. Both CLIs treat a broken rubric this way.
+
+The two CLIs differ by design in what they read. `check.mjs` is for one plugin. For the folder of a single skill it exits 2 and names `evaluate.mjs`, which checks such a folder. It checks a folder with a catalogue of plugins as a plugin of its own, without its members; `evaluate.mjs` checks the members. This is how the two commands work, and not a requirement of the Standard.
 
 Stated precisely, because the two CLIs report differently and one of them is not finished:
 
@@ -74,9 +78,9 @@ The text output counts errors from core rules apart from errors from house rules
 
 A profile selects a base severity map applied before `rules`. The built-in profiles:
 
-- **`core`** (also `plain-plugin`; the default): the 13 core rules, which are portable and grounded in what the vendors document. The house rules are turned off - the manifest contract (`U1`, library manifest), the root `AGENTS.md` anatomy (`U2`, root agent guide), the description scorer (`U5`), the placement of metadata (`U16`, header placement), the `S` rules (`S1-S8`) and the `G` rules (`G1-G10`) (ADR 0029, U2 and U5 became house rules). `U4` (name matches folder) warns. Use this to check a plain Claude Code or Codex plugin as itself.
+- **`core`** (also `plain-plugin`; the default): the 13 core rules, which are portable and grounded in what the vendors document. The house rules are turned off - the manifest contract (`U1`, library manifest), the root `AGENTS.md` anatomy (`U2`, root agent guide), the description scorer (`U5`, description score), the placement of metadata (`U16`, header placement), the `S` rules (`S1-S8`) and the `G` rules (`G1-G10`) (ADR 0029, U2 and U5 became house rules). `U4` (name matches folder) warns. Use this to check a plain Claude Code or Codex plugin as itself.
 - **`house`** (also `askit-library`): all 35 rules, each at its declared severity.
-- **`house-style`**: the opt-in slot reserved (ADR 0028) for re-homed house preferences. Empty today; the dash preference remains the shipped `hooks/no-dashes.mjs` hook.
+- **`house-style`**: the opt-in slot reserved (ADR 0028) for re-homed house preferences. It has no settings of its own today, so it runs the same 35 rules as `house`. The dash preference remains the shipped `hooks/no-dashes.mjs` hook.
 
 Resolution runs in **four ordered steps** (ADR 0044). (1) Profile, then per-rule override, with precedence **per-rule override > profile > the severity the check emitted**. (2) Suppression matching. (3) The published-verdict trust step, which runs only in that mode and never for `house` findings. (4) The **Standard ceiling**, applied LAST and never raising, which holds a finding back to what your pinned `standard` permits.
 
@@ -137,7 +141,9 @@ Both scripts also run a deterministic advisory layer (`ADV1` to `ADV4`, ADR 0063
 - **`--no-advisory`** switches the layer off for one run. The report then carries `advisoryLayer: "off"` and `advisoryFindings: null`, so a reader can tell "switched off" apart from "ran and found nothing".
 - **Each profile carries an advisory off-set.** `plain-plugin` turns off the house-provenance advisory IDs, the same way it turns off the house rules. The vendor-cited and objective advisory IDs still run under it, because portability and security matter most when checking someone else's plugin.
 
-Screens shipped so far, both vendor-cited and both running under `plain-plugin`:
+Four screens ship. The first three run under every profile. `ADV4` is a house signal, so `core` (also `plain-plugin`) switches it off:
 
 - **`ADV1` (portability)** - a top-level `SKILL.md` frontmatter key outside the Skills API's six-field whitelist (`allowed-tools`, `compatibility`, `description`, `license`, `metadata`, `name`); claude.ai and the Skills API reject it, Claude Code itself accepts it.
 - **`ADV2` (preload cap)** - a subagent `skills:` frontmatter list naming more than 32 distinct skills, the count Claude Code preloads into the subagent's startup context.
+- **`ADV3` (security screen)** - a match for a known risky pattern in a file that the runtime loads: an installer piped into a shell, a dangerous command, or a prompt-injection phrase. It is a screen and not a safety review.
+- **`ADV4` (substance signals)** - a `SKILL.md` body of 20 words or fewer, placeholder text, or two skill descriptions that are nearly the same.

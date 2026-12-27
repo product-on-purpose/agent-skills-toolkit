@@ -51,7 +51,7 @@ A specification whose own reference plugin cannot pass its validators is not tru
 The core is a gate, not an opinion. It is built so that a real exit code, not a model's prose, decides whether a plugin passes.
 
 - **`check.mjs` is the gate runner.** It loads the plugin, runs every check, reads the configuration to decide which rules apply, and exits non-zero if one of those rules reports an error. This is the thing CI invokes.
-- **`scripts/checks/` holds the check modules.** Each module is small and single-purpose. It backs exactly one requirement id from the Standard, for example `U5`, the description-quality rule, and returns a list of findings, each a `error` or `warn` carrying the offending file and a remediation hint.
+- **`scripts/checks/` holds the check modules.** Each module is small and single-purpose. It backs exactly one requirement id from the Standard, for example `U5` (description score), and returns a list of findings. Each finding is an `error` or a `warn`, and it names the offending file and how to fix it.
 - **`scripts/lib/run-result.mjs` states the result.** It turns the error count into Pass, Fail or Could not run, and it names the rules that ran. A run with warnings and no error reads Pass with warnings.
 
 ```mermaid
@@ -138,10 +138,15 @@ The modules are pure functions over a loaded plugin; they do no I/O of their own
 
 The spine is **35 checks** total - `U1-U9`, `U11-U18`, `S1-S8`, and `G1-G10`. Of these, 13 are core rules and 22 are house rules.
 
-- The `G7` slot is the `docs-frontmatter` check (Standard v0.10).
-- `U13` (`skill-registration`) was added in Standard v0.12.
-- `U14` (`agent-restricted-fields`) was added in Standard v0.13.
-- `U18` (`command-size-cap`) was added in Standard v0.16.
+Most of them are older than edition 0.10 of the Standard. These came later:
+
+- **Edition 0.10:** `U12` (diagrams), `G7` (docs headers), `G8` (folder READMEs), `G9` (source headers) and `G10` (docs sections).
+- **Edition 0.12:** `U13` (skills registered).
+- **Edition 0.13:** `U14` (refused agent fields).
+- **Edition 0.14:** `U15` (agents folder), `U16` (header placement) and `U17` (marketplace file).
+- **Edition 0.16:** `U18` (command size).
+
+[The rules](../reference/rules.md#each-rule-in-detail) gives the edition for every rule.
 
 ### One computation, two output forms
 

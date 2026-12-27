@@ -18,9 +18,10 @@ not a skill with steps in it.
 
 ## The cost of your first workflow: it turns S4 on
 
-This is the most surprising thing about authoring a workflow, so it comes before the format.
+This is the most surprising thing about authoring a workflow, so it comes before the format. It matters
+only where the house rule `S4` (agent chains) runs.
 
-`S4` (chain-contract) decides whether chaining is "in use" from three signals, and **the mere
+`S4` decides whether chaining is "in use" from three signals, and **the mere
 existence of a `_workflows/` directory is one of them**
 ([chain-contract.mjs](../../../scripts/checks/chain-contract.mjs)):
 
@@ -42,9 +43,9 @@ plugin that has never chained anything passes `S4` vacuously today, and the mome
 
 Author the contract in the same change, with `askit-build-chain-contract`
 ([how-to](../../../docs/how-to/build-a-chain-contract.md),
-[reference](../../askit-build-chain-contract/references/authoring-chain-contracts.md)). Do not treat
-the error as spurious and do not ship an empty contract file to silence it - which entries belong in
-it is the next decision, and it is a real one.
+[reference](../../askit-build-chain-contract/references/authoring-chain-contracts.md)). Which
+entries belong in it is the next decision, and it is a real one. If the answer is "none", because no
+component calls another, a file with only `{}` satisfies `S4`. Do not use `{}` to get past the decision.
 
 ## Format
 
@@ -64,7 +65,7 @@ steps:
 ---
 ```
 
-Two step shapes are accepted by `S5` ([workflow-skills.mjs](../../../scripts/checks/workflow-skills.mjs)):
+Two step shapes are accepted by `S5` (workflow steps, [workflow-skills.mjs](../../../scripts/checks/workflow-skills.mjs)):
 a mapping `- skill: name` or a bare string `- name`. Prefer the mapping: it leaves room for per-step
 keys later and it reads unambiguously.
 
@@ -84,8 +85,8 @@ actually do before you rely on them:
 
 | Check | Reads | Catches | Does NOT catch |
 |---|---|---|---|
-| `S5` (workflow-skills) | the workflow's frontmatter `steps` | a step naming a skill that is not on disk | anything about permission |
-| `S4` (chain-contract) | each component's `metadata.chain` (string or list; falling back to a legacy top-level `chain:`), plus the contract | an orphan (a declared chain the contract does not permit) and a phantom (a contract entry naming a missing component) | the workflow's `steps` list, which it never reads |
+| `S5` (workflow steps) | the workflow's frontmatter `steps` | a step naming a skill that is not on disk | anything about permission |
+| `S4` (agent chains) | each component's `metadata.chain` (string or list; falling back to a legacy top-level `chain:`), plus the contract | an orphan (a declared chain the contract does not permit) and a phantom (a contract entry naming a missing component) | the workflow's `steps` list, which it never reads |
 
 So a workflow step that hands off to a skill with no permitting contract entry satisfies `S5` and is
 invisible to `S4`. The deterministic workflow-step permission check is a planned enhancement; until it
@@ -107,8 +108,8 @@ directions.
 
 Getting it wrong in the "safe" direction is not free. A blanket contract entry for an invocation that
 does not exist becomes a phantom the day the callee is renamed, and it becomes an eval
-obligation when the house rule `G3` (chain tests) is switched on: `G3` requires at least one `evals/*.eval.json` with `"covers": { "chain": [caller, callee] }`
-for **every edge in the contract**, and an eval covering an edge the contract no longer permits is
+obligation when the house rule `G3` (chain tests) is switched on. `G3` requires at least one
+`evals/*.eval.json` with `"covers": { "chain": [caller, callee] }` for **every edge in the contract**, and an eval covering an edge the contract no longer permits is
 itself a stale-case finding. So declare per edge, deliberately, and write down why.
 
 ## The body is the part nothing checks
@@ -133,7 +134,7 @@ these as MUSTs of your own:
 | A workflow that restates its first skill's procedure | Two copies of one procedure, guaranteed to drift; the workflow owns the handoffs, the skill owns its own steps |
 | A step list in prose only, with no frontmatter `steps` | Silently unchecked by `S5`; a vacuous pass, not a pass |
 | Declaring `chain:` on every step "to be safe" | Manufactures phantoms and `G3` eval obligations for invocations that never happen |
-| Shipping an empty `_chain-permitted.yaml` to clear the S4 error | The contract is a safety mechanism, not a file that has to exist; an empty one asserts "nothing chains" while a workflow says otherwise |
+| Shipping `{}` as the contract although a component calls another | The file asserts "nothing chains" and that is false; `S4` cannot see a call that only stands in the text |
 | Exit criteria written as an outcome, not a condition | Nobody can tell whether the arc finished |
 | A one-step workflow | A command with `maps-to` is the artifact you wanted (sec 3.2) |
 

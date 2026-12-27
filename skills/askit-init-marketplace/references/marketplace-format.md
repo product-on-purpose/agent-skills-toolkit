@@ -34,8 +34,8 @@ An entry may carry `renames: ["old-name", ...]`, the names it has previously shi
 
 ## Validation
 
-- **Entry resolves:** each `source` exists and carries a `library.json` (it is a real plugin).
-- **Version consistency:** an entry's `version` matches the referenced plugin's `library.json` version.
+- **Entry resolves:** each `source` exists and holds a plugin: a manifest, or components in the standard folders. A `library.json` is not required.
+- **Version consistency:** an entry's `version` matches the version in the plugin's `library.json`. If the plugin has none, compare it by hand with the native manifest, because the check does not.
 - **No orphans/dupes:** no entry points at a missing plugin; no plugin is listed twice.
 - **No rename ambiguity:** no former name collides with a live name or with another entry's former name.
 

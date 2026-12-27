@@ -26,8 +26,8 @@ So the shared thing is the builder skill pattern, and it is captured here once.
 6. Assess: `npx agent-skills-toolkit evaluate . --json --profile house`, and iterate until no finding names the component. The registration is checked by house rules, which are off by default.
 
 ## The shape (improve mode)
-1. `npx agent-skills-toolkit evaluate . --json` and read the findings.
-2. Fix each finding per its message (a missing `maps-to`, an over-scoped tool set, a description below the bar, a drifted manifest).
+1. `npx agent-skills-toolkit evaluate . --json --profile house` and read the findings. Without `--profile house`, a missing `maps-to` and a weak description are not checked.
+2. Fix each finding per its message (a missing `maps-to`, a description below the bar, a drifted manifest). Tighten an over-scoped tool set as well, which no rule reports.
 3. Re-run to confirm.
 
 ## Cross-agent emission (what each type does)

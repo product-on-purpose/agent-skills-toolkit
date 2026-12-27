@@ -63,29 +63,20 @@ Samples are the recommended next addition (Standard sec 7.2 asks for at least 3 
 ## Why this is golden
 
 - **Decision 1 was made and written down.** The interview records the one-line boundary against the nearest neighbour, which is the only place that reasoning ever gets recorded: no deterministic check compares trigger surfaces across skills, so two overlapping descriptions both pass with 0 errors.
-- **Decision 3 resolved to "no `references/`" for a stated reason.** The body is 20 lines after the frontmatter, far inside the `U7` instruction budget, and the one lookup it carries is executed rather than consulted, which is the test the guide's split table applies.
-- **The description names an output and real utterances** (commit, commit message, commitlint, breaking change), satisfying the sec 8.1 what-plus-when bar rather than only the `U5` arithmetic. Measured below.
+- **Decision 3 resolved to "no `references/`" for a stated reason.** The body is 20 lines after the frontmatter, far inside the budget of `U7` (body length), and the one lookup it carries is executed rather than consulted, which is the test the guide's split table applies.
+- **The description names an output and real utterances** (commit, commit message, commitlint, breaking change), satisfying the sec 8.1 what-plus-when bar rather than only the arithmetic of `U5` (description score). Measured below.
 - **Every step is a verb plus an object, and two steps say when to stop and ask** (nothing staged, two types fit). Standard sec 3.1 plus rubric dimension 2, which grades whether an agent following the body literally would produce the intended result.
-- **The layout is the sec 10.2 minimum and nothing more:** `SKILL.md` canonical, `name` equal to the directory (`U4`), frontmatter parses with a `description` present (`U3`), `metadata.version` present (sec 3.7).
+- **The layout is the sec 10.2 minimum and nothing more:** `SKILL.md` canonical, `name` equal to the directory (`U4`, name matches folder), frontmatter parses with a `description` present (`U3`, valid header), `metadata.version` present (sec 3.7).
 
 ## Verification
 
-The artifact was written to a scratch directory named for the skill, then graded with the same command create-mode step 6 runs.
+The artifact was written to a scratch directory named for the skill, then assessed with the command of create-mode step 6, here without `--json`.
 
 ```
-$ node scripts/evaluate.mjs _local/audit/eval-runs/2026-07-26/conventional-commit --json
-{
-  "scope": "component",
-  "target": "_local/audit/eval-runs/2026-07-26/conventional-commit",
-  "findings": [],
-  "byRule": {},
-  "summary": {
-    "errors": 0,
-    "warns": 0
-  },
-  "profile": "askit-library",
-  "mode": "local"
-}
+$ npx agent-skills-toolkit evaluate <scratch>/conventional-commit --profile house
+Evaluating (component): <scratch>/conventional-commit
+Pass: 4 core rules for a single skill, and 1 house rule this run chose. No Standard edition claimed.
+0 error(s), 0 warning(s).
 ```
 
 The `U5` score of the authored description:

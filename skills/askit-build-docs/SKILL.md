@@ -9,7 +9,7 @@ metadata:
 # askit-build-docs
 
 ## Purpose
-Author and improve a plugin's human-and-agent-facing documentation, following the builder pattern ([../../docs/reference/builder-pattern.md](../../docs/reference/builder-pattern.md)). `create` scaffolds a doc from the component index and the Standard; `improve` reads `askit-evaluate` findings and the docs and fixes gaps. Doc modes follow the Diataxis split: `readme`, `quickstart`, `tutorial` (learning), `how-to` (task), `reference`, `glossary`, `faq`, `troubleshooting` (information), and `architecture` (an overview that links to a detailed companion, the summary-plus-detailed convention). The `folder-readme` mode scaffolds or refreshes a meaningful folder's `README.md` so its inventory matches the folder's actual children (the `G8` anti-rot guard). The `site` mode stands up an Astro Starlight documentation site from the pinned recipe in [references/docs-site-recipe.md](references/docs-site-recipe.md). Mermaid is a validated convention, not a skill.
+Author and improve a plugin's human-and-agent-facing documentation, following the builder pattern ([../../docs/reference/builder-pattern.md](../../docs/reference/builder-pattern.md)). `create` scaffolds a doc from the component index and the Standard; `improve` reads `askit-evaluate` findings and the docs and fixes gaps. Doc modes follow the Diataxis split: `readme`, `quickstart`, `tutorial` (learning), `how-to` (task), `reference`, `glossary`, `faq`, `troubleshooting` (information), and `architecture` (an overview that links to a detailed companion, the summary-plus-detailed convention). The `folder-readme` mode scaffolds or refreshes a meaningful folder's `README.md` so its inventory matches the folder's actual children, which the house rule G8 (folder READMEs) checks. The `site` mode stands up an Astro Starlight documentation site from the pinned recipe in [references/docs-site-recipe.md](references/docs-site-recipe.md). Mermaid is a validated convention, not a skill.
 
 ## When to use
 When authoring or refreshing a plugin's docs, standing up a docs site, or aligning documentation with the component index after a change.
@@ -17,10 +17,10 @@ When authoring or refreshing a plugin's docs, standing up a docs site, or aligni
 ## create mode
 1. Read `library.json` + component frontmatter (the index) and the target doc type.
 2. Scaffold the doc from the matching Diataxis shape (one purpose per page). README and architecture lead with a summary and link to detail.
-3. Cross-link: every relative link must resolve (the U6 reference-link rule is the discipline to mirror).
+3. Cross-link: every relative link must resolve. U6 (links resolve) reads the files of a skill and no docs page, so follow each link yourself.
 
 ## improve mode
-1. Run `npx agent-skills-toolkit evaluate . --json` and read the docs for drift against the component index (a renamed or removed component leaves a dangling reference).
+1. Run `npx agent-skills-toolkit evaluate . --json --profile house` and take the findings about docs: G7 (docs headers), G8 (folder READMEs) and G10 (docs sections). They are house rules, so fix them only where the plugin wants these conventions. Then read the docs for drift against the component index (a renamed or removed component leaves a dangling reference). No rule finds that.
 2. Fix each gap; keep prose tight (the ETH-Zurich finding: verbose context files lower agent task success).
 
 ## site mode

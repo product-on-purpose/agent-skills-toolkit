@@ -21,13 +21,19 @@ Add the server to `library.json` `components.mcpServers` as `{ name, version, st
 
     npx agent-skills-toolkit gen-manifest . --write --target=all
 
-Each native manifest gains `"mcpServers": "./.mcp.json"`.
+Each native manifest gains `"mcpServers": "./.mcp.json"`. If this is the first time you generate the manifests, read [what `library.json` needs first](emit-for-multiple-agents.md#2-generate-the-native-manifests).
 
 ## 4. Validate
 
     npx agent-skills-toolkit evaluate . --json --profile house
 
-Fix any mcp-valid (malformed server / committed secret), S3 (undeclared server), or S6 (missing pointer) findings, and iterate until none names your server.
+Three rules look at the server:
+
+- U11 (MCP servers) reports a malformed server or a committed secret. It is a core rule, so it runs without the flag too.
+- S3 (component list) reports a server that `library.json` does not list. It is a house rule.
+- S6 (manifest per agent) reports a manifest without the pointer. It is a house rule.
+
+Fix what they report, and run the command again until no finding names your server.
 
 ## Secrets
 

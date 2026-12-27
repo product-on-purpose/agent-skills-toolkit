@@ -38,8 +38,8 @@ Components present on disk:
   lives in `library.json` (`components.subagents`), not in this bullet, so it
   cannot go stale here; the full per-subagent reference is
   [`docs/reference/subagents.md`](docs/reference/subagents.md). The permitted
-  invocation edges live in `agents/_chain-permitted.yaml`, enforced by the `S4`
-  orphan check - read that file, not a count here, when it matters.
+  invocation edges live in `agents/_chain-permitted.yaml`, enforced by the orphan
+  check of `S4` (agent chains) - read that file, not a count here, when it matters.
 - **Commands:** `/askit-evaluate` (maps-to: `askit-evaluate`) and
   `/askit-build-skill` (maps-to: `askit-build-skill`). Commands are Claude-native;
   on Codex the backing skill is the invocable form (Standard sec 3.2).
@@ -52,8 +52,8 @@ Components present on disk:
   `components.subagents`, and `components.commands` against disk. S4 (agent chains) orphan
   detection is complete: a frontmatter `chain:` invocation not permitted by
   `agents/_chain-permitted.yaml` is an orphan error; a contract entry naming a
-  missing component is a phantom error. S6 checks per-target manifest presence at
-  the plugin level. S7 (`command-contract`) checks that every command declares a
+  missing component is a phantom error. S6 (manifest per agent) checks per-target
+  manifest presence at the plugin level. S7 (command mapping) checks that every command declares a
   non-empty `description` and a `maps-to` resolving to exactly one on-disk skill or
   workflow (conditional on commands existing).
 - **Hooks:** one demonstrative hook, the PreToolUse no-dash guard registered in
@@ -73,11 +73,12 @@ Do not claim or invoke components that are not present on disk.
   cross-agent manifest. The native manifests (`.claude-plugin/plugin.json` and
   `.codex-plugin/plugin.json`) are GENERATED from it via
   `node scripts/generators/gen-manifest.mjs . --write --target=all`; do not hand-edit
-  them. S6 checks per-target presence; U8 warns on name/version drift.
+  them. S6 (manifest per agent) checks that each manifest is there. U8 (manifests
+  agree) fails on a version that differs, and warns on a name that differs.
 - **Terminology (two axes, strict):** *structure* - component (unit of reuse) <
   plugin (unit of release, holds the one version) < workspace; a marketplace
-  catalogs plugins. A *skill library* is a plugin that passes the core rules at the
-  Standard edition it pins. It is not a separate artifact.
+  catalogs plugins. *Quality* - a *skill library* is a plugin that passes the core
+  rules at the Standard edition it pins. It is not a separate artifact.
 - **Working scratch:** design drafts and session logs live in the gitignored
   `_local/` area and must never leak into the committed entry surface.
 
@@ -87,8 +88,7 @@ Do not claim or invoke components that are not present on disk.
 - `node scripts/check.mjs` - the aggregate conformance gate over the repo (fails on
   any `error`, surfaces `warn`). This is what CI runs.
 - `node scripts/evaluate.mjs <path>` - assess a single skill directory or a whole
-  plugin and print the result and each finding with its fix (`--json` for the report
-  object).
+  plugin and print the result and each finding (`--json` for the report object).
 
 All checks run as portable Node scripts, reproducible locally and in CI with
 identical results (Standard sec 4.4). CI only shells out to these scripts.

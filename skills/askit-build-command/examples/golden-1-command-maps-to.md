@@ -1,6 +1,6 @@
 # Golden example: command with maps-to pointing to a real skill
 
-**Demonstrates:** authoring `commands/askit-build-docs.md` with the required `description` and `maps-to` frontmatter, showing exactly what the S7 command-contract check enforces and why a command MUST map to exactly one skill.
+**Demonstrates:** authoring `commands/askit-build-docs.md` with the required `description` and `maps-to` frontmatter, showing exactly what the house rule S7 (command mapping) enforces and why a command MUST map to exactly one skill.
 **Provenance:** authored by `askit-build-command` create mode on 2026-07-26 during the SP2b metered authoring pass; raw run artifact under the gitignored `_local/audit/eval-runs/2026-07-26/`.
 
 ## Input
@@ -42,7 +42,7 @@ Invoke the `askit-build-docs` skill to create or improve documentation: $ARGUMEN
 ## Why this is golden
 
 - **S7 contract satisfied** (S7, `authoring-commands.md`, `scripts/checks/command-contract.mjs`): both `description` and `maps-to` are present and non-empty. The check errors on either being absent. The `maps-to` value resolves to an on-disk skill (`skills/askit-build-docs/SKILL.md`); a value naming a non-existent skill is also an S7 error.
-- **Description is what + when** (sec 8.1, U5): the description states the concrete action ("Creates or improves") AND the trigger condition ("Use when authoring..."), satisfying the `description-score` rubric at >= 0.7. The filename is the command name - there is no `name` key in the frontmatter (the reference doc states this explicitly).
+- **Description is what + when** (sec 8.1; U5, description score): the description states the concrete action ("Creates or improves") AND the trigger condition ("Use when authoring..."), so it scores at least 0.7. The filename is the command name - there is no `name` key in the frontmatter (the reference doc states this explicitly).
 - **One-to-many caveat respected** (sec 3.2, S7): the `maps-to` field points to exactly one skill. The S7 check does not support a list; a command mapping to multiple targets would be a design error and is not possible in the schema.
 - **Codex parity declared implicitly** (sec 3.2): the command emits no Codex artifact because on Codex the backing skill (`askit-build-docs`) is the invocable form. The builder notes this rather than silently emitting nothing - aligning with the F-06 expectation-setting principle.
 - **Thin body** (`authoring-commands.md`): the body is one line that delegates entirely to the backing skill via `$ARGUMENTS`. Commands are wrappers, not reimplementations.
@@ -66,7 +66,7 @@ skills/askit-build-docs/SKILL.md
 Parse the authored command frontmatter (run from the worktree root):
 
 ```
-$ node -e "import('./scripts/lib/frontmatter.mjs').then(m=>{const fs=require('fs');const t=fs.readFileSync('C:/Users/jpris/AppData/Local/Temp/claude/E--Projects-product-on-purpose-agent-skills-toolkit/07613de3-e6c0-404f-8ba0-4dadbc201dd3/scratchpad/cmd-test.md','utf8');console.log(JSON.stringify(m.parseFrontmatter(t).frontmatter,null,2));})"
+$ node -e "import('./scripts/lib/frontmatter.mjs').then(m=>{const fs=require('fs');const t=fs.readFileSync('<scratch>/cmd-test.md','utf8');console.log(JSON.stringify(m.parseFrontmatter(t).frontmatter,null,2));})"
 {
   "description": "Creates or improves a plugin's documentation. Use when authoring tutorials, how-to guides, reference pages, or explanation pages, or when the docs tree needs refreshing against the component index.",
   "maps-to": "askit-build-docs",

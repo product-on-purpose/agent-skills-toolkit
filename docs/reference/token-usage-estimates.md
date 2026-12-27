@@ -19,7 +19,7 @@ The single most important thing to understand first is that the toolkit has **tw
 The result comes from a deterministic check that uses no model. `scripts/check.mjs`, and `scripts/evaluate.mjs` in its `--format=html|md`, `--report=release`, terminal and `--json` modes, run **no model at all**. They are plain Node over the plugin's files.
 
 - **Model tokens: 0.** There is nothing to estimate. A run costs the same whether you have a token budget of zero or infinite.
-- **Reproducible.** The result, the findings and the exit code are deterministic - the same plugin at the same commit produces the same result every time.
+- **Reproducible.** The result, the findings and the exit code are deterministic - the same plugin at the same commit produces the same result every time. (One caveat for byte-level comparison: a rendered HTML or MD report stamps the current date, so its bytes differ from one day to the next even when the findings are identical. The result is reproducible; the rendered artifact is not byte-identical across days. The `--json` output of `evaluate` carries the start time and the duration of the run, so its bytes differ too. The terminal output carries no date.)
 - **Fast.** As a real anchor, checking `wshobson/agents` (82 plugins) took about 16 seconds and 0 model tokens.
 
 If all you want is the result and a rendered report, **your token budget is zero**. This is the regime you will use most, and it is free.
@@ -102,7 +102,7 @@ These are **MEASURED** from this repository (not estimates):
 
 The advisory rows come from the first two measurement batches (eight runs, 2026-06-10), recorded run by run in the historical evaluation-run record at `docs/internal/eval-runs/eval-runs.md` in the repository. Tokens are the harness-reported total for the dispatched advisory subagent (reading the target, running the free deterministic baseline, judging, emitting the advisory JSON); effort is instruction-directed depth.
 
-Three measured lessons worth more than the raw numbers:
+Four measured lessons worth more than the raw numbers:
 
 - **Total cost is dominated by target size, not model tier.** The Sonnet/medium review of a 15-skill plugin out-cost the Opus/high review of one skill, and the floor across the whole matrix was ~33k: reading the target dominates the bill. The model and effort dials move the **quality** of the advice far more than its total token cost - which makes "spend the model budget where judgment is open-ended" cheaper advice than it sounds.
 - **The quality gradient matched the predicted ordering.** Opus/high found a real cross-component defect in a clean, self-conformant target; Sonnet/medium delivered the most findings per token on a messy real plugin (including the only major findings of the batch); Haiku/low was accurate but minimal on review, and on behavioral produced an all-pass verdict from a soft case set - live evidence for the "never Haiku + low effort for a behavioral grade you will act on" rule below.

@@ -1,6 +1,6 @@
 # Golden example: an HTTP MCP server, self-contained and host-resolved
 
-**Demonstrates:** the two shapes an `http` entry legitimately takes - a self-contained server with a parseable `https` url plus `bearer_token_env_var` indirection, and the managed connector `{"type":"http","url":""}` that `U11` deliberately warns on rather than erroring.
+**Demonstrates:** the two shapes an `http` entry legitimately takes - a self-contained server with a parseable `https` url plus `bearer_token_env_var` indirection, and the managed connector `{"type":"http","url":""}` that `U11` (MCP servers) deliberately warns on rather than erroring.
 **Provenance:** authored by `askit-build-mcp` create mode on 2026-07-26 during the SP2b metered authoring pass; raw run artifact under the gitignored `_local/audit/eval-runs/2026-07-26/`.
 
 ## Input
@@ -37,7 +37,7 @@ The create-mode interview (step 1), run once per server:
 }
 ```
 
-### `library.json` (the `components.mcpServers` declaration, S3)
+### `library.json` (the `components.mcpServers` declaration, for S3 (component list))
 
 Both servers are declared. An undeclared server is an `S3` error, and so is a declaration that names no
 real server, so this list is not bookkeeping.
@@ -51,7 +51,7 @@ real server, so this list is not bookkeeping.
 }
 ```
 
-### `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` (generated, the S6 pointer)
+### `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` (generated, for S6 (manifest per agent))
 
 ```json
 "mcpServers": "./.mcp.json"
@@ -82,7 +82,7 @@ JSON-RPC 2.0 over `POST`, `protocolVersion` `"2025-06-18"`, one tool, and option
   warning is a narrow, typed exception rather than a hole.
 - **A warning is not a shrug.** Because the host supplies the endpoint, the plugin's docs have to say
   which host resolves it. That obligation is what the warning exists to prompt.
-- **`U11`, `S3` and `S6` are all satisfied**, and `U8` cannot drift because the native manifests are
+- **`U11`, `S3` and `S6` are all satisfied**, and `U8` (manifests agree) cannot drift because the native manifests are
   generated from `library.json` rather than hand-edited.
 
 ## Verification
@@ -90,14 +90,14 @@ JSON-RPC 2.0 over `POST`, `protocolVersion` `"2025-06-18"`, one tool, and option
 The demo plugin root used for this run:
 
 ```
-_local/audit/eval-runs/2026-07-26/sandbox-2-service-status/
+<scratch>/sandbox-2-service-status/
 ```
 
 Create-mode step 5, the deterministic assessment:
 
 ```
-$ npx agent-skills-toolkit evaluate _local/audit/eval-runs/2026-07-26/sandbox-2-service-status --profile house
-Evaluating (plugin): _local/audit/eval-runs/2026-07-26/sandbox-2-service-status
+$ npx agent-skills-toolkit evaluate <scratch>/sandbox-2-service-status --profile house
+Evaluating (plugin): <scratch>/sandbox-2-service-status
   [warn] U11: .mcp.json server "workspace-mail" declares type "http" with no url; treated as a host-resolved managed connector. If it is meant to be self-contained, add a url.  -> .mcp.json
   [error] G2: no CI workflow under .github/workflows/; this rule requires self-hosting CI that runs the conformance gate (Standard sec 2.6 G2, sec 4).  -> .github/workflows/
   [error] G5: RELEASE-NOTES.md is missing at the repository root; this rule requires a curated, user-facing RELEASE-NOTES.md distinct from CHANGELOG.md (Standard sec 2.6 G5, sec 10.6).  -> RELEASE-NOTES.md

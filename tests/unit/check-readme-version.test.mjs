@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,22 +8,33 @@ import { spawnSync } from "node:child_process";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.resolve(HERE, "../../scripts/check-readme-version.mjs");
-const { CHECKS } = await import("../../scripts/lib/registry.mjs");
+const { CHECKS, ruleKind } = await import("../../scripts/lib/registry.mjs");
 const SPINE_SIZE = CHECKS.length;
+const CORE = CHECKS.filter((c) => ruleKind(c.meta.reqId) === "core").length;
+const HOUSE = SPINE_SIZE - CORE;
+const RULES_CLAIM = `all ${SPINE_SIZE}: ${CORE} core rules and ${HOUSE} house rules`;
 
-// A fixture named "agent-skills-toolkit" also activates the unrelated "at least 5 present-tense
-// pages state the spine size" floor check (E90), which exits 1 with a message that itself matches
-// /spine/i. Any test on an agent-skills-toolkit-named fixture that asserts only `status === 1` and
-// `/spine/i` cannot tell the real Status-section comparison apart from that floor check firing on
-// its own - it would pass identically if the real comparison were deleted outright. Call this after
-// `mkFixture(..., { name: "agent-skills-toolkit" })` to satisfy the floor so a test's assertions are
-// actually exercising the comparison they name, and tighten those assertions to the specific
-// `"## Status" claims a <N> checks spine` message the real comparison emits.
-function seedSpineFloor(dir) {
+// Two demands apply only to a repository named "agent-skills-toolkit": the "at least 5 present-tense pages
+// state the spine size" floor (E90), and the rules claim in the Status section. Each one exits 1 by itself,
+// so a test on such a fixture that asserts only `status === 1` cannot tell which comparison fired. mkToolkit()
+// makes a fixture that meets every demand and passes ("the control" below proves it). A test then breaks one
+// thing and asserts the message about that thing.
+function mkToolkit({ rules = RULES_CLAIM, config = { profile: "house" }, extraStatus = "", pages = 5, page = `The spine is ${SPINE_SIZE} checks.` } = {}) {
+  const dir = mkFixture("9.9.9", "9.9.9", { name: "agent-skills-toolkit", extraStatus: `${rules ? `- **Rules** - ${rules}.\n` : ""}${extraStatus}` });
+  if (config) writeFileSync(path.join(dir, "askit.config.json"), JSON.stringify(config), "utf8");
   const refDir = path.join(dir, "docs", "reference");
   mkdirSync(refDir, { recursive: true });
-  for (let i = 0; i < 5; i += 1) {
-    writeFileSync(path.join(refDir, `spine-floor-${i}.md`), `The spine is ${SPINE_SIZE} checks.\n`, "utf8");
+  for (let i = 0; i < pages; i += 1) writeFileSync(path.join(refDir, `spine-floor-${i}.md`), `${page}\n`, "utf8");
+  return dir;
+}
+
+/** The exit code and the whole output of the guard for one fixture, which is removed afterwards. */
+function guard(dir) {
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
+    return { status: r.status, out: (r.stdout ?? "") + (r.stderr ?? "") };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -32,19 +43,13 @@ function seedSpineFloor(dir) {
 // worse than no check, which is the lesson `docs/internal/STATUS.md` learned the expensive way.
 // `statusVersion` defaults to the library version so the badge tests stay focused on the badge;
 // pass it explicitly to exercise Status-section drift.
-// libTier / statusTier default to undefined (no tier field in library.json, no Tier bullet in
-// Status): every existing call site that omits them keeps behaving exactly as before, since the
-// tier guard only activates when library.json actually declares a tier.
-function mkFixture(libVersion, badgeVersion, { statusVersion = libVersion, extraStatus = "", libTier, statusTier, name = "test-lib" } = {}) {
+function mkFixture(libVersion, badgeVersion, { statusVersion = libVersion, extraStatus = "", name = "test-lib" } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "askit-readme-"));
-  const lib = { name, version: libVersion };
-  if (libTier !== undefined) lib.tier = libTier;
-  writeFileSync(path.join(dir, "library.json"), JSON.stringify(lib), "utf8");
+  writeFileSync(path.join(dir, "library.json"), JSON.stringify({ name, version: libVersion }), "utf8");
   const badgeLine = badgeVersion
     ? `<img src="https://img.shields.io/badge/version-${badgeVersion}-blue?style=flat-square" alt="Version">`
     : "<!-- no version badge -->";
-  const tierLine = statusTier !== undefined ? `- **Tier** - ${statusTier}.\n` : "";
-  const status = `## Status\n\n- **Version** - \`${statusVersion}\`.\n${tierLine}${extraStatus}`;
+  const status = `## Status\n\n- **Version** - \`${statusVersion}\`.\n${extraStatus}`;
   writeFileSync(path.join(dir, "README.md"), `# Test Lib\n\n${badgeLine}\n\n${status}\n`, "utf8");
   return dir;
 }
@@ -107,9 +112,9 @@ test("check-readme-version: locates the badge regardless of its line position", 
 
 // --- The `## Status` claims: the front-door prose nothing used to check ---
 //
-// docs/internal/RELEASE.md has always promised "README Status matches the declared tier + version
-// (drift = error)" and described itself as a one-to-one mirror of an automated gate. Only the badge
-// was ever checked. These cover the rest of that promise.
+// docs/internal/RELEASE.md promises that the README's Status section matches the repository (drift = error)
+// and describes itself as a one-to-one mirror of an automated gate. Only the badge was checked at first.
+// These cover the rest of that promise.
 
 test("check-readme-version: exits 1 when a version in the Status section disagrees, even with a correct badge", () => {
   const dir = mkFixture("1.10.1", "1.10.1", { statusVersion: "1.10.0" });
@@ -162,12 +167,9 @@ test("check-readme-version: exits 1 when the Status section misstates the spine 
   // the registry CHECKS.length is THIS toolkit's own spine, so this comparison applies only when the
   // graded repository IS this toolkit; see the E90 tests below for the third-party case.
   //
-  // seedSpineFloor keeps the unrelated "at least 5 present-tense pages state the spine size" floor
-  // check (also scoped to this name, also exits 1 with /spine/i in its message) from satisfying this
-  // test's assertions by itself; the assertion below is pinned to the exact Status-section message so
-  // deleting the real comparison fails this test rather than passing it.
-  const dir = mkFixture("5.0.0", "5.0.0", { name: "agent-skills-toolkit", extraStatus: "- **Validation spine** - 1 checks.\n" });
-  seedSpineFloor(dir);
+  // The assertion below is pinned to the exact Status-section message, so that deleting the real comparison
+  // fails this test rather than passing it on some other demand of the guard.
+  const dir = mkToolkit({ extraStatus: "- **Validation spine** - 1 checks.\n" });
   try {
     const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
     assert.equal(r.status, 1, "a wrong spine count must fail");
@@ -187,141 +189,90 @@ test("check-readme-version: exits 1 when the Status section misstates the spine 
   }
 });
 
-// --- The tier claim: round-3 adversarial review, Finding B (the README release guard still does
-// not validate tier) ---
+// --- The rules claim ---
 //
-// docs/internal/RELEASE.md promises "README Status matches the declared tier + version (drift =
-// error)". This script's own docblock claimed to be a one-to-one mirror of that promise, but only
-// read library.json.version and the skill/spine counts; library.json.tier and the Status section's
-// tier claim were never compared, so the README could claim a different grade than the manifest
-// declares and the guard would still pass. These cover the fix, in both mismatch directions plus
-// the missing-claim case (a guard that silently skips when its subject is absent is worse than no
-// guard - the same reasoning already recorded above for the missing-`## Status` case).
+// The README of this repository says which rules CI runs on it. The guard compares that sentence with the
+// registry and with askit.config.json. A claim about the retired tier stood in its place until ADR 0067, and
+// three review rounds found three ways past the guard of that claim: it was not read at all, a claim that held
+// the right word beside a wrong one passed, and a second claim was never looked at. The cases below keep all
+// three closed for the claim that is there now.
 
-test("check-readme-version: exits 0 when the Status tier claim matches library.json.tier", () => {
-  const dir = mkFixture("7.0.0", "7.0.0", { libTier: "advanced", statusTier: "Advanced (Gold)" });
-  try {
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
-    assert.equal(r.status, 0, "a matching tier claim must pass");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+const WRONG_RULES = /README\.md  "## Status" has to state the rules once, as "\*\*Rules\*\* - all \d+: \d+ core rules and \d+ house rules\."/;
+
+test("the control: a toolkit fixture with a right rules claim passes", () => {
+  const { status, out } = guard(mkToolkit());
+  assert.equal(status, 0, out);
 });
 
-test("check-readme-version: exits 1 when the README claims a tier the manifest does not declare (README says Silver, manifest says advanced)", () => {
-  const dir = mkFixture("8.0.0", "8.0.0", { libTier: "advanced", statusTier: "Silver (Convergent)" });
-  try {
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
-    assert.equal(r.status, 1, "a README tier claim that disagrees with library.json.tier must fail");
-    const out = (r.stdout ?? "") + (r.stderr ?? "");
-    assert.match(out, /tier/i, "output must name the tier claim");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("check-readme-version: exits 1 when the manifest declares a tier the README does not claim (manifest says universal, README says Gold)", () => {
-  const dir = mkFixture("9.0.0", "9.0.0", { libTier: "universal", statusTier: "Advanced (Gold)" });
-  try {
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
-    assert.equal(r.status, 1, "a manifest tier that the README does not claim must fail");
-    const out = (r.stdout ?? "") + (r.stderr ?? "");
-    assert.match(out, /tier/i, "output must name the tier claim");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("check-readme-version: exits 1 when library.json declares a tier and the Status section carries no tier claim at all", () => {
-  const dir = mkFixture("10.0.0", "10.0.0", { libTier: "advanced" }); // statusTier omitted: no Tier bullet
-  try {
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
-    assert.equal(r.status, 1, "a missing tier claim must fail rather than silently skip, once the manifest declares a tier");
-    const out = (r.stdout ?? "") + (r.stderr ?? "");
-    assert.match(out, /tier/i, "output must say the tier claim is missing");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-// --- The contradictory tier claim: round-4 adversarial review, Finding 1 (regression in round-3's
-// own fix) ---
-//
-// The round-3 matcher tested only whether the claim contained EITHER expected synonym anywhere in
-// the string. "Advanced (Silver)" against library.json.tier "advanced" passed, because the string
-// contains "Advanced" - even though "Silver" names a different tier outright. A claim naming the
-// declared tier plus a foreign tier token is a contradiction, not agreement, and must fail.
-
-test("check-readme-version: exits 1 when the Status tier claim names the declared tier AND a foreign tier token (Advanced (Silver) against tier advanced)", () => {
-  const dir = mkFixture("11.0.0", "11.0.0", { libTier: "advanced", statusTier: "Advanced (Silver)" });
-  try {
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
-    assert.equal(r.status, 1, "a claim naming both the declared tier and a foreign tier token is a contradiction and must fail");
-    const out = (r.stdout ?? "") + (r.stderr ?? "");
-    assert.match(out, /tier/i, "output must name the tier claim");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("check-readme-version: exits 1 for the same contradiction in the other direction (Silver (Gold) against tier convergent)", () => {
-  const dir = mkFixture("12.0.0", "12.0.0", { libTier: "convergent", statusTier: "Silver (Gold)" });
-  try {
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
-    assert.equal(r.status, 1, "the correct sub-name plus a foreign tier name is still a contradiction");
-    const out = (r.stdout ?? "") + (r.stderr ?? "");
-    assert.match(out, /tier/i, "output must name the tier claim");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-// --- The duplicate-claim bypass: round 5 adversarial review, Finding 1 (regression in round 4's own
-// fix) ---
-//
-// Round 4's matcher used `statusBody.match(...)`, which returns only the FIRST match. A Status
-// section carrying a correct `**Tier**` bullet followed by a second, contradictory one passed,
-// because the second claim was never inspected. The fix collects every `**Tier**` claim with
-// `matchAll` and requires EXACTLY ONE: a section stating two grades at once is a defect in its own
-// right, not merely a parsing inconvenience, whether or not the two claims happen to be identical.
-
-test("check-readme-version: exits 1 when the Status section carries two contradictory Tier claims (the second, disagreeing claim must not be invisible to a first-match-only check)", () => {
-  const dir = mkFixture("14.0.0", "14.0.0", {
-    libTier: "advanced",
-    statusTier: "Advanced (Gold)",
-    extraStatus: "- **Tier** - Convergent (Silver).\n",
+for (const [what, rules] of [
+  ["a wrong total", `all ${SPINE_SIZE + 1}: ${CORE} core rules and ${HOUSE} house rules`],
+  ["a wrong number of core rules", `all ${SPINE_SIZE}: ${CORE - 1} core rules and ${HOUSE} house rules`],
+  ["a wrong number of house rules beside two right numbers", `all ${SPINE_SIZE}: ${CORE} core rules and ${HOUSE + 1} house rules`],
+  ["the right counts and a wrong one after them", `${RULES_CLAIM}, and 3 more`],
+  ["no counts", "every rule"],
+  ["the two kinds the wrong way round", `all ${SPINE_SIZE}: ${HOUSE} core rules and ${CORE} house rules`],
+]) {
+  test(`exits 1 when the Status section states the rules with ${what}`, () => {
+    const { status, out } = guard(mkToolkit({ rules }));
+    assert.equal(status, 1);
+    assert.match(out, WRONG_RULES);
+    assert.ok(out.includes(`(found: "${rules}")`), `the message quotes the claim it found: ${out}`);
+    assert.equal(out.split("\n").filter((l) => l.startsWith("  README.md")).length, 1, "and nothing else about the README is wrong");
   });
-  try {
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
-    assert.equal(r.status, 1, "two contradictory tier claims must fail even though the first one is correct");
-    const out = (r.stdout ?? "") + (r.stderr ?? "");
-    assert.match(out, /tier/i, "output must name the tier claim");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+}
+
+test("exits 1 when the Status section of this toolkit does not state the rules at all", () => {
+  const { status, out } = guard(mkToolkit({ rules: null }));
+  assert.equal(status, 1, "a missing claim must fail rather than silently skip");
+  assert.match(out, WRONG_RULES);
+  assert.match(out, /\(found: none\)/);
+});
+
+test("exits 1 when the Status section states the rules twice, also when the first claim or both claims are right", () => {
+  for (const second of [RULES_CLAIM, `all ${SPINE_SIZE}: ${CORE + 1} core rules and ${HOUSE - 1} house rules`]) {
+    const { status, out } = guard(mkToolkit({ extraStatus: `- **Rules** - ${second}.\n` }));
+    assert.equal(status, 1, "a check that reads the first claim only would pass this");
+    assert.ok(out.includes(`(found: "${RULES_CLAIM}", "${second}")`), out);
   }
 });
 
-test("check-readme-version: exits 1 when the Status section carries two IDENTICAL correct Tier claims (exactly one is the rule)", () => {
-  const dir = mkFixture("15.0.0", "15.0.0", {
-    libTier: "advanced",
-    statusTier: "Advanced (Gold)",
-    extraStatus: "- **Tier** - Advanced (Gold).\n",
-  });
-  try {
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
-    assert.equal(r.status, 1, "two tier claims must fail even when both are correct and identical; exactly one is required");
-    const out = (r.stdout ?? "") + (r.stderr ?? "");
-    assert.match(out, /tier/i, "output must name the tier claim");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+test("exits 1 when the README says that all rules run and askit.config.json does not ask for all of them", () => {
+  // The claim is about what CI runs here, so the number of rules in the registry is not enough to make it true.
+  const none = guard(mkToolkit({ config: null }));
+  assert.equal(none.status, 1, "without the file only the core rules run");
+  assert.ok(none.out.includes(`as "**Rules** - ${CORE}: ${CORE} core rules and 0 house rules."`), none.out);
+  const oneOff = guard(mkToolkit({ config: { profile: "house", rules: { G9: "off" } } }));
+  assert.equal(oneOff.status, 1, "and with one rule switched off, not all of them run");
+  assert.ok(oneOff.out.includes(`as "**Rules** - ${SPINE_SIZE - 1}: ${CORE} core rules and ${HOUSE - 1} house rules."`), oneOff.out);
+});
+
+test("another plugin is never asked for a rules claim, and its own is not read", () => {
+  // product-lifecycle-templates runs this script in its CI. What it writes about its rules is its own affair.
+  for (const extraStatus of ["", "- **Rules** - all 999: 998 core rules and 1 house rules.\n"]) {
+    const { status, out } = guard(mkFixture("7.0.0", "7.0.0", { extraStatus }));
+    assert.equal(status, 0, out);
   }
 });
 
-// --- Neighbouring first-match-only holes: the skill-count and spine-size scans used the same
-// `statusBody.match(...)` shape as the round-4 tier check. Decision (see report): a CONTRADICTORY
-// second claim must fail for both, same as tier. Unlike the tier claim, these numbers have no single
-// canonical labeled bullet the Standard promises exactly one of, so a second IDENTICAL (non-
-// contradictory) mention is not itself an error here; only disagreement is drift.
+test("a `tier` in library.json asks nothing of a README, and an old tier claim there is not read (ADR 0067)", () => {
+  const dir = mkFixture("8.0.0", "8.0.0", { extraStatus: "- **Tier** - Silver (Convergent).\n" });
+  writeFileSync(path.join(dir, "library.json"), JSON.stringify({ name: "test-lib", version: "8.0.0", tier: "advanced" }), "utf8");
+  const { status, out } = guard(dir);
+  assert.equal(status, 0, out);
+});
+
+test("the real repository's Status section states the rules, and passes its own guard", () => {
+  const ROOT = path.resolve(HERE, "..", "..");
+  const r = spawnSync(process.execPath, [SCRIPT, ROOT], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  // Exit code 0 alone would also pass with the comparison deleted, so the claim is looked for here as well.
+  assert.ok(readFileSync(path.join(ROOT, "README.md"), "utf8").includes(`- **Rules** - ${RULES_CLAIM}.`));
+});
+
+// --- Neighbouring first-match-only holes: the skill-count and spine-size scans once read only the first
+// match too. A CONTRADICTORY second claim must fail for both, same as for the rules. Unlike the rules claim,
+// these numbers have no single canonical labeled bullet, so a second IDENTICAL (non-contradictory) mention is
+// not itself an error here; only disagreement is drift.
 
 test("check-readme-version: exits 1 when the Status section carries two contradictory skill-count claims", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "askit-readme-"));
@@ -366,14 +317,9 @@ test("check-readme-version: exits 0 when the Status section repeats the SAME cor
 });
 
 test("check-readme-version: exits 1 when the Status section carries two contradictory spine-size claims", () => {
-  // Scoped to this toolkit by name (E90); see note above. seedSpineFloor and the tightened assertion
-  // carry the same reasoning as the previous test: without them this test would pass identically even
-  // if the real Status-section comparison were deleted, because the unrelated floor check also fires.
-  const dir = mkFixture("18.0.0", "18.0.0", {
-    name: "agent-skills-toolkit",
-    extraStatus: "- **Validation spine** - 30 checks.\n- **Also** - 1 checks, elsewhere.\n",
-  });
-  seedSpineFloor(dir);
+  // Scoped to this toolkit by name (E90); see note above. The assertions name the exact message for the same
+  // reason as in the previous test on the spine.
+  const dir = mkToolkit({ extraStatus: "- **Validation spine** - 30 checks.\n- **Also** - 1 checks, elsewhere.\n" });
   try {
     const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
     assert.equal(r.status, 1, "a second, contradictory spine-size claim must not be invisible to a first-match-only check");
@@ -435,10 +381,7 @@ test("check-readme-version: exits 1 when a second skill-count claim is a false g
 
 test("check-readme-version: exits 1 when a second checks-count claim is a false grouped total (\"1,030 checks\" against a 30-check spine)", () => {
   // Scoped to this toolkit by name (E90); see note above.
-  const dir = mkFixture("20.0.0", "20.0.0", {
-    name: "agent-skills-toolkit",
-    extraStatus: "- **Validation spine** - 30 checks.\n- **Also** - 1,030 checks, elsewhere.\n",
-  });
+  const dir = mkToolkit({ extraStatus: "- **Validation spine** - 30 checks.\n- **Also** - 1,030 checks, elsewhere.\n" });
   try {
     const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
     assert.equal(
@@ -453,23 +396,6 @@ test("check-readme-version: exits 1 when a second checks-count claim is a false 
   }
 });
 
-test("check-readme-version: a reasonable single-token claim still passes (Gold alone against tier advanced)", () => {
-  // The fix forbids foreign tokens; it must not over-tighten into requiring the exact canonical
-  // pair. Naming just one of the two correct synonyms, with no foreign token present, is agreement.
-  const dir = mkFixture("13.0.0", "13.0.0", { libTier: "advanced", statusTier: "Gold" });
-  try {
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
-    assert.equal(r.status, 0, "a single correct synonym with no foreign token is a legitimate claim");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("check-readme-version: the real repository's Status tier claim still passes its own guard", () => {
-  const ROOT = path.resolve(HERE, "..", "..");
-  const r = spawnSync(process.execPath, [SCRIPT, ROOT], { encoding: "utf8" });
-  assert.equal(r.status, 0, "this repository's own README/library.json must pass the tier guard");
-});
 
 test("check-readme-version: exits 1 when the Status section misstates the skill count", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "askit-readme-"));
@@ -611,86 +537,6 @@ test('F13: EVERY occurrence must agree, not merely the first', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// The universal-checks page's stated RANGE (found by the v1.15.0 docs pass)
-//
-// The page drifted twice. v1.15.0 repaired the TABLE and left the prose saying
-// the set ended at U13 while the frontmatter said sixteen - a public page
-// contradicting itself about its own subject.
-//
-// The FIRST version of the guard could not fail: it compared the highest U<n>
-// named anywhere, and the table lists every check, so the table saturated it.
-// These tests exist because reverting the fix is what revealed that.
-// ---------------------------------------------------------------------------
-
-function mkRangeFixture(rangeSentence) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'askit-ucrange-'));
-  writeFileSync(path.join(dir, 'library.json'), JSON.stringify({ name: 'agent-skills-toolkit', version: '9.9.9' }), 'utf8');
-  writeFileSync(
-    path.join(dir, "README.md"),
-    [
-      "# T",
-      "",
-      '<img src="https://img.shields.io/badge/version-9.9.9-blue" alt="v">',
-      "",
-      "## Status",
-      "",
-      "- **Version** - `9.9.9`.",
-      "",
-    ].join("\n"),
-    "utf8"
-  );
-  mkdirSync(path.join(dir, 'docs', 'reference'), { recursive: true });
-  // A full table of rows, exactly as the real page has - this is what defeated the first guard.
-  const rows = Array.from({ length: 17 }, (_, i) => `| U${i + 1} | mod | what | sec | no | fix |`);
-  writeFileSync(
-    path.join(dir, "docs", "reference", "universal-checks.md"),
-    ["# Universal", "", rangeSentence, "", ...rows, ""].join("\n"),
-    "utf8"
-  );
-  // The guard under test is scoped to this project by name, so the fixture must be named for it - which
-  // also switches ON the spine-claim floor (at least five present-tense pages must state the spine size).
-  // Satisfy it, or every fixture here fails for an unrelated reason. Finding this cost a red test twice:
-  // the same collision caught the F13 fixture, and it is exactly why name-scoped guards are awkward to
-  // test in isolation.
-  for (let i = 0; i < 5; i += 1) {
-    writeFileSync(path.join(dir, "docs", "reference", `spine-claim-${i}.md`), `The spine is ${SPINE_SIZE} checks.\n`, "utf8");
-  }
-  return dir;
-}
-
-test('the universal-checks page must state a range that matches the registry', () => {
-  const dir = mkRangeFixture('The Universal set is `U1-U9` and `U11-U13`.');
-  try {
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: 'utf8' });
-    assert.equal(r.status, 1, 'a stale range must fail even when the table below it is complete');
-    assert.match((r.stdout ?? '') + (r.stderr ?? ''), /universal range ending at U13/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('a range that matches the registry passes', () => {
-  const dir = mkRangeFixture('The Universal set is `U1-U9` and `U11-U18`.');
-  try {
-    assert.equal(spawnSync(process.execPath, [SCRIPT, dir], { encoding: 'utf8' }).status, 0);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('a page that stops stating the range at all is reported, not silently passed', () => {
-  // Otherwise the guard is removable by deleting the sentence it reads, which is the
-  // reports-clean-over-nothing class this repository keeps finding in its own checks.
-  const dir = mkRangeFixture('The Universal set is described in the table below.');
-  try {
-    const r = spawnSync(process.execPath, [SCRIPT, dir], { encoding: 'utf8' });
-    assert.equal(r.status, 1);
-    assert.match((r.stdout ?? '') + (r.stderr ?? ''), /no longer states the universal range/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
 
 // ---------------------------------------------------------------------------
 // E90: the spine-size comparison must not run against a THIRD-PARTY plugin's own gate-count claim.
@@ -748,38 +594,27 @@ test('E90: a third-party plugin\'s "N checks" claim in its own Status section do
   }
 });
 
+test("the number of rules is the same claim as the number of checks: it is compared, and it counts for the floor", () => {
+  const page = `CI runs all ${SPINE_SIZE} rules.`;
+  assert.equal(guard(mkToolkit({ page })).status, 0, "five pages that say it with rules are enough");
+  for (const wrong of [`CI runs all ${SPINE_SIZE + 1} rules.`, `The Standard has ${SPINE_SIZE + 1} rules.`, `A gate with ${SPINE_SIZE + 1} rules.`, `So the ${SPINE_SIZE + 1} rules do not change.`]) {
+    const { status, out } = guard(mkToolkit({ page: `${page} ${wrong}`, pages: 6 }));
+    assert.equal(status, 1, wrong);
+    assert.match(out, new RegExp(`spine-floor-5\\.md  claims "[^"]*${SPINE_SIZE + 1} rules[^"]*"; the registry has ${SPINE_SIZE}`));
+  }
+  const part = guard(mkToolkit({ page: `${page} U6 is one of the ${CORE} rules that run for everybody.` }));
+  assert.equal(part.status, 0, `a part of the rules is not the total: ${part.out}`);
+});
+
+test("fewer than five pages with the number means that the scan stopped seeing them", () => {
+  const { status, out } = guard(mkToolkit({ pages: 4 }));
+  assert.equal(status, 1);
+  assert.match(out, /the spine-claim scan found claims in only 4 file\(s\)/);
+});
+
 test('E90: this repository\'s own stale spine claim still fails (a toolkit-named fixture with a wrong-count doc)', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'askit-e90-own-'));
+  const dir = mkToolkit();
   try {
-    writeFileSync(
-      path.join(dir, 'library.json'),
-      JSON.stringify({ name: 'agent-skills-toolkit', version: '9.9.9' }),
-      'utf8'
-    );
-    writeFileSync(
-      path.join(dir, 'README.md'),
-      [
-        '# T',
-        '',
-        '<img src="https://img.shields.io/badge/version-9.9.9-blue" alt="v">',
-        '',
-        '## Status',
-        '',
-        '- **Version** - `9.9.9`.',
-        '',
-      ].join('\n'),
-      'utf8'
-    );
-    mkdirSync(path.join(dir, 'docs', 'reference'), { recursive: true });
-    // Five tracked docs state the (correct) spine size so the floor check does not itself fail for
-    // an unrelated reason; a sixth, mutated doc states the WRONG spine size as its own claim.
-    for (let i = 0; i < 5; i += 1) {
-      writeFileSync(
-        path.join(dir, 'docs', 'reference', `spine-claim-${i}.md`),
-        `The spine is ${SPINE_SIZE} checks.\n`,
-        'utf8'
-      );
-    }
     writeFileSync(
       path.join(dir, 'docs', 'reference', 'mutated-spine-claim.md'),
       `The spine is ${SPINE_SIZE + 1} checks.\n`,

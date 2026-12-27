@@ -241,7 +241,7 @@ export function metadataParityUnavailableResult() {
  * point is that a reader does not have to go open the ADR to know THAT this was a decision).
  *
  * The one entry that exists today: templates/seed-plugin has no author to declare, on purpose. ADR
- * 0043 (Bronze scaffold defaults a minimal native manifest) considered shipping a placeholder author to
+ * 0043 (the plugin scaffold defaults a minimal native manifest) considered shipping a placeholder author to
  * make `--strict` pass unconditionally and rejected it outright, because `U5` (description-score, ADR
  * 0033) already penalizes exactly this shape of defect - fabricated content dressed as real content -
  * for descriptions, and a fabricated `author.name` is the same move applied to a new field. A plugin

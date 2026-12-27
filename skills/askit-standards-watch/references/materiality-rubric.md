@@ -15,7 +15,7 @@ the checks encode literally:
 - a section heading added or removed.
 
 A constraint rewording counts as material even when the meaning looks unchanged, on purpose. The
-constraint cell is the sentence `U3` turns into a regular expression. If the wording moved, someone
+constraint cell is the sentence `U3` (valid header) turns into a regular expression. If the wording moved, someone
 should look at the regular expression, and the cost of looking is minutes.
 
 ## What is handed to you, and the trap in it
@@ -77,6 +77,6 @@ Two cases go back to the maintainer rather than into an ADR you write alone:
 ## Writing it down
 
 Whatever you conclude, the deliverable is an ADR with `Status: Proposed` and a `## TL;DR`, per
-[askit-decision](../../askit-decision/SKILL.md) and `G10`. It states, per delta, which of track /
+[askit-decision](../../askit-decision/SKILL.md) and `G10` (docs sections). It states, per delta, which of track /
 re-pin only / defer applies and why. Then it stops. Applying it is a separate, reviewed change, and
 [STANDARD.md](../../../STANDARD.md) sec 7.7 governs how.

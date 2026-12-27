@@ -1,19 +1,15 @@
 // what-it-is:   front-door claim drift guard: the README, every PRESENT-TENSE spine-size claim, and the
 //               composite action manifest's own advertised tag
-// what-it-does: reads library.json (version, tier, skill count) and the check registry (spine
-//               size), then fails if the README's version badge, its `## Status` section's
-//               version / tier / skill-count / spine-size claims, or a self-referencing
-//               `<owner>/<this library>@vX.Y.Z` in action.yml / action.yaml, disagrees with any of
-//               them (spine-size comparisons run only when grading this toolkit itself; see the
-//               E90 scope note below)
-// why:          docs/internal/RELEASE.md promises "README Status matches the declared tier +
-//               version (drift = error)". Through v1.10.0 this script covered only the version half
-//               of that promise (badge plus the Status prose); the tier half was never read at all,
-//               so the README could claim a different Bronze/Silver/Gold grade than library.json.tier
-//               declares - or lose its tier claim entirely - and the guard still passed. Both halves
-//               are unguarded prose otherwise, which is the same class of unverified claim that left
-//               STATUS.md asserting shipped work was open for six weeks. These are the numbers and
-//               the grade a stranger reads first.
+// what-it-does: reads library.json (version, Standard pin, skill count), askit.config.json (the rules
+//               that run here) and the check registry (spine size), then fails if the README's version
+//               badge, its `## Status` section's version / Standard / rules / skill-count / spine-size
+//               claims, or a self-referencing `<owner>/<this library>@vX.Y.Z` in action.yml /
+//               action.yaml, disagrees with any of them (the rules and spine-size comparisons run only
+//               when checking this toolkit itself; see the E90 scope note below)
+// why:          docs/internal/RELEASE.md promises that the README's Status section matches the
+//               repository (drift = error). Without this script those claims are unguarded prose, which
+//               is the same class of unverified claim that left STATUS.md asserting shipped work was
+//               open for six weeks. These are the numbers a stranger reads first.
 // used-by:      npm test (prepended to the node --test invocation in package.json)
 //
 // Scope note: the `## Status` scan requires EVERY three-part version string in that section to be
@@ -22,21 +18,18 @@
 // than an intentional reference. If a genuine historical mention is ever wanted, move it out of
 // `## Status` rather than loosening this guard.
 //
-// Scope note: the tier claim is only enforced when library.json declares a `tier` field. A plugin
-// that declares no askit tier makes no tier claim that a README could repeat (tiers are retired, see
-// scripts/lib/retired-tier.mjs), so there is nothing for a README tier claim to agree or disagree
-// with; requiring one anyway would invent a claim this script has no basis for. Once library.json
-// DOES declare a tier, a missing Status tier claim fails rather than silently skipping, for the same
-// reason a missing `## Status` section fails: a guard that passes when its subject is absent is
-// worse than no guard.
+// Scope note: the rules claim is demanded of this toolkit only. Another plugin never agreed to state in
+// its README which rules it runs, so nothing here asks it to. For this toolkit a missing claim fails
+// rather than silently skipping, for the same reason a missing `## Status` section fails: a guard that
+// passes when its subject is absent is worse than no guard.
 //
-// Scope note: every claim (tier, skill count, spine size) is collected with matchAll rather than
-// read with the first match only (round-5 adversarial review, Finding 1: a `statusBody.match(...)`
-// tier check saw only the first `**Tier**` bullet, so a second, contradictory one passed unseen).
-// The tier claim requires EXACTLY ONE occurrence: it is a single labeled field, and a section
-// describing present state naming two grades at once is a defect even when both are identical. The
+// Scope note: every claim (rules, skill count, spine size) is collected with matchAll rather than
+// read with the first match only (round-5 adversarial review, Finding 1: the claim that stood where the
+// rules claim stands now was read with `statusBody.match(...)`, so a second, contradictory one passed
+// unseen). The rules claim requires EXACTLY ONE occurrence: it is a single labeled field, and a section
+// describing present state that makes the claim twice is a defect even when both are identical. The
 // skill-count and spine-size claims instead require every occurrence to AGREE with the authoritative
-// number: neither has a canonical single bullet the way `**Tier**` does, so repeating the same
+// number: neither has a canonical single bullet the way `**Rules**` does, so repeating the same
 // correct number twice is not itself an error, only a disagreeing repeat is.
 //
 // Scope note on number parsing: the skill-count and spine-size claims are extracted with
@@ -61,8 +54,10 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { CHECKS, ruleKind } from "./lib/registry.mjs";
-import { extractLabeledCounts, INT_TOKEN_SRC, normalizeCount } from "./lib/stated-counts.mjs";
+import { CHECKS } from "./lib/registry.mjs";
+import { loadConfig } from "./lib/config.mjs";
+import { describeRules } from "./lib/run-result.mjs";
+import { extractLabeledCounts, INT_TOKEN_SRC, normalizeCount, RULE_TOTAL_CLAIMS } from "./lib/stated-counts.mjs";
 
 const dir = process.argv[2] ? path.resolve(process.argv[2]) : process.cwd();
 const libPath = path.join(dir, "library.json");
@@ -143,7 +138,7 @@ for (const m of statusBody.matchAll(/\b(\d+\.\d+\.\d+)\b/g)) {
 
 // 1b. Every Standard PIN claimed in Status must be the pin library.json actually declares.
 //
-// Added after review wave 2. This guard already validated the version, the tier, the skill count and
+// Added after review wave 2. This guard already validated the version, the skill count, one more claim and
 // the spine size, and NOT the Standard pin - so README said "Standard v0.13" while library.json,
 // INDEX.md, manifest.generated.json, STATUS.md and STANDARD.md all said 0.14, and the whole suite
 // passed clean. A false public claim about which ruleset this plugin adopts would have shipped in the
@@ -160,40 +155,33 @@ if (typeof libStandard === "string") {
   }
 }
 
-// 2. The Status section's tier claim must match library.json.tier (Finding B, round-3 adversarial
-// review). Only enforced when library.json actually declares a tier; see the "Scope note" above.
+// 2. The Status section must state the rules that run on this repository, once and with the right counts.
 //
-// The claim must name the declared tier's own vocabulary AND must not also name a DIFFERENT tier's
-// vocabulary (round-4 adversarial review, Finding 1: "the tier guard accepts contradictory public
-// grades"). The round-3 matcher tested only for presence of either synonym, so "Advanced (Silver)"
-// against a declared tier of "advanced" passed - the string contains "Advanced", and the foreign
-// token "Silver" was never checked for. That is a contradictory claim, not agreement.
+// The counts come from the configuration this repository is really checked with, and not from the registry
+// alone. So the claim "all 35" also fails when askit.config.json is gone or switches a rule off: the README
+// would then promise a check that nobody runs.
 //
-// The rule enforced here is "no foreign token", not "exactly the canonical pair". A claim naming
-// only one of the two correct synonyms (e.g. "Gold" alone) is accepted as long as it names no other
-// tier; requiring both synonyms in the exact "Sub (Name)" order would reject reasonable phrasings a
-// maintainer might write and is tighter than the promise in docs/internal/RELEASE.md actually needs.
-//
-// Every `**Tier**` claim in the section is collected with matchAll, not just the first (round-5
-// adversarial review, Finding 1: the round-4 matcher used `statusBody.match(...)`, which returns
-// only the first match, so a Status section carrying a correct claim followed by a second,
-// contradictory one passed - the second claim was never inspected). Exactly one claim is required:
-// a section describing present state that states two grades at once is a defect in its own right,
-// even when both claims happen to be identical, not a parsing inconvenience to tolerate.
-const profileOfConfig = (d) => { try { return JSON.parse(readFileSync(path.join(d, "askit.config.json"), "utf8")).profile ?? null; } catch { return null; } };
-if (lib?.name === "agent-skills-toolkit" && ["house", "askit-library"].includes(profileOfConfig(dir))) {
-  const core = CHECKS.filter((c) => ruleKind(c.meta.reqId) === "core").length;
-  const want = `all ${CHECKS.length}: ${core} core rules and ${CHECKS.length - core} house rules`;
+// The whole claim has to equal the expected text. A test for the right number alone would accept a claim that
+// holds the right number beside a wrong one.
+if (lib?.name === "agent-skills-toolkit") {
+  const { core, house } = describeRules(loadConfig(dir).config);
+  const running = core.on.length + house.on.length;
+  const want = `${running === CHECKS.length ? "all " : ""}${running}: ${core.on.length} core rules and ${house.on.length} house rules`;
   const claims = [...statusBody.matchAll(/\*\*Rules\*\*\s*-\s*([^.\n]+)/g)].map((m) => m[1].trim());
-  if (claims.length !== 1 || claims[0] !== want) failures.push(`README.md  "## Status" has to state the rules once, as "**Rules** - ${want}."`);
+  if (claims.length !== 1 || claims[0] !== want) {
+    failures.push(
+      `README.md  "## Status" has to state the rules once, as "**Rules** - ${want}." ` +
+      `(found: ${claims.map((c) => `"${c}"`).join(", ") || "none"}). The counts are those of the registry and of askit.config.json`
+    );
+  }
 }
 
 // 3. The declared skill count must match library.json. Every occurrence in the section is checked
 // with matchAll, not just the first (round-5 adversarial review: the same first-match-only shape
-// that hid a contradictory tier claim was checked for here too, per the round-5 instruction not to
-// fix one field and leave its neighbour holding the identical hole). Decision, deliberately
-// different from the tier claim's "exactly one" rule: this number has no single canonical labeled
-// bullet the way `**Tier**` does, so more than one mention is not itself a defect - only
+// that hid a contradictory claim in its neighbour was checked for here too, per the round-5 instruction
+// not to fix one field and leave the next one holding the identical hole). Decision, deliberately
+// different from the rules claim's "exactly one" rule: this number has no single canonical labeled
+// bullet the way `**Rules**` does, so more than one mention is not itself a defect - only
 // DISAGREEMENT among the mentions is. A skill count repeated twice with the same correct value
 // passes; a second, contradictory count fails, which is the actual soundness gap Finding 1 named.
 const declaredSkills = Array.isArray(lib?.components?.skills) ? lib.components.skills.length : null;
@@ -245,8 +233,8 @@ const HISTORICAL = [
   `tests${path.sep}fixtures`,
 ];
 
-// The four canonical shapes a present-tense spine claim is written in. Scoped this tightly on purpose:
-// a bare "N checks" also matches legitimate TIER-SUBSET counts ("Universal is 13 checks"), and a guard
+// The canonical shapes a present-tense spine claim is written in. Scoped this tightly on purpose:
+// a bare "N checks" also matches legitimate counts of a part ("the core rules are 13 checks"), and a guard
 // that fails on those would be turned off within a week.
 // The number token comes from the SHARED parser, never a local copy. A hand-rolled `(\d+)` matched
 // "031" inside "1,031-check spine" and accepted it as 31 - the identical substring-versus-token defect
@@ -268,6 +256,8 @@ const SPINE_CLAIM = [
   // "one check of 35" - the honesty pages' own phrasing for how much weight a single check carries.
   // Added 2026-09-09 after three tracked pages sat at "one check of thirty" through five spine changes.
   new RegExp(String.raw`check of ${NUM}`, "g"),
+  // Each check is one rule, so "all 35 rules" is the same number in other words. Most pages say it that way.
+  ...RULE_TOTAL_CLAIMS,
 ];
 
 // A spine count SPELLED OUT is invisible to every pattern above, and that is exactly how the honesty
@@ -350,19 +340,22 @@ if (lib?.name === "agent-skills-toolkit") {
   }
 }
 
-// Guard the guard. If the scan silently matches nothing - a rephrase that drifts out of all four canonical
+// Guard the guard. If the scan silently matches nothing - a rephrase that drifts out of all the canonical
 // shapes, a change to how files are enumerated - it would report success over an unread repository, which
 // is indistinguishable from success over a correct one.
 //
 // Applied ONLY to this project, by name. The floor is a fact about THIS repository's documentation, not a
 // requirement on any plugin this script is pointed at: demanding five spine claims from someone else's
-// plugin would invent a rule they never agreed to, which is the same error as the tier claim's
-// only-when-declared scope note above.
+// plugin would invent a rule they never agreed to, which is the same error that the rules claim's scope
+// note above avoids.
+//
+// The floor is 5 files. When "all 35 rules" joined the shapes (2026-12-26), 17 files stated the number. With
+// "checks" alone it was 8, so four reworded pages would have failed this guard with nothing wrong.
 if (lib?.name === "agent-skills-toolkit" && spineClaimFiles.length < 5) {
   failures.push(
     `the spine-claim scan found claims in only ${spineClaimFiles.length} file(s) (${spineClaimFiles.join(", ") || "none"}); ` +
     `at least 5 present-tense pages state the spine size, so this means the scan stopped seeing them, not that the claims went away. ` +
-    `Write a spine claim as "N-check spine", "N spine checks", or "the spine is N checks" so it stays visible to this guard.`
+    `Write a spine claim as "all N rules", "N-check spine" or "N spine checks" so it stays visible to this guard.`
   );
 }
 

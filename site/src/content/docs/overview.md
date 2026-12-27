@@ -10,7 +10,7 @@ description: What the agent-skills-toolkit is and the value it provides.
 
 ## The problem it solves
 
-A folder of skills is not a library. As a collection grows, the questions that matter are no longer "is this one skill good?" but "does the whole thing hang together?" - do the components agree with the manifest, do the chains resolve, do deprecated components carry a migration path, does it work the same on a second agent? The toolkit answers those questions mechanically and tells you whether your plugin passes and what to fix.
+A folder of skills is not a library. As a collection grows, the questions that matter are no longer "is this one skill good?" but "does the whole thing hang together?" - do the components agree with the manifest, do the chains resolve, do deprecated components carry a migration path, does it work the same on a second agent? The toolkit answers those questions mechanically. The core rules run for every plugin and ask whether it works. Some of the questions above, such as the ones about chains and deprecated components, belong to [house rules](../reference/rules/), which you switch on. The result says whether your plugin passes and what to fix.
 
 ## The wedge
 

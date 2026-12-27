@@ -78,7 +78,7 @@ An optional marker that gives a page a **path-independent structural identity**,
 - `architecture-overview`
 - `architecture-detailed`
 
-The planned `docs-presence` check (reqId `G10`, also part of the v1.1.0 build-out) will use this key to locate the architecture pair: it finds the page carrying `doc-role: architecture-overview` and confirms it links to the page carrying `doc-role: architecture-detailed`. Because the roles are looked up by identity rather than by path, the pages can live anywhere (the default home is `docs/explanation/architecture.md` for the overview and `docs/explanation/architecture-internals.md` for the detailed companion). Most pages carry no `doc-role` at all - it is added only where a check needs to locate a specific page.
+The `docs-presence` check (`G10`, docs sections, a house rule) uses this key to locate the architecture pair. It finds the page carrying `doc-role: architecture-overview` and confirms that it links to the page carrying `doc-role: architecture-detailed`. Because the roles are looked up by identity rather than by path, the pages can live anywhere (the default home is `docs/explanation/architecture.md` for the overview and `docs/explanation/architecture-internals.md` for the detailed companion). Most pages carry no `doc-role` at all - it is added only where a check needs to locate a specific page.
 
 ## Complete example
 
@@ -114,7 +114,7 @@ The taxonomy is documented here as a reference (the way a plugin ships a `frontm
 
 The `docs-frontmatter` module (reqId `G7`, a house rule):
 
-- walks `docs/**/*.md`, skips `docs/internal/**`, parse each page's frontmatter, and emits an `error` for any in-scope page missing a required field, carrying an out-of-vocabulary `audience` or `level`, with a `description` containing a colon-space, or with a non-array `tags`;
+- walks `docs/**/*.md`, skips `docs/internal/**`, parses each page's frontmatter, and emits an `error` for any in-scope page missing a required field, carrying an out-of-vocabulary `audience` or `level`, with a `description` containing a colon-space, or with a non-array `tags`;
 - runs only when the plugin or the run switches it on;
 - is synchronous, deterministic, and zero-model, like every check in the spine: the gate decides pass or fail; judgment-based review sits beside it and never decides conformance.
 

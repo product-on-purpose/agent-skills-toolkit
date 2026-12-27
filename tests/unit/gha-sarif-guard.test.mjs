@@ -72,10 +72,9 @@ test("validateSarifResult rejects an exit-code disagreement even when the docume
 });
 
 test("validateSarifResult does NOT compare raw error/warning counts (that would be a false positive - see fixture evidence in the module header)", () => {
-  // A document that legitimately carries MORE error-level results than the JSON gate's ceiling-filtered
-  // errorCount (above-declared-tier findings are real SARIF results but not gate-affecting) must still
-  // be accepted when shape is valid and exit codes agree - proven directly against this repo's own
-  // silver-fixture in the implementation notes; this test locks in that the comparison is exit-code-only.
+  // A document that carries MORE error-level results than the JSON gate's errorCount must still be accepted
+  // when its shape is valid and the exit codes agree. The two count different things, as the module header
+  // explains, so this test locks in that the comparison is exit-code-only.
   const docWithExtraErrors = {
     version: "2.1.0",
     runs: [{ tool: {}, results: [{ level: "error" }, { level: "error" }, { level: "error" }] }],

@@ -23,7 +23,7 @@ When adopting a foreign or ad-hoc skills repo, bringing an inherited plugin into
 
 ## plan mode
 1. **Core rules first.** One step for each error, in an order that leaves the repo working after every step. Then decide about each warning: fix it, or leave it on purpose.
-2. **Then the house rules.** For each candidate from `assess`, ask three questions. Does the plugin contain the thing the rule protects? Does it pass the rule today, or will a step of this plan make it pass? Does the rule catch a broken reference or a stale file, and not a matter of style? Recommend the rules with three yes answers, and let the maintainer decide. Choosing none is a normal answer.
+2. **Then the house rules.** For each candidate from `assess`, ask three questions. Does the plugin contain the thing the rule protects? Does it pass the rule today, or will a step of this plan make it pass (`npx agent-skills-toolkit check <repo> --profile house` shows it)? Does the rule catch a broken reference or a stale file, and not a matter of style? Recommend the rules with three yes answers, and let the maintainer decide. Choosing none is a normal answer.
 3. **Then the optional parts:** hooks, workflows, a docs site, samples. Propose one only when the maintainer has a use for it (the why-gate, see `askit-backlog`).
 4. For each step, name what does it: the `askit-build-*` skill that authors the component, the rule whose message states the fix, or `askit-evaluate` to confirm.
 5. Record the plan in the repo, with the chosen house rules, so that the work can be resumed in a later session.
@@ -31,9 +31,9 @@ When adopting a foreign or ad-hoc skills repo, bringing an inherited plugin into
 ## adopt mode
 Show the maintainer the files before writing them. Do not start until the choice of house rules is settled.
 
-1. Write the minimal `library.json` (sec 5.1): `name`, `version`, `description` and `standard`, the edition of the Standard that the plugin adopts. Take the name, version and description from an existing native manifest, so that U8 (manifests agree) stays quiet. Without a manifest, start at version 0.1.0. If the file has a `tier` field, it has no effect any more; [Drop the tier](../../docs/how-to/drop-the-tier.md) says how to remove it.
+1. Write the minimal `library.json` (sec 5.1): `name`, `version`, `description` and `standard`, the edition of the Standard that the plugin adopts. The current edition stands at the top of [STANDARD.md](../../STANDARD.md). If the repo has a `library.json` already, keep it and add only what is missing. Take the name, version and description from an existing native manifest, so that U8 (manifests agree) stays quiet. Without a manifest, start at version 0.1.0. If the file has a `tier` field, it has no effect any more; [Drop the tier](../../docs/how-to/drop-the-tier.md) says how to remove it.
 2. Add a root `AGENTS.md` if there is none and the maintainer wants one (sec 3.10).
-3. Write the chosen house rules into `askit.config.json`: `"profile": "core"`, and one line per rule under `rules`. Use `"error"` for a rule that passes. Use `"warn"` for a rule that a later step of the plan will make pass, and change it to `"error"` in that step. If no house rule was chosen, do not write the file.
+3. Write the chosen house rules into `askit.config.json`: `"profile": "core"`, and one line per rule under `rules`. Use `"error"` for a rule that passes. Use `"warn"` for a rule that a later step of the plan will make pass, and change it to `"error"` in that step. If the file exists already, keep its other settings. If no house rule was chosen, do not write the file.
 4. Run `npx agent-skills-toolkit check <repo>`. The result line names how many house rules ran. That number must be the number chosen.
 5. For a plugin that should work on more than one agent, continue with "Emit native manifests" in the reference. Copy the hand-written fields first, because `gen-manifest` refuses to drop a field that `library.json` does not have.
 6. Hand off to the `askit-build-*` skills and `askit-evaluate` for the rest of the plan.

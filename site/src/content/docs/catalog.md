@@ -23,6 +23,6 @@ A reusable Claude-only delegate roster: `askit-skill-author`, `askit-evaluator` 
 
 ## The validation spine
 
-A portable Node spine (one runtime dependency, a YAML parser) checks a plugin against the Standard with 35 rules. 13 core rules run for every plugin, and the 22 house rules run when you ask for them. The aggregate gate (`npx agent-skills-toolkit check .`) prints Pass, Pass with warnings, Fail or Could not run, runs in CI, and needs no model.
+A portable Node spine (one runtime dependency, a YAML parser) checks a plugin against the Standard with 35 rules. 13 core rules run for every plugin, and the 22 house rules run when you ask for them. [The rules](../reference/rules/) lists each one. The aggregate gate (`npx agent-skills-toolkit check .`) prints Pass, Pass with warnings, Fail or Could not run, runs in CI, and needs no model.
 
 See the full reference and how-to docs in the [GitHub repository](https://github.com/product-on-purpose/agent-skills-toolkit/tree/main/docs).

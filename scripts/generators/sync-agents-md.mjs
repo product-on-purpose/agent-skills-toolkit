@@ -1,11 +1,11 @@
 // what-it-is:   the AGENTS.md component-map generator
-// what-it-does: regenerates the component map in the root AGENTS.md from library.json plus component frontmatter
+// what-it-does: prints the component map for the root AGENTS.md, made from the skills on disk
 // why:          keeps the agent navigation entrypoint honest with the actual component set
 // used-by:      run by contributors and the cadence
 import { loadPlugin } from "../lib/load-plugin.mjs";
 import { normalizeArgPath } from "../lib/fs-utils.mjs";
 
-/** Returns the generated component-list block AGENTS.md should contain. Wiring into AGENTS.md is Silver. */
+/** Returns the generated component-list block AGENTS.md should contain. The command prints it and writes no file. */
 export function renderAgentsComponentBlock(ctx) {
   const items = ctx.skills.length
     ? ctx.skills.map((s) => `- ${s.name}`).join("\n")

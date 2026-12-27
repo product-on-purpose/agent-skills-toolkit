@@ -1,17 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { declaresNoTier, TIER_NAME, TIER_ORDER, TIER_SUB } from "../../scripts/lib/retired-tier.mjs";
+import { declaresNoTier, TIER_NAME, TIER_ORDER } from "../../scripts/lib/retired-tier.mjs";
 
-// What is left of the retired tiers (ADR 0067). The names must not change, because files made by earlier
-// versions hold them: an INDEX.md, and a README that states a level.
+// What is left of the retired tiers (ADR 0067). The names must not change, because an INDEX.md made by an
+// earlier version holds them.
 
 test("TIER_ORDER is universal, convergent, advanced", () => {
   assert.deepEqual(TIER_ORDER, ["universal", "convergent", "advanced"]);
 });
 
-test("each old level keeps its two display names", () => {
+test("each old level keeps its display name", () => {
   assert.deepEqual(TIER_NAME, { universal: "Bronze", convergent: "Silver", advanced: "Gold" });
-  assert.deepEqual(TIER_SUB, { universal: "Universal", convergent: "Convergent", advanced: "Advanced" });
 });
 
 test("declaresNoTier asks whether the field is there, not what it holds", () => {

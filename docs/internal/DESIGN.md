@@ -6,6 +6,10 @@
 >
 > **Stale links note.** Some in-body cross-links below point at working-doc filenames (for example `STANDARD.draft.md`, the working-docs `README.md` index) that live in the gitignored working area and are not part of the committed repository. They are retained as historical provenance; follow `STANDARD.md` at the repo root for anything normative.
 
+> **Tiers are retired.** [ADR 0067 (retire the tiers)](decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md) replaced them with core rules and house rules on 2026-12-25. The record below describes the design as it was decided. Where it differs from [STANDARD.md](../../STANDARD.md), the Standard is right.
+
+<!-- dated record: 2026-05-25 -->
+
 > Version 0.8 (2026-05-25). **This is the consolidated master - read this one.**
 > Canonical pair: this doc + `STANDARD.draft.md` (v0.5). Secondary: `builder-skills-catalog.md` (roadmap inventory). Superseded working docs (`decision-guide`, `foundation-and-decisions`, `discovery-integration`, `architectural-approach`) now live in `archive/`, retained for provenance.
 > Status: design record, decision-complete for v1. Deferred items listed in Section 12.
@@ -310,3 +314,5 @@ Direct tools (skill-creator, plugin-dev, Plugin Creator, skills-ref, Pulser) are
 - 2026-05-25 v0.3: Consolidation pass. All decisions LOCKED. Terminology -> lead with "plugin". v1 reconciled: `init-plugin`/`init-marketplace` + 9 `build-*` creators (modes `create`+`improve`) + `evaluate` (generic, absorbs check/audit/adopt) + `capability-advisor` + `backlog`/`decision` (govern) + `release`/`migrate` (lifecycle); ~17 skills. 7 subagents (skill-author, reviewer, quality-grader, evaluator, explorer, file-search, file-ops). Coalition split into deterministic checks + reviewer lenses. Added §4.1 Design Principles (a la carte; collapse-analysis/keep-authoring-per-type; deterministic-where-objective; one-dispatcher). Marketplace separation rule + anti-pattern. Verb taxonomy (init-/build-). Reversed earlier missteps: `improve` is a `build-<type>` mode (not generic); subagent is `evaluator` (not `auditor`).
 - 2026-05-24 v0.2: Review-round updates. Locked B2 (solo + synthetic coalition), B3 (unified validate/audit), B5 (tier model fleshed), comprehensive v1 (foundations-first), `docs/internal/` layout. Strengthened: version required per component; per-component anatomy + two-form rule + dual-representation; concrete output-contract structure; terminology (library=plugin/workspace/marketplace); `init` initializes a library. Added human layer: worked walkthrough (7.0) + tier intuition prose.
 - 2026-05-24 v0.1: Consolidated master created from the six working docs.
+
+<!-- end of dated record -->

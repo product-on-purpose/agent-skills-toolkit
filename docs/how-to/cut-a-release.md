@@ -11,7 +11,7 @@ Promote the changelog, curate notes, compute the version, and check readiness (S
 
 ## 1. Compute the version
 
-Invoke `askit-release` (version mode). It takes the max component bump since the last release (MAJOR beats MINOR beats PATCH, sec 7.4), applies it to `library.json`, and syncs `package.json` (U9).
+Invoke `askit-release` (version mode). It takes the max component bump since the last release (MAJOR beats MINOR beats PATCH, sec 7.4), applies it to `library.json`, and syncs `package.json`, which U9 (package version) compares.
 
 ## 2. Promote the changelog and curate notes
 

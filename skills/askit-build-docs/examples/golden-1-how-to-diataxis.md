@@ -1,6 +1,6 @@
 # Golden example: how-to guide with Diataxis placement decision and G7 frontmatter
 
-**Demonstrates:** authoring a how-to guide page for a plugin's docs tree, showing the Diataxis placement decision (how-to vs tutorial) and the correct G7 frontmatter taxonomy including the "no colon-space in description" rule.
+**Demonstrates:** authoring a how-to guide page for a plugin's docs tree, showing the Diataxis placement decision (how-to vs tutorial) and the frontmatter that G7 (docs headers) asks for, including the "no colon-space in description" rule.
 **Provenance:** authored by `askit-build-docs` create mode on 2026-07-26 during the SP2b metered authoring pass; raw run artifact under the gitignored `_local/audit/eval-runs/2026-07-26/`.
 
 ## Input
@@ -105,7 +105,9 @@ when a plugin, or whoever runs the check, asks for it.
 
 Open `scripts/lib/registry.mjs` and add your check to the `CHECKS`
 array. The gate runs every entry in that array; an unregistered check is
-never run.
+never run. Then add the rule's name and texts to `scripts/lib/rule-text.mjs`,
+and run `node scripts/gen-rules.mjs . --write`. A rule without a text stops
+the generator.
 
 ### 4. Write a failing test first
 
@@ -146,7 +148,7 @@ in `askit.config.json` before shipping.
 - **G7 frontmatter correct and complete** (G7, `scripts/checks/docs-frontmatter.mjs`): all required fields are present (`title`, `description`, `audience`, `level`), the optional `tags` and `doc-role` are included for a complete taxonomy, and the description contains no colon-space (the gate checks `desc.includes(': ')` and errors if found).
 - **Description passes the no-colon-space rule** (G7): "Step-by-step guide for adding a new deterministic check to the validation spine and registering it in the gate" has no `: ` substring - verified programmatically in the Verification section below.
 - **Audience and level set correctly** (G7, sec 8.4): `engineer` and `intermediate` are the exact enum values the check accepts; a how-to for contributors is not `beginner` (assumes Standard familiarity) and not `advanced` (no architectural depth).
-- **Cross-links reference specific files** (U6 discipline): the page body references `scripts/checks/`, `scripts/lib/registry.mjs`, `STANDARD.md`, and `askit.config.json` as inline code (not as relative markdown links), so there is no U6 link-rot surface inside the example prose.
+- **Cross-links reference specific files** (U6, links resolve): the page body references `scripts/checks/`, `scripts/lib/registry.mjs`, `STANDARD.md`, and `askit.config.json` as inline code (not as relative markdown links), so there is no U6 link-rot surface inside the example prose.
 
 ## Verification
 
@@ -167,7 +169,7 @@ scripts/checks/docs-frontmatter.mjs
 Parse the authored docs page frontmatter:
 
 ```
-$ node -e "import('./scripts/lib/frontmatter.mjs').then(m=>{const fs=require('fs');const t=fs.readFileSync('C:/Users/jpris/AppData/Local/Temp/claude/E--Projects-product-on-purpose-agent-skills-toolkit/07613de3-e6c0-404f-8ba0-4dadbc201dd3/scratchpad/docs-test.md','utf8');console.log(JSON.stringify(m.parseFrontmatter(t).frontmatter,null,2));})"
+$ node -e "import('./scripts/lib/frontmatter.mjs').then(m=>{const fs=require('fs');const t=fs.readFileSync('<scratch>/docs-test.md','utf8');console.log(JSON.stringify(m.parseFrontmatter(t).frontmatter,null,2));})"
 {
   "title": "How to write a conformance check",
   "description": "Step-by-step guide for adding a new deterministic check to the validation spine and registering it in the gate",

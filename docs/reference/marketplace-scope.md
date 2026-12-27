@@ -30,8 +30,10 @@ npx agent-skills-toolkit evaluate <catalogue-root> --format json      # the coll
 
 The scope is detected, not selected: a directory carrying a `marketplace.json` whose entries catalogue
 member **plugins** is checked as a collection. A `marketplace.json` whose entries point under `skills/`
-is the *marketplace-of-skills* shape, which `U13` (skill-registration) already owns, and marketplace
-scope declines it. The two are disjoint by construction, not by convention.
+is the *marketplace-of-skills* shape, which `U13` (skills registered) already owns, and marketplace
+scope declines it. The two are disjoint by construction, not by convention. A folder that is a plugin
+itself, for example because it also has skills or a `library.json`, is checked as a plugin and not as a
+collection.
 
 ### Finding the members
 
@@ -66,8 +68,8 @@ collection passes.
 
 | Case | What it means | Verdict |
 |---|---|---|
-| **Unresolvable entry** | the catalogue entry is broken: no source, a malformed source, or an **explicitly named** location (a local-path source, or a mapping you supplied) that does not exist or is not a plugin | **red** - the catalogue is undeliverable |
-| **Absent locally** | the entry is well-formed and names a real member, but no checkout of it could be found or confirmed on this machine, or its source kind is remote-only | **not red** - reported `not-graded`, and the verdict line states coverage |
+| **Unresolvable entry** | the catalogue entry is broken: no source, a malformed source, or an **explicitly named** location (a local-path source, or a mapping you supplied) that does not exist or is not a plugin | **Fail** - the catalogue is undeliverable |
+| **Absent locally** | the entry is well-formed and names a real member, but no checkout of it could be found or confirmed on this machine, or its source kind is remote-only | **not a failure** - reported `not-graded`, and the verdict line states coverage |
 
 The distinction is the difference between a defect in the artifact and a gap in the environment reading
 it. A maintainer with three of five members cloned has a working catalogue and an incomplete
@@ -88,13 +90,13 @@ member is above the plugin directory). Three outcomes:
 
 | Outcome | What happens |
 |---|---|
-| checked, identity confirmed |
+| Remote **matches** the declared source | checked, identity confirmed |
 | Remote is a **different** repository | passed over; the search continues |
-| checked, but the collection raises a **warning** saying identity could not be confirmed |
+| **No readable remote** (a vendored copy, an extracted tarball) | checked, but the collection raises a **warning** saying identity could not be confirmed |
 
 A candidate whose identity is confirmed always wins over one that cannot be confirmed, whatever order
 they were found in. An explicit mapping skips this check entirely: that is you asserting identity, and
-the way to check a mirror or a checkout with no git metadata without the warning.
+it is the way to check a mirror or a checkout with no git metadata without the warning.
 
 ### A collection with nothing to check is "Could not run", never a pass
 
@@ -106,13 +108,16 @@ be entirely undeliverable. A partially covered run still passes on the members i
 An **empty** catalogue (no entries at all) reads Pass. Listing nothing is not the same as listing things
 that cannot be found.
 
-### Known limitation: malformed and mixed manifests
+### Malformed and mixed manifests
 
-The scope and `U13` partition the well-formed cases cleanly, and say nothing about the rest. A
-`marketplace.json` that does not parse is declined by this scope and ignored by `U13`, so nothing
-reports it. A manifest that **mixes** skill entries and plugin entries goes entirely to `U13`, so its
-plugin entries are never collection-graded. Both are tracked as backlog [E36, a malformed or mixed marketplace manifest is owned by nobody](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md); closing either changes
-which scope claims a directory, which is a compatibility decision rather than a patch.
+This scope declines a `marketplace.json` that it cannot read, and one that **mixes** skill entries and
+plugin entries. The members are then not checked, and the core rule `U17` (marketplace file) reports the
+file as an error instead. `check` shows that finding in both cases. `evaluate` shows it only when the
+folder also has a `library.json`, an `AGENTS.md` or a `skills/` folder. Without one of them, `evaluate`
+reads **Could not run**.
+
+To fix a mixed file, keep the two kinds of entry in separate catalogues. [ADR 0052 (a marketplace file that no scope can read is a defect)](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/decisions/0052-a-catalogue-manifest-no-scope-can-read-is-a-defect.md)
+records why this is a defect and not a third kind of catalogue.
 
 ### What a run does not tell you
 
@@ -142,8 +147,7 @@ has not reached it yet. Both are one ceiling since Standard 0.13, so both count.
 ## The finding classes
 
 All of these are **scope-local**: they carry no `U`/`S`/`G` number, and the 35 rules do not change.
-is held to does not move. Graduating any of them to a numbered check is a separate decision with its own
-migration window.
+Graduating any of them to a numbered check is a separate decision with its own migration window.
 
 | Class | What it compares |
 |---|---|
@@ -152,7 +156,7 @@ migration window.
 | `marketplace-duplicate-name` | two entries claiming one name |
 | `marketplace-skill-collision` | the union of member `skills/<name>/` directories |
 | `marketplace-command-collision` | the union of member command names |
-| `marketplace-version-agreement` | the entry's `version` against the member manifest's version |
+| `marketplace-version-agreement` | the entry's `version` against the version in the member's `library.json` |
 | `marketplace-rename-collision` | a `renames` value colliding with a live name or another entry's renames |
 | `marketplace-agent-restricted-fields` | a plugin-shipped agent declaring `hooks`, `mcpServers`, or `permissionMode`, which Claude Code does not support (warn) |
 
@@ -178,5 +182,5 @@ integrity it does not have.
 ## Related
 
 - [The family registry](family-registry.md) - a dated collection report over the catalogue this scope was built for.
-- [Evaluation reports](evaluation-reports.md) - the other five report types.
+- [Evaluation reports](evaluation-reports.md) - the four report types of a single plugin.
 - [The rules](rules.md#u13-skills-registered) - `U13` (skills registered), which owns the marketplace-of-skills shape this scope declines.

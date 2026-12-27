@@ -29,7 +29,8 @@ Stop, PermissionRequest). Choosing an event outside that intersection narrows `a
 at emission time. Codex plugin-hook ingestion is a known moving target: verify it against the current
 CLI when you build, and declare what actually works.
 
-**`G1` consequence.** [hook-documentation.mjs](../../../scripts/checks/hook-documentation.mjs) requires
+**What `G1` (hook write-ups) asks for.** This house rule
+([hook-documentation.mjs](../../../scripts/checks/hook-documentation.mjs)) requires
 a non-empty `matcher` on exactly the two tool-matched events, `PreToolUse` and `PostToolUse`. On other
 events a matcher is ignored by the runtime, so writing one there is misleading rather than harmless:
 a reader will believe the hook is scoped when it is not.
@@ -214,8 +215,9 @@ so a hook bug cannot wedge the session" is a complete failure statement. "Blocks
 ## The eval that goes with a hook
 
 The house rule `G3` (chain tests) requires each registered hook **event** to carry at least one eval under
-`evals/` declaring `"covers": { "hook": "<event>" }`. Adding a hook adds that obligation, so plan the
-eval with the hook rather than discovering it when the house rule `G3` runs.
+`evals/` at the root of the plugin, declaring `"covers": { "hook": "<event>" }`. If the plugin switches
+`G3` on, adding a hook adds that obligation, so plan the eval with the hook. A third house rule, `G9`
+(source headers), then asks for four header lines in every script under `hooks/`.
 
 ## Validate
 

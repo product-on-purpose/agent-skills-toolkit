@@ -22,10 +22,10 @@ When standing up a marketplace, adding a plugin to one, or validating marketplac
 5. Keep the catalog separate from any single plugin's manifest (a marketplace catalogs plugins; it is not itself a plugin).
 
 ## validate mode
-1. Each entry resolves to a real plugin (its source/path exists and carries a `library.json`).
-2. Versions are consistent (an entry's version matches the plugin's `library.json` version; no dangling or duplicate entries).
+1. Each entry resolves to a real plugin: its source or path exists, and it holds a manifest or components. A `library.json` is not required.
+2. Versions are consistent (an entry's version matches the version in the plugin's `library.json`, or in its native manifest if it has no `library.json`; no dangling or duplicate entries).
 3. No `renames` value collides with a live entry name or with another entry's `renames`.
-4. To check the whole catalogue, run `npx agent-skills-toolkit evaluate <catalogue-root>` (marketplace scope). It checks every member that resolves to a local folder, with the core rules, the house rules that the member chose and the member's own Standard edition, and reports the cross-member defects no per-plugin run can see: colliding skill and command names, a catalogue entry that resolves to nothing, and a registry version disagreeing with the member's own manifest.
+4. To check the whole catalogue, run `npx agent-skills-toolkit evaluate <catalogue-root>` (marketplace scope). It checks every member that resolves to a local folder, with the core rules, the house rules that the member chose and the member's own Standard edition, and reports the cross-member defects no per-plugin run can see: colliding skill and command names, a catalogue entry that resolves to nothing, and an entry version that differs from the member's `library.json`. For a member without a `library.json`, compare the version by hand.
 
 ## Scope
 A marketplace catalogs plugins for distribution; it is a separate artifact from the plugins it lists (the marketplace-vs-plugin separation rule). The Standard registers a plugin at its first tagged release, not before (sec 12). This skill scaffolds and validates the index at any time; publishing an entry waits for that first tagged release. `askit-init-plugin` scaffolds a plugin; this skill scaffolds the marketplace that lists plugins.

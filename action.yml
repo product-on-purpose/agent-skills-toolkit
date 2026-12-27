@@ -16,13 +16,13 @@
 # invoke the portable scripts") applies here exactly as it does to every workflow in .github/workflows/:
 # every decision below - the result, the error/warning counts, what becomes an annotation - is computed
 # by scripts/check.mjs and serialized by scripts/gha-action-outputs.mjs. The one shell step exists
-# only to sequence those two calls and forward its exit code; it makes no grading decision of its own.
+# only to sequence those two calls and forward its exit code; it judges nothing itself.
 #
-# USAGE (paste into a workflow job, after checking out the repo you want graded):
+# USAGE (paste into a workflow job, after checking out the repo you want checked):
 #
 #   - uses: actions/checkout@v7
 #
-#   - name: Grade this plugin against the Advanced Skill Library Standard
+#   - name: Check this plugin against the Advanced Skill Library Standard
 #     id: gate
 #     uses: product-on-purpose/agent-skills-toolkit@v1.24.0   # pin a released tag or a commit sha
 #     with:
@@ -55,7 +55,7 @@ branding:
 
 inputs:
   path:
-    description: "Path to the plugin directory to grade, relative to the workspace (must already be checked out)."
+    description: "Path to the plugin directory to check, relative to the workspace (must already be checked out)."
     required: false
     default: "."
   profile:
@@ -63,7 +63,7 @@ inputs:
     required: false
     default: ""
   strict:
-    description: "Grade against the full live spine instead of the plugin's pinned Standard (--strict)."
+    description: "Check against the newest edition of the Standard instead of the edition the plugin pins (--strict)."
     required: false
     default: "false"
   fail-on-error:
@@ -79,7 +79,7 @@ inputs:
     required: false
     default: "false"
   advisory:
-    description: "Run the deterministic ADV1-ADV4 advisory layer (observations beside the grade, never gating). false passes --no-advisory; the advisory-count output is then empty."
+    description: "Run the deterministic ADV1-ADV4 advisory layer (observations beside the result, never gating). false passes --no-advisory; the advisory-count output is then empty."
     required: false
     default: "true"
   node-version:
@@ -135,7 +135,7 @@ runs:
       run: npm ci --omit=dev
 
     # The only step with any shell logic, and what it does is sequencing plus exit-code forwarding,
-    # not grading: every finding, the result, and the counts are decided entirely by check.mjs and
+    # no judging: every finding, the result, and the counts are decided entirely by check.mjs and
     # projected to outputs entirely by gha-action-outputs.mjs (Standard sec 4.1/4.4).
     - name: Run the gate
       id: gate
@@ -158,7 +158,7 @@ runs:
 
         # Every gate invocation below runs under explicit exit-code CAPTURE, never bare "set -e"
         # propagation: a normal gate failure exits non-zero by design (that is how check.mjs reports a
-        # failing grade), and letting that non-zero status kill the script mid-sequence is exactly the
+        # failed check), and letting that non-zero status kill the script mid-sequence is exactly the
         # pre-release defect this rewrite fixes - it silently dropped the SARIF artifact and made
         # fail-on-error: false fail the build anyway. fail-on-error is applied exactly ONCE, at the
         # bottom, after every output below has already been set.
@@ -176,7 +176,7 @@ runs:
         if [ "$ASKIT_SARIF" = "true" ]; then
           # This whole command runs under "set +e", not "set -e" - a crash in the SARIF renderer does
           # NOT stop this script, it just leaves SARIF_EXIT set to whatever the process happened to exit
-          # with (commonly 1, the SAME code a real failing grade also exits with). So SARIF_EXIT alone
+          # with (commonly 1, the SAME code a real failed check also exits with). So SARIF_EXIT alone
           # proves nothing about whether "$RUNNER_TEMP/askit-gate.sarif" is a real document; the guard
           # invoked below is what actually decides that, by parsing and validating the file's CONTENT
           # (round 2 of the pre-release adversarial review: exit-code equality alone let a garbage or

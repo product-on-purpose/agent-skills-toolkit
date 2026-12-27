@@ -7,11 +7,13 @@ level: intermediate
 
 # Reference: askit-evaluate
 
-Assesses a known, local skill or plugin against the Standard.
+Assesses a known, local skill, plugin or marketplace against the Standard.
 
-- **Scope:** auto-detected. `library.json` present (or an `AGENTS.md`/`skills/`
-  directory) -> plugin scope; a lone `SKILL.md` with no `library.json` -> component
-  scope; neither -> an `unknown`-scope error naming what was expected.
+- **Scope:** auto-detected. A lone `SKILL.md` with no `library.json` -> component scope.
+  A folder whose `.claude-plugin/marketplace.json` lists plugins, and that is no plugin
+  itself -> [marketplace scope](marketplace-scope.md). A `library.json`, an `AGENTS.md` or a
+  `skills/` folder -> plugin scope. None of these -> Could not run, with an error naming
+  what was expected.
 - **Command:** `npx agent-skills-toolkit evaluate <path> [--json]`
 - **Output:** a result (Pass, Pass with warnings, Fail or Could not run), the rules
   that ran, and each finding with its severity. `--json` emits the full report, format 2

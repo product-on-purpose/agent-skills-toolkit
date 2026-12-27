@@ -173,17 +173,17 @@ test("RS-E3: the scope sentence is ONE canonical wording, not a paraphrase per s
   );
 });
 
-test("RS-E3: every generated page and document carries one of the two canonical sentences, and quotes it verbatim", () => {
-  // Two wordings are live while the documents still speak of tiers: what this toolkit generates states a result,
-  // and the documents below quote the tier sentence until they are rewritten (ADR 0067).
+test("RS-E3: every page and document that states a result carries the canonical sentence, and quotes it verbatim", () => {
   // The item's own numbers disagreed three ways - audit row 19 said four placements, its change list six,
   // its acceptance criterion five - which is what a count maintained by hand does. The fix is not a better
   // count: it is one exported constant, so a surface either imports it or is caught here. The sixth
   // placement, the cohort page header, ships at cut 5 because that page does not exist yet.
-  const has = (rel) => readFileSync(path.join(REPO, rel), "utf8").includes(RESULT_SCOPE_SENTENCE);
-  assert.ok(has("README.md"), "the README status block presents a tier and must qualify it");
-  assert.ok(has("RELEASE-NOTES.md"), "release notes name a tier to the least technical audience this project has");
-  assert.ok(has("docs/reference/family-registry.md"), "the registry presents six tiers at once");
+  // A page may break its lines anywhere, so line ends count as spaces. Every word still has to be the same.
+  const has = (rel) => readFileSync(path.join(REPO, rel), "utf8").replace(/\s+/g, " ").includes(RESULT_SCOPE_SENTENCE);
+  assert.ok(has("README.md"), "the README status block says which rules run here, and must say what that does not cover");
+  assert.ok(has("RELEASE-NOTES.md"), "release notes state results to the least technical audience this project has");
+  assert.ok(has("docs/reference/family-registry.md"), "the registry states the results of several plugins at once");
+  assert.ok(has("docs/how-to/run-the-gate-in-github-actions.md"), "the page about the Action quotes the sentence that its reports print");
   // The badge's click-through target, and the SARIF rule metadata, are asserted where they are produced:
   // renderIndex above, and tests/unit/sarif-render.test.mjs's rule-catalog test.
   assert.ok(renderIndex({ verdict: "Pass", sha: "a", gradedAt: "b", standard: null, registryAvailable: false }).includes(RESULT_SCOPE_SENTENCE));

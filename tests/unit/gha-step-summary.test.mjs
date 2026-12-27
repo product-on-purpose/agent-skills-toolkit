@@ -52,8 +52,8 @@ test("renderStepSummary on a FAILING report headlines the fail verdict and repor
   assert.ok(errorCountInHeadline >= 1, "fixture assumption: bad-plugin-json must carry a real gate-failing error");
 });
 
-// silver-fixture still declares a tier. That used to add a "Blocking" section and to set its Gold errors
-// aside as informational; it now gets the result any plugin gets.
+// silver-fixture still declares a tier. That used to add a "Blocking" section and to set its errors from G
+// rules aside as informational; it now gets the result any plugin gets.
 test("renderStepSummary on a plugin that declares a tier states the plain result and nothing about a next tier", () => {
   const report = gateReport(WARNING_FIXTURE);
   const md = renderStepSummary(report);
@@ -62,18 +62,18 @@ test("renderStepSummary on a plugin that declares a tier states the plain result
   assert.ok(md.includes(`_${report.tierRetirementNotice}_`), "the one line about the tier is still said");
 });
 
-test("renderStepSummary counts and lists a tiered plugin's Gold errors like any other error", () => {
+test("renderStepSummary counts and lists the house rule errors of a plugin that declares a tier like any other error", () => {
   const report = gateReport(WARNING_FIXTURE, "--profile", "house");
   assert.equal(report.errorCount, 3, "no error is held back by the declared tier");
-  const goldErrorReqIds = report.findings
+  const houseErrorReqIds = report.findings
     .filter((f) => !f.suppressed && (f.effectiveSeverity ?? f.severity) === "error" && /^G/.test(f.reqId ?? ""))
     .map((f) => f.reqId);
-  assert.ok(goldErrorReqIds.length > 0, "fixture assumption: silver-fixture carries Gold-only error findings");
+  assert.ok(houseErrorReqIds.length > 0, "fixture assumption: silver-fixture carries errors from G rules");
 
   const md = renderStepSummary(report);
   assert.match(md, /^3 error\(s\), \d+ warning\(s\), 0 operator error\(s\)$/m);
   assert.doesNotMatch(md, /Above your declared tier|\[above: /);
-  for (const reqId of new Set(goldErrorReqIds)) {
+  for (const reqId of new Set(houseErrorReqIds)) {
     assert.match(md, new RegExp(`\\*\\*${reqId}\\*\\* \\[error\\]`));
   }
 });

@@ -26,6 +26,8 @@ npx agent-skills-toolkit gen-manifest . --write --target=all
 - `--target=all` writes `manifest.generated.json`, `.claude-plugin/plugin.json`, and `.codex-plugin/plugin.json`.
 - `--target=claude` or `--target=codex` writes just one.
 
+**Set `author`, `homepage` and `repository` in `library.json` before you run it.** The command writes `null` for each one that is missing. `claude plugin validate` then fails, with a message such as `author: Invalid input: expected object, received null`. The `author` is an object, such as `{ "name": "Acme" }`, and the other two are addresses.
+
 `.claude-plugin/plugin.json` carries the shared spine (name, version, description,
 author, homepage, repository, keywords). `.codex-plugin/plugin.json` adds a
 `"skills": "./skills/"` pointer and an `interface` marketplace block for the
@@ -61,10 +63,12 @@ fields" below.
 
 ## 3. Validate
 
-- `npx agent-skills-toolkit check . --profile house` runs S6 (manifest per agent): each declared target must
-  have its native manifest on disk.
-- U8 (manifests agree) fails a manifest with a different version, and warns about a different name -
-  regenerate to fix.
+- S6 (manifest per agent) checks that each declared target has its native manifest on disk. It is a
+  house rule, so run `npx agent-skills-toolkit check . --profile house`, or
+  [switch it on](add-house-rules.md) for every run.
+- U8 (manifests agree) is a core rule. It fails a manifest with a different version, and it warns about
+  a different name. Regenerate the manifest to fix either one.
+- `claude plugin validate .` checks the Claude manifest against the format that Claude Code expects.
 
 ## 4. (Local) round-trip against Codex
 
@@ -77,9 +81,8 @@ Marketplace catalog generation (publishing many plugins) is a separate, later st
 
 ## 5. Adopting a plugin with hand-written manifest fields
 
-`askit-migrate`'s adopt mode writes the smallest `library.json` that makes a
-foreign repo checkable: `name`, `version`, `description` and
-`standard`. That thin manifest does not carry `homepage`, `repository`, `license`,
+`askit-migrate`'s adopt mode writes a small `library.json` with only `name`,
+`version`, `description` and `standard`. That thin manifest does not carry `homepage`, `repository`, `license`,
 `author`, `keywords`, or a Codex display name. The repo's existing
 `.claude-plugin/plugin.json` or `.codex-plugin/plugin.json` might already carry
 them.

@@ -8,9 +8,9 @@ Last confirmed reachable: **2026-08-18**.
 
 | Surface | Release feed | Docs index | What in this repository depends on it |
 |---|---|---|---|
-| **Claude Code** | `https://code.claude.com/docs/en/changelog` (append `.md` for plain markdown) | `https://claude.com/docs/llms.txt` | `U14` restricted fields, `U15` agents-dir-registerable, `STANDARD.md` sec 3.2's commands-into-skills premise, ADR 0051's namespacing condition, most of the capability matrix's Claude column |
-| **Claude Cowork / Desktop** | `https://claude.com/docs/cowork/changelog` | `https://claude.com/docs/llms.txt` | `U6` skips its `computer:` local-artifact scheme; `U11` tolerates the managed-connector pattern where the host supplies an endpoint at runtime. **Both behaviours are currently undocumented** - see the warning below |
-| **Codex** | `https://developers.openai.com/codex/changelog`, plus `https://github.com/openai/codex/releases` | docs pages serve `.md` variants | the `.codex-plugin/plugin.json` emitter, `S6` per-target-presence, `U8` manifest-drift, the capability matrix's Codex column |
+| **Claude Code** | `https://code.claude.com/docs/en/changelog` (append `.md` for plain markdown) | `https://claude.com/docs/llms.txt` | `U14` (refused agent fields), `U15` (agents folder), `STANDARD.md` sec 3.2's commands-into-skills premise, ADR 0051's namespacing condition, most of the capability matrix's Claude column |
+| **Claude Cowork / Desktop** | `https://claude.com/docs/cowork/changelog` | `https://claude.com/docs/llms.txt` | `U6` (links resolve) skips its `computer:` local-artifact scheme; `U11` (MCP servers) tolerates the managed-connector pattern where the host supplies an endpoint at runtime. **Both behaviours are currently undocumented** - see the warning below |
+| **Codex** | `https://developers.openai.com/codex/changelog`, plus `https://github.com/openai/codex/releases` | docs pages serve `.md` variants | the `.codex-plugin/plugin.json` emitter, `S6` (manifest per agent), `U8` (manifests agree), the capability matrix's Codex column |
 | **agentskills.io spec** | tracked by blob pin, not by a feed | - | `STANDARD.md` sec 3.1 and the core rules that rest on it (`STANDARD.md` sec 6) |
 
 ## Three things to know before you read any of them

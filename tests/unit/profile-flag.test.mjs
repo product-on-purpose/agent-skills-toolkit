@@ -19,7 +19,7 @@ import { edited, withPlugin } from "./_tierless-plugin.mjs";
 // Every plain-plugin case therefore grades a copy whose own config chose the house rules.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SF = path.join(ROOT, "tests/fixtures/golden/silver-fixture");
-const GOLD_BLOCKERS = ["G2", "G4", "G5"];
+const FAILING_HOUSE_RULES = ["G2", "G4", "G5"];
 
 const sevOf = (r, reqId) => r.findings.find((f) => f.reqId === reqId)?.effectiveSeverity;
 
@@ -46,11 +46,11 @@ function runCli(script, args) {
 
 test("evaluate: opts.profile=plain-plugin turns the house checks off for a plugin that chose them", () => {
   choosingHouse(SF, (dir) => {
-    for (const id of GOLD_BLOCKERS) assert.equal(sevOf(evaluate(dir), id), "error", `the control: ${id} fires without the option`);
+    for (const id of FAILING_HOUSE_RULES) assert.equal(sevOf(evaluate(dir), id), "error", `the control: ${id} fires without the option`);
     for (const profile of ["plain-plugin", "core"]) {
       const r = evaluate(dir, { profile });
       assert.equal(r.profile, "plain-plugin", "the report records the active profile");
-      for (const id of GOLD_BLOCKERS) assert.equal(sevOf(r, id), "off", `${id} (a house check) is off under ${profile}`);
+      for (const id of FAILING_HOUSE_RULES) assert.equal(sevOf(r, id), "off", `${id} (a house check) is off under ${profile}`);
     }
   });
 });
@@ -72,7 +72,7 @@ test("runGate: opts.profile=plain-plugin resolves the house checks off for a plu
   choosingHouse(SF, (dir) => {
     assert.equal(runGate(dir, loadPlugin(dir)).exitCode, 1, "the control: it fails its own choice");
     const r = runGate(dir, loadPlugin(dir), { profile: "plain-plugin" });
-    for (const id of GOLD_BLOCKERS) assert.equal(sevOf(r, id), "off", `${id} off under plain-plugin`);
+    for (const id of FAILING_HOUSE_RULES) assert.equal(sevOf(r, id), "off", `${id} off under plain-plugin`);
     assert.equal(r.exitCode, 0);
   });
   assert.equal(sevOf(runGate(SF, loadPlugin(SF), { profile: "house" }), "G2"), "error", "house reaches the gate too");

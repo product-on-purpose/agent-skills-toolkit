@@ -45,7 +45,7 @@ The registration that a misled author might write:
 }
 ```
 
-This is structurally valid JSON. `G1` accepts it. The hook will block the tool call. But the model receives no reason and cannot recover without guessing.
+This is structurally valid JSON. `G1` (hook write-ups) accepts it. The hook will block the tool call. But the model receives no reason and cannot recover without guessing.
 
 ## Why it is wrong
 

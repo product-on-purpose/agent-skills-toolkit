@@ -146,11 +146,12 @@ jobs:
         run: npm run build
 
       # Clause 14.11 link/route integrity, enforced in the PR build (the donor pattern from
-      # pm-skills; see site/scripts/ and ADR 0026). Both gate on the build step's own outcome, so
-      # they run only when the build succeeded (a build failure surfaces the real Astro error, not a
-      # secondary "dist not found") yet still run independently of each other (a failure in one
-      # still reports the other, since the condition overrides the default success() of all prior
-      # steps). Both operate on the built dist in the site working directory.
+      # pm-skills; see site/scripts/ and ADR 0026). These checks, and the redirect check after them,
+      # gate on the build step's own outcome, so they run only when the build succeeded (a build
+      # failure surfaces the real Astro error, not a secondary "dist not found") yet still run
+      # independently of each other (a failure in one still reports the others, since the condition
+      # overrides the default success() of all prior steps). All operate on the built dist in the
+      # site working directory.
       - name: Check rendered links + anchors (clause 14.11a; enforcing)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
@@ -160,6 +161,12 @@ jobs:
       - name: Check route parity (clause 14.11b; no published route removed without a redirect)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node scripts/check-route-parity.mjs dist scripts/route-manifest.txt
+
+      # The route check accepts any page at an old address, and the link check follows a redirect wherever it
+      # leads. Only this step shows that each retired address arrives at the page that took its place.
+      - name: Check redirects (each retired address leads to its new page)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node scripts/check-redirects.mjs dist
 
       # RS-D3's generators run ONLY in deploy-pages.yml, which fires on push to main - so without this
       # step no pull request ever exercises them and a break would be found by the deploy that publishes

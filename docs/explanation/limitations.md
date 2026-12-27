@@ -46,7 +46,7 @@ cut points, and why every category still reports `uncalibrated` on this ship.
 
 ## 2. The model-judgment advisory layer is measured, not guaranteed
 
-**Heading qualified 2026-10-25 (ADR 0063, an advisory layer beside the tier).** This section is about the MODEL-judgment advisory layer (`--report=review` / `--report=behavioral`) specifically. A second, deterministic advisory layer (`ADV1`-`ADV4`) also exists beside the gate's verdict; it runs no model and is reproducible, so nothing on this page about measurement, confabulation, or unverified claims applies to it. See [evaluation-reports.md](../reference/evaluation-reports.md#the-deterministic--advisory-boundary) for all three layers side by side.
+**Heading qualified 2026-10-25 (ADR 0063, the advisory layer and health number).** This section is about the MODEL-judgment advisory layer (`--report=review` / `--report=behavioral`) specifically. A second, deterministic advisory layer (`ADV1`-`ADV4`) also exists beside the gate's verdict; it runs no model and is reproducible, so nothing on this page about measurement, confabulation, or unverified claims applies to it. See [evaluation-reports.md](../reference/evaluation-reports.md#the-deterministic--advisory-boundary) for all three layers side by side.
 
 The advisory layer dispatches a model to read a plugin the way a reviewer would. It is genuinely useful, and it is not a guarantee.
 
@@ -70,19 +70,19 @@ These are current, tracked, and stated here rather than discovered by you.
 
 **`U5` (description score) reads English only.** It scores a description by the words in it, and its patterns are English. A description that it does not recognise as English is not scored at all, and the check says how many it left out: "1 description(s) NOT SCORED". So a skill in another language gets no warning, and no measurement either.
 
-`U5` is one rule of 35. It is a house rule, so it runs only when the plugin or the run switches it on, and it warns rather than errors. Until version 1.14.0 it capped such a description below the bar. [ADR 0049 (`U5` abstains rather than failing what it cannot read)](../internal/decisions/0049-u5-abstains-rather-than-failing-what-it-cannot-read.md) records the change.
+`U5` is one rule of 35. It is a house rule, so it runs only when the plugin or the run switches it on, and it warns rather than errors. Before version 1.14.0 it capped such a description below the bar. [ADR 0049 (`U5` abstains rather than failing what it cannot read)](../internal/decisions/0049-u5-abstains-rather-than-failing-what-it-cannot-read.md) records the change.
 
-**`G3`'s skill branch is a documented no-op.** The `library-regression` check has a branch for skills that does nothing. A plugin cannot rely on `G3` to grade its skills, and any plan that assumes otherwise is unsatisfiable as written.
+**`G3` (chain tests) asks for no tests of a skill.** The house rule `G3` checks that every chain and every hook has a case in an eval file. It accepts an eval file that covers a skill, and it never reports a skill without one. A plugin cannot rely on `G3` to show that its skills are tested.
 
-**`U6` does not scan commands or subagents.** The link-rot check iterates skills only. A broken reference in a command body or a subagent body passes clean. Demonstrated: a command linking a nonexistent file, with the gate reporting 0 errors. Tracked as [E18, U6 scans skills only so link rot in a command or subagent is invisible](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
+**`U6` (links resolve) does not scan commands or subagents.** The link-rot check iterates skills only. A broken reference in a command body or a subagent body passes clean. Demonstrated: a command linking a nonexistent file, with the gate reporting 0 errors. Tracked as [E18, U6 scans skills only so link rot in a command or subagent is invisible](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
 
-**Nothing resolves `.claude-plugin/plugin.json` component paths.** A Claude plugin manifest can declare `agents: ["./agents/does-not-exist.md"]` and the gate will pass. `U13` (skill-registration) covers the catalogued-but-undeliverable case for **skills only**, and only via `library.json` or `marketplace.json`. Tracked as [E19, nothing resolves the component paths declared in .claude-plugin/plugin.json](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
+**Nothing resolves `.claude-plugin/plugin.json` component paths.** A Claude plugin manifest can declare `agents: ["./agents/does-not-exist.md"]` and the gate will pass. `U13` (skills registered) covers the catalogued-but-undeliverable case for **skills only**, and only via `library.json` or `marketplace.json`. Tracked as [E19, nothing resolves the component paths declared in .claude-plugin/plugin.json](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
 
 **A pass covers only the files the check reads.** Three gaps matter more since the core rules became the default:
 
 - A skill, an agent, a command or an MCP file in a folder that only the manifest names is not read. The check says nothing about it. This is the other half of E19 above.
 - No core rule reads `hooks/hooks.json`. When that file is not valid JSON, Claude Code reports that the plugin failed to load, and the check passes. Run `claude plugin validate` to catch it. Tracked as [E92, no core rule reads hooks.json](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
-- `U11` (MCP config is valid) goes too far the other way. It fails an `.mcp.json` without the `mcpServers` wrapper and a `ws` server, and Claude Code loads both. Tracked as [E93, U11 fails MCP files that Claude Code loads](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
+- `U11` (MCP servers) goes too far the other way. It fails an `.mcp.json` without the `mcpServers` wrapper and a `ws` server, and Claude Code loads both. Tracked as [E93, U11 fails MCP files that Claude Code loads](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
 
 ## 4. Marketplace scope grades the collection, but not everything about it
 
@@ -94,7 +94,7 @@ What marketplace scope does today: resolves every member a catalogue lists, grad
 - **Whether a runtime actually shares one namespace across plugins is a dated experiment, not a certainty.** If a runtime namespaces components per plugin, a collision stops being a defect at all.
 - **Keeping each member's pinned version in step with the registry is still manual.** The published family registry measures members at the sha the catalogue pins, which makes drift visible; it does not close it.
 
-See [managing several plugins](../how-to/manage-multiple-plugins.md) for the workflow that exists in the meantime, and what it costs. Marketplace scope is the headline of a planned release and is not built.
+See [managing several plugins](../how-to/manage-multiple-plugins.md) for the workflow, and for the steps that stay manual.
 
 ## 5. Cross-agent support is uneven, by necessity
 
@@ -140,7 +140,7 @@ Three surfaces, found reading `marketplace-reference.md` and `manifest-reference
 |---|---|---|
 | **Deliberate** | Built this way on purpose; the reason is stated and the tradeoff is accepted | The gate not judging content (section 1) |
 | **Tracked** | A real defect with a backlog item; will change | `U6` skills-only |
-| **Not built** | Absent capability, planned or not | Marketplace scope, Gemini emitter |
+| **Not built** | Absent capability, planned or not | Gemini emitter |
 
 If you find a limit that is on none of these lists, that is worth reporting: an unstated limit is the failure this page exists to prevent.
 

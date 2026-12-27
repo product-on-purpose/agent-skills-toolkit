@@ -16,7 +16,7 @@ const GATE_PATH = /scripts\/check\.mjs(?![\w.])/;
 // The SAME gate, reached the three ways a plugin can actually reach it. Before this, G2 recognised only
 // GATE_PATH, which requires a VENDORED copy of this toolkit - so a plugin that installed the documented
 // way (npm, or the plugin marketplace) had no scripts/ directory, the only command it could run in CI
-// was refused, and Gold was unreachable for it. STANDARD.md sec 2.6 asks for CI that runs the check
+// was refused, and it could never pass this rule. STANDARD.md sec 2.6 asks for CI that runs the check
 // suite "via the portable scripts", and all three of these do: npx runs those scripts out of the
 // published package, and the Action runs check.mjs out of its own checkout of this repository.
 //
@@ -59,7 +59,7 @@ const PRINTERS = /^(?:echo|printf|print)\b/;
  * RS-B3 / E56: reduce a workflow to the text that could actually EXECUTE something.
  *
  * G2 accepted five spellings of the gate ANYWHERE in a run script, so
- * a run line that merely ECHOED the npx invocation satisfied a Gold check (the exact survivor is pinned
+ * a run line that merely ECHOED the npx invocation satisfied the rule (the exact survivor is pinned
  * verbatim in tests/unit/self-hosting-invocation.test.mjs; it is paraphrased here because the
  * remediation-command scanner reads a bare word after the package name in prose as a subcommand, and a
  * guard firing on the text that explains it is a false positive this repository has met before). Comments were

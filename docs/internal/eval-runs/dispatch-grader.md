@@ -37,7 +37,7 @@ At collection scale, bound the case set deliberately and say so: how many compon
 
 ## The invariant a dispatch cannot break
 
-The behavioral result is **rendered beside the deterministic verdict and never moves it**. `applyAdvisory()` in `scripts/evaluate.mjs` merges only the advisory's own namespaced key (`behavioral`), so a case set cannot change the tier, the findings ledger, the counts, or the gate exit code. Behavioral mode is evidence, never a CI pass or fail (Design Principle 3).
+The behavioral result is **rendered beside the deterministic verdict and never moves it**. `applyAdvisory()` in `scripts/evaluate.mjs` merges only the advisory's own namespaced key (`behavioral`), so a case set cannot change the result, the findings ledger, the counts, or the gate exit code. Behavioral mode is evidence, never a CI pass or fail (Design Principle 3).
 
 ## The prompt
 

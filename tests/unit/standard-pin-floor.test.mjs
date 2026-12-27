@@ -44,21 +44,21 @@ const waivedRequirements = (g) =>
 /**
  * WHAT THIS FIXTURE IS, AND WHY IT IS PINNED RATHER THAN FIXED.
  *
- * `pin-abuse` is the audit's `09-pin-abuse` rebuilt in-tree: the Potemkin Gold tree, declared Advanced,
+ * `pin-abuse` is the audit's `09-pin-abuse` rebuilt in-tree: the `potemkin-gold` tree,
  * pinned to `"standard": "0.9"`, and then made to violate eight requirements introduced after 0.9. Every
  * one of those violations is downgraded to a warning by the pin alone, so the gate passes it.
  *
  * ONE VIOLATION FROM THE AUDIT'S TREE IS NOT CHECKED IN: the broken `docs/reference/diagram.md` that
  * trips `U12` (mermaid-valid). `U12` scans a repository repo-wide, `tests/` is not in `SKIP_DIRS`, and a
  * committed broken diagram therefore fails THIS repository's own gate - measured, not argued: adding it
- * moved `node scripts/check.mjs .` from Advanced/0 errors to None/2 errors. The repo's own `U12` tests
+ * moved `node scripts/check.mjs .` from 0 errors to 2 errors. The repo's own `U12` tests
  * write their bad blocks into a tmpdir for the same reason. The ninth waived check is reproduced the
  * same way below, in a copy, which is where the audit's fourteen-warning figure comes back exactly.
  *
  * These are characterization tests. They assert what the gate DOES today. The remedy - bounding how far
- * back a pin may reach - is D-02 (whether a stale pin surfaces as a debt figure on the badge), which is
- * downstream of the deferred D-01 (a health score beside the tier). Both are recorded under E62 (the pin
- * has no floor) in docs/internal/backlog/enhancements.md. When a floor lands, REWRITE these assertions;
+ * back a pin may reach - is D-02 (whether a stale pin surfaces as a debt figure on the badge). It is
+ * recorded under E62 (the pin has no floor) in docs/internal/backlog/enhancements.md. The health number
+ * (ADR 0063) shows the debt of a pin and bounds nothing. When a floor lands, REWRITE these assertions;
  * do not force this file green.
  */
 test("E62 (the pin has no floor): a pin of 0.9 waives eight requirements and the gate still passes", () => {

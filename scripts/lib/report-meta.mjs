@@ -98,7 +98,7 @@ export const REPORT_META = Object.freeze({
   },
   S2: {
     why: "A consistent prefix is how a multi-skill library avoids name collisions on a shared agent and signals which components belong to it; an unprefixed component is ambiguous once installed beside others.",
-    fixPrompt: "Use askit-migrate to normalize every component to the library prefix. Then run node scripts/check.mjs and confirm S2 passes.",
+    fixPrompt: "Rename every component to carry the prefix in library.json, one at a time, and update what refers to it. Then run node scripts/check.mjs and confirm S2 passes.",
     effort: "~15 min",
   },
   S3: {

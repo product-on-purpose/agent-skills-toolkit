@@ -31,9 +31,8 @@ Run the assessment:
 
     npx agent-skills-toolkit evaluate skills/<name>
 
-You get per-rule findings and a result. A single skill directory is assessed at the component level: only
-the core rules that apply to a skill run, because a skill folder has no `library.json` that could ask for
-more. Add `--profile house` for this project's own rules, such as the description score.
+You get per-rule findings and a result. A single skill directory is assessed on its own, so only
+the core rules that apply to a skill run. Add `--profile house` to run U5 (description score) too.
 
 ## 3. Improve
 
@@ -41,7 +40,7 @@ Invoke `askit-build-skill` (improve mode). It reads the evaluate report and fixe
 what it flags - tightening the description, adding samples, or moving depth into
 `references/`.
 
-Repeat evaluate until the report is clean (`0 error(s)`).
+Repeat evaluate until the report says `0 error(s)`. Read the warnings too, because they do not fail a skill.
 
 ## 4. Optional: the craft pass
 

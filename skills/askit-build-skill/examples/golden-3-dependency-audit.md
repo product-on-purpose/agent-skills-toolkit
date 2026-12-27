@@ -1,6 +1,6 @@
 # Golden example: a skill that delegates
 
-**Demonstrates:** a skill that keeps the deterministic half and dispatches a subagent for the judgment half, with all three places the delegation has to be written down in agreement: the `chain:` frontmatter, the entry in `agents/_chain-permitted.yaml` (`S4`), and the eval set that covers the edge (`G3`).
+**Demonstrates:** a skill that keeps the deterministic half and dispatches a subagent for the judgment half, with all three places the delegation has to be written down in agreement: the `chain:` frontmatter, the entry in `agents/_chain-permitted.yaml` (`S4`, agent chains), and the eval set that covers the edge (`G3`, chain tests).
 **Provenance:** authored by `askit-build-skill` create mode on 2026-07-26 during the SP2b metered authoring pass; raw run artifact under the gitignored `_local/audit/eval-runs/2026-07-26/`.
 
 ## Input
@@ -170,7 +170,7 @@ Note the asymmetry in the first row. `S4` and `G3` both key off what is declared
 - **All three halves agree, and the agreement is verified by the real checks** (`S4` and `G3`) rather than asserted, including a transcript of each check failing when one half is removed.
 - **The subagent contract closes the failure mode the delegation introduces.** Rule 2 in the callee and step 4 in the caller both refuse an unevidenced `unreachable`, which is the recorded failure pattern of cheap models: a confident all-clear that nothing supports.
 - **The eval set is real coverage, not a placeholder.** The three cases exercise the dispatch, the evidence rule, and the no-dispatch path, which is what makes it a regression signal (Standard sec 8.3, `G3`).
-- **Frontmatter and layout conform:** `name` equals the directory (`U4`), `metadata.chain` is a comma-separated string (the recommended shape) per sec 3.6, `metadata.version` is present per sec 3.7, and the contract lives at the plugin level per sec 10.1.
+- **Frontmatter and layout conform:** `name` equals the directory (`U4`, name matches folder), `metadata.chain` is a comma-separated string (the recommended shape) per sec 3.6, `metadata.version` is present per sec 3.7, and the contract lives at the plugin level per sec 10.1.
 
 ## Verification
 
@@ -183,7 +183,7 @@ Promise.all([
   import('./scripts/checks/chain-contract.mjs'),
   import('./scripts/checks/library-regression.mjs')
 ]).then(([lp, s4, g3]) => {
-  const root = '_local/audit/eval-runs/2026-07-26/dep-plugin';
+  const root = '<scratch>/dep-plugin';
   const ctx = lp.loadPlugin(root);
   console.log('skills:', ctx.skills.map(s=>s.name), 'subagents:', ctx.subagents.map(a=>a.name));
   console.log('S4 chain-contract:', JSON.stringify(s4.check(ctx)));
@@ -225,22 +225,13 @@ Emptying the contract entry to `dependency-audit: []` and re-running `S4`:
 Both were restored, and the skill grades clean at component scope:
 
 ```
-$ node scripts/evaluate.mjs _local/audit/eval-runs/2026-07-26/dep-plugin/skills/dependency-audit --json
-{
-  "scope": "component",
-  "target": "_local/audit/eval-runs/2026-07-26/dep-plugin/skills/dependency-audit",
-  "findings": [],
-  "byRule": {},
-  "summary": {
-    "errors": 0,
-    "warns": 0
-  },
-  "profile": "askit-library",
-  "mode": "local"
-}
+$ npx agent-skills-toolkit evaluate <scratch>/dep-plugin/skills/dependency-audit --profile house
+Evaluating (component): <scratch>/dep-plugin/skills/dependency-audit
+Pass: 4 core rules for a single skill, and 1 house rule this run chose. No Standard edition claimed.
+0 error(s), 0 warning(s).
 ```
 
-The `U5` score of the authored description:
+The score that `U5` (description score) gives the authored description:
 
 ```
 $ node -e "import('./scripts/checks/description-score.mjs').then(m=>console.log(m.scoreDescription(\"Audits a project's dependency tree for known vulnerabilities and returns a triaged report ranking each advisory by whether the vulnerable code path is reachable. Use when the user asks to audit dependencies, check for CVEs, triage npm audit output, or decide which advisory to fix first.\")))"

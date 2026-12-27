@@ -5,7 +5,7 @@
 
 ## Input
 
-User request: "Add a hook that blocks anyone from hand-editing `.claude-plugin/`, `.codex-plugin/`, or `INDEX.md` - those are generator output and editing them is a G4 error."
+User request: "Add a hook that blocks anyone from hand-editing `.claude-plugin/`, `.codex-plugin/`, or `INDEX.md` - those are generator output, and the next run overwrites every edit."
 
 Create-mode interview answers:
 
@@ -50,7 +50,7 @@ Sibling script: `golden-1-generated-file-guard.mjs`
 
 - **Decision 1 (earliest useful event):** `PreToolUse` is the only event that can prevent the write from landing. A `PostToolUse` guard on the same action would complain after the damage is done. (authoring-hooks.md Decision 1)
 - **Decision 2 (exit-0-plus-JSON, not exit 2):** the deny payload carries `permissionDecisionReason` with the three-part message; exit 2 would discard it. The model needs the reason to know how to proceed, so the structured channel is the right one. (authoring-hooks.md Decision 2)
-- **Actionable three-part message:** what was blocked (the specific file path), why (G4 error, generator will overwrite), how to proceed (the exact generator command). Satisfies sec 3.5 MUST. (authoring-hooks.md "The actionable message is a MUST")
+- **Actionable three-part message:** what was blocked (the specific file path), why (the generator will overwrite the edit), how to proceed (the exact generator command). Satisfies sec 3.5 MUST. (authoring-hooks.md "The actionable message is a MUST")
 - **Fail-safe on parse error:** a malformed payload exits 0 without blocking. A hook bug must never wedge the session. (Standard sec 9; authoring-hooks.md "The failure direction")
 - **Idempotent:** the decision depends only on the path in the payload; the hook writes nothing and holds no state. Same input always yields the same result. (authoring-hooks.md "Idempotency is a MUST where the event repeats")
 
@@ -61,13 +61,13 @@ Commands run from the worktree root:
 **Deny case - target under `.claude-plugin/`:**
 ```
 $ echo '{"tool_name":"Write","tool_input":{"file_path":".claude-plugin/plugin.json","content":"{}"}}' | node skills/askit-build-hook/examples/golden-1-generated-file-guard.mjs; echo "exit: $?"
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked: '.claude-plugin/plugin.json' is inside .claude-plugin, which is generator output. Hand-editing generator-managed files is a G4 error: the next generate run will overwrite your changes silently. To update, edit the source and regenerate: node scripts/generators/gen-manifest.mjs ."}}exit: 0
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked: '.claude-plugin/plugin.json' is inside .claude-plugin, which is generator output. Do not edit it by hand: the next generate run will overwrite your changes silently. To update, edit the source and regenerate: node scripts/generators/gen-manifest.mjs ."}}exit: 0
 ```
 
 **Deny case - `INDEX.md` by basename:**
 ```
 $ echo '{"tool_name":"Write","tool_input":{"file_path":"some/path/INDEX.md","content":"# Index\n"}}' | node skills/askit-build-hook/examples/golden-1-generated-file-guard.mjs; echo "exit: $?"
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked: 'some/path/INDEX.md' is inside INDEX.md, which is generator output. Hand-editing generator-managed files is a G4 error: the next generate run will overwrite your changes silently. To update, edit the source and regenerate: node scripts/generators/gen-index.mjs ."}}exit: 0
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked: 'some/path/INDEX.md' is inside INDEX.md, which is generator output. Do not edit it by hand: the next generate run will overwrite your changes silently. To update, edit the source and regenerate: node scripts/generators/gen-index.mjs ."}}exit: 0
 ```
 
 **Allow case - a normal source file:**

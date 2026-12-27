@@ -7,9 +7,16 @@ What a skill carries as evidence, and how it stays honest (Standard sec 7.2 samp
 - **Golden:** at least 3 realistic input/output pairs that demonstrate the skill working. Each is a small, self-contained `{input, output}` (or a short transcript) showing the expected behavior.
 - **Anti-example:** at least 1 case the skill should NOT handle (a near-miss query that should not trigger it, or an input it should refuse), so the boundary is explicit.
 
-## Eval sets (evals/*.eval.json)
+## Eval sets (*.eval.json)
 
-The same format the G3 `library-regression` check validates and the behavioral runner executes:
+There are two kinds, and they live in two places:
+
+| Kind | Folder | Who reads it |
+|---|---|---|
+| Triggering set of one skill | `skills/<name>/evals/` | the behavioral mode of `askit-evaluate`. No rule reads it |
+| Behavior cases for a chain or a hook | `evals/` at the root of the plugin | the house rule G3 (chain tests), and the behavioral mode |
+
+Both use the same format. This is a triggering set:
 
 ```json
 {
@@ -23,7 +30,7 @@ The same format the G3 `library-regression` check validates and the behavioral r
 ```
 
 - **Triggering set:** at least 20 `{query, should_trigger}` cases (sec 8.3) - balanced positives and negatives so the description neither under- nor over-fires.
-- **Behavior / chain cases:** for a chain the skill participates in, a `{ "covers": { "chain": ["caller", "callee"] }, "cases": [ { "given", "expect" } ] }` set (this is what makes the G3 check find coverage for the edge).
+- **Behavior / chain cases:** for a chain the skill participates in, a `{ "covers": { "chain": ["caller", "callee"] }, "cases": [ { "given", "expect" } ] }` set in the root `evals/`. This is what makes G3 find the call. `chain` holds exactly two names, so a caller with two callees needs two files.
 
 ## Drift is an error
 

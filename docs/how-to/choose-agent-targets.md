@@ -22,3 +22,4 @@ Invoke `askit-capability-advisor` (check mode) on a component or the whole plugi
 - [`askit-capability-advisor` reference](../reference/askit-capability-advisor.md)
 - [capability-matrix](../../foundation/synthesis/capability-matrix.md)
 - [emit-for-multiple-agents](emit-for-multiple-agents.md)
+- [Add house rules](add-house-rules.md)

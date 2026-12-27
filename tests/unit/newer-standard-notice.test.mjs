@@ -76,7 +76,7 @@ test("newerStandardNotice: newer edition names both, in one plain sentence, and 
   const line = newerStandardNotice("0.18", "0.17");
   assert.match(line, /0\.18/, "must name the plugin's declared edition");
   assert.match(line, /0\.17/, "must name the edition this toolkit ships");
-  assert.match(line, /did not check/i, "must say the grade did not check rules newer than the toolkit's edition");
+  assert.match(line, /this run did not check/, "must say that the run did not check rules newer than the toolkit's edition");
   assert.equal(line.split("\n").length, 1, "one plain sentence, not a multi-line block");
 });
 

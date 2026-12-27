@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { check, meta } from "../../scripts/checks/mermaid-valid.mjs";
 
-// Proves the U12 mermaid-valid Bronze check (scripts/checks/mermaid-valid.mjs): a structurally valid
+// Proves the core rule U12 (scripts/checks/mermaid-valid.mjs): a structurally valid
 // fenced ```mermaid block passes; each of the four structural rules (empty, unrecognized first keyword,
 // unbalanced brackets ignoring quotes, tab) fails with a naming finding; .mdx is scanned; the shared
 // SKIP_DIRS skip applies; a diagram-free tree passes vacuously. Anti cases are built in temp dirs (never

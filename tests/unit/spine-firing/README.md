@@ -16,9 +16,10 @@ that reqId's check, with ctx built the same way `scripts/check.mjs` builds it
 and severity. Run one band alone with
 `node --test --test-name-pattern=convergent tests/unit/spine-firing/spine-firing.test.mjs`.
 
-`universal.map.mjs`, `convergent.map.mjs`, and `advanced.map.mjs` are the three data maps (U*, S*, G*
-respectively) a band agent fills in with `{reqId, fixture, expect}` cases - the case shape is documented
-as the `FiringCase` JSDoc typedef at the top of `spine-firing.test.mjs`.
+`universal.map.mjs`, `convergent.map.mjs`, and `advanced.map.mjs` are the three data maps, for the U, S and
+G rules. They keep the names that these groups had before the tiers were retired (ADR 0067), and the names
+say nothing about when a rule runs. A band agent fills them in with `{reqId, fixture, expect}` cases - the
+case shape is documented as the `FiringCase` JSDoc typedef at the top of `spine-firing.test.mjs`.
 
 ## Inventory table
 
@@ -51,7 +52,7 @@ coverage test in `spine-firing.test.mjs` requires without this README going stal
 
 | reqId | check file | pre-existing firing test(s) | case added here | thin |
 |---|---|---|---|---|
-| U1 | `scripts/checks/library-json.mjs` | `tests/unit/library-json.test.mjs` | inline ctx: library.json missing required field `tier` | no |
+| U1 | `scripts/checks/library-json.mjs` | `tests/unit/library-json.test.mjs` | inline ctx: library.json missing required field `standard` | no |
 | U2 | `scripts/checks/anatomy.mjs` | `tests/unit/anatomy.test.mjs` | inline ctx: no `AGENTS.md` at the repository root | no |
 | U3 | `scripts/checks/frontmatter-valid.mjs` | `tests/unit/frontmatter-valid.test.mjs` | inline ctx: skill frontmatter missing required string `description` | no |
 | U4 | `scripts/checks/name-matches-dir.mjs` | `tests/unit/name-matches-dir.test.mjs` | `tests/fixtures/anti/name-mismatch` | no |

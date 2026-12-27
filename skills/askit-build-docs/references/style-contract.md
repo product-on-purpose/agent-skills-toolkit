@@ -60,7 +60,7 @@ an ES module with exactly two exports" has told a reader who already knows what 
 something they could have read in the source.
 
 **Five pages are exempt by kind, and that is the ruling, not an omission:** the folder
-`README.md` (required by `G8`), `document-map.md` and `reading-paths.md` (navigation),
+`README.md` (G8, folder READMEs, asks for it), `document-map.md` and `reading-paths.md` (navigation),
 `faq.md` (question-indexed), and `glossary.md` (term-indexed). A top-to-bottom reading
 template fits none of them.
 
@@ -155,8 +155,7 @@ table of contents. For voice alone,
 3. **A coined word is defined in the sentence that first uses it**, and the page links
    the glossary. The vocabulary of coined words is not a hand-maintained list: it is the
    set of bolded terms in [the glossary](../../../docs/explanation/glossary.md), so it
-   stays correct as the glossary changes. Common words need no
-   gloss.
+   stays correct as the glossary changes. Common words need no gloss.
 4. **Every command runs from the reader's position.** A page written for a plugin author
    must not name `node scripts/*.mjs`, because that path exists only in a clone while the
    install docs send people to npm or the marketplace.
@@ -198,7 +197,7 @@ check ID, a version, a command or a link target quietly mutates.
   whole-file diff. Both are false: `git show HEAD:<file>` returns LF, and the diff is empty.
   The mistake came from reading `git status` alone and never running `git diff`, which is
   this repository's own recurring lesson about checking the wrapper instead of the thing.
-- **`INDEX.md` is generated** by `gen-index.mjs` and drift-checked by `G4`. Its prose
+- **`INDEX.md` is generated** by `gen-index.mjs` and drift-checked by `G4` (index current). Its prose
   lives in the generator. `AGENTS.md` is entirely hand-authored: `sync-agents-md.mjs`
   emits a `<!-- generated:components -->` block, but this repository's `AGENTS.md`
   contains zero occurrences of that marker, so nothing is generated into it.

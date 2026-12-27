@@ -15,7 +15,7 @@ metadata:
 # askit-explorer
 
 ## Role
-A bounded, read-only discovery delegate. Answers breadth questions, what components a repository contains and how it is laid out, and returns a structural map (component types, directories, manifests, notable conventions). It reads excerpts to locate and classify, not whole files; it never edits. Useful behind discovery-heavy skills such as `askit-migrate` (assess mode), where a foreign repo must be surveyed before the check can say much about it. It is the broad counterpart to `askit-file-search`, which resolves a single known query.
+A bounded, read-only discovery delegate. Answers breadth questions, what components a repository contains and how it is laid out, and returns a structural map (component types, directories, manifests, notable conventions). It reads excerpts to locate and classify, not whole files; it never edits. Useful behind discovery-heavy skills such as `askit-migrate` (assess mode), where the check sees only what lies in the standard folders, and somebody has to find the rest. It is the broad counterpart to `askit-file-search`, which resolves a single known query.
 
 ## Tools
 `Read` to inspect files; `Grep` and `Glob` to find and classify across the tree (Standard sec 9, narrowest set). No write access (exploration must not mutate the target) and no `Bash` (the role is file discovery, not command execution).

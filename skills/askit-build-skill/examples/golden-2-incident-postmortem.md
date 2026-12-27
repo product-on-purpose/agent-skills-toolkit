@@ -150,7 +150,7 @@ Both files above link to the plugin's policy page. It is the same file, and the 
 | `skills/incident-postmortem/SKILL.md` | `../../docs/incident-policy.md` |
 | `skills/incident-postmortem/references/postmortem-format.md` | `../../../docs/incident-policy.md` |
 
-Copying the body's link into the reference file is the trap. It looks right, it points at a file that genuinely exists, and it 404s when clicked, because CommonMark and GitHub both resolve from the containing file. `U6` catches it; the transcript is in the verification section below.
+Copying the body's link into the reference file is the trap. It looks right, it points at a file that genuinely exists, and it 404s when clicked, because CommonMark and GitHub both resolve from the containing file. `U6` (links resolve) catches it; the transcript is in the verification section below.
 
 ## Why this is golden
 
@@ -165,52 +165,26 @@ Copying the body's link into the reference file is the trap. It looks right, it 
 The skill was authored inside a scratch plugin so the plugin-level link had something real to resolve to, then graded at component scope:
 
 ```
-$ node scripts/evaluate.mjs _local/audit/eval-runs/2026-07-26/incident-plugin/skills/incident-postmortem --json
-{
-  "scope": "component",
-  "target": "_local/audit/eval-runs/2026-07-26/incident-plugin/skills/incident-postmortem",
-  "findings": [],
-  "byRule": {},
-  "summary": {
-    "errors": 0,
-    "warns": 0
-  },
-  "profile": "askit-library",
-  "mode": "local"
-}
+$ npx agent-skills-toolkit evaluate <scratch>/incident-plugin/skills/incident-postmortem --profile house
+Evaluating (component): <scratch>/incident-plugin/skills/incident-postmortem
+Pass: 4 core rules for a single skill, and 1 house rule this run chose. No Standard edition claimed.
+0 error(s), 0 warning(s).
 ```
 
 The link trap, reproduced: the body's `../../docs/incident-policy.md` was pasted into `references/postmortem-format.md` unchanged, and the same command was re-run.
 
 ```
 $ sed -i 's|](../../../docs/incident-policy.md)|](../../docs/incident-policy.md)|' postmortem-format.md
-$ node scripts/evaluate.mjs _local/audit/eval-runs/2026-07-26/incident-plugin/skills/incident-postmortem --json
-  "byRule": {
-    "U6": [
-      {
-        "check": "reference-links",
-        "severity": "error",
-        "message": "reference link \"../../docs/incident-policy.md\" does not resolve (resolves relative to the containing file).",
-        "file": "references/postmortem-format.md",
-        "reqId": "U6",
-        "provenance": "objective",
-        "effectiveSeverity": "error",
-        "downgradedFrom": null,
-        "suppressed": false,
-        "suppressionReason": null,
-        "clampNotice": null
-      }
-    ]
-  },
-  "summary": {
-    "errors": 1,
-    "warns": 0
-  },
+$ npx agent-skills-toolkit evaluate <scratch>/incident-plugin/skills/incident-postmortem --profile house
+Evaluating (component): <scratch>/incident-plugin/skills/incident-postmortem
+  [error] U6: reference link "../../docs/incident-policy.md" does not resolve (resolves relative to the containing file).  -> references/postmortem-format.md
+Fail: 4 core rules for a single skill, and 1 house rule this run chose. No Standard edition claimed.
+1 error(s), 0 warning(s).
 ```
 
-An error, not a warning, and `provenance: objective`: the file really is not there. Restoring the third `../` returns the component to 0 errors, 0 warnings.
+An error, not a warning: the file really is not there. Restoring the third `../` returns the component to 0 errors, 0 warnings.
 
-The `U5` score of the authored description:
+The score that `U5` (description score) gives the authored description:
 
 ```
 $ node -e "import('./scripts/checks/description-score.mjs').then(m=>console.log(m.scoreDescription('Drafts a blameless incident postmortem from an event timeline, producing the narrative, the contributing factors, and owned action items with due dates. Use when the user asks to write a postmortem, an incident review, an RCA, or a writeup after an outage.')))"

@@ -235,8 +235,8 @@ const PLANNING_VOCAB = /\b(?:W\d\b|wave\s+\d|workstream|release\s+packet|packet|
 const BACKLOG_ID = /\bE\d{1,3}\b/g;
 const ADR_ID = /\bADR\s+\d{3,4}\b/g;
 
-/** Rule 3: coined words this project invented. Product words (Bronze, Silver, Gold,
- *  tier) are deliberately absent: those need no gloss. */
+/** Rule 3: coined words this project invented. The names of the levels were left out on purpose while plugins
+ *  had them, because every reader of the docs met them. They are retired (ADR 0067). */
 const COINED = /\b(?:spine|burndown|emission|emit(?:s|ted|ting)?|conformance|declared-tier|Diataxis|reqId|round-trip|anti-example|golden)\b/gi;
 
 function countMatches(text, re) {

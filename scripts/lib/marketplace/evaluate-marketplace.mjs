@@ -172,7 +172,7 @@ function gradeMember(resolution, opts) {
       standardDebt: live.filter((f) => f.ceiling != null).length,
       exitCode: gate.exitCode,
       // A member FAILS ITS OWN CLAIM iff its own gate would fail. That is the whole of question 2's
-      // aggregation rule: no collection-level tier expectation is invented for anyone (which is the
+      // aggregation rule: no collection-level demand is invented for anyone (which is the
       // uniform-worst-member option ADR 0038 forbids), and nothing is thresholded.
       failsOwnClaim: gate.exitCode !== 0,
       skills: ctx.skills,
@@ -307,7 +307,7 @@ export function evaluateMarketplace(target, opts = {}) {
   const collectionWarns = findings.filter((f) => f.severity === SEVERITY.WARN).length;
 
   // Self-consistency worst-member: a failure if any collection-level error exists OR any graded member fails
-  // its OWN claim. Deliberately not a threshold and deliberately not a uniform tier demand.
+  // its OWN claim. Deliberately not a threshold and deliberately not one demand for all members.
   //
   // THIRD state, added after pre-release adversarial review: a catalogue with entries but ZERO graded
   // members could not be checked, and that is never a pass. ADR 0039 settled that a member absent from this machine does not

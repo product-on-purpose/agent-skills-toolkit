@@ -11,7 +11,7 @@
 //               change - once inside check()'s own loop, once inside measure()'s own loop, computing
 //               the same signal independently both times. There is now exactly one pass.
 // why:          E61 showed `tests/fixtures/audit-corpus/potemkin-gold/` - 33 placeholder files that
-//               satisfy every structural Advanced-tier requirement - earns Advanced, 0 errors, 0
+//               satisfy every structural rule, core and house - passes with 0 errors and 0
 //               warnings. Nothing in the spine reads a skill BODY for substance. This is HOUSE
 //               provenance (ADR 0063 sec 2): no vendor sets a body-length floor or a similarity
 //               threshold, the same reason ADR 0029 reclassified U5's description scorer as house.

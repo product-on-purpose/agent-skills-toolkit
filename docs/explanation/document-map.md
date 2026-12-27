@@ -34,7 +34,7 @@ what kind of answer to expect from it, and what it is not going to give you.
 flowchart TD
   N["Normative<br/>STANDARD.md<br/>what MUST be true"]
   Q["Qualifier<br/>gate-config, taxonomy, glossary<br/>what the terms and settings mean"]
-  V["Verification<br/>the per-tier check references<br/>which check proves which rule"]
+  V["Verification<br/>the rules reference<br/>which check proves which rule"]
   L["Legitimacy<br/>why-a-standard, comparison, limitations<br/>whether to believe the result"]
   I["Instructional<br/>tutorials and how-to guides<br/>how to satisfy the rule"]
 
@@ -101,7 +101,7 @@ A result carries more than the word Pass or Fail. These pages define the words a
 |---|---|---|
 | What do `error` and `warn` mean, and what actually fails CI? | [Gate configuration](../reference/gate-config.md) | Qualifier |
 | What is a profile, a suppression, or a Standard version pin? | [Gate configuration](../reference/gate-config.md) | Qualifier |
-| Why did a check not run against my plugin at all? | [The rules](../reference/rules.md), and [`STANDARD.md`](../../STANDARD.md) sec 4.5 | Qualifier |
+| Why did a rule not run against my plugin at all? | [Core rules and house rules](core-and-house-rules.md), and [`STANDARD.md`](../../STANDARD.md) sec 2 | Qualifier |
 | Why is a brand new rule only a warning? | [`STANDARD.md`](../../STANDARD.md) sec 7.7 | Qualifier |
 | What frontmatter must a docs page carry? | [Docs frontmatter taxonomy](../reference/frontmatter-taxonomy.md) | Qualifier |
 | A document used a word I do not know | [Glossary](glossary.md) | Qualifier |
@@ -109,10 +109,9 @@ A result carries more than the word Pass or Fail. These pages define the words a
 
 Three qualifiers do most of the work and are easy to miss. **Conditional** checks fire only
 when the plugin has the thing being checked, so absence is not failure. A **house rule** runs
-only when the plugin or the run switches it on, and a rule that did not run is never counted as
-passed. And a new requirement ships as a
-**warning for one minor version** before it gates, so a check exists before it can break
-anyone.
+only when the plugin or the run switches it on, and a rule that did not run is never counted
+as passed. And a **pinned edition** holds back every rule that came later, so a new rule warns
+until the plugin raises its pin.
 
 ## 5. How to do the work
 

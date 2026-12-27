@@ -1,6 +1,6 @@
-// what-it-is:   RS-B2 firing-case map for the Universal (U*) band
+// what-it-is:   RS-B2 firing-case map for the U rules (the file keeps the name that group had before ADR 0067)
 // what-it-does: exports the array of {reqId, fixture, expect} cases the spine-firing runner replays
-//               against scripts/lib/registry.mjs's Universal checks
+//               against the U checks in scripts/lib/registry.mjs
 // why:          RS-B2 proves every spine check has at least one case that makes it fire; this file is
 //               the band agent's one surface to fill in, so a later pass can diff it without touching
 //               the runner (docs/internal/roadmap.md "## RS-B2")

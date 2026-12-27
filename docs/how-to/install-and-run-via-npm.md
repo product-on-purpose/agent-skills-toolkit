@@ -15,7 +15,9 @@ Everything else in these docs assumes you already have the toolkit installed as 
 npx agent-skills-toolkit /path/to/your-plugin
 ```
 
-`npx` fetches the package, runs the gate against the path you gave it, and exits with the gate's own exit code: ``0` for Pass or Pass with warnings, `1` for Fail, and `2` when the check could not run. With no path, it checks the current directory.
+`npx` fetches the package, runs the gate against the path you gave it, and exits with the gate's own exit code: `0` for Pass or Pass with warnings, `1` for Fail, and `2` when the check could not run. With no path, it checks the current directory.
+
+By default it runs the 13 core rules, plus the house rules that the plugin asks for in its `askit.config.json`. [Add house rules](add-house-rules.md) shows how to choose some.
 
 ## Install it
 
@@ -40,7 +42,7 @@ agent-skills-toolkit --help
 agent-skills-toolkit --version
 ```
 
-`evaluate` is the structured report behind `askit-evaluate`. It gives the same result and findings as `check`. It can also write the report as Markdown or HTML with `--format md` or `--format html`. A script that only needs the answer can run `check --json` and read `result`, which is `pass`, `fail` or `could-not-run`.
+`evaluate` is the structured report behind `askit-evaluate`. For a plugin it gives the same result and findings as `check`. It also reads the folder of a single skill and the folder of a marketplace. It can write the report as Markdown or HTML with `--format md` or `--format html`. A script that only needs the answer can run `check --json` and read `result`, which is `pass`, `fail` or `could-not-run`.
 
 If your plugin directory is named `check`, `evaluate`, `gen-index`, `gen-manifest` or `tier-report`, pass an explicit subcommand first (for example `agent-skills-toolkit check ./evaluate`) so the argument is read as a path rather than mistaken for the subcommand of the same name.
 
@@ -54,6 +56,8 @@ There is deliberately no `askit` alias. `askit` is a real, unrelated package alr
 ```
 
 The exit code is the whole contract, and it has three values. **1** means at least one error - the plugin failed. **2** means the RUN was misconfigured and says nothing about the plugin: an unknown flag, an invalid `--profile` or `--mode`, a root that is not a directory, a folder with nothing to check, or a setting in `askit.config.json` that the check cannot use. **0** means neither. Point it at the folder of a plugin - your own repository, a submodule, or a path checked out in an earlier step.
+
+`gen-index` and `gen-manifest` do not check a plugin. They exit with 0 when they wrote their files, so run the check as a step of its own.
 
 ## Use it as a library
 
@@ -74,7 +78,7 @@ This is intentionally a small surface - the two CLI entry points, not every inte
 
 ## What is in the package, and what is not
 
-`agent-skills-toolkit` on npm ships exactly what the gate needs to run standalone: the CLI (`bin/`), the check registry and every check module, the shared library those checks import, and `STANDARD.md` itself. It does **not** ship:
+`agent-skills-toolkit` on npm ships exactly what the gate needs to run standalone: the CLI (`bin/`), the check registry and every check module, the shared library those checks import, the generators behind `gen-index` and `gen-manifest`, and `STANDARD.md` itself. It does **not** ship:
 
 - **`docs/reference/`** and the rest of the Diataxis tree. These describe the `askit-*` skills and subagents that ship with the Claude Code / Codex plugin, none of which are part of this npm package - shipping their reference pages here would document components you do not have. Read them on the [published docs site](https://product-on-purpose.github.io/agent-skills-toolkit/) instead; `STANDARD.md` (which **is** in the package) is the authoritative single-file reference for every check.
 - **The maintainer-only tooling**, because it is scoped to this repository's own tree and is not meant to run from inside someone else's install:

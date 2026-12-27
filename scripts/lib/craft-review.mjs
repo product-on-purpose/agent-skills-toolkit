@@ -257,7 +257,7 @@ export function applySafeFixes(root, findings, opts) {
  *
  * The layer is advisory by construction: applyAdvisory() in evaluate.mjs allowlists only its own
  * namespaced keys (reportType / review / insights), so nothing here can reach report.findings, the
- * summary, the tier, or the gate exit code.
+ * summary, the result, or the gate exit code.
  */
 export function toReviewAdvisory(findings, meta) {
   const m = meta && typeof meta === "object" ? meta : {};

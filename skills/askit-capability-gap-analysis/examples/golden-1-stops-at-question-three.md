@@ -47,7 +47,7 @@ NOT YET, and the trigger is stated: the population of real plugins shipping any 
 UNMEASURED. Re-measure across the pinned corpora; if any type appears, this becomes an ADR about
 whether the component-type taxonomy is closed or open.
 
-Precedent both ways: U17 shipped for a population of zero because it closed a SILENT routing hole,
+Precedent both ways: U17 (marketplace file) shipped for a population of zero because it closed a SILENT routing hole,
 while E44 is filed unbuilt at a measured population of 0 of 2435. The distinction is whether the
 defect produces no signal, and an unmodelled component type produces no signal at all - which is an
 argument for measuring rather than for waiting.

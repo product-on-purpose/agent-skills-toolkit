@@ -57,9 +57,9 @@ This is the part most tools get wrong. If you point a house standard at someone 
 | What you run | What you get |
 |---|---|
 | Default (`core`, also called `plain-plugin`) | The 13 core rules. Real defects. Nothing about house conventions. |
-| `--profile house` | The same real defects **and** what adopting the Standard would need. |
+| `--profile house` | The same real defects **and** what the 22 house rules ask for. |
 
-In an earlier measurement on a real outside repository, the two numbers were **159** with the house rules and **11** without them. The 11 were genuinely broken links. The other 148 were "you have not adopted this Standard," which was never that maintainer's problem. Being able to say which is which, credibly, is the difference between a useful review and an insulting one.
+In an earlier measurement on a real outside repository, the two numbers were **159** with the house rules and **11** without them. The 11 were genuinely broken links. The other 148 were "you have not adopted our conventions," which was never that maintainer's problem. Being able to say which is which, credibly, is the difference between a useful review and an insulting one.
 
 ## What you get out of it
 
@@ -86,7 +86,7 @@ In an earlier measurement on a real outside repository, the two numbers were **1
 
 **What it does not deliver, and no tool of this kind can.** It cannot tell you whether a skill is a *good idea*, whether its advice is *correct*, or whether your library is the right shape for your team. It checks structure and portability, not wisdom. The optional AI review layer offers judgment, and is deliberately built so that it can never change the deterministic result - because a result that depends on which model ran it cannot be trusted.
 
-**What it costs you.** Adopting a standard means writing a manifest, choosing house rules, and fixing what the gate finds. For a healthy repo that is usually a short afternoon. For a large or long-neglected one it is a staged project, which is precisely why you can add house rules one at a time.
+**What it costs you.** Adopting a standard means writing a manifest, choosing house rules or none, and fixing what the gate finds. For a healthy repo that is usually a short afternoon. For a large or long-neglected one it is a staged project, which is precisely why you can add house rules one at a time.
 
 **One honest caveat.** A deterministic checker is not an infallible checker. This one has needed several precision corrections in its short life, each time because a real repository showed it flagging something valid. That loop - grade real work, verify surprises by hand, correct the checker behind tests - is documented in [How the toolkit is validated and improved](validation-and-improvement.md) and is a permanent cost of the design, not a phase it will grow out of. A tool that claimed otherwise would be lying.
 

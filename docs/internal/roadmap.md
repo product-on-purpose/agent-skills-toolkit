@@ -48,8 +48,8 @@ read. If that machine died, the repository would not know what it was building. 
 
 **The split is honest rather than tidy, and it is the one real caveat.** The plan can carry every
 DECISION. It cannot carry the CORPUS, and two of the most serious findings - the placeholder plugin
-that earns Gold, and the pin with no floor - are only demonstrable with fixtures that are still
-gitignored. See [Evidence still to extract](#6-evidence-still-to-extract). Both folders are gitignored
+that passed with no error, and the pin with no floor - could only be shown with fixtures that were
+gitignored when this page was written. Both are tracked since 2026-09-17. See [Evidence still to extract](#6-evidence-still-to-extract). Both folders are gitignored
 working material and are deliberately not hyperlinked, because a tracked page must not depend on
 untracked files; the path is the address.
 
@@ -153,6 +153,8 @@ each* - that is the same gap counted from the other end.
 
 > **Acceptance criteria.** ADR accepted with TL;DR; comparison page updated; the probe-class reproduction recorded with the fixtures the probe discipline requires.
 
+<!-- dated record: 2026-10-25 -->
+
 **The ruling, and the tripwire.** The tier is structural, deterministic, library-scope; the vendor's
 eval is behavioural, judged, single-plugin. They answer different questions, the posture is BESIDE
 and not versus, and the recommended guidance is run both. The ADR stakes its positioning on the word
@@ -185,6 +187,8 @@ All three acceptance criteria are met:
   `docs/internal/vendor-watch/probes/README.md` did not hold. **No third probe was minted, and the
   probe budget stays at two.** The release-blocking cost the 2026-09-17 annotation above predicted
   therefore never arrived.
+
+<!-- end of dated record -->
 
 ## RS-C6 (the Agent Plugins root manifest): spike, then ADR
 
@@ -252,6 +256,8 @@ cannot distinguish corroboration from universal leniency. Output lands in
 > 2b. **Every cohort member was notified before publication, with the notification link, date and reply window recorded, and every in-window correction applied** (added 2026-08-31 per the decision-queue 6 ruling). A member who objected is absent from the page.
 > 3. The framing contains no ranking language (reviewed against the framing rules above, explicitly).
 
+<!-- dated record: 2026-09-17 -->
+
 **Annotated 2026-09-17 - a dry run has already moved the framing question.** On 2026-09-04 five
 candidates were graded with the portable profile (`--profile plain-plugin`, per
 [ADR 0029 (U2 and U5 are house provenance)](decisions/0029-reclassify-u2-u5-as-house-provenance.md)).
@@ -262,6 +268,8 @@ pass means and what the tier-scope sentence says it does not certify - and expli
 cohort-hunting for a repository that fails. Per-repo verdicts are unpublished because governance
 point 5 requires notification first; the run lives at `_local/cohort-dryrun/2026-09-04/`.
 
+<!-- end of dated record -->
+
 **The governance that is the actual blocker**, in one line each: portable checks only, house
 conventions off by profile; snapshot framing with a graded sha and a reproduction command, never a
 ranking; an EXPLICIT permissive licence is required and "no licence file" is an exclusion; every
@@ -270,6 +278,8 @@ contacted with its own snapshot and a stated reply window BEFORE the page goes l
 objects is dropped without argument.
 
 ## RS-E4 (the prompt-injection and pipe-to-shell content scan), formerly E6
+
+<!-- dated record: 2026-10-25 -->
 
 - **Status: SHIPPED in v1.22.0 (merged 2026-10-25), in
   [PR #386](https://github.com/product-on-purpose/agent-skills-toolkit/pull/386). All three criteria
@@ -303,6 +313,8 @@ question for the maintainer and is deliberately not answered here** - see
 [Blocked and awaiting a ruling](#7-blocked-and-awaiting-a-ruling). Nothing about the catalogue itself
 is blocked: it is data, it can be built and measured at any time, and only the check's introduction
 needs a number.
+
+<!-- end of dated record -->
 
 **Design constraint that survives regardless:** deterministic only, no scoring, no judgment; every
 pattern carries an id, a matcher, a class, a cited source and a known-limits note; it is explicitly a
@@ -346,20 +358,20 @@ with what it blocks.
 
 | Decision | The question | Blocks | State |
 |---|---|---|---|
-| **D-01** (a health number beside the tier) | does the badge gain a second number, or does the tier stay alone on it | [E61 (the tier certifies file shape)](backlog/enhancements.md), and through it D-02 | **RULED IN PART 2026-10-25.** Reports gain a health number beside the tier; the tier and the badge stay unchanged in this pass. **The badge half stays OPEN** and must be re-measured before any pass puts a number on the badge. The deferral's reason - it changes what every badge in the wild means - was measured on 2026-10-24 and found no outside payer: 111 npm downloads in a month, 3 stars, 0 forks, no outside issue. Recorded in [ADR 0063 (an advisory layer beside the tier, and a health number that never enters it)](decisions/0063-an-advisory-layer-beside-the-tier-and-a-health-number-that-never-enters-it.md) |
+| **D-01** (a health number on the badge) | does the badge gain a health number, or does it show the result alone | [E61 (file shape alone passes)](backlog/enhancements.md), and through it D-02 | **RULED IN PART 2026-10-25.** Reports gain a health number beside the result; the badge stays unchanged in this pass. **The badge half stays OPEN** and must be re-measured before any pass puts a number on the badge. The deferral's reason - it changes what every badge in the wild means - was measured on 2026-10-24 and found no outside payer: 111 npm downloads in a month, 3 stars, 0 forks, no outside issue. Recorded in [ADR 0063 (the advisory layer and the health number)](decisions/0063-an-advisory-layer-beside-the-tier-and-a-health-number-that-never-enters-it.md) |
 | **D-02** (the pin floor's deprecation window) | how long may a pin reach back, and what happens to pins older than the floor | [E62 (the pin has no floor)](backlog/enhancements.md) | OPEN. D-01 is ruled in part, and the health number's currency category will report how far behind a pin is while enforcing nothing, so D-02 is still unanswered |
 | **D-03** (U5's warning text) | does `U5` keep its current warning text, or change | [E63 (U5 rewards a template)](backlog/enhancements.md) | OPEN. Its cheap unblocked first step is DONE: the twenty labelled descriptions are now a tracked fixture |
-| **D-08** (the behavioural rung's shape) | a fourth tier name, or a modifier on Gold | the behavioural rung, deferred below | OPEN, and not urgent while the rung is deferred |
+| **D-08** (the shape of behaviour evidence) | what shape should behaviour evidence take | the behaviour evidence item, deferred below | MOOT since 2026-12-25. [ADR 0067 (retire the tiers)](decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md) ended the ladder that both offered shapes extended, so neither applies. Behaviour evidence is reported beside the result and never inside it |
 | **E16's implementation** (the multi-entry credit rule) | none - it is RULED; the scorer change is unwritten | every behavioural claim this project publishes | RULED 2026-08-31; ADR 0065 (a multi-entry finding earns credit only where its own correct clause verifies) records it, meeting criterion 1 of RS-B1. **IMPLEMENTED 2026-10-25** in [PR #383](https://github.com/product-on-purpose/agent-skills-toolkit/pull/383), shipped in v1.22.0. Publishing a final cell now waits on the maintainer's adjudication signature and the criterion 5 ruling, both in section 7 |
 | **RS-C6's spike** (the Agent Plugins root manifest) | does the root manifest carry components on the measured Codex version | the emit-or-dated-no ADR | evidence not gathered |
 
 **Already ruled, recorded here so they are not reopened:** D-04 became
 [ADR 0059 (every MUST maps to a check, a SHOULD or a stated gap)](decisions/0059-every-must-maps-to-a-check-a-should-or-a-stated-gap.md);
-D-05 shipped in PR #319 (an above-tier finding is a notice carrying its rung);
+D-05 shipped in PR #319, and its subject ended when the tiers were retired (ADR 0067);
 D-06 put the audits in `_local/audit/`; D-07 is MOOT under
 [ADR 0057 (unshipped work carries a name, never a version number)](decisions/0057-unshipped-work-carries-a-name-never-a-version-number.md);
 RS-C5's ADR became
-[ADR 0064 (the vendor's `claude plugin eval` is beside askit's tier, not versus it)](decisions/0064-the-vendors-plugin-eval-is-beside-askits-tier-not-versus.md)
+[ADR 0064 (the vendor's plugin eval stands beside the gate)](decisions/0064-the-vendors-plugin-eval-is-beside-askits-tier-not-versus.md)
 on 2026-10-25; D-09 (the goal, and how "best" is measured) became
 [ADR 0066 (the goal is the builder whose libraries are proven to work, and "best" is measured, not claimed)](decisions/0066-the-goal-is-the-builder-whose-libraries-are-proven-and-best-is-measured.md),
 accepted by the maintainer on 2026-11-05.
@@ -379,9 +391,9 @@ v1.19.0, cut 2026-09-17. Cut 6, "Standard 0.17, the graduations", is v1.20.0, cu
 | Cut | Identity | Carries | Blocked on |
 |---|---|---|---|
 | **3. "Evidence"** | the eval instrument becomes trustworthy enough to publish a number from | RS-B1 complete - the E16 ruling implemented, E17's adjudication, E20's key relocation, E15's runner fixes - then the E13 model-triple readings publish | **Two maintainer rulings, no code.** The implementation merged 2026-10-25 in [PR #383](https://github.com/product-on-purpose/agent-skills-toolkit/pull/383): RS-B1's criteria 2 to 4 are met. (a) The E13 adjudication draft needs a human signature before any cell is FINAL. (b) RS-B1's criterion 5 grep is non-empty, and its scope needs a ruling. Both are in section 7. Until 2026-10-25 this cell read "the implementation itself" |
-| **5. "The graded cohort"** | the toolkit grades trees that are not ours, in public | RS-E2 (the cohort page) plus RS-E1's one-paragraph public summary, plus the sixth and last placement of the tier-scope routing sentence, which ships with the page | **Four things, none of them code.** (a) RS-E1's internal corroboration run has not happened. (b) The member list is unpicked - issue #300 closed NOT_PLANNED, deferred to this cut's planning. (c) Every member must be notified and given a reply window before publication. (d) The 2026-09-04 dry run found four of five candidates pass every portable check, so the page's framing has to be settled before it is built |
-| **W6 (the report object and the health number)** | a versioned report object, a health number beside the tier, and ADV4, the substance screen | [ADR 0063 (an advisory layer beside the tier, and a health number that never enters it)](decisions/0063-an-advisory-layer-beside-the-tier-and-a-health-number-that-never-enters-it.md) sections 3 to 5: `schemaVersion`, the `run` block, `checks[]` with an outcome enum, `components[]`, `blockedFindings[]`, `health{}` with five categories, and `schemas/report.v1.json`. Its falsifiable tests are ADR 0063's own: the potemkin-gold fixture falls in the lowest substance band, and the pin-abuse fixture shows currency debt | **Done.** Landed 2026-10-31 in [PR #394](https://github.com/product-on-purpose/agent-skills-toolkit/pull/394), after an adversarial review and a re-review of its fix code. **SHIPPED in v1.23.0**, cut 2026-11-01 (until then this cell read "unreleased until the next toolkit release"). Every health category reports `uncalibrated` on this ship. Until 2026-10-31 this cell read "Nothing. Ruled 2026-10-25 and unimplemented" |
-| **The behaviour loop** (named per ADR 0057) | every builder writes and runs an eval suite in `claude plugin eval`'s format, and the report carries an evidence section beside the tier and the health number | [ADR 0066 (the goal is the builder whose libraries are proven to work, and "best" is measured, not claimed)](decisions/0066-the-goal-is-the-builder-whose-libraries-are-proven-and-best-is-measured.md) section 3, and its criteria C1 to C4, quoted below | **Nothing, and it has not started.** D-09 (the goal, and how "best" is measured) was accepted 2026-11-05, and W6 (whose report object the evidence section extends) landed 2026-10-31 in [PR #394](https://github.com/product-on-purpose/agent-skills-toolkit/pull/394). Until 2026-11-05 this cell read "One thing. D-09: ADR 0066 is Proposed, not accepted" |
+| **5. "The graded cohort"** | the toolkit grades trees that are not ours, in public | RS-E2 (the cohort page) plus RS-E1's one-paragraph public summary, plus the sixth and last placement of the sentence that says what a result does not cover, which ships with the page | **Four things, none of them code.** (a) RS-E1's internal corroboration run has not happened. (b) The member list is unpicked - issue #300 closed NOT_PLANNED, deferred to this cut's planning. (c) Every member must be notified and given a reply window before publication. (d) The 2026-09-04 dry run found four of five candidates pass every portable check, so the page's framing has to be settled before it is built |
+| **W6 (the report object and the health number)** | a versioned report object, a health number beside the result, and ADV4, the substance screen | [ADR 0063 (the advisory layer and the health number)](decisions/0063-an-advisory-layer-beside-the-tier-and-a-health-number-that-never-enters-it.md) sections 3 to 5: `schemaVersion`, the `run` block, `checks[]` with an outcome enum, `components[]`, `blockedFindings[]`, `health{}` with five categories, and `schemas/report.v1.json`. Its falsifiable tests are ADR 0063's own: the potemkin-gold fixture falls in the lowest substance band, and the pin-abuse fixture shows currency debt | **Done.** Landed 2026-10-31 in [PR #394](https://github.com/product-on-purpose/agent-skills-toolkit/pull/394), after an adversarial review and a re-review of its fix code. **SHIPPED in v1.23.0**, cut 2026-11-01 (until then this cell read "unreleased until the next toolkit release"). Every health category reports `uncalibrated` on this ship. Until 2026-10-31 this cell read "Nothing. Ruled 2026-10-25 and unimplemented" |
+| **The behaviour loop** (named per ADR 0057) | every builder writes and runs an eval suite in `claude plugin eval`'s format, and the report carries an evidence section beside the result and the health number | [ADR 0066 (the goal is the builder whose libraries are proven to work, and "best" is measured, not claimed)](decisions/0066-the-goal-is-the-builder-whose-libraries-are-proven-and-best-is-measured.md) section 3, and its criteria C1 to C4, quoted below | **Nothing, and it has not started.** D-09 (the goal, and how "best" is measured) was accepted 2026-11-05, and W6 (whose report object the evidence section extends) landed 2026-10-31 in [PR #394](https://github.com/product-on-purpose/agent-skills-toolkit/pull/394). Until 2026-11-05 this cell read "One thing. D-09: ADR 0066 is Proposed, not accepted" |
 
 **The goal, quoted from ADR 0066 section 1 (accepted 2026-11-05).**
 
@@ -403,10 +415,10 @@ has a baseline measured 2026-10-30 in that ADR. A criterion that is measured and
 that sequence, and accepting ADR 0066 ruled on neither of them:
 [`plan_validate-best-in-class/`](release-plans/plan_validate-best-in-class/RELEASE-PLAN.md)
 runs the pre-registered experiments that test the goal's leading claim, and
-[`plan_lead-with-the-gate/`](release-plans/plan_lead-with-the-gate/RELEASE-PLAN.md) retires the medal names
+[`plan_lead-with-the-gate/`](release-plans/plan_lead-with-the-gate/RELEASE-PLAN.md) retires the old names
 and leads every public surface with the library gate.
 
-**Update, 2026-12-25: the tiers are being retired.** [ADR 0067 (retire the tiers: core rules for everyone, and
+**Update, 2026-12-26: the tiers are retired.** [ADR 0067 (retire the tiers: core rules for everyone, and
 house rules by choice)](decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md)
 supersedes the second of those two plans. The approved work is in
 [`plan_retire-the-tiers/`](release-plans/plan_retire-the-tiers/RELEASE-PLAN.md), and it comes ahead of the rest of
@@ -445,7 +457,7 @@ severity at any pin, proven with `G2` as a positive control in the same run. **C
 THREE windows: `G1`, `G2` and `G8`.**
 
 **Update, 2026-12-25: this set no longer owns the number 0.18.** [ADR 0067 (retire the tiers)](decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md)
-section 5 gives 0.18 to the edition that makes the declared tier optional. The strengthening set and the
+section 5 gives 0.18 to the edition that made the `tier` field optional. The strengthening set and the
 rule changes listed below keep their contents and still travel together. They take the first free edition when
 they are scheduled. The two paragraphs below are the record as it stood before that.
 
@@ -470,6 +482,8 @@ governed. The toolkit changes the 2026-09-30 measurement found are
 cohort on 2026-09-28, then chose this after stating the project's goal as common standards across the
 plugins of a marketplace.
 
+<!-- dated record: 2026-10-30 -->
+
 **Own plugins first: COMPLETE 2026-10-30, measured.** Every member pins Standard 0.17 at its latest
 GitHub release, from `agent-plugins` registry 1.116.0
 ([agent-plugins #144](https://github.com/product-on-purpose/agent-plugins/pull/144)). Each pinned commit
@@ -486,9 +500,13 @@ errors at its declared tier.
 | pm-skills | v2.35.0 | `9236f26` | 0.17 | universal (Bronze) | Bronze, 0 errors at its tier, 40 `U5` warnings |
 | thinking-framework-skills | v0.19.0 | `244f99e` | 0.17 | advanced (Gold) | Gold, 0 errors, 7 `U5` warnings |
 
+<!-- end of dated record -->
+
 Row 7's completion condition now holds, so [E75 (a marketplace minimum edition)](backlog/enhancements.md)
 is unblocked for ADR 0062. **The migration table below is kept as the 2026-10-23 and 2026-10-25 record;
 its "PR open" cells are history, not state.**
+
+<!-- dated record: 2026-10-25 -->
 
 **The migration order, per plugin, committed here because this page's own test - a reader who has
 never opened `_local/` must be able to pick up any open item - does not allow the tactical order to
@@ -517,6 +535,8 @@ and template placeholders) instead of waiting for 0.18; [E75](backlog/enhancemen
 minimum edition) gets ADR 0062 after the migration finishes. 2026-10-14: `thinking-framework-skills`
 does the Gold work rather than declaring Silver, with the counts in row 6 above.
 
+<!-- end of dated record -->
+
 ---
 
 # 4. Triage of the 2026-09-04 audit's roadmap
@@ -529,10 +549,10 @@ deferral and decline below, which is what stops them from being zero-trace drops
 
 | # | The audit's item | Disposition | Carried by, or the trigger that reopens it |
 |---|---|---|---|
-| 1 | Schema-first report object with fingerprints, outcomes and inventory | **REOPENED 2026-10-25** | **Reopened by D-01 (a health number beside the tier), ruled in part 2026-10-25.** [ADR 0063 (an advisory layer beside the tier, and a health number that never enters it)](decisions/0063-an-advisory-layer-beside-the-tier-and-a-health-number-that-never-enters-it.md) section 5 specifies it: `schemaVersion`, a `run` block, `checks[]` with an outcome enum, `components[]`, `blockedFindings[]`, the advisory fields, `health{}`, and `schemas/report.v1.json`. It is additive, so no existing field is removed. The fingerprint half already shipped for SARIF as F-014 ([PR #375](https://github.com/product-on-purpose/agent-skills-toolkit/pull/375)). The original deferral, kept as history: reopen when D-01 (a health number beside the tier) is ruled ADOPT - the score needs this object's inventory pass - **or** when the first consumer outside this organisation reports a problem with the current `--json` or `--sarif` shape. A versioned report is a compatibility promise, and the audit's own version plan (1.19 / 1.20 / 2.0) is void under ADR 0057 |
-| 2 | Health score beside the tier | **ADOPT-RENAMED** | [E61 (the tier certifies file shape, so a plugin of placeholder files earns Gold)](backlog/enhancements.md). **REOPENED 2026-10-25:** D-01 is ruled in part, and ADR 0063 specifies five categories (substance, budget, portability, security, Standard currency), reported beside the tier and never on the badge in this pass |
-| 3 | Security posture axis, reported as its own non-tier axis | **ADOPT-RENAMED** | RS-E4 (the prompt-injection and pipe-to-shell scan) above, and [E6](backlog/enhancements.md). **Ruled 2026-10-25:** it ships as advisory finding ADV3 (security screen) outside the tier, needing no Standard edition, per ADR 0063. **Shipped in v1.22.0** (merged 2026-10-25) in [PR #386](https://github.com/product-on-purpose/agent-skills-toolkit/pull/386) |
-| 4 | Behavioural rung - executable eval sets above Gold | **DEFER** | Reopen when RS-B1 (the multi-entry credit gap) completes. A rung that certifies behaviour publishes a behavioural claim, and no behavioural claim may publish until the scoring key is trustworthy. D-08 (a fourth tier name, or a modifier on Gold) is the design question waiting behind it |
+| 1 | Schema-first report object with fingerprints, outcomes and inventory | **REOPENED 2026-10-25** | **Reopened by D-01 (a health number on the badge), ruled in part 2026-10-25.** [ADR 0063 (the advisory layer and the health number)](decisions/0063-an-advisory-layer-beside-the-tier-and-a-health-number-that-never-enters-it.md) section 5 specifies it: `schemaVersion`, a `run` block, `checks[]` with an outcome enum, `components[]`, `blockedFindings[]`, the advisory fields, `health{}`, and `schemas/report.v1.json`. It is additive, so no existing field is removed. The fingerprint half already shipped for SARIF as F-014 ([PR #375](https://github.com/product-on-purpose/agent-skills-toolkit/pull/375)). The original deferral, kept as history: reopen when D-01 (a health number on the badge) is ruled ADOPT - the score needs this object's inventory pass - **or** when the first consumer outside this organisation reports a problem with the current `--json` or `--sarif` shape. A versioned report is a compatibility promise, and the audit's own version plan (1.19 / 1.20 / 2.0) is void under ADR 0057 |
+| 2 | Health score beside the result | **ADOPT-RENAMED** | [E61 (file shape alone passes, so a plugin of placeholder files passes)](backlog/enhancements.md). **REOPENED 2026-10-25:** D-01 is ruled in part, and ADR 0063 specifies five categories (substance, budget, portability, security, Standard currency), reported beside the result and never on the badge in this pass |
+| 3 | Security posture axis, reported as its own axis, apart from the result | **ADOPT-RENAMED** | RS-E4 (the prompt-injection and pipe-to-shell scan) above, and [E6](backlog/enhancements.md). **Ruled 2026-10-25:** it ships as advisory finding ADV3 (security screen) outside the result, needing no Standard edition, per ADR 0063. **Shipped in v1.22.0** (merged 2026-10-25) in [PR #386](https://github.com/product-on-purpose/agent-skills-toolkit/pull/386) |
+| 4 | Behaviour evidence - executable eval sets, beyond what the structural rules read | **DEFER** | Reopen when RS-B1 (the multi-entry credit gap) completes. Evidence about behaviour publishes a behavioural claim, and no behavioural claim may publish until the scoring key is trustworthy. D-08 (the shape of behaviour evidence) is moot since the tiers were retired |
 | 5 | Autofix / codemod `--fix` for the mechanical set | **DEFER** | Reopen when [E47 (`askit-onboard`, the adoption funnel)](backlog/enhancements.md) ships and the mechanical-fix friction is still measured on a real adopter. The audit's own example - a scaffolded `G8` README that then fails `G7` - is a specific defect and reopens this on its own if anyone hits it. **E47 shipped 2026-10-25** ([PR #374](https://github.com/product-on-purpose/agent-skills-toolkit/pull/374)); the measurement half of the trigger is not yet met |
 | 6 | Context and token budget profiler | **DEFER** | Reopen with item 1. It is inside that object, not beside it; the audit itself files it as "inside 1". Item 1 reopened 2026-10-25 (ADR 0063), and its specified `components[]` will carry budget use per component; building a profiler beyond that still needs its own decision |
 | 7 | Standard-to-check coverage table, generated | **ADOPT - BUILT 2026-09-18; six of seven dispositions UNAPPLIED** | [ADR 0059 (every MUST maps to a check, a SHOULD or a stated gap)](decisions/0059-every-must-maps-to-a-check-a-should-or-a-stated-gap.md), accepted 2026-09-08. The table shipped in [PR #334](https://github.com/product-on-purpose/agent-skills-toolkit/pull/334) as `scripts/gen-standard-coverage.mjs` -> [`../reference/standard-coverage.md`](../reference/standard-coverage.md), drift-guarded in `npm test`. One disposition is applied: Standard 0.17 demoted the sec 7.3 `HISTORY.md` clause to SHOULD. The other six still read `MUST`, and applying them is a Standard revision with no date. **Corrected 2026-09-28:** this row said NOT BUILT for ten days after the table was built |
@@ -554,7 +574,7 @@ it has none.
 | Rejected | The reason | Reopening condition |
 |---|---|---|
 | **An LLM in the gate** (score-and-threshold with a model) | the category's own evidence says the same; a judged verdict is not reproducible and cannot be a gate | **None. This is a standing hold**, reaffirmed by RS-C5's ADR against exactly this temptation |
-| **A fourth structural rung ("Platinum")** | another rung of file presence has the same ceiling problem as Gold, which is E61's whole finding | None as a structural rung. The behavioural rung (item 4) is the only rung with headroom |
+| **A fourth structural rung ("Platinum")** | more rules about file presence have the same ceiling as the rules below them, which is E61's whole finding. The tiers were retired in December 2026 (ADR 0067), so there is no ladder left to extend | None. Behaviour evidence (item 4) is the only direction with headroom |
 | **Extending `U5`'s regex** (more verbs, more languages) | the calibration shows the SHAPE of the check is wrong, not its vocabulary | None. The replacement is [E63 (U5 rewards a template)](backlog/enhancements.md) |
 | **Reimplementing a security scanner from scratch** | three well-funded scanners exist; build a small posture axis and integrate instead | None as a from-scratch build. Item 14's integration path is the live alternative |
 | **A Gemini emitter** | not evaluated; the limitations page already says it does not exist, and no finding depends on it | Reopen if an adopter asks for it, or if a Gemini plugin format stabilises enough to pin a claim about |
@@ -594,8 +614,8 @@ extractions are done and two are not.
 |---|---|
 | The twenty labelled `U5` descriptions behind the "passes 2 of 10 good, 8 of 10 useless" figure | **EXTRACTED.** `tests/fixtures/u5-calibration/`, running on every `npm test` |
 | The `U18` boundary sizes | **EXTRACTED.** Derived from the exported constant, so the check and its test cannot disagree |
-| `01-potemkin-gold` - the 33-file placeholder plugin that grades Advanced with 0 errors and 0 warnings | **EXTRACTED 2026-09-17.** `tests/fixtures/audit-corpus/potemkin-gold/`, three tests pinning the grade, running on every `npm test`. E61's headline claim is now re-run from a clean clone rather than re-verified by hand |
-| `09-pin-abuse` - the fixture behind the nine-waived-checks figure | **EXTRACTED 2026-09-17.** `tests/fixtures/audit-corpus/pin-abuse/`, five tests pinning what a Standard pin buys: at pin `0.9` the tree is tier advanced, exit 0, 0 errors, 11 warnings all downgraded; re-pinned to `0.16`, `"banana"` or `"1.0"` it is tier none, exit 1, 12 errors, zero downgrades - so an unknown or malformed pin fails SAFE and only a valid-but-old pin waives anything. The audit's `build.mjs` was deliberately NOT repaired: it resolves paths against a hard-coded `audit/` root and lives in gitignored material, so repairing it produces a script nobody can run from a clean clone. Superseded detail, kept for the record: **it was NOT rebuildable.** The audit's `corpus/build.mjs` resolves paths against a hard-coded `audit/` directory at a repository root and fails after the folder was consolidated into `_local/audit/`. The nine is recorded in E62 as the AUDIT's measurement, never as one reproduced here. What WAS reproduced here on 2026-09-09: grading this repository at `"standard": "0.9"` gives 78 errors and 1 warning where its own pin gives 79 and 0 |
+| `01-potemkin-gold` - the 33-file placeholder plugin that passes all 35 rules with 0 errors and 0 warnings | **EXTRACTED 2026-09-17.** `tests/fixtures/audit-corpus/potemkin-gold/`, three tests pinning that result, running on every `npm test`. E61's headline claim is now re-run from a clean clone rather than re-verified by hand |
+| `09-pin-abuse` - the fixture behind the nine-waived-checks figure | **EXTRACTED 2026-09-17.** `tests/fixtures/audit-corpus/pin-abuse/`, five tests pinning what a Standard pin buys: with the house rules on, at pin `0.9` the tree passes with warnings, exit 0, 0 errors, 11 warnings all downgraded; re-pinned to `0.16`, `"banana"` or `"1.0"` it fails, exit 1, 12 errors, zero downgrades - so an unknown or malformed pin fails SAFE and only a valid-but-old pin waives anything. The audit's `build.mjs` was deliberately NOT repaired: it resolves paths against a hard-coded `audit/` root and lives in gitignored material, so repairing it produces a script nobody can run from a clean clone. Superseded detail, kept for the record: **it was NOT rebuildable.** The audit's `corpus/build.mjs` resolves paths against a hard-coded `audit/` directory at a repository root and fails after the folder was consolidated into `_local/audit/`. The nine is recorded in E62 as the AUDIT's measurement, never as one reproduced here. What WAS reproduced here on 2026-09-09: grading this repository at `"standard": "0.9"` gives 78 errors and 1 warning where its own pin gives 79 and 0 |
 
 **CLOSED 2026-09-17.** Both fixtures are extracted and both are tested. Nothing in this table now
 depends on the audit's path layout, which was the point: every figure above is re-runnable from a clean
@@ -605,12 +625,16 @@ clone with `npm test`.
 
 # 7. Blocked and awaiting a ruling
 
+<!-- dated record: 2026-10-25 -->
+
 **Nothing here is blocked on a Standard ruling as of 2026-10-25.** RS-E4 (the prompt-injection and
 pipe-to-shell scan) was the one item, and the maintainer ruled on 2026-10-25 that it ships as an
 advisory finding (ADV3) outside the tier. An advisory finding needs no `since`, no warn cap and no
 Standard edition. The ruling is recorded in
 [ADR 0063 (an advisory layer beside the tier, and a health number that never enters it)](decisions/0063-an-advisory-layer-beside-the-tier-and-a-health-number-that-never-enters-it.md).
 The paragraph below is kept as history.
+
+<!-- end of dated record -->
 
 **One item awaits a maintainer ruling as of 2026-10-25: whether ADV1 (portability) mints a third
 vendor probe.** ADR 0063's evidence section proposes a `probe` claim for the reserved name words

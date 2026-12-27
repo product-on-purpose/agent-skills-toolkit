@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // what-it-is:   a PreToolUse hook that guards Write/Edit/NotebookEdit payloads against em-dash and en-dash characters.
 // what-it-does: reads the tool call on stdin, scans new_string/content/new_source, and denies the call with an actionable message when a banned dash is present.
-// why:          the Standard's no-dash rule (U10) is a check on files at rest; this hook enforces it at author-time, and is the demonstrative Gold hook that makes G1 (hook-documentation) non-vacuous.
+// why:          the no-dash preference is this repository's house style (it was rule U10 until Standard 0.11, ADR 0028); this hook enforces it at author-time, and is the demonstrative hook that G1 (hook write-ups) reads.
 // used-by:      hooks/hooks.json (PreToolUse, matcher Write|Edit|NotebookEdit); documented in hooks/README.md; covered by evals/no-dashes-hook.eval.json (G3).
 //
 // The banned characters are written as backslash-u escape sequences so this
-// file itself stays dash-free (U10-clean) and decodes them to the real
+// file itself stays dash-free and decodes them to the real
 // characters at runtime. Do not paste the literal glyphs into this file.
 
 // Em-dash and en-dash as escape sequences (ASCII in source, real chars at runtime).

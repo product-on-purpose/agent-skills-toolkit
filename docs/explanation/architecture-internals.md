@@ -23,7 +23,7 @@ It covers six things:
 - How the result is computed.
 - What the loader hands every check.
 - How the generators produce the native manifests and `INDEX.md`.
-- How drift checks turn a hand-edit into an error.
+- How drift checks catch a hand-edit.
 
 By the end you should be able to read any check under `scripts/checks/` and write one of your own.
 
@@ -44,9 +44,9 @@ A check is one small file that answers a single question about a plugin, such as
 
 That is worth stating plainly, because the gate has no other machinery. It is 35 of these files run in order, and the result depends on the errors they return. If you are adding a requirement to the Standard, a check module is the file you write, and the shape below is the whole contract you have to satisfy.
 
-Concretely, a check is an ES module under `scripts/checks/` with exactly two exports: a `meta` object and a synchronous `check(ctx)` function. That contract is uniform across all 35 spine checks.
+Concretely, a check is an ES module under `scripts/checks/` with two required exports: a `meta` object and a synchronous `check(ctx)` function. That contract is uniform across all 35 spine checks. A few modules export a constant or a helper as well, and the registry ignores it.
 
-Here is `scripts/checks/library-json.mjs`, the `U1` manifest check, trimmed to its shape:
+Here is `scripts/checks/library-json.mjs`, the check behind `U1` (library manifest), trimmed to its shape:
 
 ```js
 import { finding, SEVERITY } from "../lib/findings.mjs";
@@ -75,7 +75,7 @@ finding(check, severity, message, { file, reqId })
 
 `severity` is `"error"` or `"warn"`. The helper throws on anything else, so a typo cannot produce an unclassified result. `file` and `reqId` are optional metadata, and by convention every finding carries its check's `reqId` so the report can group by requirement.
 
-The severity split is the gate's behavioral contract. An `error` can fail the gate. A `warn` is surfaced but never blocks (Standard sec 4.5). `manifest-drift` (`U8`) and `description-score` (`U5`) emit warnings for exactly that reason: their judgments should inform without hard-gating.
+The severity split is the gate's behavioral contract. An `error` can fail the gate. A `warn` is surfaced but never blocks (Standard sec 4.5). `description-score` (`U5`, description score) emits only warnings for exactly that reason: its judgment should inform without blocking. `manifest-drift` (`U8`, manifests agree) uses both. A version that differs is an error, and a name that differs is a warning.
 
 Checks are fail-safe by design. They read from the already-loaded context described in the next section, not from the filesystem at check time.
 
@@ -120,20 +120,17 @@ That is deliberate. Turning a check on becomes a visible, reviewable edit rather
 export const CHECKS = [
   libraryJson, anatomy, frontmatterValid, nameMatchesDir,
   descriptionScore, referenceLinks, instructionBudget, manifestDrift,
-  agentTargets, prefix, componentsIndex, componentsMirror, chainContract,
-  commandContract, workflowSkills, perTargetPresence,
-  versionMatch, mcpValid,
-  libraryRegression, deprecation,
-  hookDocumentation, selfHosting, releaseNotes, indexDrift,
   // ... abridged; see scripts/lib/registry.mjs for the full ordered 35-check list
 ];
 
 export function runAllChecks(ctx) {
-  return CHECKS.flatMap((m) => m.check(ctx));
+  const findings = CHECKS.flatMap((m) => m.check(ctx));
+  // ... abridged: one step that lets waivers from older versions still match
+  return findings;
 }
 ```
 
-Adding a check is two edits. Write the module under `scripts/checks/`, then register it here. `registry-sync.test.mjs` then validates that the new module satisfies the synchronous-array contract.
+Adding a check is three edits. Write the module under `scripts/checks/`, register it here, and describe the rule in `scripts/lib/rule-text.mjs`, from which [the rules](../reference/rules.md) page is generated. `registry-sync.test.mjs` then validates that the new module satisfies the synchronous-array contract.
 
 The registry order is the order findings appear in output. It has no effect on pass or fail, because every check runs and the results are flattened.
 
@@ -191,11 +188,11 @@ It is also recorded only when it BINDS. A version condition that changes no outc
 
 #### The newer-Standard notice (E77)
 
-A clean result then reads as full conformance.
+This notice came from E77 (a plugin that declares a newer edition than the toolkit ships). `standardDebtLine` states one direction. A plugin pinned BELOW this toolkit's own edition holds findings that are already being capped. The other direction states nothing by default. A plugin can declare a `standard` edition ABOVE this toolkit's own. A clean result then reads as full conformance. It really only means the plugin conforms to every rule this toolkit's older edition knows to check.
 
 `newerStandardNotice(declared, shipped)` in `scripts/check.mjs` prints one line for exactly that case. `declared` is the graded plugin's own `library.json.standard`, read directly. It is never read through the `pinned` value `runGate()` passes into `resolveFindings`, because `--strict` nulls that one out and must not silence this notice. `shipped` is `shippedStandardEdition()` from `scripts/lib/shipped-standard.mjs`, which reads THIS repository's own `STANDARD.md` header. It is resolved relative to that module's own file, never relative to the plugin being graded. This mirrors how `sarif-render.mjs`'s `toolVersion()` resolves this repo's own `package.json`.
 
-no severity, and no result.
+It is a hint and nothing more, the same promise `gate-config.md` makes for the hint that nobody chose any rules. It changes no finding, no severity, and no result. It changes neither the error nor the warning counts, the exit code, nor the SARIF document. It returns `""` for every case but one: a real, parseable declared edition strictly newer than a real, parseable shipped edition. Four cases print nothing instead. There is no declaration at all, or an equal or older one (`standardDebtLine`'s case, not this one's). There is a malformed declaration. Or this toolkit's own shipped edition failed to resolve.
 
 The same text is carried in `check.mjs --json`'s `standardEditionNotice` field, `null` when it does not apply. It is carried, for parity, in `evaluate.mjs`'s plugin-scope report object too. Both surfaces read the one function in `scripts/check.mjs`; neither duplicates it.
 
@@ -216,12 +213,12 @@ This deliberately REVERSES a guarantee the resolver used to make, which was that
 `scripts/lib/load-plugin.mjs` reads the plugin once and hands every check the same immutable `ctx`. A check never re-reads what the loader already parsed. The returned object:
 
 - `ctx.root` - the absolute plugin root.
-- `ctx.library` - `{ path, data, parseError }` for `library.json` (the authored source of truth). `data` is `null` on a missing or malformed manifest; `parseError` carries the JSON error message. This is why `U1` can report "missing" and "not valid JSON" distinctly.
+- `ctx.library` - `{ path, data, parseError }` for `library.json` (the authored source of truth). `data` is `null` on a missing or malformed manifest; `parseError` carries the JSON error message. This is why `U1` (library manifest) can report "missing" and "not valid JSON" distinctly.
 - `ctx.skills` - an array of `SkillInfo`, one per `skills/<name>/`, each `{ name, dir, skillMdPath, raw, frontmatter, body, parseError }`. `name` is the directory basename (so the `name`-equals-directory check is just a frontmatter-vs-basename comparison). A read failure becomes `parseError` rather than a throw.
 - `ctx.subagents` - parallel `SubagentInfo` array from `agents/<name>.md`.
 - `ctx.commands` - parallel `CommandInfo` array from `commands/<name>.md`.
 - `ctx.claudeManifest` / `ctx.codexManifest` - the parsed native manifests (`.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`) or `null`. These are the *generated* artifacts; drift checks compare them against `library.json`.
-- `ctx.mcpServers` - the portable `.mcp.json` flattened to a list of `{ name, def }`, plus `ctx.mcpPath`, `ctx.mcpParseError`, and `ctx.mcpMalformed` so `mcp-valid` (`U11`) can fail closed on a present-but-malformed file.
+- `ctx.mcpServers` - the portable `.mcp.json` flattened to a list of `{ name, def }`, plus `ctx.mcpPath`, `ctx.mcpParseError`, and `ctx.mcpMalformed` so `mcp-valid` (`U11`, MCP servers) can fail closed on a present-but-malformed file.
 - `ctx.agentsMdPath` - the path to root `AGENTS.md` when present, else `null`.
 
 Frontmatter parsing runs once in the loader, via `scripts/lib/frontmatter.mjs`. The YAML parser it uses is the toolkit's single runtime dependency.
@@ -230,7 +227,7 @@ For the common case, the loader is the only place that touches component files. 
 
 ### The generators and the drift checks
 
-Three artifacts are generated, never hand-authored, from the canonical `library.json` plus on-disk component frontmatter. The generators live in `scripts/generators/`; each exports a pure `render*(ctx)` function and has a small CLI wrapper.
+Four files are generated, never hand-authored, from the canonical `library.json` plus on-disk component frontmatter. The generators live in `scripts/generators/`; each exports a pure `render*(ctx)` function and has a small CLI wrapper.
 
 `scripts/generators/gen-manifest.mjs` produces three files:
 
@@ -244,19 +241,19 @@ A `--write` of `.claude-plugin/plugin.json` or `.codex-plugin/plugin.json` can r
 
 `scripts/generators/gen-index.mjs` produces `INDEX.md`, the human navigation map: a name-sorted, click-through list of skills, subagents, and commands rendered from `library.json` and component frontmatter, with a generated banner that tells a reader to edit the source, not the file. Descriptions are whitespace-collapsed to one line so a multi-line frontmatter description renders as a stable single bullet (which keeps the drift comparison from flapping).
 
-The generators do not enforce anything on their own. Two checks close the loop and make a hand-edit an error:
+The generators do not enforce anything on their own. Two checks close the loop and report a hand-edit:
 
-- **`U8` manifest-drift** (`scripts/checks/manifest-drift.mjs`) compares each native manifest's `name` and `version` against `library.json`. A mismatch is a `warn` (it surfaces drift without hard-gating) and the message hands back the exact regenerate command.
+- **`U8` (manifests agree), the `manifest-drift` check** (`scripts/checks/manifest-drift.mjs`) compares each native manifest's `name` and `version` against `library.json`. A `version` that differs is an `error`, and a `name` that differs is a `warn`. The message hands back the exact regenerate command. The other fields are not compared.
 - **`G4` (index current), the `index-drift` check** (`scripts/checks/index-drift.mjs`) re-renders `INDEX.md` in memory via `renderIndex(ctx)` and compares it to the file on disk, normalizing line endings and trailing whitespace first. When `G4` is switched on, a mismatch is an `error`, and so is a missing `INDEX.md`. Because the check imports the generator and renders fresh, the on-disk file is correct only if it equals what the generator would produce right now. There is no way to hand-edit `INDEX.md` and still pass `G4`. The only fix is to edit the source and regenerate.
 
-This is the dual-representation rule from the Standard (sec 10.3) made executable. Structured facts live in exactly one canonical place, which is `library.json` plus component frontmatter. Every other view is generated. Drift between the two is a CI failure rather than a slow rot.
+This is the dual-representation rule from the Standard (sec 10.3) made executable. Structured facts live in exactly one canonical place, which is `library.json` plus component frontmatter. Every other view is generated. When CI runs these rules, drift between the two shows up there and does not rot slowly.
 
 The manifest entries are mirrored against frontmatter as well.
 
-- `S3` components-index checks that the `library.json` index and the on-disk skills agree in both directions.
+- `S3` (component list), the `components-index` check, checks that the `library.json` index and the components on disk agree in both directions.
 - `S8` (status agrees), the `components-mirror` check, checks that an entry's `status` equals the component's `metadata.status`, whenever the frontmatter declares it.
 
-That second one is what stops a frontmatter-only deprecation slipping past the `G6` deprecation contract.
+That second one is what stops a frontmatter-only deprecation slipping past `G6` (retirement details). All three are house rules.
 
 ---
 

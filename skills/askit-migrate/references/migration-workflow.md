@@ -10,8 +10,8 @@ The check always runs the core rules. They find plain defects, and things that t
 
 - Every skill has a valid header, with a `name` (1-64 characters, lowercase kebab) and a `description` (1-1024 characters): U3 (valid header).
 - Each skill's `name` equals its folder name: U4 (name matches folder), a warning.
-- Links in a component point to files that exist: U6 (links resolve).
-- A component's body stays under the instruction budget: U7 (body length), a warning.
+- Links in a `SKILL.md` and in its `references/` lead to files that exist: U6 (links resolve).
+- A skill's body stays within 500 lines: U7 (body length), a warning.
 - `library.json` and the native manifests carry the same name and version: U8 (manifests agree).
 - MCP servers are well formed and contain no secret: U11 (MCP servers).
 - A manifest that lists the skills lists all of them: U13 (skills registered).
@@ -23,11 +23,14 @@ The check always runs the core rules. They find plain defects, and things that t
 | A `library.json` that others read | U1 (library manifest) |
 | A root `AGENTS.md` that must not disappear | U2 (root agent guide) |
 | A component list in `library.json` | S3 (component list), and S8 (status agrees) if the headers carry a status |
-| Components that call other components | S4 (agent chains) |
-| Workflows | S5 (workflow steps) |
-| A Codex manifest beside the Claude one | S1 (agent targets) and S6 (manifest per agent), together |
-| Commands | S7 (command mapping) |
+| Skills or subagents that declare in their header which components they call | S4 (agent chains) |
+| Workflows that list their steps in the header | S5 (workflow steps) |
+| Users on both Claude Code and Codex | S1 (agent targets) and S6 (manifest per agent), together |
+| Commands that each run one skill or workflow | S7 (command mapping) |
+| Hooks | G1 (hook write-ups) |
 | A generated `INDEX.md` | G4 (index current) |
+
+[Add house rules](../../../docs/how-to/add-house-rules.md) has the longer list, and the steps to switch a rule on.
 
 A rule about style, such as U5 (description score) or S2 (name prefix), is a matter of taste. Offer it only when the maintainer asks for it.
 
@@ -54,7 +57,7 @@ Then run `npx agent-skills-toolkit check <repo>`. What it can read depends on wh
 
 In the last case, check one skill at a time with `npx agent-skills-toolkit evaluate <folder of the skill>`, which works for a skill in any folder.
 
-To see what the house rules would say, add `--profile house`. Read that list as information. Its result will usually be "Fail", which says nothing about whether the plugin works. Before a `library.json` exists the list is incomplete: S1 (agent targets), S2 (name prefix) and S3 (component list) read that file and stay silent without it.
+To see what the house rules would say, add `--profile house`. Read that list as information. Its result will usually be "Fail", which says nothing about whether the plugin works. Before a `library.json` exists the list is incomplete. Rules that read a setting in that file stay silent without it, such as S1 (agent targets), S2 (name prefix) and S3 (component list).
 
 ## plan
 
@@ -71,9 +74,9 @@ For each step, name what does it: the `askit-build-<type>` skill authors a missi
 
 Three files at most:
 
-- **`library.json`**, with exactly four fields (sec 5.1): `name`, `version`, `description` and `standard`. The last one says which edition of the Standard the plugin adopts, and the check uses the rules of that edition. The fields for several agents (`agent-targets`, `prefix`, a `components` index) come later, and only if the plan needs them.
+- **`library.json`**, with exactly four fields (sec 5.1): `name`, `version`, `description` and `standard`. The last one says which edition of the Standard the plugin adopts. The current edition stands at the top of [STANDARD.md](../../../STANDARD.md). If a plugin names an older one, an error of a rule that came in later is only a warning. The fields for several agents (`agent-targets`, `prefix`, a `components` index) come later, and only if the plan needs them.
 - **`AGENTS.md`** at the root, if there is none and the maintainer wants one.
-- **`askit.config.json`**, if the maintainer chose house rules:
+- **`askit.config.json`**, if the maintainer chose house rules. If the file exists already, keep its other settings:
 
 ```json
 {
@@ -90,7 +93,9 @@ To keep the result from then on, run the same check in CI. The [how-to for GitHu
 
 ### Emit native manifests
 
-`npx agent-skills-toolkit gen-manifest . --write --target=all` writes `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` from `library.json`. Declare `agent-targets` first.
+`npx agent-skills-toolkit gen-manifest . --write --target=all` writes `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` from `library.json`, and the combined `manifest.generated.json`. Declare `agent-targets` first. The command does not read that list: for a plugin that supports one agent, use `--target=claude` or `--target=codex`.
+
+Put `author`, `homepage` and `repository` into `library.json` before you run it. For each one that is missing, the command writes `null` into the Claude manifest, and `claude plugin validate` reports that as an error.
 
 The repo may already have native manifests that somebody wrote by hand. Copy their fields into `library.json` before you run the command:
 

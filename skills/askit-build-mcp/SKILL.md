@@ -16,14 +16,14 @@ When the user asks to add, scaffold, author, or improve an MCP server (tools, re
 
 ## create mode
 1. Brief interview: server name (kebab-case), transport (`stdio` or `http`), the `command` plus `args` (stdio) or the `url` (http), and any secrets as an env-var NAME (never an inline value). Skip the interview if these are already in context.
-2. Author or extend the root `.mcp.json`: add the server under `mcpServers`. Copy `templates/mcp.json` if the file does not exist yet.
+2. Author or extend the root `.mcp.json`: add the server under `mcpServers`. Copy [`templates/mcp.json`](../../templates/mcp.json) if the file does not exist yet.
 3. Register the server in `library.json` `components.mcpServers` as `{ name, version, status }`.
-4. Wire the per-target pointer: run `npx agent-skills-toolkit gen-manifest <plugin-root> --write --target=all`. Each native manifest gains `"mcpServers": "./.mcp.json"`.
-5. Assess with `npx agent-skills-toolkit evaluate . --json --profile house` and iterate until no finding names the new server (mcp-valid, the S3 components index, and the S6 per-target pointer). Without `--profile house` the run covers only the core rules and the house rules this plugin chose, so it would not check the registration.
+4. Wire the per-target pointer: run `npx agent-skills-toolkit gen-manifest <plugin-root> --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`. Each native manifest gains `"mcpServers": "./.mcp.json"`.
+5. Assess with `npx agent-skills-toolkit evaluate . --json --profile house` and iterate until no finding names the new server. U11 (MCP servers), S3 (component list) and S6 (manifest per agent) look at it. Without `--profile house` the run covers only the core rules and the house rules this plugin chose, so it would not check the registration.
 
 ## improve mode
 1. Run `npx agent-skills-toolkit evaluate . --json --profile house` and read the report.
-2. For each finding: a malformed server (mcp-valid) -> add the missing `command` or `url`; a committed secret (mcp-valid) -> replace the inline value with an env-var reference or `bearer_token_env_var`; a missing pointer (S6) -> regenerate the manifests; an undeclared server (S3) -> add it to `components.mcpServers`. For any other finding, read its message and apply the fix it states.
+2. For each finding: a malformed server (U11) -> add the missing `command` or `url`; a committed secret (U11) -> replace the inline value with an env-var reference or `bearer_token_env_var`; a missing pointer (S6) -> regenerate the manifests; an undeclared server (S3) -> add it to `components.mcpServers`. For another finding that names the server, apply the fix its message states. Leave the findings about the rest of the plugin alone: a house rule is the plugin's own choice.
 3. Re-run evaluate to confirm.
 
 ## Scope

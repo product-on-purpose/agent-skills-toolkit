@@ -39,7 +39,8 @@ jobs:
 ```
 
 That is the whole thing. The job fails if the check finds an error or cannot run, and passes if neither happens. By
-default it runs the 13 core rules; [the rules](../reference/rules.md) shows how to add house rules. A
+default it runs the 13 core rules. If your plugin has an `askit.config.json`, the job also runs the house rules named
+there. [Add house rules](add-house-rules.md) shows how to choose some.
 
 **Check out your repository first.** The Action checks a directory that is already on disk; it does
 not clone anything for you.
@@ -89,11 +90,16 @@ Three things in that block are load-bearing:
 - **`category:`.** If another tool already uploads SARIF for the same commits, two uploads sharing a
   category overwrite each other's results.
 
-Every rule in the SARIF carries a `helpUri`. For a numbered rule it points to [the rules](../reference/rules.md). For an advisory signal (ADV1 to ADV4) it points to [what this toolkit cannot do](../explanation/limitations.md).
+Every rule in the SARIF carries a `helpUri`. For the 35 rules it points to [the rules](../reference/rules.md). For an
+advisory signal (ADV1 to ADV4) it points to [what this toolkit cannot do](../explanation/limitations.md).
 
 ## Reading the result without opening a log
 
-The Action writes a **job summary** by default. It goes to the run's Summary page, which a reviewer opens from a pull request's Checks tab. It shows the result, the three counts and the top findings grouped by rule. The list has a cap, and the summary states how many rules the cap left out. For a plugin that still has a `tier`, the summary also says in one line that the field can go. It is written on a failing run too, because `if: always()` governs the step that writes it. A red check is exactly when the detail is most wanted. Set `summary: false` to skip it. The step appends to the summary, so it never erases what an earlier step in the same job wrote.
+The Action writes a **job summary** by default. It goes to the run's Summary page, which a reviewer opens from a pull request's Checks tab.
+
+It shows the result, the three counts and the top findings grouped by rule. The list has a cap, and the summary states how many rules the cap left out. For a plugin that still has a `tier`, it also says in one line that [the field can go](drop-the-tier.md).
+
+The summary is written on a failing run too, because that is when you want the detail most. The step appends to the summary, so it never erases what an earlier step in the same job wrote. Set `summary: false` to skip it.
 
 If `GITHUB_STEP_SUMMARY` is unset - a local run, or a runner with job summaries disabled - the step
 reports that to its own log and writes nothing; it does not fail the build, because the summary is
@@ -107,7 +113,7 @@ additive presentation, never the result itself.
 | `fail-on-error` | `true` | Whether a result of `fail` or `could-not-run` fails the step. Set `false` to report without blocking. |
 | `annotations` | `true` | Emit `::error` / `::warning` annotations inline on the diff. |
 | `sarif` | `false` | Write a SARIF document and expose its path as `sarif-path`. |
-| `profile` | *(none)* | A named severity profile to pass through to the gate. |
+| `profile` | *(none)* | Which rules to run, in place of the profile in `askit.config.json`: `core`, or `house` for all 35 rules. |
 | `strict` | `false` | Check against the full live Standard instead of the version your plugin pins. |
 | `node-version` | `24` | The Node version to set up. |
 | `summary` | `true` | Write a job summary - the result, the counts and the top findings - to the run's **Summary** page. Set `false` to skip it. |
@@ -171,7 +177,9 @@ shipped to consumers in v1.16.2, so if you are pinned at or below that tag, move
 **"Resource not accessible by integration" on the SARIF upload.** The job is missing
 `permissions: security-events: write`.
 
-**You expected a different result.** The check runs the 13 core rules, plus the house rules that your plugin asks for in `askit.config.json`. It applies the Standard edition that your `library.json` pins. Run `npx agent-skills-toolkit@latest check .` locally to see the same findings with more context, and see
+**You expected a different result.** The check runs the 13 core rules, plus the house rules that your plugin asks for in
+`askit.config.json`. It applies the Standard edition that your `library.json` pins. Run
+`npx agent-skills-toolkit@latest check .` locally to see the findings, and see
 [troubleshoot the gate](troubleshoot-the-gate.md).
 
 ## Related

@@ -231,7 +231,7 @@ export function standardDebtLine(findings) {
 
 /**
  * The E77 informational line: the graded plugin's library.json declares a `standard` edition NEWER
- * than the edition THIS TOOLKIT ships, so the grade did not check any rule introduced after its own
+ * than the edition THIS TOOLKIT ships, so the run did not check any rule introduced after its own
  * edition. This is E77's recommended FIRST option, deliberately not a finding and not a warning: it
  * changes no severity, no count and no exit code - the same presentation-only status as
  * standardDebtLine above, which states the OPPOSITE direction (a pin older than what the plugin could
@@ -265,7 +265,7 @@ export function newerStandardNotice(declared, shipped) {
   if (compareStandard(declared, shipped) <= 0) return "";
   return (
     `Note: this plugin declares Standard ${declared}, newer than the ${shipped} this toolkit ships; ` +
-    `the grade did not check any rule introduced after Standard ${shipped}.`
+    `this run did not check any rule introduced after Standard ${shipped}.`
   );
 }
 

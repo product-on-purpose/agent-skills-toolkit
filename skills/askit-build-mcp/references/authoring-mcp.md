@@ -81,7 +81,7 @@ broken. The defect itself is preserved as a worked anti-example -
 separates the two defects, and demonstrates the gate's silence against the live checker.
 
 What the fix does not change is the gap this page is about, and that gap is not a bug in the gate.
-`U11` ([mcp-valid.mjs](../../../scripts/checks/mcp-valid.mjs)) checks
+`U11` (MCP servers), in [mcp-valid.mjs](../../../scripts/checks/mcp-valid.mjs), checks
 that a stdio server declares a non-empty `command` **string**; sec 3.9's "a referenced `command` SHOULD
 be resolvable" is a SHOULD, and no check implements it (resolving an arbitrary launch command portably
 is not a thing a deterministic, model-free, cross-platform gate can do). So the deterministic layer
@@ -109,7 +109,8 @@ not an error: the host supplies the endpoint at runtime. This is not a loophole,
 official convention. ADR 0030
 ([calibrate U6 and U11](../../../docs/internal/decisions/0030-calibrate-u6-reference-links-and-u11-mcp-valid.md))
 records that Anthropic's knowledge-work plugins ship `gmail` and `google calendar` as
-`{"type":"http","url":""}` suite-wide, and that an error here failed 12 or more official plugins. If you are authoring one, type it `http` deliberately and say in the plugin docs which host
+`{"type":"http","url":""}` suite-wide, and that an error here failed 12 or more official
+plugins. If you are authoring one, type it `http` deliberately and say in the plugin docs which host
 resolves it. A genuinely underspecified server (no type, no command, no url) is still an error.
 
 ## Secrets (sec 9)
@@ -129,23 +130,26 @@ punctuation, slips through. Env indirection is the rule; the check is a backstop
 
 ## The manifest-vs-disk contract: three obligations, not one
 
-Authors conflate these constantly, and each has a different fix. When you ship an MCP server, all
-three apply:
+Authors conflate these constantly, and each has a different fix. U8 (manifests agree) is a core rule and
+applies to every plugin. S3 (component list) and S6 (manifest per agent) are house rules. They apply when
+the plugin or the run switches them on:
 
 | Check | The obligation | Failure direction | Standard |
 |---|---|---|---|
-| `S3` (components-index) | every server in `.mcp.json` is declared in `library.json` `components.mcpServers`, and every declaration names a real server | **both**: an undeclared server errors, and a dangling declaration errors | sec 5.1, 10.3 |
-| `S6` (per-target-presence) | if the plugin ships any MCP server, each declared `agent-targets` entry's native manifest carries exactly `"mcpServers": "./.mcp.json"` | a missing or differing pointer errors, per target | sec 3.9, 10.1 |
-| `U8` (manifest-drift) | each native manifest's `name` and `version` equal `library.json`'s | version drift is an **error**, name drift a warn | sec 5, G4 |
+| `S3` (component list) | every server in `.mcp.json` is declared in `library.json` `components.mcpServers`, and every declaration names a real server | **both**: an undeclared server errors, and a dangling declaration errors | sec 5.1, 10.3 |
+| `S6` (manifest per agent) | if the plugin ships any MCP server, each declared `agent-targets` entry's native manifest carries exactly `"mcpServers": "./.mcp.json"` | a missing or differing pointer errors, per target | sec 3.9, 10.1 |
+| `U8` (manifests agree) | each native manifest's `name` and `version` equal `library.json`'s | version drift is an **error**, name drift a warn | sec 5 |
 
 Two things follow.
 
-**Never hand-edit a generated manifest.** All three are satisfied by regenerating:
+**Never hand-edit a generated manifest.** Declare the server in `library.json` for `S3`. Then regenerate,
+which satisfies the other two:
 
     npx agent-skills-toolkit gen-manifest . --write --target=all
 
-A hand-edited generated file is itself an error at `G4` by design (sec 2.6). `library.json` is the
-authored source of truth; the native manifests are output.
+For a plugin that supports one agent, use `--target=claude` or `--target=codex`. `library.json` is the
+authored source of truth; the native manifests are output. No rule notices every edit by hand: `U8` sees
+a changed name or version, and `S6` a changed pointer. The next regeneration overwrites the rest.
 
 **`S6` compares the pointer literally.** It looks for the exact string `./.mcp.json`. A pointer written
 as `.mcp.json` or `./../.mcp.json` fails even though it might resolve, which is deliberate: the
@@ -159,8 +163,8 @@ that the tag job then rejects
 **The wider lesson: manifest-vs-disk drift is the failure class that ships silently.** Sensor reading
 12 in [eval-runs.md](../../../docs/internal/eval-runs/eval-runs.md) records a real plugin whose
 manifest registered 47 of its 49 on-disk skills, making the two newest invisible to installers. No user
-files a bug about a capability that simply is not there. That reading became ADR 0035 and the `U13`
-skill-registration check; `S3` is the same guarantee for MCP servers, and it is the reason the
+files a bug about a capability that simply is not there. That reading became ADR 0035 and the core
+rule `U13` (skills registered); `S3` is the same guarantee for MCP servers, and it is the reason the
 declaration step is not bookkeeping.
 
 ## Choosing a transport
@@ -195,7 +199,7 @@ starts.
 
 - [STANDARD.md](../../../STANDARD.md) - sec 3.9 (MCP server), sec 9 (secrets and least privilege),
   sec 5.1 (`library.json` schema), sec 10.1 (layout).
-- [The rules](../../../docs/reference/rules.md) - the core rules `U8` (manifests agree), `U11` (MCP servers) and `U13`
-  (skills registered), and the house rules `S3` (component list) and `S6` (manifest per agent).
+- [The rules](../../../docs/reference/rules.md) - the core rules `U8`, `U11` and `U13`, and the house rules
+  `S3` and `S6`.
 - [The builder pattern](../../../docs/reference/builder-pattern.md) - why MCP has no per-type render
   engine and the manifest pointer is the whole emission story.

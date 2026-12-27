@@ -27,7 +27,7 @@ From a plugin repo, run the conformance gate:
 npx agent-skills-toolkit check .
 ```
 
-It prints one result and the rules that ran. On a new plugin from `templates/seed-plugin`, the end of the output reads:
+It prints one result and the rules that ran. On a new copy of the toolkit's seed plugin (`templates/seed-plugin` in its repository), the end of the output reads:
 
 ```text
 Pass: 13 core rules. 22 house rules not run.
@@ -35,15 +35,15 @@ Pass: 13 core rules. 22 house rules not run.
 0 error(s), 0 warning(s).
 ```
 
-Pass and Pass with warnings exit 0, Fail exits 1, and Could not run exits 2. To run every house rule as well, add `--profile house`. For a richer report (per-rule findings, remediation), use the `askit-evaluate` skill, which runs the same deterministic core and presents it.
+Pass and Pass with warnings exit 0, Fail exits 1, and Could not run exits 2. To run every house rule as well, add `--profile house`. To keep some of them on, see [Add house rules](../how-to/add-house-rules/). For a richer report (per-rule findings, remediation), use the `askit-evaluate` skill, which runs the same deterministic core and presents it.
 
 ## Adopt an existing repo
 
-Point `askit-migrate` at a foreign or ad-hoc skills repo. Its `assess` mode inventories the components and reports what the core rules need, then the house rules you want; `plan` produces a staged roadmap naming the skill or check that closes each step; `adopt` writes the minimal `library.json` + `AGENTS.md` so the repo is ready to check.
+Point `askit-migrate` at a foreign or ad-hoc skills repo. Its `assess` mode inventories the components, runs the core rules, and lists the house rules that fit the repo. Its `plan` mode puts the steps in order, with the core rules first, and names what closes each step. Its `adopt` mode writes `library.json`. It also writes `askit.config.json` for the house rules you chose, and a root `AGENTS.md` if you want one.
 
 ## Start a new plugin
 
-Run `askit-init-plugin` to onboard and scaffold a starting point (interview, questionnaire, or hybrid mode), then add components with the `askit-build-*` skills and switch on house rules as you need them.
+Run `askit-init-plugin` to onboard and scaffold a starting plugin that passes the core rules (interview, questionnaire, or hybrid mode), then add components with the `askit-build-*` skills and switch on house rules as you need them.
 
 ## Where the full docs live
 

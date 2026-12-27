@@ -188,8 +188,8 @@ test("ADR 0048: a command's description is NEVER scored, however badly it would 
     skills: [],
     commands: [
       { name: "fx-run", frontmatter: { description: weak } },
-      // This repository's own /askit-evaluate description, verbatim. It scores 0.65 and is a good
-      // description; it is short because it is a menu label.
+      // This repository's own /askit-evaluate description, verbatim as it was up to v1.24.0. It scores 0.65
+      // and is a good description; it is short because it is a menu label.
       { name: "askit-evaluate", frontmatter: { description: "Evaluate a skill or plugin against the Advanced Skill Library Standard and report per-rule findings, the tier, and remediation. Use to audit conformance or see what blocks the next tier." } },
     ],
   };

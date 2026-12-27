@@ -119,7 +119,7 @@ export function loadPlugin(root) {
   // plugin SHIPS must read this list, not `subagents`.
   const agentDocs = listRuntimeAgentDocsNamed(root).map(({ file, name }) => loadSubagent(file, name));
   const commands = listCommandFiles(root).map((f) => loadCommand(f));
-  // Workflows are a first-class Convergent component (Standard sec 3.4) that the loader never knew
+  // Workflows are a first-class component (Standard sec 3.4) that the loader never knew
   // about, so `S7` read `ctx.workflows` and always got `undefined`: a command declaring
   // `maps-to: <a real workflow>` was reported as resolving to nothing, which is a gate finding making
   // a FALSE statement about the consumer's filesystem. `loadSubagent` is reused for the shape, and the

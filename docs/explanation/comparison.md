@@ -17,7 +17,7 @@ These five dimensions are where the tools differ most. Cells are terse; each tra
 
 | Tool | Unit of evaluation | Score or rank | Verdict basis | Cross-agent emission | Self-proving |
 |---|---|---|---|---|---|
-| **agent-skills-toolkit** | whole-library | tiered with burndown | deterministic | multi-format native | yes (self-validates in CI) |
+| **agent-skills-toolkit** | whole-library | pass or fail only | deterministic | multi-format native | yes (self-validates in CI) |
 | ccpi | per-plugin | score + badge tiers | hybrid (deterministic gate + advisory LLM) | single-format (Claude) | yes (CI self-grades) |
 | plugin-eval | per-skill | score + badge tiers | hybrid (3-layer + LLM judge) | multi-format native | partial |
 | skill-check | per-skill | score, no tiers | deterministic | none | no |
@@ -30,10 +30,11 @@ These five dimensions are where the tools differ most. Cells are terse; each tra
 
 A few dimensions outside this table are worth naming because they cut both ways:
 
-- **Security.** `skills-validator` and `skills-check` scan for pipe-to-shell installers (`curl | bash`) and dangerous commands; askit currently scans for committed secrets only.
+- **Output formats.** `skill-check` and `skills-check` emit **SARIF** and GitHub annotations; askit emits human, HTML, Markdown, JSON, **SARIF and GitHub annotations** (corrected 2026-09-09 - this line said askit had no SARIF, which stopped being true when SARIF shipped).
+- **Security.** `skills-validator` and `skills-check` scan for pipe-to-shell installers (`curl | bash`) and dangerous commands. askit screens for both in its advisory layer, so they are reported beside the result and never fail it. Its core rule `U11` (MCP servers) fails a secret in an MCP server definition.
 - **Versioning.** `skills-check` verifies a declared version bump against the actual content diff (deterministically); askit enforces semver but does not yet check the bump against the diff.
 
-askit has recorded each of these as a concrete enhancement to adopt, rather than claiming a lead it does not have.
+askit recorded each of these as a concrete enhancement to adopt, rather than claiming a lead it did not have. The first two have shipped since then, and the third has not.
 
 ## Where askit fits (our read)
 
@@ -52,7 +53,7 @@ The nearest neighbours make the shape of that gap concrete, from their own sourc
 
 ### The vendor's own `claude plugin eval` is beside askit, not a row in the table above
 
-Claude Code ships its own evaluator, `claude plugin eval`, and it is a different tool from the third-party `plugin-eval` row in the matrix above - same name, unrelated project. **[ADR 0064 (the vendor's `claude plugin eval` is beside askit's tier, not versus it)](../internal/decisions/0064-the-vendors-plugin-eval-is-beside-askits-tier-not-versus.md)** rules the posture: the two answer different questions, so the right framing is BESIDE and not versus, and the guidance is to run both. askit's check is structural, deterministic, and library-scope - it checks every component in a plugin, or every plugin in a library, against a fixed, portable rulebook with no model judgment. `claude plugin eval` is behavioural, judged, and single-plugin - verified against the vendor's own documentation on 2026-12-25, it runs each case several times in an isolated session that loads the target plugin and none of your other installed plugins, and by default also without the plugin, so that the report shows what the plugin adds. It scores the one target plugin with graders (including an LLM judge) rather than checking a library's structure. Run askit's tier to know whether a library conforms to a portable standard; run `claude plugin eval` to know whether one plugin's behaviour, judged against cases its own author wrote, scores well. Neither answer substitutes for the other.
+Claude Code ships its own evaluator, `claude plugin eval`, and it is a different tool from the third-party `plugin-eval` row in the matrix above - same name, unrelated project. **[ADR 0064 (the vendor's plugin eval is beside the check)](../internal/decisions/0064-the-vendors-plugin-eval-is-beside-askits-tier-not-versus.md)** rules the posture: the two answer different questions, so the right framing is BESIDE and not versus, and the guidance is to run both. askit's check is structural, deterministic, and library-scope - it checks every component in a plugin, or every plugin in a library, against a fixed, portable rulebook with no model judgment. `claude plugin eval` is behavioural, judged, and single-plugin - verified against the vendor's own documentation on 2026-12-25, it runs each case several times in an isolated session that loads the target plugin and none of your other installed plugins, and by default also without the plugin, so that the report shows what the plugin adds. It scores the one target plugin with graders (including an LLM judge) rather than checking a library's structure. Run askit's check to know whether a library conforms to a portable standard; run `claude plugin eval` to know whether one plugin's behaviour, judged against cases its own author wrote, scores well. Neither answer substitutes for the other.
 
 ### What we are not claiming
 

@@ -25,7 +25,7 @@ Add the hook to `library.json` `components.hooks` as `{ name, version, status }`
 
     npx agent-skills-toolkit evaluate . --json --profile house
 
-G1 (hook write-ups) checks that each hook names its type, and that a tool hook names its matcher. G3 (chain tests) checks that each hook has an eval case. Both are house rules. No rule checks idempotency.
+G1 (hook write-ups) checks that each hook names its type, and that a `PreToolUse` or `PostToolUse` hook names its matcher. G3 (chain tests) checks that each hook event has an eval file. Both are house rules, so the command adds `--profile house`. No rule checks the scope, the failure behavior or the idempotency, so read those three through yourself.
 
 ## See also
 

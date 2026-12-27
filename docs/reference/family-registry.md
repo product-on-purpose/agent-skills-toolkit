@@ -8,7 +8,7 @@ tags: [marketplace, registry, collection, evidence]
 
 # Reference: the family registry
 
-*A result covers the rules that ran and nothing else. It is deterministic and reproducible. It is not a content review, a safety audit, or a statement that the skills work.* See [what a pass does not certify](../explanation/limitations.md).
+*A result covers the rules that ran and nothing else. It is deterministic and reproducible. It is not a content review, a safety audit, or a statement that the skills work.* See [what a result does not cover](../explanation/limitations.md).
 
 This is the first artifact this project has published that checks a **whole portfolio at once** rather
 than one plugin at a time. It is produced by [marketplace scope](marketplace-scope.md), which is
@@ -19,8 +19,8 @@ commits produces the same numbers.
 > re-measured on every deploy and published at
 > [the generated registry](https://product-on-purpose.github.io/agent-skills-toolkit/reports/registry.html),
 > whose measurement date IS its deploy date and therefore cannot drift from its own numbers. **Read that
-> page for the current verdict, and this one for what the verdict means:** what the columns are, why the
-> page for the current result, and this one for what the result means:** what the columns are, what would
+> page for the current result, and this one for what the result means:** what the columns are, why the
+> collection reads as it does, what would make it pass, and the record of the episode below in which an
 > earlier hand-run version of this page carried claims that were wrong. None of that is derivable from a
 > run, so no generator writes it and none can overwrite it.
 >
@@ -98,7 +98,7 @@ which is v0.13.0 from **2026-06-25** and is not a descendant of that fix. Graded
 pins, the member genuinely fails its own claim. **What is stale is the registry PIN, not this page's
 verdict.** The remedy is a re-pin in the catalogue, which is that repository's call, not a correction here.
 
-## Why the collection is red, said plainly
+### Why the collection is red, said plainly
 
 **It is red on purpose, and the two reasons are different.**
 
@@ -120,7 +120,9 @@ pin, which is exactly what makes green-by-an-old-pin visible rather than flatter
 
 ## What would make it pass
 
-Nothing in this toolkit. The collection passes when every member that is checked passes the rules it runs. Each member's maintainer fixes its findings, or changes which house rules the member asks for. Aggregation has no threshold that a maintainer can move, and that is deliberate.
+Nothing in this toolkit. The collection passes when at least one member was checked, every checked member passes the rules it runs, and no finding about the catalogue itself is an error. A member that this machine does not have is reported as not graded, and it does not fail the collection.
+
+Each member's maintainer fixes its findings, or changes which house rules the member asks for. Aggregation has no threshold that a maintainer can move, and that is deliberate.
 
 ## Related
 

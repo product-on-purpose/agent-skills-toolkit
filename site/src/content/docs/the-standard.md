@@ -12,6 +12,10 @@ The Advanced Skill Library Standard defines how to structure a plugin as an adva
 
 So the path is: loose components, then a plugin, then a skill library.
 
+## When a plugin conforms
+
+A plugin conforms by meeting the core rules, which run for every plugin. It may switch on any of the house rules as well. [The rules](../reference/rules/) lists both, and says what each rule checks.
+
 ## Components
 
 The Standard specifies each component type: skills, slash commands, subagents, hooks, workflows, chain contracts, MCP servers, and the `AGENTS.md` instructions entrypoint. Each has a required structure, a frontmatter contract, per-agent format notes, and validation rules.

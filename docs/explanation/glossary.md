@@ -33,6 +33,8 @@ Every term below is defined in one sentence, and the sections run roughly in the
 
 **Result** - what a run states about the rules that ran, which is Pass, Pass with warnings, Fail or Could not run.
 
+**Waiver** - an entry under `suppressions` in `askit.config.json` that hides one known finding and gives the reason.
+
 ## The checking machinery
 
 **The gate** - the deterministic core that decides pass or fail: `npx agent-skills-toolkit` runs the checks and exits with a real status code, so a plugin proves itself in CI rather than relying on an opinion.
@@ -43,8 +45,9 @@ Every term below is defined in one sentence, and the sections run roughly in the
 
 **Spine** - the 35 checks the toolkit ships: `U1-U9` and `U11-U18`, `S1-S8`, and `G1-G10`, the gap at `U10` being a check retired in Standard v0.11 whose number was never reused.
 
+**Edition** - one version of the Standard, such as 0.19, which a plugin pins in the field `standard` of its `library.json` so that later rules only warn.
 
-**Conformance** - the property of passing the core rules at the Standard edition a plugin pins, as the gate verifies them.
+**Conformance** - the property of a plugin that pins an edition of the Standard and has no error from a core rule at that edition, whatever its own settings waive or lower.
 
 **Eval (judgment-based evaluation)** - the behavioral and qualitative review the `askit-evaluate` skill can run beside the gate as opt-in evidence, which informs a decision but never makes one.
 
@@ -56,7 +59,7 @@ Every term below is defined in one sentence, and the sections run roughly in the
 
 **Emission** - generating each component in the correct format for each target agent from that one `library.json`, so Claude Code and Codex stay in lockstep.
 
-**Per-target manifest** - an agent's native manifest (Claude's `.claude-plugin/plugin.json`, Codex's `.codex-plugin/plugin.json`) generated from `library.json` and drift-checked, so a hand-edited one is an error.
+**Per-target manifest** - an agent's native manifest (Claude's `.claude-plugin/plugin.json`, Codex's `.codex-plugin/plugin.json`) generated from `library.json`, where `U8` (manifests agree) reports a version or a name that no longer matches.
 
 **Chain contract** - the `agents/_chain-permitted.yaml` file declaring, per component, which other components it may invoke, required only when chaining is actually used.
 

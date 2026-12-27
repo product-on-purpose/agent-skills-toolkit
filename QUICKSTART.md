@@ -1,6 +1,6 @@
 # Quick start
 
-From zero to a checked plugin in a few minutes. Install the toolkit, check a plugin, then start a new plugin or bring an existing skills repo up to the bar.
+From zero to a checked plugin in a few minutes. Install the toolkit, check a plugin, then start a new plugin or bring an existing skills repo to the Standard.
 
 New here? Read [What it is](README.md#what-it-is) in the README first. For the full normative rules, see [`STANDARD.md`](STANDARD.md).
 
@@ -18,7 +18,7 @@ The toolkit installs on Claude Code and Codex - it ships both native manifests. 
 
 ## 2. Check a plugin
 
-The check says Pass or Fail, and lists exactly what to fix. By default it runs the 13 core rules, which look for defects that stop a plugin from working. You can add any of the 22 house rules ([the rules](docs/reference/rules.md)). There are three ways to run it, and all three run the same checks.
+The check says whether a plugin passes, and lists what to fix. By default it runs the 13 core rules, which look for defects that stop a plugin from working. You can add any of the 22 house rules ([the rules](docs/reference/rules.md)). There are three ways to run it, and all three run the same checks.
 
 **From a terminal, with nothing installed.** The gate is published to npm, so this works on any plugin directory right now, including one you have not touched yet:
 
@@ -37,9 +37,12 @@ node scripts/evaluate.mjs <target> --json  # the same result as JSON for tooling
 node scripts/evaluate.mjs <target> --format=html --out report.html  # a self-contained HTML report
 ```
 
-A sound plugin reports:
+A sound plugin with no `askit.config.json` reports:
 
 ```
+Running the core rules, because nobody chose any others. To run every house rule too, add `--profile house`. To keep some of them on, list each one under `rules` in askit.config.json.
+
+
 Pass: 13 core rules. 22 house rules not run.
 
 0 error(s), 0 warning(s).
@@ -53,7 +56,7 @@ The skill is the door; the script is the engine. Only a deterministic gate with 
 
 Pick the path that matches where you are.
 
-**Start a new plugin.** Invoke `askit-init-plugin`, or just ask your agent to "start a new plugin." It onboards you by interview, questionnaire, or hybrid mode, then scaffolds a plugin that passes the conformance core immediately:
+**Start a new plugin.** Invoke `askit-init-plugin`, or just ask your agent to "start a new plugin." It onboards you by interview, questionnaire, or hybrid mode, then scaffolds a plugin that passes the core rules from the start:
 
 - a minimal `library.json` carrying the four required fields
 - a root `AGENTS.md` entrypoint
@@ -68,7 +71,7 @@ Then add your first skill with `askit-build-skill` and run the check again to co
 
 - `assess` - survey the repo, map each piece to a Standard component type, and report the gap (core rules first, then the house rules you may want).
 - `plan` - order the gaps into a staged roadmap and name the `askit-build-*` skill or check that closes each one.
-- `adopt` - write the minimal canonical `library.json` and a root `AGENTS.md` if absent, so the rest of the plan can run through `askit-evaluate` and the builders.
+- `adopt` - write the minimal canonical `library.json`, an `askit.config.json` for the house rules you chose, and a root `AGENTS.md` if you want one, so the rest of the plan can run through `askit-evaluate` and the builders.
 
 From there, the `askit-build-*` family adds each component to the Standard, and the check tells you when each one passes.
 

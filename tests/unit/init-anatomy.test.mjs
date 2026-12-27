@@ -14,13 +14,13 @@ const SEED = path.join(REPO_ROOT, "templates", "seed-plugin");
 const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
 
 // ADR 0023: askit-init-plugin regenerates the seed anatomy, verified by a STRUCTURAL match
-// (the scaffold satisfies the Bronze conformance core), not a byte-exact diff. So the seed
-// scaffold the skill copies MUST itself pass every Universal (Bronze) check with 0 errors.
-test("the seed-plugin scaffold satisfies the Bronze anatomy (0 universal errors)", () => {
+// (the scaffold satisfies the rules), not a byte-exact diff. So the seed scaffold the skill copies
+// MUST itself pass every U rule with 0 errors: the core rules, and the four house rules among them.
+test("the seed-plugin scaffold passes every U rule, core and house, with 0 errors", () => {
   const findings = runAllChecks(loadPlugin(SEED));
-  // A Universal rule is one whose reqId starts with U. A finding without a reqId counts too.
-  const bronzeErrors = findings.filter((f) => f.severity === "error" && (!f.reqId || f.reqId.startsWith("U")));
-  assert.deepEqual(bronzeErrors, [], "seed-plugin must pass Bronze with 0 universal errors; got: " + JSON.stringify(bronzeErrors, null, 2));
+  // A finding without a reqId counts too.
+  const errors = findings.filter((f) => f.severity === "error" && (!f.reqId || f.reqId.startsWith("U")));
+  assert.deepEqual(errors, [], "seed-plugin must pass the U rules with 0 errors; got: " + JSON.stringify(errors, null, 2));
 });
 
 // ADR 0027: the gate downgrades error -> warn for any check whose `since` is after the plugin's
@@ -41,10 +41,10 @@ test("the seed-plugin pin tracks the current Standard (a new plugin is born on t
   );
 });
 
-// ADR 0043: the Bronze scaffold now ships a minimal native manifest (.claude-plugin/plugin.json:
+// ADR 0043: the plugin scaffold ships a minimal native manifest (.claude-plugin/plugin.json:
 // name, version, description only) so a freshly scaffolded plugin is install-recognized on Claude
-// Code, and on Codex since 0.146.0 reads .claude-plugin/* directly, without pretending to Silver's
-// S6 per-target emission. Both files here are hand-maintained templates, not generated at scaffold
+// Code, and on Codex since 0.146.0 reads .claude-plugin/* directly, without pretending to the manifest
+// per agent that S6 asks for. Both files here are hand-maintained templates, not generated at scaffold
 // time, so a version bump to one and not the other would silently ship U8 (manifest-drift) drift to
 // every plugin askit-init-plugin scaffolds next. This is the version-agreement analogue of the
 // Standard-pin invariant above.
@@ -60,7 +60,7 @@ test("the seed-plugin's native manifest is minimal (no author) and its name/vers
   assert.deepEqual(
     Object.keys(manifest).sort(),
     ["description", "name", "version"],
-    "the seed's native manifest must stay genuinely minimal (name, version, description only) with no author placeholder; it is not Silver's S6 per-target shape"
+    "the seed's native manifest must stay genuinely minimal (name, version, description only) with no author placeholder; it is not the shape that S6 (manifest per agent) asks for"
   );
   assert.equal(manifest.name, lib.name, "native manifest name must agree with library.json, or U8 (manifest-drift) warns on the drift");
   assert.equal(manifest.version, lib.version, "native manifest version must agree with library.json, or U8 (manifest-drift) errors on the drift");
@@ -72,6 +72,6 @@ test("U8 (manifest-drift) and S6 (per-target-presence) produce no findings again
   assert.deepEqual(
     perTargetPresenceCheck(ctx),
     [],
-    "S6 must stay silent: the seed declares no agent-targets, so shipping one native manifest does not make it claim Silver's per-target behavior"
+    "S6 must stay silent: the seed declares no agent-targets, so shipping one native manifest does not make it claim a manifest for each agent"
   );
 });
