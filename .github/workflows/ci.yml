@@ -311,6 +311,24 @@ jobs:
         run: |
           echo "result=${{ steps.gate.outputs.result }} errors=${{ steps.gate.outputs.errors }} warnings=${{ steps.gate.outputs.warnings }}"
 
+      # The step fails here by design, and only a real runner shows whether the outputs of a failed Action still
+      # reach the workflow. The unit tests run the shell text of the Action without a runner.
+      - name: Run the Action with a profile that does not exist (it has to fail)
+        id: refused
+        continue-on-error: true
+        uses: ./
+        with:
+          path: .
+          profile: no-such-profile
+          fail-on-error: false
+
+      - name: Its outputs say that nothing was checked
+        env:
+          GOT: ${{ steps.refused.outcome }} ${{ steps.refused.outputs.result }} ${{ steps.refused.outputs.operator-errors }}
+        run: |
+          echo "$GOT"
+          test "$GOT" = "failure could-not-run 1"
+
   # The consumer-position mirror. See the block above for why this exists alongside `gate-via-action`
   # rather than instead of it.
   #
