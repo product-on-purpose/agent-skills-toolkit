@@ -12,7 +12,7 @@ Create-mode interview answers:
 | Question | Answer |
 |---|---|
 | Arc name | `new-plugin-to-pass` |
-| Ordered skills | init, then author first skill, then document, then grade |
+| Ordered skills | init, then author first skill, then document, then check |
 | What is handed between steps | plugin root path; first skill name; documented README; evaluate report |
 | Exit criteria | `askit-evaluate` reports the result Pass, or Pass with warnings |
 | Target agents | claude and codex (all four skills are portable markdown) |

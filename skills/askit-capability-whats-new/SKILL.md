@@ -2,7 +2,7 @@
 name: askit-capability-whats-new
 description: Surveys what the agent platforms shipped since this repository last looked, diffing each vendor's release feed forward from a recorded version pin, and writes a dated survey record without deciding anything. Use when asking what is new in Claude Code, Claude Cowork, Codex or the agentskills.io spec, before planning a release that claims to be current with the vendors, or on a periodic currency sweep.
 metadata:
-  version: 0.1.0
+  version: 0.1.1
   audience: advanced
 ---
 

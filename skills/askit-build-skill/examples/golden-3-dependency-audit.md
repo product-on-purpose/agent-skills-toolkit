@@ -194,7 +194,7 @@ S4 chain-contract: []
 G3 library-regression: []
 ```
 
-Removing the eval file and re-running `G3`:
+Removing the eval file and re-running `G3`. This block and the next show the first five fields of the finding:
 
 ```
 [

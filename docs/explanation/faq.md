@@ -152,7 +152,9 @@ validates live content only.
 ## Why does the check say that my description was not scored?
 
 Because `U5` (description score) reads English only. It does not score a
-description in another language, and it says so: "1 description(s) NOT SCORED".
+description with very few common English words, and it says so:
+"1 description(s) NOT SCORED". That is the case for most descriptions in another
+language. One that holds short words which English has too can still be scored.
 That is not a finding, and it does not change the result. `U5` is a house rule,
 so you see this only when the plugin or the run switches it on.
 

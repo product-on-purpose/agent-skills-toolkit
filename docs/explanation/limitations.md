@@ -68,7 +68,7 @@ Recall is well under 1.00 at every tier. **A clean advisory review is not eviden
 
 These are current, tracked, and stated here rather than discovered by you.
 
-**`U5` (description score) reads English only.** It scores a description by the words in it, and its patterns are English. A description that it does not recognise as English is not scored at all, and the check says how many it left out: "1 description(s) NOT SCORED". So a skill in another language gets no warning, and no measurement either.
+**`U5` (description score) reads English only.** It scores a description by the words in it, and its patterns are English. A description that it does not recognise as English is not scored at all, and the check says how many it left out: "1 description(s) NOT SCORED". So most skills in another language get no warning, and no measurement either. A description that holds short words which English has too, such as `a` or `in`, can still be scored, and that score says nothing about its quality.
 
 `U5` is one rule of 35. It is a house rule, so it runs only when the plugin or the run switches it on, and it warns rather than errors. Before version 1.14.0 it capped such a description below the bar. [ADR 0049 (`U5` abstains rather than failing what it cannot read)](../internal/decisions/0049-u5-abstains-rather-than-failing-what-it-cannot-read.md) records the change.
 

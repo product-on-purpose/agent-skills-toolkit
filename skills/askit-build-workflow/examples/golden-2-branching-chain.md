@@ -84,7 +84,7 @@ Failure: if an error names a skill that is not recorded as blocked, step 2 misse
 
 ## Why this order matters
 
-Assess must precede fix: you cannot know which skills to improve until you have surveyed the full gap. Fix must precede the final grade: running `askit-evaluate` before the improvements are applied gives a stale result and wastes the maintainer's time. The branch after step 1 makes the arc efficient: when no skill has an error, the runner skips step 2 and goes straight to the confirmation.
+Assess must precede fix: you cannot know which skills to improve until you have surveyed the full gap. Fix must precede the final check: running `askit-evaluate` before the improvements are applied gives a stale result and wastes the maintainer's time. The branch after step 1 makes the arc efficient: when no skill has an error, the runner skips step 2 and goes straight to the confirmation.
 
 ## Why the frontmatter lists all three steps
 
