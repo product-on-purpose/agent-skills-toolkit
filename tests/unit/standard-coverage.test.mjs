@@ -90,6 +90,11 @@ test("RED: a MUST that hides in a table cell, a quotation, between code blocks, 
     "> A plugin MUST hum inside a quotation.",
     "````markdown\n```\n````\n\nA plugin MUST ship a widget.\n\n````markdown\n```\n````",
     "- ```js\n  1\n  ```\n\nA plugin MUST sign a release.\n\n- ```js\n  2\n  ```",
+    "> ```js\n> 1\n> ```\n> A plugin MUST hum below a quoted block.",
+    "> ```js\n> 1\n\nA plugin MUST hum after a quotation that never closes its block.\n\n```js\n2\n```",
+    "- ```js\n  1\n\nA plugin MUST hum after a list item that never closes its block.\n\n```js\n2\n```",
+    "```x``` is text.\n\nA plugin MUST hum after backticks that open no block.\n\n```js\n1\n```",
+    "```markdown\n```text\n```\n\nA plugin MUST hum after a block that shows how a block opens.\n\n```js\n1\n```",
   ]) {
     const dir = tempRoot((s) => s + `\n### 99. A section added by a test\n${planted}\n`);
     try {
@@ -104,7 +109,9 @@ test("RED: a clause that changes behind its first eight words needs its disposit
     ["- MUST be **generated from `library.json`**", "- MUST NOT be **generated from `library.json`**"],
     ["balanced brackets and no tabs.", "balanced brackets and no tabs, and it MUST hum."],
     ["every `_workflows/<name>.md` on disk MUST", "every `workflows/<name>.md` on disk MUST"],
+    ["page under `docs/**` (excluding", "page under `docs/` (excluding"],
     ["-> plugin MAJOR;", "-> plugin PATCH;"], // in the list below the sentence
+    ["- Subagents, slash commands, plugin packaging,", "- Subagents,"], // the same, below a sentence that ends in a full stop
   ]) {
     const dir = tempRoot((s) => { assert.equal(s.split(from).length, 2, from); return s.replace(from, to); });
     try {
