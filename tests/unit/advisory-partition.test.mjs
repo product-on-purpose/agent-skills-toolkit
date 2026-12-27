@@ -46,7 +46,7 @@ import { runAdvisoryModules } from "../../scripts/lib/advisory-registry.mjs";
 //       verdict" (its own "before" assertion failed, because production had already leaked by then -
 //       the strongest possible proof that the mutation moves the EARLIEST point in the pipeline).
 // A guard that cannot fail is not a guard (RS-E4's criterion 2, reused by ADR 0063). The mutant records
-// here and below were made while a tier still decided the grade, so they speak of tiers.
+// here and below were made while a tier still decided the result, so they speak of tiers.
 //
 // W5a STAGE B: the same demonstration repeated against the TWO PATHS this stage adds, each a
 // separate mutation applied and reverted (git diff clean afterward in both cases):
@@ -527,7 +527,7 @@ test("runCli: spawned scripts/evaluate.mjs --json agrees with --no-advisory on r
 
 // --- Isolation: a module that throws. ADR 0063 says the layer "can never fail anything", so a screen
 // that throws must become one advisory finding inside advisoryFindings[], never a crash (a non-zero exit
-// that reads like a failing grade) and never a moved verdict. The stub that fires runs AFTER the one
+// that reads like a plugin that fails) and never a moved verdict. The stub that fires runs AFTER the one
 // that throws, which proves one broken screen does not take the rest of the layer down with it. ---
 
 const THROWING_STUB = {

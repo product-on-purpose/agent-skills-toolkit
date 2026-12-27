@@ -168,7 +168,7 @@ function main() {
 
   // DECIDED AND DOCUMENTED: GITHUB_STEP_SUMMARY is unset outside a real job context (a local run, a
   // runner with job summaries disabled). The summary is additive presentation layered on top of the
-  // gate's own outputs and annotations, never the grade itself, so its absence is reported to stderr
+  // gate's own outputs and annotations, never the result itself, so its absence is reported to stderr
   // and skipped rather than failing the step - the same non-fatal posture gen-site-reports.mjs takes
   // for a report-publishing step that is not the verdict either.
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;

@@ -6,7 +6,7 @@
 //               field on both check.mjs and evaluate.mjs, and runs the real check.mjs CLI against a
 //               temp fixture pinned one minor above the shipped edition
 // why:          a plugin that adopts a rule from an edition newer than this toolkit's own gets a clean
-//               grade that never checked that rule; E77's first option (an informational line, not a
+//               result that never checked that rule; E77's first option (an informational line, not a
 //               finding, not a warning) says so without changing severity, counts, result, or exit code
 // used-by:      npm test
 import { test } from "node:test";

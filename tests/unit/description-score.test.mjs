@@ -36,7 +36,7 @@ test("golden produces no warn for description", () => {
 });
 
 test("an evaluate-verb description scores >= 0.7", () => {
-  const s = scoreDescription("Evaluates a skill or plugin against the Standard. Use when you want to audit conformance or check what blocks the next tier.");
+  const s = scoreDescription("Evaluates a skill or plugin against the Standard. Use when you want to audit conformance or check which rules a plugin breaks.");
   assert.ok(s >= 0.7, `score was ${s}`);
 });
 

@@ -402,7 +402,7 @@ test("INVARIANT: a clean craft review cannot pass a subject the gate fails", () 
   });
 });
 
-test("the craft advisory renders BESIDE the verdict: both dispositions appear, the grade does not move", () => {
+test("the craft advisory renders BESIDE the verdict: both dispositions appear, the result does not move", () => {
   const base = evaluate(CRAFT);
   const adv = toReviewAdvisory(SEEDED, { model: "claude-opus-4-8", effort: "high", date: "2026-01-01" });
   const merged = applyAdvisory(base, "review", adv);

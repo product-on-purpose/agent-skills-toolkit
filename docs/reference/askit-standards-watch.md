@@ -36,7 +36,7 @@ Four artifacts are watched: the specification (`docs/specification.mdx`) and the
 | `--adr-draft [--adr-number NNNN]` | emit the MADR skeleton for the detected deltas |
 | `--emit-pin [--by <name>]` | emit the proposed re-pinned document |
 
-Exit `0` unchanged or cosmetic-only, `1` a human must look, `2` refused - including a run that could not start at all, for example a missing dependency. A refusal is never a pass.
+Exit `0` unchanged or cosmetic-only, `1` a human must look, `2` refused. The tool refuses when it cannot read or extract the upstream. It also refuses, before it fetches anything, when the pin is missing, names a rule that does not exist, or has a `touches` of the wrong shape. A run that could not start at all, for example because a dependency is missing, exits `2` as well. A refusal is never a pass.
 
 ## What it decides, and what it hands over
 

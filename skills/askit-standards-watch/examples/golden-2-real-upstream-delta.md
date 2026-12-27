@@ -5,7 +5,7 @@ This example uses a **genuine past change to the agentskills.io specification**,
 `2d3e01f`, the parent of `6868401` ("docs: fix name field character range to include digits",
 2026-05-16). Running the watcher against that pin reproduces the detection of that real change.
 
-The last block of the output, "Rules a change lands on", is from a run on 2026-12-26. The tool has worded
+The last block of the output, "Rules this change lands on", is from a run on 2026-12-26. The tool has worded
 that block differently since then. The rest is the run of 2026-07-27.
 
 ## Command
@@ -30,7 +30,7 @@ that block differently since then. The rest is the run of 2026-07-27.
         the body of "#### `name` field" changed (a1044f25ca27d099 -> 5f781114ba5da147); read the diff and decide whether it is normative
         touches: U3, U4
 
-    Rules a change lands on
+    Rules this change lands on
       U3  scripts/checks/frontmatter-valid.mjs
           Every skill's header parses, and has a name, and a description within the length limit. The characters and the length of the name are checked only where it equals the folder name. Where it differs, U4 (name matches folder) reports that instead.
           Standard sec 3.1, 3.8 | core rule | since 0.x | vendor-cited

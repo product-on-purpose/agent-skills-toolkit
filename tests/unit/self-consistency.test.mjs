@@ -150,7 +150,7 @@ test("self consistency: an absent manifest is an error, not a pass", () => {
 });
 
 test("self consistency: this is a HOUSE guard - it is in no spine check and carries no reqId", () => {
-  // The scope constraint, asserted rather than promised. No plugin's grade may move because of this
+  // The scope constraint, asserted rather than promised. No plugin's result may move because of this
   // file, so it must not appear in the registry the gate runs, and nothing in it may claim a reqId.
   const ids = CHECKS.map((c) => c.meta?.id);
   assert.ok(!ids.includes("self-consistency"), "the house guard must not be registered as a spine check");

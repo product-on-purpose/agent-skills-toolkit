@@ -19,7 +19,7 @@ const PASSING_FIXTURE = path.join(ROOT, "tests", "fixtures", "golden", "minimal-
 const FAILING_FIXTURE = path.join(ROOT, "tests", "fixtures", "anti", "bad-plugin-json");
 const WARNING_FIXTURE = path.join(ROOT, "tests", "fixtures", "golden", "silver-fixture");
 
-// check.mjs exits non-zero on a real failing or operator-error grade by design - that is how the gate
+// check.mjs exits non-zero on a failure or an operator error by design - that is how the gate
 // reports a failure - so a FAILING fixture's --json output must be read from the caught error's own
 // stdout, not assumed to come back through a clean execFileSync return.
 function gateReport(fixture, ...flags) {

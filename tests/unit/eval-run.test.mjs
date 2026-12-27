@@ -145,7 +145,7 @@ test("assertGradeable refuses a directory with no plugin or skill marker", () =>
   }
 });
 
-test("runOne on a not-at-pin clone refuses BEFORE it invokes the gate (no vacuous grade)", () => {
+test("runOne on a not-at-pin clone refuses BEFORE it invokes the gate (no vacuous pass)", () => {
   const clone = makePinnedClone(SILVER);
   const out = tmpOutDir();
   const { seam, calls } = stubSeam();

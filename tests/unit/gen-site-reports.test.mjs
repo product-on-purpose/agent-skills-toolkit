@@ -89,8 +89,8 @@ test("a report that is not the one this script reads is refused, and not publish
   assert.throws(() => publishedResult({ ...good, result: "green" }, where), /no result/);
 });
 
-test("RS-D3: a FAILING grade is still published - that is the grade a reader most needs", () => {
-  // The trap this guards. `check.mjs` and `evaluate.mjs` exit NON-ZERO to report a failing grade.
+test("RS-D3: a FAILURE is still published - that is the result a reader most needs", () => {
+  // The trap this guards. `check.mjs` and `evaluate.mjs` exit NON-ZERO to report a plugin that fails.
   // A generator that treated a non-zero child exit as its own failure would publish reports only while
   // the repository was green, which is exactly backwards, and it would fail the site build for the
   // ordinary, correct case of a plugin that fails.
@@ -104,7 +104,7 @@ test("RS-D3: a FAILING grade is still published - that is the grade a reader mos
   writeFileSync(path.join(failing, "askit.config.json"), JSON.stringify({ profile: "house" }));
   const dir = outDir();
   const { code, out } = run([failing, "--out-dir", dir]);
-  assert.equal(code, 0, `a failing GRADE must not be a failing RUN\n${out}`);
+  assert.equal(code, 0, `a plugin that FAILS must not be a run that fails\n${out}`);
 
   const j = JSON.parse(readFileSync(path.join(dir, "result.json"), "utf8"));
   assert.equal(j.result, "fail", "the fixture is chosen because it fails; if it stopped failing this test proves nothing");

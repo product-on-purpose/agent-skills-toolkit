@@ -112,13 +112,17 @@ test("each rule in the two tables leads to its own part of the page, and no link
   assert.deepEqual(brokenLinks("## A\n\n### a\n\n[x](gone.md)\n", dir), ["two headings give #a", "gone.md"], "RED: the two other kinds are seen");
 });
 
+/** The pages that exist only on the site. Its build adds copies of docs/ in folders beside them, which are not read again. */
+const SITE = "site/src/content/docs";
+
 /** The wrong rule counts that one text states. Counts that belong to an example are not among them: "2 house rules", or the core rules of a single skill. */
 function wrongCounts(text, core, house) {
   const wrong = (re, right) => [...text.matchAll(re)].map((m) => Number(m[1])).filter((n) => n !== right);
   return [
     ...RULE_TOTAL_CLAIMS.flatMap((re) => wrong(re, core + house)),
     ...wrong(/\b(\d+) core rules\b(?! for a single skill)/gi, core),
-    ...wrong(/\b(?:the|all) (\d+) (?:\*\*)?house rules\b/gi, house),
+    ...wrong(/\b(?:the|all|core rules and) (\d+) (?:\*\*)?house rules\b/gi, house),
+    ...wrong(/\b(\d+) house rules run\b/gi, house),
   ];
 }
 
@@ -127,11 +131,13 @@ test("every page that says how many core or house rules there are says the right
   const house = records.filter((r) => r.house).length;
   const core = records.length - house;
   const under = (dir) => readdirSync(path.join(REPO, dir), { recursive: true }).map((f) => `${dir}/${f}`.replace(/\\/g, "/")).filter((f) => f.endsWith(".md") && !f.includes("/internal/"));
-  const files = ["README.md", "QUICKSTART.md", "STANDARD.md", "AGENTS.md", ...under("docs"), ...under("skills"), ...under("commands"), "site/src/content/docs/catalog.md"];
+  const files = ["README.md", "QUICKSTART.md", "STANDARD.md", "AGENTS.md", ...under("docs"), ...under("skills"), ...under("commands"), ...readdirSync(path.join(REPO, SITE)).filter((f) => /\.mdx?$/.test(f)).map((f) => `${SITE}/${f}`)];
+  assert.ok(files.includes(`${SITE}/index.mdx`), "the home page of the site states both counts, so it has to be read");
   const naming = files.filter((f) => /\d+ core rules/.test(read(f)));
   assert.ok(naming.length >= 6, `only ${naming.length} pages name a count, so this scan is not reaching them`);
   assert.deepEqual(files.flatMap((f) => wrongCounts(read(f), core, house).map((n) => `${f}: ${n}`)), []);
   assert.deepEqual(wrongCounts("It runs the 12 core rules and none of the 23 house rules.", core, house), [12, 23], "RED: a wrong count is seen");
+  assert.deepEqual(wrongCounts("All 35: 13 core rules and 21 house rules. The 24 house rules wait, and 20 house rules run when you ask for them.", 13, 22), [21, 24, 20], "RED: a wrong count of house rules is seen in each wording");
   assert.deepEqual(wrongCounts("All 36 rules run. The Standard has 34 rules, a check with 33 rules is old, and the 37 rules do not change.", core, house), [36, 34, 33, 37], "RED: a wrong total is seen in each wording");
   assert.deepEqual(wrongCounts("Pass: 4 core rules for a single skill. It is one of the 13 rules, and all 35 rules run.", 13, 22), [], "the count of a single skill, and a part of the rules, are left alone");
   assert.deepEqual(wrongCounts("Pass: 13 core rules, and 2 house rules this plugin chose. 20 house rules not run.", 13, 22), [], "an example's own counts are left alone");

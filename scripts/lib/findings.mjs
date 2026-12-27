@@ -73,7 +73,7 @@ export function finding(check, severity, message, opts = {}) {
  * own vocabulary rather than as `[severity/provenance]` conformance lines.
  *
  * It leads the output because it is the reader's frame for everything under it: if the rubric did not
- * load, the grade below was computed against a rubric nobody selected, and a reader who learns that at
+ * load, the result below was computed against a rubric nobody selected, and a reader who learns that at
  * the bottom has already misread the top. The "does not affect" sentence is a claim runGate enforces -
  * operator findings are partitioned out of errorCount and warnCount - not a reassurance.
  * Exported for unit testing.

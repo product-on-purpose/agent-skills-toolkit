@@ -14,7 +14,7 @@ Run the upstream spec watcher, read what changed and which checks it lands on, a
 
 ## 1. When to run
 
-In this toolkit's own repository, the workflow `standards-watch.yml` runs the watch once a month. It opens an issue when the upstream moved, or when the watch could not read it. Two moments also deserve a run by hand:
+In this toolkit's own repository, the workflow `standards-watch.yml` runs the watch once a month. It opens an issue when the upstream moved, or when the watch refused to run. Two moments also deserve a run by hand:
 
 - **Before cutting a Standard MINOR release.** A clean run is evidence that the core rules are still written against the current upstream.
 - **When you hear the upstream has moved.** If a commit to `agentskills/agentskills` shows up in your feed, run the watch before doing anything else.
@@ -65,11 +65,12 @@ Exit 2 prints a single error line to stderr and exits without any report:
 standards-watch REFUSED: the '### Frontmatter' section was not found in the specification; the extractor cannot locate the field contract
 ```
 
-The three causes the message will name:
+The message names one of these causes:
 
 - **Extraction failed** - the upstream restructured the specification's headings or tables so the extractor cannot find its anchors. Nothing about the run is trustworthy, including the parts that appeared to work. Fixing this requires updating the extractor, which is a code change with its own review, not a documentation task.
 - **Fetch failed** - a watched file could not be read. The message names the HTTP code. A 404 means that the upstream renamed or removed a normative artifact. A 503 usually means that the server was busy.
-- **The run could not start at all** - a dependency the CLI needs (for example the `yaml` package) was not installed, so Node could not even load the tool before a single line of it ran. This is REFUSED too, printed in the same shape as the other two causes: a run that never started proved nothing about the pin.
+- **The pin is wrong** - the pin is missing or is not valid JSON, one of its `touches` lists names a rule that does not exist, or `touches` has the wrong shape. The tool finds this before it fetches anything. The message names the place, so correct it in the pin.
+- **The run could not start at all** - a dependency the CLI needs (for example the `yaml` package) was not installed, so Node could not even load the tool before a single line of it ran. This is REFUSED too, printed in the same shape as the other causes: a run that never started proved nothing about the pin.
 
 After a 503, wait a minute and run the watch again. For any other cause, investigate the message, then fix what it names.
 
@@ -119,7 +120,7 @@ Needs a human read (3) - located, deliberately NOT classified
     the body of "## Optional directories" changed (e3b0c44298fc1c14 -> a1214eb3733c23a2); read the diff and decide whether it is normative
     touches: no check encodes this today
 
-Rules a change lands on
+Rules this change lands on
   U3  scripts/checks/frontmatter-valid.mjs
       Every skill's header parses, and has a name, and a description within the length limit. The characters and the length of the name are checked only where it equals the folder name. Where it differs, U4 (name matches folder) reports that instead.
       Standard sec 3.1, 3.8 | core rule | since 0.x | vendor-cited
@@ -196,9 +197,9 @@ The most important output the tool can produce is this line:
 touches: no check encodes this today
 ```
 
-It appears when a delta lands in a field, directory, or section whose `touches` map is empty. It means the upstream now requires or names something that no core rule can see. That is not a bug in the tool; it is the gap list.
+It appears when a delta lands in a field, directory, or section whose `touches` map is empty. It means the upstream now requires or names something that no rule here can see. That is not a bug in the tool; it is the gap list.
 
-Example: if the upstream added a required `schema-version` frontmatter field with an empty `touches` array in the pin, the report would say `touches: no check encodes this today` for that delta. No core rule checks this field, so a plugin missing it would pass undetected.
+Example: if the upstream added a required `schema-version` frontmatter field with an empty `touches` array in the pin, the report would say `touches: no check encodes this today` for that delta. No rule checks this field, so a plugin missing it would pass undetected.
 
 The ADR outcome for a gap-list finding is `track it`, not `re-pin only`. The Standard MINOR that introduces the new rule ships it as a `warn` for one release before it becomes an `error` that fails the check. That gives plugins time to adapt (Standard sec 7.7).
 

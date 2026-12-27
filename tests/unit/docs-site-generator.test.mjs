@@ -18,18 +18,18 @@ const BLOB = "https://github.com/product-on-purpose/agent-skills-toolkit/blob/ma
 const SRC = path.join(REPO_ROOT, "docs", "how-to", "build-a-hook.md");
 
 test("a sibling published doc becomes a base-absolute site route", () => {
-  assert.equal(rewriteTarget("../reference/gold-checks.md", SRC), `${BASE}/reference/gold-checks/`);
+  assert.equal(rewriteTarget("../reference/rules.md", SRC), `${BASE}/reference/rules/`);
 });
 
 test("a same-quadrant bare link becomes a site route", () => {
   assert.equal(
-    rewriteTarget("climb-from-bronze-to-silver.md", SRC),
-    `${BASE}/how-to/climb-from-bronze-to-silver/`,
+    rewriteTarget("add-house-rules.md", SRC),
+    `${BASE}/how-to/add-house-rules/`,
   );
 });
 
 test("an #anchor is preserved on a rewritten site route", () => {
-  assert.equal(rewriteTarget("../reference/gold-checks.md#g7", SRC), `${BASE}/reference/gold-checks/#g7`);
+  assert.equal(rewriteTarget("../reference/rules.md#g7", SRC), `${BASE}/reference/rules/#g7`);
 });
 
 test("a link to the Standard (outside the published tree) becomes a GitHub blob URL", () => {
@@ -93,19 +93,19 @@ test("frontmatter is split on a FULL-LINE close, not a substring (a body --- lin
 
 test("a ~~~ line does not close a ``` fence, and links inside the fence are not rewritten", () => {
   const content = [
-    'A real link: [a](../reference/gold-checks.md).',
+    'A real link: [a](../reference/rules.md).',
     "```md",
     "~~~",
-    "Example in docs: [b](../reference/silver-checks.md)",
+    "Example in docs: [b](../reference/gate-config.md)",
     "```",
-    "Another real link: [c](../reference/silver-checks.md).",
+    "Another real link: [c](../reference/gate-config.md).",
   ].join("\n");
   const out = transform(content, SRC);
   // The two real links (outside the fence) are rewritten to site routes.
-  assert.ok(out.includes(`${BASE}/reference/gold-checks/`), "pre-fence link rewritten");
-  assert.ok(out.includes(`${BASE}/reference/silver-checks/).`), "post-fence link rewritten");
+  assert.ok(out.includes(`${BASE}/reference/rules/`), "pre-fence link rewritten");
+  assert.ok(out.includes(`${BASE}/reference/gate-config/).`), "post-fence link rewritten");
   // The example link INSIDE the fence is left verbatim (the inner ~~~ did not close the ``` fence).
-  assert.ok(out.includes("[b](../reference/silver-checks.md)"), "in-fence link untouched");
+  assert.ok(out.includes("[b](../reference/gate-config.md)"), "in-fence link untouched");
 });
 
 test("CRLF source: an info-string fence opener and bare closer are detected, links after are rewritten", () => {

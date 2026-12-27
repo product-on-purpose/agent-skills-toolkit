@@ -44,7 +44,7 @@ async function main() {
       "Blocked: this tool call would write " +
       found.join(" and ") +
       " to disk. Replace with an ASCII hyphen with spaces (' - ') or restructure " +
-      "with a comma, colon, or sentence break (the Standard's U10 no-dash rule).";
+      "with a comma, colon, or sentence break (this repository's no-dash house style).";
     process.stdout.write(
       JSON.stringify({
         hookSpecificOutput: {

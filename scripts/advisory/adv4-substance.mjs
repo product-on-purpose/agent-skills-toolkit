@@ -77,7 +77,7 @@ const PLACEHOLDER_PHRASE_SET = new Set(PLACEHOLDER_PHRASES);
  * 6 ms for all 400 bodies combined. On that same synthetic plugin this outweighs finding 8's single-
  * pass fix (eliminating the duplicate description-similarity scan), so `evaluate()` on that plugin
  * measured SLOWER after this fix pass overall (about 1.9 s/run vs 1.5 s/run before), even though this
- * repository's OWN grade got FASTER (about 330 ms/run vs 720 ms/run before - this repository's skill
+ * repository's OWN run got FASTER (about 330 ms/run vs 720 ms/run before - this repository's skill
  * bodies are ordinary length, so the duplicate-pass and ADV3 scan-cache savings dominate instead).
  * Accepted as the cost of correctness here: a CJK skill body reading as a placeholder-length "word"
  * is the false positive this fix exists to remove, and no conditional ASCII-only fallback was added,
@@ -154,7 +154,7 @@ function pairs(list) {
 
 /** The identity a finding/measurement groups a skill BY (W6 finding 13): the skill's own file path,
  * never its declared `name`. Two different skills in two different roots that happen to share a `name`
- * (a marketplace-scope grade of several members, or a test building two ad-hoc skill objects by hand)
+ * (a marketplace-scope run over several members, or a test building two ad-hoc skill objects by hand)
  * are two distinct components and must be counted as two, not folded into one Set entry that silently
  * drops the second. */
 function keyOf(ctx, skill) {

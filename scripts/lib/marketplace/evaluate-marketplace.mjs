@@ -128,7 +128,7 @@ function gradeMember(resolution, opts) {
     const ctx = loadPlugin(resolution.dir);
     // ADR 0063 sec 1 ("Marketplace scope"): each member is graded through the SAME runGate() every
     // other scope uses, so --no-advisory and advisoryModules (the partition test's injection seam)
-    // reach a member's grade exactly as they reach a plugin graded alone - no second implementation.
+    // reach a member exactly as they reach a plugin graded alone - no second implementation.
     const gate = runGate(resolution.dir, ctx, { mode: opts.mode, profile: opts.profile, noAdvisory: opts.noAdvisory, advisoryModules: opts.advisoryModules });
     const live = gate.findings.filter((f) => !f.suppressed);
     // They quote the member's file: keep each on one line.

@@ -9,7 +9,7 @@ import { validateSarifShape, validateSarifResult } from "../../scripts/gha-sarif
 
 // Proves scripts/gha-sarif-guard.mjs (round 2 of the pre-release adversarial review, v1.11.0): SARIF's
 // exit code alone cannot prove serialization succeeded, because status 1 is BOTH the expected code for
-// a real failing grade (valid SARIF written) AND the ordinary code for a crash/failed write (garbage or
+// a plugin that fails (valid SARIF written) AND the ordinary code for a crash/failed write (garbage or
 // partial file). Structural content validity is checked as its OWN signal, independent of any exit code;
 // exit-code agreement between check.mjs --sarif and --json is checked SEPARATELY as a "like with like"
 // comparison (both compute the identical runGate().exitCode), never by comparing raw error counts (which
@@ -49,11 +49,11 @@ test("validateSarifShape rejects a run with no results array (the truncation sha
 
 // --- validateSarifResult: shape PLUS exit-code agreement (the full decision) ---
 
-test("validateSarifResult accepts a valid document whose exit code agrees with the JSON gate (ordinary passing grade)", () => {
+test("validateSarifResult accepts a valid document whose exit code agrees with the JSON gate (an ordinary pass)", () => {
   assert.deepEqual(validateSarifResult(VALID_SARIF, 0, 0), []);
 });
 
-test("validateSarifResult accepts a valid document whose exit code agrees with the JSON gate (ordinary FAILING grade)", () => {
+test("validateSarifResult accepts a valid document whose exit code agrees with the JSON gate (an ordinary FAILURE)", () => {
   // This is the case the finding says must still work: exitCode 1 on both sides, but the SARIF content
   // is real. Distinguishing this from the garbage-content case below is the entire point of the fix.
   assert.deepEqual(validateSarifResult(VALID_SARIF, 1, 1), []);

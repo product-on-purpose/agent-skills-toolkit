@@ -60,7 +60,7 @@ const shortSha = (s) => (typeof s === "string" && s.length >= 7 ? s.slice(0, 7) 
 
 /**
  * The disclosure sentence, printed on every collection report in every format, never conditionally.
- * A run answers "what would the next re-pin grade", not "what do installers get", and a reader who
+ * A run answers "what would the next re-pin get", not "what do installers get", and a reader who
  * skims the pin columns can still over-read a pass unless the limit is stated in words.
  */
 const COLLECTION_LIMIT_NOTE =

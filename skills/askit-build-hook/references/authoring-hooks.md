@@ -85,7 +85,7 @@ exits 0 and emits:
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "Blocked: this tool call would write em-dash (U+2014) to disk. Replace with an ASCII hyphen with spaces (' - ') or restructure with a comma, colon, or sentence break (the Standard's U10 no-dash rule)."
+    "permissionDecisionReason": "Blocked: this tool call would write em-dash (U+2014) to disk. Replace with an ASCII hyphen with spaces (' - ') or restructure with a comma, colon, or sentence break (this repository's no-dash house style)."
   }
 }
 ```

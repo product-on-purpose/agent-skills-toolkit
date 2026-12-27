@@ -43,7 +43,7 @@
 //               It also fails rather than skips
 //               when a component's frontmatter version cannot be read, and carries a non-vacuity test.
 //               What is uncovered on that surface is the GATE - `S3` (components-index) matches by name
-//               only, so a third-party plugin's grade does not move on a version drift - and `S3` is a
+//               only, so a third-party plugin's result does not move on a version drift - and `S3` is a
 //               SPINE check that this change is forbidden to tighten. A second implementation here
 //               would be surface area, not coverage.
 // known-limits: this compares the resolved manifest against the generator's output, so a defect IN the
@@ -54,7 +54,7 @@
 //               reads only the committed file, so a manifest that is absent is reported as an error
 //               rather than passed, since the file is tracked.
 // not-a-check:  a HOUSE guard over this repository's own records. It has no reqId, is not registered in
-//               scripts/lib/registry.mjs, and no plugin's grade moves because of it - measured before and
+//               scripts/lib/registry.mjs, and no plugin's result moves because of it - measured before and
 //               after: `node scripts/check.mjs .` reports 0 errors and 0 warnings both ways.
 //               It lives beside check-claim-citations, check-doc-enumerations and check-stale-state.
 

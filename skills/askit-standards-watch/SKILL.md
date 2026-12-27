@@ -26,7 +26,7 @@ The Standard grows only by ADR with the warn-first burndown of sec 7.7 (a new or
 
     npm run standards-watch
 
-Exit `0` means unchanged or cosmetic-only; `1` means a human must look; `2` is a refusal (fetch failed, extraction failed, no pin, or the run could not start at all - for example a missing dependency). **A refusal is never a pass.** Add `--json` for the machine report, `--snapshot-dir <dir>` to run offline against a local mirror.
+Exit `0` means unchanged or cosmetic-only; `1` means a human must look; `2` is a refusal: a fetch or the extraction failed, there is no pin, the pin names a rule that does not exist or has a `touches` of the wrong shape, or the run could not start at all (for example because a dependency is missing). The tool reads the pin before it fetches anything. **A refusal is never a pass.** Add `--json` for the machine report, `--snapshot-dir <dir>` to run offline against a local mirror.
 
 If it exits `0`, stop. Report "unchanged since `<verified date>`" and offer to refresh the verification date (step 5). Do not invent work.
 
@@ -69,9 +69,9 @@ Then **stop**. Open the ADR for review. Do not touch a check module, `STANDARD.m
 
 ### 5. Re-pin, only after the ADR is accepted
 
-    npm run standards-watch -- --emit-pin --by "<name>"
+    npm run --silent standards-watch -- --emit-pin --by "<name>"
 
-This prints the proposed pin to stdout and writes nothing. Redirect it yourself, review the diff, and land it in the same pull request as the accepted ADR so the pin and the decision move together. Preserve the human-authored fields: `about`, `conventions`, `touches`, and per-artifact `notes` and `role` survive a re-pin untouched, and the `touches` map is the one place a new upstream field earns its mapping to a `reqId`.
+This prints the proposed pin to stdout and writes nothing. Redirect it yourself to a new file, and not to the pin, because the shell empties that file before the command reads it. Copy `verified.repoHeadSha` over by hand if you keep that field; the printed pin leaves it out. Review the diff, and land it in the same pull request as the accepted ADR so the pin and the decision move together. Preserve the human-authored fields: `about`, `conventions`, `touches`, and per-artifact `notes` and `role` survive a re-pin untouched, and the `touches` map is the one place where a new upstream field gets its mapping to a `reqId`.
 
 The pin format, and how to add or remove a watched artifact, are in [references/pin-format.md](references/pin-format.md).
 

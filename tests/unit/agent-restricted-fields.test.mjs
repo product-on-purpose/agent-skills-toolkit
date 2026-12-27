@@ -176,7 +176,7 @@ test("U14 reads every agent file the RUNTIME loads, not only the ones registered
   // README.md and underscore-prefixed files, because those are not REGISTERED subagents. Claude Code
   // loads every .md in agents/ regardless: folder-readme.mjs records the probe where a directory holding
   // real-agent.md, README.md, _README.md and README.txt registered THREE subagents. So a plugin could put
-  // `hooks` or `mcpServers` in agents/_unsafe.md, ship it to a runtime that loads it, and still earn a
+  // `hooks` or `mcpServers` in agents/_unsafe.md, ship it to a runtime that loads it, and still get a
   // clean verdict from the check written to forbid exactly that.
   const dir = mkdtempSync(nodePath.join(tmpdir(), "askit-u14-runtime-"));
   try {

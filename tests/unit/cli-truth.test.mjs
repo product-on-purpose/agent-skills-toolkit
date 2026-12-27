@@ -79,7 +79,7 @@ const BROKEN_JSON = '{ "profile": "plain-plugin",\n';
 
 // --- F-011: a broken grader config is an operator error, not a conformance defect ------------------
 
-test("F-011 (the grader config drags the tier down): a malformed askit.config.json moves NO part of the grade", () => {
+test("F-011 (the grader config drags the tier down): a malformed askit.config.json moves NO part of the result", () => {
   withMinimalPlugin((dir) => {
     const before = runGate(dir);
 
@@ -154,7 +154,7 @@ test("F-011: the operator block prints first, in its own vocabulary, and the fin
     assert.ok(firstFindingAt >= 0, "this fixture prints findings, so there is a wall to be ahead of");
     assert.ok(
       blockAt < firstFindingAt,
-      "it is the reader's frame for the grade, so it leads - learning it after the verdict is the same defect with extra steps"
+      "it is the reader's frame for the result, so it leads - learning it after the verdict is the same defect with extra steps"
     );
   });
 });

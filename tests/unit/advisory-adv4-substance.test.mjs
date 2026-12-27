@@ -161,13 +161,13 @@ test("measure() is RAW: identical regardless of profile, since it reads ctx dire
     // but the RAW measurement this test calls directly is unaffected by any profile - it is not even
     // given one.
     assert.deepEqual(measure(ctx), m1);
-    assert.ok(underLibrary.advisoryFindings.some((f) => f.advisoryId === "ADV4"), "ADV4 runs under the full ladder");
+    assert.ok(underLibrary.advisoryFindings.some((f) => f.advisoryId === "ADV4"), "ADV4 runs with the house rules");
     assert.ok(!underPlain.advisoryFindings.some((f) => f.advisoryId === "ADV4"), "ADV4 is house-provenance-exempt under plain-plugin");
   });
 });
 
 // W6 finding 13: measure() used to group by the skill's declared `name` (a Set of names), so two
-// distinct skills sharing one name - two different roots, as a marketplace grade can produce - silently
+// distinct skills sharing one name - two different roots, as a marketplace run can produce - silently
 // collapsed into a single flagged entry. Grouping by file path (relPath(ctx.root, skillMdPath)) keeps
 // them apart. Built by hand, with no SKILL.md on disk: only the fields measure()/wordCount() touch.
 test("measure() counts two same-named skills at different paths as two components, not one", () => {

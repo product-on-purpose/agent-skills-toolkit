@@ -35,11 +35,11 @@ function corpusTargets() {
 
 const TARGETS = corpusTargets();
 
-// check.mjs exits non-zero on a real failing or operator-error grade by design, so a corpus tree's
+// check.mjs exits non-zero on a failure or an operator error by design, so a corpus tree's
 // --json output must be read from the caught error's own stdout, not assumed to come back through a
 // clean execFileSync return (the same wrapper tests/unit/gha-step-summary.test.mjs's gateReport uses).
-// Both corpus trees today grade clean (exit 0), but the discovery above is NOT limited to those two, so
-// a future tree that fails its own grade must not make this file throw instead of asserting parity.
+// Both corpus trees pass today (exit 0), but the discovery above is NOT limited to those two, so
+// a future tree that fails must not make this file throw instead of asserting parity.
 function runCheckJson(args) {
   try {
     return execFileSync(process.execPath, [CHECK_SCRIPT, ...args], { encoding: "utf8" });

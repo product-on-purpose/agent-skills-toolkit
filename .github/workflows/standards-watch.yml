@@ -60,9 +60,9 @@ jobs:
         run: npm ci
 
       # Exit codes, from the CLI's own contract: 0 unchanged or cosmetic-only, 1 a human must look,
-      # 2 REFUSED (could not verify, including a run that could not start at all, for example a missing
-      # dependency). 2 is not a pass and is not treated as one - a run that could not read the upstream,
-      # or could not start, proved nothing about it, which is exactly the vendor-watch principle.
+      # 2 REFUSED: the upstream could not be read or extracted, the pin names a rule that does not exist,
+      # or the run could not start at all, for example because a dependency is missing. 2 is not a pass and
+      # is not treated as one. Such a run proved nothing about the pin, which is the vendor-watch principle.
       - name: Run standards-watch
         id: watch
         run: |
@@ -79,7 +79,7 @@ jobs:
       # `require('@actions/github')` throws at runtime (the `require('fs')` below is a NODE BUILTIN and
       # is untouched); and v9 injects `getOctokit` as a script parameter, so declaring one is a
       # SyntaxError. Anything added here uses the injected `github`, `context` and `core`.
-      - name: Open an issue when the upstream moved, or could not be read
+      - name: Open an issue when the upstream moved, or the watch refused to run
         if: steps.watch.outputs.exit != '0'
         uses: actions/github-script@v9
         with:
@@ -89,7 +89,7 @@ jobs:
             const exit = '${{ steps.watch.outputs.exit }}';
             const refused = exit === '2';
             const title = refused
-              ? 'standards-watch REFUSED: the upstream standard could not be verified'
+              ? 'standards-watch REFUSED: the watch refused to run'
               : 'standards-watch: the upstream standard has moved';
             // The dedup key is a marker in the BODY, never a label filter. vendor-watch shipped with a
             // `labels:` filter naming a label that had never been provisioned on this repository; a
@@ -100,7 +100,7 @@ jobs:
             const body = [
               MARKER,
               refused
-                ? 'The watch could not verify at least one upstream artifact, so this run proved **nothing** about the pin. That is a refusal, not a pass.'
+                ? 'The watch refused to run, and the report below says why. This run proved **nothing** about the pin. A refusal is not a pass.'
                 : 'The upstream standard this repository pins itself against has changed in a way a human must look at.',
               '',
               '**Do not re-pin first.** Decide what the change MEANS before recording it: amending a check or STANDARD.md requires an ADR and the sec 7.7 warn-first burndown, and a red-ward change needs a migration window (ADR 0044). `--adr-draft` emits the skeleton; `--emit-pin` emits the proposed re-pin for you to review and commit yourself. The tool never writes a file.',
@@ -124,7 +124,7 @@ jobs:
                 await github.rest.issues.createLabel({
                   owner: context.repo.owner, repo: context.repo.repo,
                   name: 'standards-watch', color: '0e8a16',
-                  description: 'The pinned upstream standard has moved, or could not be verified',
+                  description: 'The pinned upstream standard has moved, or the watch refused to run',
                 });
               } catch (e) {
                 core.warning(`could not provision the standards-watch label: ${e.message}`);

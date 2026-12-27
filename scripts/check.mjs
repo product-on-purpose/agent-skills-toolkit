@@ -39,7 +39,7 @@ export function gateExitFromFindings(findings) {
 }
 
 /**
- * Compute the advisory layer for one grade: ADR 0063 sec 1's `advisoryLayer` ("on"|"off") and
+ * Compute the advisory layer for one run: ADR 0063 sec 1's `advisoryLayer` ("on"|"off") and
  * `advisoryFindings` (an array, or `null` when the layer is off). Shared by `runGate()` below AND by
  * `scripts/evaluate.mjs`'s own pipeline (`evaluate()`, `evaluateComponent()`), which builds its report
  * object WITHOUT going through `runGate()` - see ADR 0063's Implementation sites, "Every verdict path",
@@ -56,7 +56,7 @@ export function computeAdvisoryLayer(ctx, { noAdvisory = false, profile, advisor
   const advisoryLayer = noAdvisory ? "off" : "on";
   if (noAdvisory) return { advisoryLayer, advisoryFindings: null, adv4Measurement: null };
   // ADR 0063 sec 1 / ADR 0029: under a profile whose advisoryOff names an ADV id (plain-plugin turns
-  // off the house-provenance ones), that signal does not run for this grade AT ALL - filtered out of
+  // off the house-provenance ones), that signal does not run AT ALL - filtered out of
   // the MODULE LIST before a single one of them executes, not run and then discarded, so a turned-off
   // module's own work (e.g. ADV4's pairwise description comparison) is never paid for under a profile
   // that will not use it. The same "a warn is still a finding in a published report" reasoning ADR
@@ -93,7 +93,7 @@ export function runGate(root, ctx = loadPlugin(root), { strict = false, mode, pr
   const nothing = nothingToCheckFinding(ctx);
   const resolved = resolveFindings([...configFindings, ...(nothing ? [nothing] : []), ...raw], effectiveConfig, provenanceByReq(), { pinned, sinceByReq: SINCE_BY_REQ });
   // F-011: PARTITION, not a filter. Operator findings stay in `findings` - every --json and SARIF
-  // consumer keeps seeing them - but they are removed from the grade, because askit.config.json is the
+  // consumer keeps seeing them - but they are left out of the result, because askit.config.json is the
   // grader's rubric file and a defect in it is not a conformance defect of the plugin.
   const conformance = resolved.filter((f) => !isOperatorFinding(f));
   const operator = resolved.filter(isOperatorFinding);
@@ -236,7 +236,7 @@ export function standardDebtLine(findings) {
  * changes no severity, no count and no exit code - the same presentation-only status as
  * standardDebtLine above, which states the OPPOSITE direction (a pin older than what the plugin could
  * adopt, and findings already held back by it). This notice states the direction nothing else covers:
- * a pin newer than this toolkit's own edition, where a clean grade could otherwise be read as having
+ * a pin newer than this toolkit's own edition, where a clean result could otherwise be read as having
  * checked everything the plugin's chosen edition requires.
  *
  * `declared` must be the plugin's OWN `library.json.standard`, read directly - never the `pinned` value
