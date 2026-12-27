@@ -32,7 +32,7 @@ function optsFor(r, target) {
 }
 
 // The fixture checked with every rule, so the report has house findings in it to render.
-const silver = () => evaluate(SF, { profile: "house" });
+const evaluated = () => evaluate(SF, { profile: "house" });
 
 /** A real report whose only finding is an error of U1 with this message, for text that no fixture can hold. */
 function reportWith(message) {
@@ -62,7 +62,7 @@ test("report-meta: no row names a level or tells a reader to declare one", () =>
 // --- renderer contract ---
 
 test("rendered MD and HTML contain no em-dash or en-dash", () => {
-  const r = silver();
+  const r = evaluated();
   const o = optsFor(r, SF);
   assertNoDashes(renderMarkdown(r, o), "MD");
   assertNoDashes(renderHtml(r, o), "HTML");
@@ -74,7 +74,7 @@ test("renderHtml is self-contained: no external asset, web font, or network refe
 });
 
 test("renderHtml links every section from the contents list, in the order and with the number it has on the page", () => {
-  const r = silver();
+  const r = evaluated();
   const html = renderHtml(r, optsFor(r, SF));
   const links = [...html.slice(html.indexOf('id="toc"'), html.indexOf("</nav>")).matchAll(/<a href="#([^"]+)"><span class="ix">([^<]+)<\/span><span>([^<]+)</g)].map((m) => m.slice(1, 4));
   const sections = [...html.matchAll(/<section id="([^"]+)"><div class="seclabel"><span class="num">([^<]+)<\/span><h2 class="sec">([^<]+)</g)].map((m) => m.slice(1, 4));
@@ -87,7 +87,7 @@ test("renderHtml links every section from the contents list, in the order and wi
 // F4 (E12): one table says why each rule matters, once per report, and covers EVERY rule, the ones that passed or did not
 // run included. It comes from REPORT_META, so it costs no model tokens.
 test("both reports say why every rule matters, and which kind of rule it is", () => {
-  const r = silver();
+  const r = evaluated();
   const md = renderMarkdown(r, optsFor(r, SF)), html = renderHtml(r, optsFor(r, SF));
   const inMd = md.slice(md.search(/^## \d\d Why each rule matters/m)), inHtml = html.slice(html.indexOf('<section id="why"'));
   const escaped = (s) => s.replace(/'/g, "&#39;").replace(/"/g, "&quot;");
@@ -162,7 +162,7 @@ test("component scope renders without a tier or climb and does not throw", () =>
 });
 
 test("the renderer is a pure projection: it mutates nothing and renders the source verdict", () => {
-  const r = silver(), before = structuredClone(r);
+  const r = evaluated(), before = structuredClone(r);
   const o = optsFor(r, SF);
   const md = renderMarkdown(r, o);
   renderHtml(r, o);
@@ -172,7 +172,7 @@ test("the renderer is a pure projection: it mutates nothing and renders the sour
 
 test("a saved report without a verdict is refused, and never shown as a pass", () => {
   // Version 1.23.0 and older wrote neither field, and the result of such a report would read "Pass".
-  const { result, verdict, ...older } = silver();
+  const { result, verdict, ...older } = evaluated();
   assert.equal(result, "fail", "the control: the run it came from failed");
   for (const render of [renderMarkdown, renderHtml]) {
     assert.throws(() => render(older, {}), /has no verdict.*Version 1\.24\.0 or an older one wrote it\. Run evaluate again/);
@@ -184,7 +184,7 @@ test("a saved report without a verdict is refused, and never shown as a pass", (
 });
 
 test("a report rendered without an exit code states the one that goes with its result", () => {
-  const r = silver();
+  const r = evaluated();
   assert.match(renderMarkdown(r, {}), /^\| Exit code \| 1 \|$/m);
   assert.match(renderHtml(r, {}), />Exit code 1</);
   // A saved report of format 1 carries none, and its result answers the question.
@@ -197,7 +197,7 @@ test("a report rendered without an exit code states the one that goes with its r
 // something to show. Exercised with a hand-built advisory array spliced onto a real evaluate() report,
 // rather than through a live fixture run.
 test("renderMarkdown and renderHtml render an Advisory section only when advisoryFindings is non-empty", () => {
-  const base = silver();
+  const base = evaluated();
   const withFinding = { ...base, advisoryFindings: [{ advisoryId: "ADV1", provenance: "vendor-cited", message: "frontmatter key outside the Skills API whitelist", file: "skills/x/SKILL.md" }] };
   const withoutFinding = { ...base, advisoryFindings: [] };
 
@@ -311,7 +311,7 @@ const SNAP_DIR = path.join(FIXTURES, "golden/report-render");
 
 for (const [name, render] of [["silver-fixture.expected.md", renderMarkdown], ["silver-fixture.expected.html", renderHtml]]) {
   test(`renderer matches the committed golden snapshot: ${name}`, () => {
-    const r = silver();
+    const r = evaluated();
     assertSnapshot(render(r, optsFor(r, SF)), SNAP_DIR, name);
   });
 }

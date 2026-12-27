@@ -18,7 +18,7 @@ test("meta declares S4, a house rule", () => {
   assert.equal(meta.provenance, "house");
 });
 
-test("golden silver fixture (no chaining) - no findings (conditional)", () => {
+test("golden silver-fixture (no chaining) - no findings (conditional)", () => {
   assert.deepEqual(check(loadPlugin(path.join(FIXTURES, "golden/silver-fixture"))), []);
 });
 

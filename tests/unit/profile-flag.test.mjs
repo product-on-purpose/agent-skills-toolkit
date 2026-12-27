@@ -13,7 +13,7 @@ import { edited, withPlugin } from "./_tierless-plugin.mjs";
 
 // The --profile flag (corpus-run finding A-1): grade a third-party plugin under a chosen profile WITHOUT
 // writing askit.config.json into its tree. It mirrors --mode: an opts/CLI value that overrides the loaded
-// config's profile, resolved through the same resolveFindings path. The silver fixture fails the house checks
+// config's profile, resolved through the same resolveFindings path. The silver-fixture fails the house checks
 // G2/G4/G5. plain-plugin, which is also the default, resolves them to "off"; the house profile resolves them
 // to "error". Plain is the default, so on a plugin that chose nothing a dropped plain-plugin flag shows nowhere.
 // Every plain-plugin case therefore grades a copy whose own config chose the house rules.

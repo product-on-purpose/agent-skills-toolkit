@@ -105,7 +105,7 @@ test("groupFindingsByReqId groups by reqId, counts members, and skips suppressed
     { reqId: "U5", severity: "warn", effectiveSeverity: "warn", message: "second", suppressed: false },
     { reqId: "U5", severity: "warn", effectiveSeverity: "warn", message: "suppressed one", suppressed: true },
     { reqId: null, severity: "error", effectiveSeverity: "error", message: "operator", suppressed: false, operator: true },
-    { reqId: "G2", severity: "error", effectiveSeverity: "error", message: "gold gap", suppressed: false },
+    { reqId: "G2", severity: "error", effectiveSeverity: "error", message: "a house gap", suppressed: false },
   ];
   const groups = groupFindingsByReqId(findings);
   assert.deepEqual(groups.map((g) => g.reqId), ["G2", "U5"], "error-severity groups sort before warn-severity groups");

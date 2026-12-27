@@ -322,7 +322,7 @@ test("runOne at the pin writes the conformance report and a record skeleton (rea
     assert.equal(sk.reportType, "review");
     assert.equal(sk.profile, "plain-plugin");
     assert.equal(sk.target.sha, clone.sha);
-    assert.equal(sk.gate.errors, 0, "the silver fixture grades clean under plain-plugin");
+    assert.equal(sk.gate.errors, 0, "silver-fixture has no error under plain-plugin");
     assert.equal(typeof sk.gate.warns, "number");
     assert.equal(sk.gate.verdict, `0E / ${sk.gate.warns}W (plain-plugin)`, "the verdict text names no tier");
     assert.equal("tier" in sk.gate, false, "and neither does the record");
