@@ -172,7 +172,8 @@ rendering at warn until 0.14 so nobody is gated on our defect.
 baseline, except two that gain one capped warning each from the `G4` migration. Zero verdicts moved.
 
 ## Where we are now
-- Version **2.0.0, cut 2026-12-27**. Standard **0.19**, **35 rules** (13 core rules and 22 house rules), **3 scopes** (plugin, component, marketplace), **27
+- Version **2.0.0, shipped 2026-12-27** (tagged at `b45d7b3`, on npm, and pinned by the
+  `product-on-purpose` marketplace from registry 1.148.0). Standard **0.19**, **35 rules** (13 core rules and 22 house rules), **3 scopes** (plugin, component, marketplace), **27
   skills**, suite **2267 tests, 2263 pass, 0 failures, 4 skipped**, the own check **0 errors, 0 warnings** with all 35 rules on,
   `release-ready` all seven gates green with a GitHub token. Full detail in [`STATUS.md`](STATUS.md),
   which is the live state this file's own convention points readers to. **This line read `1.17.0` from

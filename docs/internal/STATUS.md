@@ -6,7 +6,8 @@
 > technical history), and `docs/internal/release-plans/` (the per-release spec + implementation
 > packets). Do not add accretive per-release paragraphs here; append them to those instead.
 >
-> Last updated: 2026-12-27 (v2.0.0 cut: release B of the plan to retire the tiers).
+> Last updated: 2026-12-27 (v2.0.0 shipped: release B of the plan to retire the tiers. It is tagged, on the
+> GitHub release page, on npm, and pinned by the `agent-plugins` marketplace).
 >
 > **This page is the STATE. The PLAN is [`roadmap.md`](roadmap.md)** (added 2026-09-17): what is open,
 > what each open item depends on, what "done" means for it with its acceptance criteria quoted
@@ -17,7 +18,7 @@
 
 | Fact | Value |
 |---|---|
-| Version | **2.0.0**, cut 2026-12-27: the major version that removes the tiers. Its packet is [`release-plans/plan_v2.0.0/`](release-plans/plan_v2.0.0/README.md). The record of the earlier releases is below the table. |
+| Version | **2.0.0**, released 2026-12-27: the major version that removes the tiers. Verified the same day: tag `v2.0.0` (annotated) at `b45d7b3`, the merge of [PR #422](https://github.com/product-on-purpose/agent-skills-toolkit/pull/422), whose tree is identical to the tested head `202e1a8`; the GitHub release, published 11:20 UTC; publish run 52100622402; npm `latest` serves 2.0.0 with `gitHead` `b45d7b3`; the `agent-plugins` marketplace pins it from registry 1.148.0. The package from npm passed 27 runs from an empty folder, and the Action passed five runs by its tag. Its packet is [`release-plans/plan_v2.0.0/`](release-plans/plan_v2.0.0/README.md). The record of the earlier releases is below the table. |
 | Rules | All 35: 13 core rules and 22 house rules. `askit.config.json` selects the profile `house`. |
 | Standard pin | **0.19**, the `standard` field of `library.json`. Release 1.24.0 shipped with edition 0.18. Release 2.0.0 ships with edition 0.19. |
 | Spine | 35 checks |
