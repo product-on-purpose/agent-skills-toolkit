@@ -69,6 +69,13 @@ test("every rule of the registry has a complete text, and each missing field is 
   assert.deepEqual(ruleTextProblems(ids, { ...RULE_TEXT, G4: { ...RULE_TEXT.G4, standard: "5" } }), ['the text for G4 has no "standard"'], "the sections are a list");
 });
 
+test("the three rules with a second case that only warns say so on the page", () => {
+  const withCase = Object.keys(RULE_TEXT).filter((id) => RULE_TEXT[id].also);
+  assert.deepEqual(withCase.sort(), ["U11", "U2", "U8"]);
+  const page = renderRules();
+  for (const id of withCase) assert.ok(page.includes(RULE_TEXT[id].also), `${id}: the page does not name the case that only warns`);
+});
+
 /** The anchor that GitHub and the site give a heading of this page. */
 const anchor = (title) => title.toLowerCase().replace(/[^a-z0-9 -]/g, "").replace(/ /g, "-");
 

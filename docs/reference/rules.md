@@ -69,10 +69,11 @@ These words always mean the same thing below:
 - A **command** is an `.md` file directly in `commands/`, and a **workflow** is one directly in `_workflows/`.
 - A `README.md` and a file whose name begins with an underscore are none of these three.
 - The **header** is the block between two lines of `---` at the top of a file.
+- A name that begins with `askit-`, such as `askit-build-skill`, is a **skill of this toolkit**. You have it when the toolkit is installed as a plugin. The `npx` command does not contain it.
 
 No core rule reports a missing `library.json`, but the house rule U1 (library manifest) does. Rules that need a setting in that file, such as S1 (agent targets) and S2 (name prefix), then check nothing.
 
-**Stated in** names the sections of [the Standard](../../STANDARD.md) that ask for the rule. **Came in with** names the edition of the Standard that first had it. If `library.json` pins an older edition, an error of the rule is only a warning, unless the check runs with `--strict`.
+**Stated in** names the sections of [the Standard](../../STANDARD.md) that ask for the rule. **Came in with** names the edition of the Standard that first had it. If `library.json` pins an older edition, an error of the rule is only a warning, unless the check runs with `--strict`. Some errors stay a warning for one or two more editions. The finding then names the edition from which it is an error.
 
 There is no U10. That rule (no dashes) was retired in edition 0.11, and its number is not used again.
 
@@ -88,7 +89,7 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 
 #### U4 name matches folder
 
-- **What it looks at:** The rule compares the `name` in the header of every skill with the name of its folder. Capital and small letters count as different.
+- **What it looks at:** The rule compares the `name` in the header of every skill with the name of its folder. Capital and small letters count as different. It skips a skill whose header cannot be read or has no `name`, because U3 (valid header) reports that. It does not read a command or a subagent.
 - **How to fix it:** Set `name` to the name of the folder. If you rename the folder instead, correct the entry in `library.json` too.
 - **Stated in:** the Standard, section 3.1.
 - **Came in with:** an edition before 0.10.
@@ -96,8 +97,8 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 
 #### U6 links resolve
 
-- **What it looks at:** The rule reads `SKILL.md` and the `.md` files directly in `references/`. It does not read a deeper folder, another file of the skill, a command or a subagent. It skips links in code, web addresses, paths that begin with `/`, and paths that contain a curly bracket. It does not check that the heading after a `#` exists.
-- **How to fix it:** Correct the path, or create the file. A path starts at the folder of the file that contains the link, so a file in `references/` reaches the skill with `../SKILL.md`. The rule takes the path as it is written, so remove a title in quotes after it, and rename a file whose name needs `%20`.
+- **What it looks at:** The rule reads `SKILL.md` and the `.md` files directly in `references/`. It does not read a deeper folder, another file of the skill, a command or a subagent. It skips links in fenced code blocks and in backticks, web addresses, paths that begin with `/`, and paths that contain a curly bracket. It does not check that the heading after a `#` exists.
+- **How to fix it:** Correct the path, or create the file. A path starts at the folder of the file that contains the link, so a file in `references/` reaches the skill with `../SKILL.md`. The rule takes the path as it is written, so remove a title in quotes after it, and rename a file whose name needs `%20` or contains a parenthesis.
 - **Stated in:** the Standard, section 2.5.
 - **Came in with:** an edition before 0.10.
 - **Code:** `scripts/checks/reference-links.mjs`
@@ -113,7 +114,7 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 #### U8 manifests agree
 
 - **What it looks at:** The rule reads `library.json`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`, where they exist. It compares the name and the version, and no other field. A native manifest without a version is reported when `library.json` has one.
-- **How to fix it:** If a file cannot be read, correct its JSON by hand. If the values differ, set the right ones in `library.json` and run `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`. The command writes nothing and names the field when a native manifest would lose a value that `library.json` does not have.
+- **How to fix it:** If a file cannot be read, correct its JSON by hand. If the values differ, set the right ones in `library.json` and run `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`. The command writes nothing and names the field when a native manifest would lose a value that `library.json` does not have. Then add that field to `library.json` and run the command again. If the command says that no field of `library.json` carries it, correct the name or the version in the native manifest by hand.
 - **Stated in:** the Standard, section 5.
 - **Came in with:** an edition before 0.10.
 - **Code:** `scripts/checks/manifest-drift.mjs`
@@ -129,14 +130,14 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 #### U11 MCP servers
 
 - **What it looks at:** The rule reads every server in `.mcp.json`. It looks for a secret in `env`, in `bearer_token` and in the URL, and not in `args` or `headers`. In `env` it sees a secret only when the name suggests one, such as `API_KEY`. The value also needs at least 16 characters, and only letters, digits, hyphens and underscores. It does not start the server.
-- **How to fix it:** Give a local server a `command`, and a remote server a `url` that begins with `https://` or `http://`. Take a secret out of the file and name an environment variable instead, such as `"API_KEY": "${API_KEY}"`. A secret that was committed stays in the Git history, so replace it. `askit-build-mcp` in improve mode corrects the file.
+- **How to fix it:** Correct the JSON if it cannot be read, and put all servers into one object with the name `mcpServers`. Give a local server a `command`, and a remote server a `url` that begins with `https://` or `http://`. Take a secret out of the file and name an environment variable instead, such as `"API_KEY": "${API_KEY}"`. A secret that was committed stays in the Git history, so replace it. `askit-build-mcp` in improve mode corrects the file.
 - **Stated in:** the Standard, sections 3.9 and 9.
 - **Came in with:** an edition before 0.10.
 - **Code:** `scripts/checks/mcp-valid.mjs`
 
 #### U12 diagrams
 
-- **What it looks at:** The rule reads every `mermaid` block that is fenced with backticks, in all `.md` and `.mdx` files of the plugin. It skips a block in an HTML comment, and folders such as `node_modules`, `dist` and `_local`. It checks the structure only, so a diagram that passes can still fail to render.
+- **What it looks at:** The rule reads every `mermaid` block that is fenced with three backticks, in all `.md` and `.mdx` files of the plugin. It skips a block in an HTML comment, and folders such as `node_modules`, `dist` and `_local`. It checks the structure only, so a diagram that passes can still fail to render. It knows a fixed list of diagram types and reports any other, even if Mermaid can draw it. For example, it knows `xychart-beta` and not `xychart`.
 - **How to fix it:** Begin the block with a known type of diagram, such as `flowchart` or `sequenceDiagram`. Close every bracket, every quotation mark and the block itself. Use spaces and no tabs. Put a label that contains a bracket in quotes, such as `A["f(x"]`.
 - **Stated in:** the Standard, section 2.1.
 - **Came in with:** edition 0.10.
@@ -145,7 +146,7 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 #### U13 skills registered
 
 - **What it looks at:** The rule compares the folders in `skills/` with `components.skills` in `library.json`. Without that list, it uses `.claude-plugin/marketplace.json` if an entry there points below `skills/`. Where neither file lists skills, it checks nothing. An entry in `library.json` counts by its `path` and not by its `name`.
-- **How to fix it:** Add an entry for the skill, with a `path` such as `skills/acme-notes`. Remove an entry whose folder is gone.
+- **How to fix it:** Add an entry for the skill. In `library.json` it needs a `path` such as `skills/acme-notes`. In `marketplace.json` it needs a `source` such as `./skills/acme-notes`. Remove an entry whose folder is gone.
 - **Stated in:** the Standard, section 2.1.
 - **Came in with:** edition 0.12.
 - **Code:** `scripts/checks/skill-registration.mjs`
@@ -202,7 +203,7 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 
 #### U5 description score
 
-- **What it looks at:** The rule scores the words in the description of every skill. It cannot tell whether the description is true. The score reads English only. A description in another language is not scored, and the check prints how many it left out.
+- **What it looks at:** The rule scores the words in the description of every skill. It cannot tell whether the description is true. The score reads English only. It leaves out a description with very few common English words, and the check prints how many it left out. A description in another language can still be scored when it contains short words that English has too, such as `a` or `in`. Its score then says nothing about its quality.
 - **How to fix it:** Say what the skill does, with a verb such as `Creates` or `Reviews`. Say when to use it, with words such as `Use when the user asks for`. Leave out empty words such as `helps with`, and placeholders such as `TODO`.
 - **Stated in:** the Standard, sections 3.1 and 8.1.
 - **Came in with:** an edition before 0.10.
@@ -242,8 +243,8 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 
 #### S4 agent chains
 
-- **What it looks at:** The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow.
-- **How to fix it:** Add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.
+- **What it looks at:** The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow. The file can name only skills and subagents: the rule reports a workflow or a command in it as missing, even if it exists.
+- **How to fix it:** Add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone, or that names a workflow or a command. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.
 - **Stated in:** the Standard, section 3.6.
 - **Came in with:** an edition before 0.10.
 - **Code:** `scripts/checks/chain-contract.mjs`
@@ -282,7 +283,7 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 
 #### G1 hook write-ups
 
-- **What it looks at:** The rule reads `hooks/hooks.json`. Every hook on `PreToolUse` or `PostToolUse` needs a `matcher`, and every action needs one of the types `command`, `http`, `mcp_tool`, `prompt` and `agent`. In a plugin for Codex, the rule also reports the types `prompt` and `agent`, because Codex skips them. The rule does not check that the scope and the failure behavior are written down, although the Standard asks for both.
+- **What it looks at:** The rule reads `hooks/hooks.json`. Every hook on `PreToolUse` or `PostToolUse` needs a `matcher`, and every action needs one of the types `command`, `http`, `mcp_tool`, `prompt` and `agent`. If `agent-targets` names `codex`, or if there is a `.codex-plugin/plugin.json`, the rule also reports the types `prompt` and `agent`, because Codex skips them. The rule does not check that the scope and the failure behavior are written down, although the Standard asks for both.
 - **How to fix it:** Correct what the finding names: the JSON, the `matcher`, the list of actions or the `type`. In a plugin for Codex, use the type `command` in place of `prompt` or `agent`. `askit-build-hook` in improve mode works through these findings.
 - **Stated in:** the Standard, section 3.5.
 - **Came in with:** an edition before 0.10.
@@ -290,7 +291,7 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 
 #### G2 check in CI
 
-- **What it looks at:** The rule reads the text of the workflow files in `.github/workflows/`. It accepts `npx agent-skills-toolkit`, the installed command, the GitHub Action, `node scripts/check.mjs`, and an npm script that runs one of them. It does not see which command, folder or rules the workflow names, whether the workflow ever starts, or whether it passes.
+- **What it looks at:** The rule reads the text of the workflow files in `.github/workflows/`. It accepts `npx agent-skills-toolkit`, the GitHub Action, `node scripts/check.mjs`, and an npm script that runs the first or the third of these. It accepts the installed command `agent-skills-toolkit` only as the first command of a `run:` step, and not inside an npm script. It does not see which command, folder or rules the workflow names, whether the workflow ever starts, or whether it passes.
 - **How to fix it:** Add a step with `run: npx agent-skills-toolkit check .`, or use the Action as [Run the gate in GitHub Actions](../how-to/run-the-gate-in-github-actions.md) shows.
 - **Stated in:** the Standard, section 4.
 - **Came in with:** an edition before 0.10.
@@ -339,7 +340,7 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 #### G8 folder READMEs
 
 - **What it looks at:** The rule looks at `scripts/` and its folders `checks/`, `generators/` and `lib/`. It also looks at `templates/`, `evals/`, `hooks/`, `.github/workflows/`, `site/scripts/`, each folder directly in `skills/`, and each folder directly in `docs/` except `internal/`. It looks at no other folder, and it does not check what a README says about a file.
-- **How to fix it:** Write a `README.md` with a `title` in its header and a heading `## Inventory`. Below that heading, list every file and folder that is directly in the folder, each with its name in backticks. `askit-build-docs` does this in its folder-readme mode.
+- **How to fix it:** Write a `README.md` with a `title` in its header and a heading `## Inventory`. Below that heading, write a list with `-`, with one line for each file and folder that is directly in the folder. Each line begins with the name in backticks. A table or a numbered list does not count. In a folder of `docs/`, the header also needs the fields that G7 (docs headers) asks for. `askit-build-docs` does this in its folder-readme mode.
 - **Stated in:** the Standard, section 2.6.
 - **Came in with:** edition 0.10.
 - **Code:** `scripts/checks/folder-readme.mjs`

@@ -93,10 +93,11 @@ These words always mean the same thing below:
 - A **command** is an \`.md\` file directly in \`commands/\`, and a **workflow** is one directly in \`_workflows/\`.
 - A \`README.md\` and a file whose name begins with an underscore are none of these three.
 - The **header** is the block between two lines of \`---\` at the top of a file.
+- A name that begins with \`askit-\`, such as \`askit-build-skill\`, is a **skill of this toolkit**. You have it when the toolkit is installed as a plugin. The \`npx\` command does not contain it.
 
 No core rule reports a missing \`library.json\`, but the house rule U1 (library manifest) does. Rules that need a setting in that file, such as S1 (agent targets) and S2 (name prefix), then check nothing.
 
-**Stated in** names the sections of [the Standard](../../STANDARD.md) that ask for the rule. **Came in with** names the edition of the Standard that first had it. If \`library.json\` pins an older edition, an error of the rule is only a warning, unless the check runs with \`--strict\`.
+**Stated in** names the sections of [the Standard](../../STANDARD.md) that ask for the rule. **Came in with** names the edition of the Standard that first had it. If \`library.json\` pins an older edition, an error of the rule is only a warning, unless the check runs with \`--strict\`. Some errors stay a warning for one or two more editions. The finding then names the edition from which it is an error.
 
 There is no U10. That rule (no dashes) was retired in edition 0.11, and its number is not used again.
 
