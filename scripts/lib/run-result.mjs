@@ -44,6 +44,12 @@ export function stoppedMembersNote(members) {
 }
 
 /**
+ * Said in place of "no member could be checked" about a saved marketplace report that did check some and states no
+ * result that this version knows. Both read "Could not run", and only one of the two reasons is true.
+ */
+export const noKnownResult = (report) => (report.coverage?.graded > 0 ? "This report states no result that this version knows." : "");
+
+/**
  * What a marketplace report prints about its catalogue. The report object keeps the three values as marketplace.json has
  * them, so one can be an object that cannot be turned into text. Anything that is no text counts as not stated.
  */

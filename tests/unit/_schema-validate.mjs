@@ -8,7 +8,7 @@
 // These say nothing about whether a value is valid. `additionalProperties` is only ever true in these schemas, and
 // `format` is an annotation in draft-07.
 const IGNORED = new Set(["$schema", "$id", "title", "description", "definitions", "format"]);
-const KNOWN = new Set(["$ref", "allOf", "oneOf", "if", "then", "const", "enum", "type", "minimum", "maxItems", "properties", "required", "items", "additionalProperties"]);
+const KNOWN = new Set(["$ref", "allOf", "oneOf", "if", "then", "const", "enum", "type", "minimum", "maxItems", "pattern", "contains", "properties", "required", "items", "additionalProperties"]);
 
 const typeOf = (v) => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v === "number" && Number.isInteger(v) ? "integer" : typeof v);
 
@@ -41,6 +41,8 @@ export function validate(document, data, definition) {
       for (const [key, sub] of Object.entries(schema.properties ?? {})) if (value[key] !== undefined) errors.push(...check(sub, value[key], `${at}.${key}`));
     }
     if (type === "array" && schema.maxItems !== undefined && value.length > schema.maxItems) errors.push(`${at}: ${value.length} items, and at most ${schema.maxItems} allowed`);
+    if (schema.pattern !== undefined && type === "string" && !new RegExp(schema.pattern, "u").test(value)) errors.push(`${at}: ${JSON.stringify(value)} does not match ${schema.pattern}`);
+    if (type === "array" && schema.contains && !value.some((item, i) => check(schema.contains, item, `${at}[${i}]`).length === 0)) errors.push(`${at}: no item is of the kind that has to be there`);
     if (type === "array" && schema.items) value.forEach((item, i) => errors.push(...check(schema.items, item, `${at}[${i}]`)));
     return errors;
   };

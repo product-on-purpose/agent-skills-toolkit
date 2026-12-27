@@ -656,7 +656,7 @@ async function runCli() {
     }
     let blocks;
     try { blocks = JSON.parse(readFileSync(advisory, "utf8")); } catch (e) {
-      console.error(`--advisory: '${advisory}' cannot be read as a JSON file: ${e.message}`);
+      console.error(`--advisory: '${advisory}' cannot be read as a JSON file: ${e.message.replace(/[\s\p{Cc}]+/gu, " ")}`); // Node quotes a short file with its line breaks
       process.exit(2);
     }
     r = applyAdvisory(evaluate(target, { mode, profile, searchRoots, noAdvisory }), report, blocks);

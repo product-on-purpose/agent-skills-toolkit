@@ -115,6 +115,10 @@ test("a result that no version ever wrote does not read as a pass", () => {
     const report = { ...failed, ...change };
     assert.deepEqual(wordsOf(report), [word, word, word], JSON.stringify(change));
     for (const format of [formatMarketplaceReport, renderHtml]) assert.equal(/This is not a pass\./.test(format(report)), word === "Could not run", "with the note that belongs to the word");
+    for (const format of [formatMarketplaceReport, renderMarkdown, renderHtml]) {
+      assert.equal(format(report).includes("This report states no result that this version knows."), word === "Could not run");
+      assert.doesNotMatch(format(report), /none of them could be graded|no member could be graded/i, "two of its members were graded");
+    }
   }
   const odd = { ...failed, members: failed.members.map((m) => (m.result === "fail" ? { ...m, result: "maybe" } : m)) };
   assert.match(formatMarketplaceReport(odd), /^ {2}\[FAILS\] bad: Could not run: /m);

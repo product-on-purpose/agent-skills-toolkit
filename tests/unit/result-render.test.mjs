@@ -282,10 +282,10 @@ test("a component listed as its bare name is shown by that name, also when no ho
 });
 
 test("an entry in components that is no object and no name is left out of the report, and the finding about it stays", () => {
-  const change = { "library.json": libraryWith((l) => l.components.commands.push(null, "text", 5, ["nb-list"])) };
+  const change = { "library.json": libraryWith((l) => l.components.commands.push(null, "text", 5, ["nb-list"], "")) };
   withPlugin({ change }, (dir) => {
     const report = evaluate(dir, { profile: "house" });
-    assert.equal(report.findings.filter((f) => f.reqId === "S3" && /components\.commands entry is missing required string "name"/.test(f.message)).length, 4, "one for each odd entry");
+    assert.equal(report.findings.filter((f) => f.reqId === "S3" && /components\.commands entry is missing required string "name"/.test(f.message)).length, 5, "one for each odd entry");
     const library = JSON.parse(readFileSync(path.join(dir, "library.json"), "utf8"));
     const inventory = deriveResultModel(report, opts(dir, { library })).inventory.map((c) => [c.name, c.type]);
     assert.deepEqual(inventory, [["nb-tidy", "skill"], ["nb-checker", "subagent"], ["nb-tidy", "command"], ["text", "command"]]);
@@ -322,11 +322,11 @@ test("an advisory file that holds only null, or rows that are no objects, still 
 });
 
 test("an advisory file that is missing or is no JSON stops the run with a message, and not with a stack trace", () => {
-  withPlugin({}, (plugin) => withFiles({ "broken.json": "{" }, (dir) => {
-    for (const type of ["review", "behavioral"]) for (const file of ["broken.json", "missing.json"]) {
+  withPlugin({}, (plugin) => withFiles({ "broken.json": "{", "lines.json": "{\n\"a\": x\n}\n" }, (dir) => {
+    for (const type of ["review", "behavioral"]) for (const file of ["broken.json", "lines.json", "missing.json"]) {
       const r = spawnSync(process.execPath, [path.join(ROOT, "scripts/evaluate.mjs"), plugin, `--report=${type}`, "--advisory", path.join(dir, file)], { encoding: "utf8" });
       assert.deepEqual([r.status, r.stdout], [2, ""], `${type}, ${file}`);
-      assert.match(r.stderr, new RegExp(`^--advisory: '.*${file}' cannot be read as a JSON file: .+\\r?\\n$`));
+      assert.match(r.stderr, new RegExp(`^--advisory: '.*${file}' cannot be read as a JSON file: [^\\r\\n]+\\r?\\n$`), "one line");
     }
   }));
 });

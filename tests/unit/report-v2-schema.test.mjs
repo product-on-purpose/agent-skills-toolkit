@@ -152,8 +152,17 @@ test("evaluate --json for a catalogue, with every result", () => {
       failing = report;
     });
     // Only the collection's own result says pass here. Every member still says what it said.
-    const pass = { result: "pass", exitCode: 0 }, clean = { ...failing.summary, errors: 0 };
+    const pass = { result: "pass", exitCode: 0, verdict: "Pass: x" }, clean = { ...failing.summary, errors: 0 };
+    const passed = withFiles(members({ good, absent: null }), (dir) => evaluate(dir));
+    assert.deepEqual(validate(SCHEMA, passed, "marketplace"), [], "the control");
+    const first = (change) => ({ ...passed, members: [{ ...passed.members[0], ...change }, ...passed.members.slice(1)] });
     for (const [what, broken, message] of [
+      ["an entry that leads nowhere", { ...passed, coverage: { ...passed.coverage, unresolvable: 1 } }, /^\$\.coverage\.unresolvable: expected 0, got 1$/m],
+      ["an error of the collection", { ...passed, findings: [{ severity: "error", check: "x", message: "x" }] }, /^\$\.findings\[0\]\.severity: expected "warn", got "error"$/m],
+      ["a member that fails its own claim", first({ failsOwnClaim: true }), /^\$\.members\[0\]\.failsOwnClaim: expected false, got true$/m],
+      ["a member whose check crashed", first({ gradingError: "x" }), /^\$\.members\[0\]\.gradingError: expected type null, got string$/m],
+      ["no member that has a result", first({ result: null }), /^\$: matched 0 of 2 oneOf branches.*no item is of the kind/m],
+      ["members in an empty catalogue", { ...passed, coverage: { ...passed.coverage, total: 0, graded: 0 } }, /^\$: matched 0 of 2 oneOf branches/m],
       ["failing members", { ...failing, ...pass, summary: clean }, /^\$\.summary\.failingMembers: 4 items, and at most 0 allowed$/m],
       ["a member that failed", { ...failing, ...pass, summary: { ...clean, failingMembers: [] } }, /^\$\.members\[0\]\.result: "fail" is not one of /m],
       ["a member that could not run", { ...failing, ...pass, summary: { ...clean, failingMembers: [] } }, /^\$\.members\[2\]\.result: "could-not-run" is not one of /m],
@@ -234,7 +243,7 @@ test("validation can fail: each broken report is refused, and the message names 
     [{ ...good, exitCode: 1 }, /matched 0 of 3 oneOf branches/],
     [{ ...good, result: "green" }, /result: "green"/],
   ]) assert.match(validate(SCHEMA, broken, "evaluation").join("\n"), message);
-  assert.throws(() => validate({ pattern: "x" }, "y"), /does not know the keyword "pattern"/);
+  assert.throws(() => validate({ uniqueItems: true }, "y"), /does not know the keyword "uniqueItems"/);
 });
 
 /**
@@ -286,7 +295,7 @@ test("a document that contradicts itself is refused", () => {
   assert.deepEqual([failed, stopped].map((r) => [r.exitCode, r.release.gateExit]), [[1, 1], [2, 2]], "the control");
   for (const report of [failed, stopped]) assert.deepEqual(validate(SCHEMA, report, "evaluation"), [], "the control");
   const gateExit = (report, code) => ({ ...report, release: { ...report.release, gateExit: code } });
-  const PASS = { result: "pass", exitCode: 0 }, FAIL = { result: "fail", exitCode: 1 };
+  const PASS = { result: "pass", exitCode: 0, verdict: "Pass: x" }, FAIL = { result: "fail", exitCode: 1, verdict: "Fail: x" };
   for (const [what, kind, broken, message] of [
     ["the exit code is another one's", "evaluation", { ...evaluation, result: "fail" }, /matched 0 of 3 oneOf branches/],
     ["the same in a marketplace", "marketplace", { ...marketplace, result: "fail" }, /matched 0 of 3 oneOf branches/],
@@ -301,6 +310,9 @@ test("a document that contradicts itself is refused", () => {
     ["a folder that is neither, and passes", "evaluation", summary({ ...unknown, ...PASS }, { operatorErrors: 0 }), /^\$\.result: expected "could-not-run", got "pass"$/],
     ["a release report without its block", "evaluation", withoutBlock, /^\$: missing required property "release"$/],
     ["a release block with another exit code", "evaluation", { ...release, release: { ...block, gateExit: 2 } }, /^\$: matched 0 of 3 oneOf branches instead of one .*gateExit/],
+    ["a failed run whose sentence says pass", "evaluation", { ...failed, verdict: evaluation.verdict }, /does not match \^Fail/],
+    ["a stopped run whose sentence says pass", "check", { ...stoppedCheck, verdict: check.verdict }, /does not match \^Could not run/],
+    ["a pass whose sentence says fail", "marketplace", { ...marketplace, verdict: "Fail: x" }, /does not match \^Pass/],
     ["a failed run that says go", "evaluation", { ...failed, release: { ...failed.release, goNoGo: "go" } }, /^\$\.release\.gateExit: expected 0, got 1$/m],
     ["go without release notes", "evaluation", { ...release, release: { ...block, goNoGo: "go", notesPresent: false } }, /^\$\.release\.notesPresent: expected true, got false$/m],
     ["go with two versions", "evaluation", { ...release, release: { ...block, goNoGo: "go", versionConsistency: { ok: false, detail: "" } } }, /^\$\.release\.versionConsistency\.ok: expected true, got false$/m],
@@ -314,6 +326,22 @@ test("a document that contradicts itself is refused", () => {
     assert.match(errors.join("\n"), message, `${kind}: ${what}`);
     assert.notDeepEqual(validate(SCHEMA, broken), [], `${kind}: ${what}, held against the whole schema`);
   }
+});
+
+test("a real release report is valid, whatever stands between it and a go", () => {
+  // Each of the three conditions alone turns the go into a no-go, and the schema must know all three.
+  const go = { "package.json": JSON.stringify({ name: "notebook-tools", version: "1.2.0" }) };
+  for (const [what, change, expected] of [
+    ["nothing", go, ["go", 0, true, true]],
+    ["a failed check", { ...go, ...edited("skills/nb-tidy/SKILL.md", "references/headings.md", "references/gone.md") }, ["no-go", 1, true, true]],
+    ["no release notes", { ...go, "RELEASE-NOTES.md": null }, ["no-go", 0, false, true]],
+    ["a manifest that is missing", {}, ["no-go", 0, true, false]],
+  ]) withPlugin({ change }, (dir) => {
+    const { report } = run("evaluate", dir, "--report=release");
+    const { goNoGo, gateExit, notesPresent, versionConsistency } = report.release;
+    assert.deepEqual([goNoGo, gateExit, notesPresent, versionConsistency.ok], expected, what);
+    assert.deepEqual(validate(SCHEMA, report, "evaluation"), [], what);
+  });
 });
 
 test("a review whose file has no block is a valid report, because the command writes one", () => {

@@ -17,7 +17,7 @@ import { runGate, formatAdvisorySection } from "../../check.mjs";
 // already but never health. Reuses the SAME computeHealth() every other scope calls, fed from this
 // member's own runGate() result (gate.advisoryFindings / gate.adv4Measurement), never recomputed.
 import { computeHealth } from "../health-score.mjs";
-import { catalogueText, collectionResultOf, exitCodeOf, repeatCommand, REPORT_SCHEMA_VERSION, RESULT, resultWord, rulesSentence, stoppedMembersNote } from "../run-result.mjs";
+import { catalogueText, collectionResultOf, exitCodeOf, noKnownResult, repeatCommand, REPORT_SCHEMA_VERSION, RESULT, resultWord, rulesSentence, stoppedMembersNote } from "../run-result.mjs";
 import { shippedStandardEdition } from "../shipped-standard.mjs";
 import { finding, isOperatorFinding, SEVERITY } from "../findings.mjs";
 import { readMarketplaceManifest, looksLikeMarketplaceOfSkills, MANIFEST_REL } from "./manifest.mjs";
@@ -431,7 +431,9 @@ export function formatMarketplaceReport(r) {
     for (const f of r.findings) lines.push(`    [${f.severity}] ${f.check}: ${f.message}`);
   }
   lines.push("");
-  if (result === RESULT.COULD_NOT_RUN) {
+  if (result === RESULT.COULD_NOT_RUN && noKnownResult(r)) {
+    lines.push(`${noKnownResult(r)} This is not a pass.`);
+  } else if (result === RESULT.COULD_NOT_RUN) {
     lines.push("Collection verdict: Could not run - this catalogue lists members but NONE of them could be graded, so there is no");
     lines.push("evidence to pass or fail on. This is not a pass. Clone the members, pass --members <dir>, or map them in");
     lines.push(`${MEMBER_MAP_FILENAME} at the catalogue root. If every entry is genuinely unreachable, the catalogue is undeliverable.`);

@@ -182,12 +182,14 @@
       "allOf": [
         { "$ref": "#/definitions/outcome" },
         {
-          "description": "A pass has no error and no failing member. A member without a result was not checked.",
+          "description": "A pass has no error, no failing member, no entry that leads nowhere and no member whose check crashed. A member without a result was not checked.",
           "if": { "properties": { "result": { "const": "pass" } }, "required": ["result"] },
           "then": {
             "properties": {
               "summary": { "properties": { "errors": { "const": 0 }, "failingMembers": { "maxItems": 0 } } },
-              "members": { "items": { "properties": { "result": { "enum": ["pass", null] } } } }
+              "coverage": { "properties": { "unresolvable": { "const": 0 } } },
+              "findings": { "items": { "properties": { "severity": { "const": "warn" } } } },
+              "members": { "items": { "properties": { "result": { "enum": ["pass", null] }, "failsOwnClaim": { "const": false }, "gradingError": { "type": "null" } } } }
             }
           }
         },
@@ -196,8 +198,8 @@
           "if": { "properties": { "result": { "const": "pass" } }, "required": ["result"] },
           "then": {
             "oneOf": [
-              { "properties": { "coverage": { "properties": { "total": { "const": 0 } } } } },
-              { "properties": { "coverage": { "properties": { "graded": { "minimum": 1 } } } } }
+              { "properties": { "coverage": { "properties": { "total": { "const": 0 } } }, "members": { "maxItems": 0 } } },
+              { "properties": { "coverage": { "properties": { "graded": { "minimum": 1 } } }, "members": { "contains": { "properties": { "result": { "const": "pass" } } } } } }
             ]
           }
         }
@@ -355,11 +357,11 @@
       "enum": ["pass", "fail", "could-not-run"]
     },
     "outcome": {
-      "description": "The exit code of the command follows from the result.",
+      "description": "The exit code of the command follows from the result, and the sentence starts with it.",
       "oneOf": [
-        { "properties": { "result": { "const": "pass" }, "exitCode": { "const": 0 } } },
-        { "properties": { "result": { "const": "fail" }, "exitCode": { "const": 1 } } },
-        { "properties": { "result": { "const": "could-not-run" }, "exitCode": { "const": 2 } } }
+        { "properties": { "result": { "const": "pass" }, "exitCode": { "const": 0 }, "verdict": { "pattern": "^Pass" } } },
+        { "properties": { "result": { "const": "fail" }, "exitCode": { "const": 1 }, "verdict": { "pattern": "^Fail" } } },
+        { "properties": { "result": { "const": "could-not-run" }, "exitCode": { "const": 2 }, "verdict": { "pattern": "^Could not run" } } }
       ]
     },
     "advisoryOff": {

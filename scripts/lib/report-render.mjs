@@ -4,7 +4,7 @@
 // why:          MD (PR review / agents), HTML (non-engineers), JSON, and terminal all derive from one object so they never diverge (E1)
 // used-by:      scripts/evaluate.mjs (--format), the askit-evaluate skill
 import { renderResultHtml, renderResultMarkdown } from "./result-render.mjs";
-import { catalogueText, collectionResultOf, commandFolder, commandOf, exitCodeOf, RESULT, resultWord, stoppedMembersNote } from "./run-result.mjs";
+import { catalogueText, collectionResultOf, commandFolder, commandOf, exitCodeOf, noKnownResult, RESULT, resultWord, stoppedMembersNote } from "./run-result.mjs";
 import { escapeHtml, folderOf, htmlSeal, htmlSection, inert, mdTable, SCRIPT, STYLE, toneOf } from "./report-shared.mjs";
 
 const isCollection = (report) => report?.scope === "marketplace";
@@ -81,7 +81,7 @@ function renderCollectionMarkdown(report, opts = {}) {
   out.push(`**Collection verdict: ${m.word}. Graded ${m.coverage.graded} of ${m.coverage.total} member(s)${stoppedMembersNote(m.members)}${m.coverage.notGraded ? `, ${m.coverage.notGraded} not graded` : ""}${m.coverage.unresolvable ? `, ${m.coverage.unresolvable} unresolvable` : ""}. ${m.summary.errors} collection error(s), ${m.summary.warns} collection warning(s). Exit code ${m.exitCode}.**`);
   out.push("");
   if (m.result === RESULT.COULD_NOT_RUN) {
-    out.push("> **Could not run is not a pass.** This catalogue lists members but none of them could be graded, so this run has no evidence to pass or fail on. Clone the members, pass `--members <dir>`, or map them explicitly in `askit.marketplace.json` at the catalogue root. If every entry is genuinely unreachable, the catalogue is undeliverable and that is the finding.");
+    out.push(noKnownResult(m) ? `> **Could not run is not a pass.** ${noKnownResult(m)}` : "> **Could not run is not a pass.** This catalogue lists members but none of them could be graded, so this run has no evidence to pass or fail on. Clone the members, pass `--members <dir>`, or map them explicitly in `askit.marketplace.json` at the catalogue root. If every entry is genuinely unreachable, the catalogue is undeliverable and that is the finding.");
     out.push("");
   }
   if (m.summary.failingMembers?.length) {
@@ -186,7 +186,7 @@ function renderCollectionHtml(report, opts = {}) {
   ].filter(Boolean).join("\n");
 
   const kpis = `<div class="kpis">
-    <div class="kpi accent-${tone}"><div class="k">Collection verdict</div><div class="v words">${escapeHtml(m.word)}</div><div class="n">${m.result === RESULT.COULD_NOT_RUN ? "no member could be graded" : "self-consistency worst-member"}</div></div>
+    <div class="kpi accent-${tone}"><div class="k">Collection verdict</div><div class="v words">${escapeHtml(m.word)}</div><div class="n">${m.result === RESULT.COULD_NOT_RUN ? (noKnownResult(m) ? "no known result" : "no member could be graded") : "self-consistency worst-member"}</div></div>
     <div class="kpi"><div class="k">Coverage</div><div class="v">${m.coverage.graded}<small>/${m.coverage.total}</small></div><div class="n">members graded</div></div>
     <div class="kpi accent-fail"><div class="k">Members that fail</div><div class="v">${m.summary.failingMembers?.length ?? 0}</div><div class="n">${(m.summary.failingMembers ?? []).map((n) => escapeHtml(n)).join(", ") || "none"}</div></div>
     <div class="kpi accent-warn"><div class="k">Collection findings</div><div class="v">${m.summary.errors + m.summary.warns}</div><div class="n">${m.summary.errors} error, ${m.summary.warns} warn</div></div>
@@ -195,7 +195,7 @@ function renderCollectionHtml(report, opts = {}) {
 
   const verdictCard = `<div class="verdictcard">
     <div class="lockup">${htmlSeal(m.word, "collection")}
-    <div class="vtext"><div class="ve">Verdict</div><div class="vg">${m.result === RESULT.COULD_NOT_RUN ? "No member could be graded, so this run has no evidence to pass or fail on. This is not a pass." : m.result === RESULT.FAIL ? "At least one member fails, or the catalogue is broken" : "Every graded member passes"}</div>
+    <div class="vtext"><div class="ve">Verdict</div><div class="vg">${m.result === RESULT.COULD_NOT_RUN ? `${noKnownResult(m) || "No member could be graded, so this run has no evidence to pass or fail on."} This is not a pass.` : m.result === RESULT.FAIL ? "At least one member fails, or the catalogue is broken" : "Every graded member passes"}</div>
     <div class="vsub">Graded ${m.coverage.graded} of ${m.coverage.total} member(s)${stoppedMembersNote(m.members)}${m.coverage.notGraded ? `; ${m.coverage.notGraded} not graded (absent locally or remote-only source)` : ""}${m.coverage.unresolvable ? `; ${m.coverage.unresolvable} unresolvable entr${m.coverage.unresolvable === 1 ? "y" : "ies"}` : ""}.</div></div></div></div>`;
 
   const masthead = `<header class="masthead" id="s01"><div class="wrap">
