@@ -15,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECKS, ruleKind } from "../../scripts/lib/registry.mjs";
 import { ruleRecords } from "../../scripts/gen-rules.mjs";
+import { RULE_TEXT } from "../../scripts/lib/rule-text.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const STANDARD = readFileSync(path.join(REPO, "STANDARD.md"), "utf8");
@@ -84,6 +85,25 @@ test("the last column of sec 2.5 gives each core rule the severity that the core
     const exception = also ? `; ${also[0].toLowerCase()}${also.slice(1).replace(" only warns.", " is a warning")}` : "";
     assert.equal(cell.replace(/^an? (?:warning|error)/, ""), exception, `${id}: the row and RULE_TEXT disagree on the case that only warns`);
   }
+});
+
+/** rule -> the sections its row in sec 2.5 or 2.6 names under "Stated in". "here" is the section of the table. */
+function statedIn(textOf = section) {
+  return Object.fromEntries(["2.5", "2.6"].flatMap((num) => {
+    const rows = textOf(num).split("\n").filter((l) => l.startsWith("|")).map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
+    const column = rows[0].indexOf("Stated in");
+    assert.notEqual(column, -1, `sec ${num} has no column "Stated in"`);
+    return rows.slice(2).map((r) => [r[0].match(/[USG]\d+/)[0], r[column].split(", ").map((s) => (s === "here" ? num : s))]);
+  }));
+}
+
+test("the text of each rule names the sections that sec 2.5 and 2.6 name for it, and each of them exists", () => {
+  const ours = Object.fromEntries(Object.entries(RULE_TEXT).map(([id, r]) => [id, r.standard]));
+  assert.deepEqual(ours, statedIn());
+  for (const [id, list] of Object.entries(ours)) for (const s of list) assert.match(STANDARD, new RegExp(`^#{2,3} ${s.replace(".", "\\.")}\\.? `, "m"), `${id} names sec ${s}`);
+  const moved = statedIn((num) => section(num).replace("| 3.1, 3.8 |", "| 3.1 |"));
+  assert.deepEqual(moved.U3, ["3.1"], "RED: a change of one cell in the Standard is seen");
+  assert.deepEqual([ours.U6, ours.G8], [["2.5"], ["2.6"]], '"here" is the section of the table');
 });
 
 test("sec 4.2 names every rule once, in the list of its own kind", () => {

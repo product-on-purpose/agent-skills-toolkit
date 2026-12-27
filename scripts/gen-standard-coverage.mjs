@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { REQ_IDS, ruleKind } from "./lib/registry.mjs";
-import { RULE_TEXT } from "./gen-rules.mjs";
+import { RULE_TEXT } from "./lib/rule-text.mjs";
 import { normalizeArgPath } from "./lib/fs-utils.mjs";
 
 export const PAGE = "docs/reference/standard-coverage.md";
