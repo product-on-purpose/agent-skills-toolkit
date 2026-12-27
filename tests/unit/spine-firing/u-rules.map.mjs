@@ -1,4 +1,4 @@
-// what-it-is:   RS-B2 firing-case map for the U rules (the file keeps the name that group had before ADR 0067)
+// what-it-is:   RS-B2 firing-case map for the U rules
 // what-it-does: exports the array of {reqId, fixture, expect} cases the spine-firing runner replays
 //               against the U checks in scripts/lib/registry.mjs
 // why:          RS-B2 proves every spine check has at least one case that makes it fire; this file is

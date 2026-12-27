@@ -128,8 +128,8 @@ test("the toolkit's own gate is unchanged: 0 errors with zero downgraded finding
 });
 
 test("a real plugin tree pinned below a check's since passes with a warn, but gate-fails when re-pinned to current", () => {
-  // Build a minimal valid universal plugin (clone of golden/minimal-skill) with ONE broken mermaid block,
-  // so U12 (since 0.10, universal) is the sole gating defect. Done in a temp dir because U12 scans
+  // Build a minimal valid plugin (clone of golden/minimal-skill) with ONE broken mermaid block,
+  // so U12 (since 0.10, a core rule) is the sole gating defect. Done in a temp dir because U12 scans
   // tests/fixtures/** too, so a committed broken diagram would break the toolkit's own gate.
   const dir = mkdtempSync(path.join(tmpdir(), "askit-std-"));
   try {

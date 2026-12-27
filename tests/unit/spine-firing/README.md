@@ -14,11 +14,10 @@ happened to cover that.
 that reqId's check, with ctx built the same way `scripts/check.mjs` builds it
 (`loadPlugin(root)` via `scripts/lib/load-plugin.mjs`), and asserts a finding with the expected reqId
 and severity. Run one band alone with
-`node --test --test-name-pattern=convergent tests/unit/spine-firing/spine-firing.test.mjs`.
+`node --test --test-name-pattern=s-rules tests/unit/spine-firing/spine-firing.test.mjs`.
 
-`universal.map.mjs`, `convergent.map.mjs`, and `advanced.map.mjs` are the three data maps, for the U, S and
-G rules. They keep the names that these groups had before the tiers were retired (ADR 0067), and the names
-say nothing about when a rule runs. A band agent fills them in with `{reqId, fixture, expect}` cases - the
+`u-rules.map.mjs`, `s-rules.map.mjs`, and `g-rules.map.mjs` are the three data maps, for the U, S and
+G rules. The letter is the first one of the rule IDs, and it says nothing about when a rule runs. A band agent fills them in with `{reqId, fixture, expect}` cases - the
 case shape is documented as the `FiringCase` JSDoc typedef at the top of `spine-firing.test.mjs`.
 
 ## Inventory table
@@ -31,7 +30,7 @@ Two separate counts, because they answer different questions:
   single firing test (or, for G7, one test with several assertions), so a regression in that one test's
   fixture is the only thing standing between the check and silently becoming a no-op.
 - **Cases added in this folder: 35 of 35, all firing green.** Three band agents filled
-  `universal.map.mjs` (U\*), `convergent.map.mjs` (S\*) and `advanced.map.mjs` (G\*); the "case added
+  `u-rules.map.mjs` (U\*), `s-rules.map.mjs` (S\*) and `g-rules.map.mjs` (G\*); the "case added
   here" column below names each case's fixture, reusing a committed `tests/fixtures/anti/` or
   `tests/fixtures/golden/` fixture wherever one already fires the check, and otherwise an inline ctx
   object or a fresh temp tree built in the case itself (no new fixture directory under

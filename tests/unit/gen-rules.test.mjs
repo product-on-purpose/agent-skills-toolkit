@@ -10,9 +10,9 @@ import { describeRules, RULES_URL, tierRetirementNotice } from "../../scripts/li
 import { configFrom } from "../../scripts/lib/config.mjs";
 import { evaluate } from "../../scripts/evaluate.mjs";
 import { RULE_TOTAL_CLAIMS } from "../../scripts/lib/stated-counts.mjs";
-import { cases as universal } from "./spine-firing/universal.map.mjs";
-import { cases as convergent } from "./spine-firing/convergent.map.mjs";
-import { cases as advanced } from "./spine-firing/advanced.map.mjs";
+import { cases as uCases } from "./spine-firing/u-rules.map.mjs";
+import { cases as sCases } from "./spine-firing/s-rules.map.mjs";
+import { cases as gCases } from "./spine-firing/g-rules.map.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (rel) => readFileSync(path.join(REPO, rel), "utf8").replace(/\r\n/g, "\n");
@@ -44,7 +44,7 @@ test("the page says the default is for every plugin, and a tier really changes n
 
 test("the stated severity of each rule is the one its check emits", () => {
   // spine-firing proves that each of these cases fires with exactly this severity.
-  for (const { reqId, expect } of [...universal, ...convergent, ...advanced]) assert.equal(RULE_TEXT[reqId].finding, expect.severity, reqId);
+  for (const { reqId, expect } of [...uCases, ...sCases, ...gCases]) assert.equal(RULE_TEXT[reqId].finding, expect.severity, reqId);
   assert.equal(ruleRecords().find((r) => r.reqId === "U4").underCore, "warn", "the core rules lower U4");
 });
 

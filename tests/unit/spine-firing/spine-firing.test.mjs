@@ -10,19 +10,19 @@
 //               moved 0.7 -> 0.1 and broke no test). The registry is read, never a pinned count, so the
 //               coverage test tracks the real spine as checks are added or removed.
 // used-by:      `npm test` via `node --test`; a single band can be run alone with
-//               `node --test --test-name-pattern=convergent tests/unit/spine-firing/spine-firing.test.mjs`
+//               `node --test --test-name-pattern=s-rules tests/unit/spine-firing/spine-firing.test.mjs`
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECKS, REQ_IDS } from "../../../scripts/lib/registry.mjs";
 import { loadPlugin } from "../../../scripts/lib/load-plugin.mjs";
-import { cases as universalCases } from "./universal.map.mjs";
-import { cases as convergentCases } from "./convergent.map.mjs";
-import { cases as advancedCases } from "./advanced.map.mjs";
+import { cases as uCases } from "./u-rules.map.mjs";
+import { cases as sCases } from "./s-rules.map.mjs";
+import { cases as gCases } from "./g-rules.map.mjs";
 
 /**
- * The shape every band map (universal.map.mjs, convergent.map.mjs, advanced.map.mjs) exports an array
+ * The shape every band map (u-rules.map.mjs, s-rules.map.mjs, g-rules.map.mjs) exports an array
  * of. One case per reqId: the runner asserts the union of all three maps' reqIds equals REQ_IDS
  * exactly, so each reqId needs exactly one case, in whichever one map matches its band.
  *
@@ -50,9 +50,9 @@ import { cases as advancedCases } from "./advanced.map.mjs";
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../fixtures");
 
 const BANDS = [
-  { name: "universal", cases: universalCases },
-  { name: "convergent", cases: convergentCases },
-  { name: "advanced", cases: advancedCases },
+  { name: "u-rules", cases: uCases },
+  { name: "s-rules", cases: sCases },
+  { name: "g-rules", cases: gCases },
 ];
 
 /**
