@@ -50,7 +50,7 @@ Inventory first, then map. A foreign repo rarely uses the Standard's folder name
 | MCP server config | MCP | `.mcp.json` |
 | `AGENTS.md` / `CLAUDE.md` | instructions | root |
 
-Then run `npx agent-skills-toolkit check <repo> --profile core --mode published-verdict`. "Pass" or "Pass with warnings" means that the core rules hold, whatever the plugin switched off, lowered or waived in its own `askit.config.json`. "Fail" names the errors. An error marked `house` belongs to a house rule that the plugin chose. "Could not run" is never a pass.
+Then run `npx agent-skills-toolkit check <repo> --profile core --mode published-verdict`. "Pass" or "Pass with warnings" means that the core rules hold, whatever the plugin switched off, lowered or waived in its own `askit.config.json`. "Fail" names the errors. An error marked `house` belongs to a house rule that the plugin chose. The same holds for U4 (name matches the folder): the Standard only warns there, so an error means that the plugin raised it for itself. "Could not run" is never a pass.
 
 What the check can read depends on what is there:
 

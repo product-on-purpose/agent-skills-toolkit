@@ -36,7 +36,9 @@ For a single skill (a folder with its own `SKILL.md`) or a marketplace:
 npx agent-skills-toolkit evaluate <path> --profile core --mode published-verdict
 ```
 
-"Pass" or "Pass with warnings" means that the core rules hold, whatever the plugin switched off, lowered or waived in its own `askit.config.json`. "Fail" names the errors. If the plugin chose single house rules under `rules`, an error of one of them makes the run fail too, and `check` marks that error `house`. "Could not run" is never a pass.
+"Pass" or "Pass with warnings" means that the core rules hold, whatever the plugin switched off, lowered or waived in its own `askit.config.json`. "Fail" names the errors. If the plugin chose single house rules under `rules`, an error of one of them makes the run fail too, and `check` marks that error `house`. The same happens when the plugin raised U4 (name matches the folder), which is only a warning in the Standard. The report on a marketplace gives only the number of errors, so run the first command on the folder of each plugin that fails. "Could not run" is never a pass.
+
+The check reads skills only in `skills/<name>/`. A `SKILL.md` at the root beside a `library.json` is not read, so a pass says nothing about it.
 
 The edition in the `standard` field of `library.json` still counts. If it is an older one, an error of a newer rule is only a warning, and the line "Standard debt" counts these.
 

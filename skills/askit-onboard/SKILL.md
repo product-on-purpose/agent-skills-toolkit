@@ -53,7 +53,8 @@ pages that are actually on disk under [`docs/how-to/`](../../docs/how-to/README.
    and the findings rather than re-deriving them. This works without a `library.json`. "Pass" or "Pass
    with warnings" means that the core rules hold, whatever the plugin switched off, lowered or waived in
    its own `askit.config.json`. "Fail" names the errors. An error marked `house` belongs to a house rule
-   that the plugin chose. "Could not run" is never a pass, so read its message. If it names a setting in
+   that the plugin chose. An error of U4 (name matches the folder) is a warning in the Standard, which the
+   plugin raised for itself. "Could not run" is never a pass, so read its message. If it names a setting in
    `askit.config.json`, tell the adopter which one to correct. An empty repo goes to
    `askit-init-plugin`. A plugin with skills outside `skills/<name>/`, such as one `SKILL.md` at its root,
    goes to `askit-migrate` whatever the result is. The check did not read those skills, so say that the
