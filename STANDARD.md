@@ -103,13 +103,13 @@ These obligations are for every plugin, and core rules check all of them except 
 5. An agent under the plugin's `agents/` directory MUST NOT declare `hooks`, `mcpServers` or `permissionMode` (`U14`, `agent-restricted-fields`). Claude Code's subagents documentation states, verbatim (read 2026-09-28): "For security reasons, plugin subagents don't support the `hooks`, `mcpServers`, or `permissionMode` frontmatter fields." The runtime ignores the field when it loads the agent, and nothing tells the author, so what they believe they configured is simply not in effect. Introduced at Standard 0.13; a plugin pinned below 0.13 sees a `warn` until it adopts 0.13. Applies to every agent the plugin ships, independent of its declared `agent-targets`, because a consumer can install any plugin into Claude Code and `agent-targets` is a declaration of intent rather than an installation constraint (ADR 0045).
 
 ### 2.2 Components that need one format per agent
-Concepts both CC and CX support, but in **different formats**, so they MUST be emitted per agent target.
+Concepts both CC and CX support, but in **different formats**, so they MUST be emitted per agent target, for each agent that takes them from a plugin.
 - Subagents, slash commands, plugin packaging, workflows, chain contracts.
 
 House rules check these obligations. Each one binds a plugin that switches on the rule it names:
 
 1. The plugin MUST declare its **agent targets** (`claude`, `codex`, or both) in `library.json` (Section 5). The rule is `S1` (agent targets).
-2. Each of these components that the plugin ships MUST be present in the correct format for every declared target (Section 3). The rule is `S6` (manifest per agent), which checks the native manifests only.
+2. Each of these components that the plugin ships MUST be present in the correct format for every declared target that takes it from a plugin (Section 3). Codex takes no subagents from a plugin (Section 3.3). The rule is `S6` (manifest per agent), which checks the native manifests only.
 3. A chain contract MUST cover every skill or subagent that invokes another (Section 3.6). This is conditional: required when chaining is used, not otherwise. The rule is `S4` (agent chains).
 
 ### 2.3 Lifecycle and agent-specific capabilities

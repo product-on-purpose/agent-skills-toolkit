@@ -89,6 +89,7 @@ test("RED: a MUST that hides in a table cell, a quotation, between code blocks, 
     "Tooling MUST refuse a plugin that hums.",
     "> A plugin MUST hum inside a quotation.",
     "````markdown\n```\n````\n\nA plugin MUST ship a widget.\n\n````markdown\n```\n````",
+    "- ```js\n  1\n  ```\n\nA plugin MUST sign a release.\n\n- ```js\n  2\n  ```",
   ]) {
     const dir = tempRoot((s) => s + `\n### 99. A section added by a test\n${planted}\n`);
     try {
@@ -102,6 +103,8 @@ test("RED: a clause that changes behind its first eight words needs its disposit
   for (const [from, to] of [
     ["- MUST be **generated from `library.json`**", "- MUST NOT be **generated from `library.json`**"],
     ["balanced brackets and no tabs.", "balanced brackets and no tabs, and it MUST hum."],
+    ["every `_workflows/<name>.md` on disk MUST", "every `workflows/<name>.md` on disk MUST"],
+    ["-> plugin MAJOR;", "-> plugin PATCH;"], // in the list below the sentence
   ]) {
     const dir = tempRoot((s) => { assert.equal(s.split(from).length, 2, from); return s.replace(from, to); });
     try {

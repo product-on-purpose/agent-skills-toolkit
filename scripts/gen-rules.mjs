@@ -125,7 +125,7 @@ Name the ones you want in \`askit.config.json\`, at the root of the plugin. This
 }
 \`\`\`
 
-Both \`error\` and \`warn\` switch a rule on. With \`error\` its findings are errors, and with \`warn\` they are warnings. A rule that is newer than the edition in \`library.json\` only warns, whatever you set. The last column of the table above says what happens under the profile \`house\`.
+Both \`error\` and \`warn\` switch a rule on. With \`error\` its findings are errors, and with \`warn\` they are warnings. A finding that the Standard added or tightened after the edition in \`library.json\` only warns, unless the check runs with \`--strict\`. The last column of the table above says what happens under the profile \`house\`.
 
 To run all of them, use \`"profile": "house"\` there, or \`--profile house\` for one run:
 
