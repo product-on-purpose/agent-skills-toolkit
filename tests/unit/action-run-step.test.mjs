@@ -75,7 +75,7 @@ function parseGithubOutput(text) {
 // Runs the real gate-step script under bash, simulating exactly the env vars action.yml wires up
 // (ASKIT_* inputs, ACTION_PATH, plus the runner-supplied RUNNER_TEMP/GITHUB_OUTPUT). Caller owns
 // cleanup of the returned dirs so sarif-path assertions can still read the file afterward.
-function runGateStep({ failOnError, sarif, annotations = "false", advisory = "true", profile = "", fixture = FAILING_FIXTURE, actionPath = ROOT_POSIX }) {
+function runGateStep({ failOnError, sarif, annotations = "false", advisory = "true", strict = "false", profile = "", fixture = FAILING_FIXTURE, actionPath = ROOT_POSIX }) {
   const script = loadGateStepScript();
   const workDir = mkdtempSync(path.join(tmpdir(), "askit-action-step-")).replace(/\\/g, "/");
   const runnerTemp = mkdtempSync(path.join(tmpdir(), "askit-runner-temp-")).replace(/\\/g, "/");
@@ -86,7 +86,7 @@ function runGateStep({ failOnError, sarif, annotations = "false", advisory = "tr
     ...process.env,
     ASKIT_PATH: fixture,
     ASKIT_PROFILE: profile,
-    ASKIT_STRICT: "false",
+    ASKIT_STRICT: strict,
     ASKIT_ANNOTATIONS: annotations,
     ASKIT_SARIF: sarif,
     ASKIT_ADVISORY: advisory,
@@ -309,5 +309,94 @@ test("THE FINDING: SARIF exits 1 without producing valid JSON (coincidentally ma
   } finally {
     cleanup(result);
     rmSync(stubActionPath, { recursive: true, force: true });
+  }
+});
+
+// --- a run that could not start: check.mjs refuses its arguments, exits 2 and writes no report ---
+// The outputs stayed empty then, so a workflow could not tell this from a step that never ran, and the job
+// summary failed on the empty file. The step still fails, whatever fail-on-error says: nothing was checked.
+
+const COULD_NOT_START = [
+  ["an unknown profile", { profile: "nope", fixture: PASSING_FIXTURE }, /invalid --profile 'nope'/],
+  ["a path that does not exist", { fixture: path.join(ROOT, "tests/fixtures/no-such-folder").replace(/\\/g, "/") }, /no-such-folder' is not a directory/],
+  ["a path that is a file", { fixture: path.join(ROOT, "package.json").replace(/\\/g, "/") }, /package\.json' is not a directory/],
+  ["an empty path", { fixture: "" }, /root '' is not a directory/],
+];
+
+for (const [what, input, reason] of COULD_NOT_START) {
+  for (const [failOnError, sarif] of [["true", "false"], ["false", "false"], ["false", "true"]]) {
+    test(`gate step: ${what} (fail-on-error=${failOnError}, sarif=${sarif}) says could-not-run in its outputs, and fails`, () => {
+      const r = runGateStep({ ...input, failOnError, sarif, annotations: "true" });
+      try {
+        assert.notEqual(r.status, 0, "nothing was checked, so the step must not be green");
+        assert.deepEqual(r.outputs, { result: "could-not-run", errors: "0", warnings: "0", "operator-errors": "1", "advisory-count": "" });
+        assert.match(r.stderr, reason, "the log names the reason");
+        const summary = path.join(r.workDir, "summary.md");
+        writeFileSync(summary, "");
+        execFileSync(process.execPath, [path.join(ROOT, "scripts", "gha-step-summary.mjs"), `${r.runnerTemp}/askit-gate.json`], { env: { ...process.env, GITHUB_STEP_SUMMARY: summary }, encoding: "utf8" });
+        const written = readFileSync(summary, "utf8"); // the job summary step works on what the gate step left behind
+        assert.match(written, /\*\*Could not run: /);
+        assert.match(written, /^- The check could not start, so it wrote no report\./m);
+        assert.match(written, /^There is no result\.$/m);
+        assert.doesNotMatch(written, /Top findings|No gating/);
+      } finally {
+        cleanup(r);
+      }
+    });
+  }
+}
+
+test("gate step: a check that crashes leaves no outputs, so nobody reads a crash as a result", () => {
+  const stub = mkdtempSync(path.join(tmpdir(), "askit-action-crash-"));
+  try {
+    mkdirSync(path.join(stub, "scripts"));
+    writeFileSync(path.join(stub, "scripts", "check.mjs"), "process.exit(1);\n");
+    cpSync(path.join(ROOT, "scripts", "gha-action-outputs.mjs"), path.join(stub, "scripts", "gha-action-outputs.mjs"));
+    assert.throws(() => runGateStep({ failOnError: "false", sarif: "false", actionPath: stub.replace(/\\/g, "/") }), /outputs\.result is undefined/);
+  } finally {
+    rmSync(stub, { recursive: true, force: true });
+  }
+});
+
+test("gate step: a check that breaks off after its report gives could-not-run, in the summary too", () => {
+  const stub = mkdtempSync(path.join(tmpdir(), "askit-action-late-crash-"));
+  try {
+    mkdirSync(path.join(stub, "scripts"));
+    const report = { schemaVersion: 2, result: "pass", verdict: "Pass: 13 core rules.", errorCount: 0, warnCount: 0, operatorErrorCount: 0, exitCode: 0, advisoryLayer: "off", advisoryFindings: null, findings: [] };
+    writeFileSync(path.join(stub, "scripts", "check.mjs"), `process.stdout.write(${JSON.stringify(JSON.stringify(report))}); process.exitCode = 1;\n`);
+    cpSync(path.join(ROOT, "scripts", "gha-action-outputs.mjs"), path.join(stub, "scripts", "gha-action-outputs.mjs"));
+    const r = runGateStep({ failOnError: "false", sarif: "false", actionPath: stub.replace(/\\/g, "/") });
+    try {
+      assert.notEqual(r.status, 0);
+      assert.equal(r.outputs.result, "could-not-run");
+      const summary = path.join(r.workDir, "summary.md");
+      writeFileSync(summary, "");
+      execFileSync(process.execPath, [path.join(ROOT, "scripts", "gha-step-summary.mjs"), `${r.runnerTemp}/askit-gate.json`], { env: { ...process.env, GITHUB_STEP_SUMMARY: summary }, encoding: "utf8" });
+      const written = readFileSync(summary, "utf8");
+      assert.match(written, /\*\*Could not run: the check broke off after it wrote its report\.\*\*/);
+      assert.doesNotMatch(written, /Pass/);
+    } finally {
+      cleanup(r);
+    }
+  } finally {
+    rmSync(stub, { recursive: true, force: true });
+  }
+});
+
+// The outputs script compares the exit code of the check with the one in its report. A mode in which the two differ
+// would turn a good run into "could-not-run", so each mode that a workflow can ask for runs here once.
+test("gate step: the exit code and the report agree in every mode, so no good run reads could-not-run", () => {
+  for (const [fixture, want] of [[PASSING_FIXTURE, { core: "pass", house: "fail" }], [FAILING_FIXTURE, { core: "fail", house: "fail" }]]) {
+    for (const strict of ["false", "true"]) for (const profile of ["", "house"]) for (const advisory of ["true", "false"]) {
+      const r = runGateStep({ failOnError: "false", sarif: "true", strict, profile, advisory, fixture });
+      try {
+        const what = JSON.stringify({ fixture: path.basename(fixture), strict, profile, advisory });
+        assert.equal(r.outputs.result, want[profile || "core"], what);
+        assert.equal(r.status, 0, what);
+        assert.ok(r.outputs["sarif-path"], what);
+      } finally {
+        cleanup(r);
+      }
+    }
   }
 });

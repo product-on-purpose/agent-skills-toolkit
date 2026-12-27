@@ -103,7 +103,7 @@ export function renderStepSummary(report, { maxFindings = DEFAULT_MAX_FINDINGS }
 
   const groups = groupFindingsByReqId(findings);
   if (groups.length === 0) {
-    lines.push("No gating or warning findings.");
+    lines.push(report.result === "could-not-run" ? "There is no result." : "No gating or warning findings.");
   } else {
     lines.push("### Top findings, by requirement");
     lines.push("");
