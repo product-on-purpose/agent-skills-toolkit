@@ -9,6 +9,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A link in `skills/` or `hooks/` whose target is gone no longer stops a command.** This is about links in the file system. One such entry under `skills/` ended `check`, `evaluate`, `gen-index` and `gen-manifest` with `ENOENT` and a stack trace. One inside a skill folder or in `hooks/`, or a file with the name `hooks`, ended `evaluate`. The entry is skipped without a message now, as in `agents/`, so a plugin that crashed before gets its normal result. For `check`, the second kind also switched off the security screen (ADV3), with one line saying that the module was skipped. The screen runs now, so its advisory notes can appear where that line stood. They never change the result. In a marketplace, a member that read "not checked" because of such a link is checked now, so the result of the collection can change.
+
 ## [2.0.0] - 2026-12-27
 
 **What you have to do when you update from 1.24.0:**
