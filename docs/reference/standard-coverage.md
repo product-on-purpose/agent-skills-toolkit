@@ -19,12 +19,12 @@ Standard version **0.19**. **139** `MUST` / `MUST NOT` tokens in `STANDARD.md`, 
 
 | Disposition | Count | Meaning |
 | --- | --- | --- |
-| `checked` | 5 | A named rule enforces the clause. |
-| `partial` | 44 | A named rule enforces PART of it. The note says what is not checked. |
+| `checked` | 4 | A named rule enforces the clause. |
+| `partial` | 45 | A named rule enforces PART of it. The note says what is not checked. |
 | `this-repository` | 9 | No rule enforces it. A named guard in this repository does, and no other plugin gets that check. |
 | `ruled` | 7 | [ADR 0059 (every MUST maps to a check, a SHOULD or a stated gap)](../internal/decisions/0059-every-must-maps-to-a-check-a-should-or-a-stated-gap.md) ruled its disposition. The ruling is quoted in the note and is **not yet applied**, so the clause still reads `MUST`. |
 | `gap` | 31 | No rule enforces it. **A gap is not a defect list.** It is the list of clauses that need a ruling, or that wait for a check that is ruled. |
-| `grader-facing` | 8 | The clause's own subject is the tooling and not a plugin, so no rule can check it. Classified from the clause's grammar, not by judgement. |
+| `grader-facing` | 8 | The clause's own subject is the tooling and not a plugin, so no rule can check it. |
 
 ## Agreement with ADR 0059
 
@@ -79,13 +79,13 @@ Ordered by section. `Line` is the line in `STANDARD.md` at the time of generatio
 | sec 3.1 - MUST state what the skill does AND when to use it, with trigger keywords. | 218 | `partial` | house | `U5` (description score) | U5 (description-score) scores the what-and-when rubric of sec 8.1. It only warns, unless the plugin sets it to `error`. It is a score of English wording. It does not score a description that it cannot read as English, and a description can pass without saying what the skill does. |
 | sec 3.1 - Validation rules: frontmatter MUST validate; | 223 | `partial` | core | `U3` (valid header) | U3 (frontmatter-valid) parses the header and checks `name` and `description`. It does not check `license`, `compatibility`, `metadata` or `allowed-tools`. |
 | sec 3.1 - SKILL.md SHOULD be < 500 lines and instructions < ~5000 tokens; deep content MUST move to references/ (one level deep). | 223 | `partial` | core | `U7` (body length) | U7 caps the body line count. Nothing verifies that the moved content is one level deep under references/. |
-| sec 3.2 - Rules: a command MUST map to exactly one skill or workflow. | 230 | `checked` | house | `S7` (command mapping) | S7 (command-contract) requires a maps-to resolving to exactly one on-disk skill or workflow. |
+| sec 3.2 - Rules: a command MUST map to exactly one skill or workflow. | 230 | `partial` | house | `S7` (command mapping) | S7 (command-contract) requires a maps-to that names a skill or a workflow on disk. Where a skill and a workflow have the same name, it does not see that the command is ambiguous. |
 | sec 3.2 - Its description MUST be non-empty and state what invoking the command does, and it SHOULD agree with the backing skill's intent. | 230 | `partial` | house | `S7` (command mapping) | S7 checks non-emptiness. The 'state what invoking the command does' half is not scored: ADR 0048 demoted the command description from the sec 8.1 bar after 0 of 14 commands in the reference family satisfied it. |
 | sec 3.2 - For multi-target plugins, a command MUST be emitted in each target's format (CC: commands/<name>.md; | 230 | `gap` | - | - | No check verifies that a command is emitted in each declared target's format. U18 (command-size-cap) checks a related Codex hazard but not emission. |
 | sec 3.2 - Tooling and docs MUST set this expectation rather than implying byte-for-byte command equivalence. | 233 | `grader-facing` | - | - | The subject is the tooling. The rules check plugins, so none of them can check it. |
 | sec 3.3 - Rules: a subagent MUST declare its purpose and the narrowest tool set it needs. | 239 | `gap` | - | - | No check reads a subagent's tool set for narrowness. |
 | sec 3.3 - A subagent that may be invoked by skills MUST appear in a chain contract (3.6). | 239 | `partial` | house | `S4` (agent chains) | S4 reports a declared call that the contract does not permit (an orphan). It does not see a call that no component declares. |
-| sec 3.3 - Every .md file under agents/ MUST be a registered subagent (U15, agents-dir-registerable). | 240 | `partial` | core and house | `U15` (agents folder), `S3` (component list) | U15 (agents-dir-registerable) reports a README.md or a Markdown file with a leading underscore under agents/. S3 (components-index) checks that a subagent is declared in library.json. |
+| sec 3.3 - Every .md file under agents/ MUST be a subagent (U15, agents-dir-registerable). | 240 | `partial` | core and house | `U15` (agents folder), `S3` (component list) | U15 (agents-dir-registerable) reports a README.md or a Markdown file with a leading underscore under agents/. S3 (components-index) checks that a subagent is declared in library.json. |
 | sec 3.4 - Rules: every skill referenced MUST exist; | 245 | `partial` | house | `S5` (workflow steps) | S5 (workflow-skills) reports a step that names a skill which is not on disk. It reads the `steps` in the header, and not a step that is only in the text. |
 | sec 3.4 - every chaining step MUST be permitted by a chain contract (3.6); | 245 | `partial` | house | `S4` (agent chains) | With a workflow on disk, S4 only asks that a contract FILE exists. A step that the contract does not permit passes (reproduced 2026-12-26). |
 | sec 3.4 - A workflow file MUST be mirrored in the components index: every workflows/<name>.md on disk MUST be declared in library.json components.workflows, and every declared workflow MUST exist on disk (S3... | 245 | `partial` | house | `S3` (component list) | The clause names S3 (components-index); the workflow half of the mirror gates at Standard 0.15 (ADR 0047). Without `library.json` S3 passes, and only U1 (library-json) reports the missing file. |

@@ -81,11 +81,14 @@ test("RED: a new MUST written into STANDARD.md with no disposition is reported U
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("RED: a MUST that hides in a table cell, before a list, or behind the word CI is reported too", () => {
+test("RED: a MUST that hides in a table cell, a quotation, between code blocks, or behind a word such as Tooling is reported too", () => {
   for (const planted of [
     "| `field` | OPTIONAL | Tooling MUST flag a value that nobody expected. |",
     "A plugin with a widget MUST:\n- paint it blue.",
     "The CI configuration MUST paint every widget blue.",
+    "Tooling MUST refuse a plugin that hums.",
+    "> A plugin MUST hum inside a quotation.",
+    "````markdown\n```\n````\n\nA plugin MUST ship a widget.\n\n````markdown\n```\n````",
   ]) {
     const dir = tempRoot((s) => s + `\n### 99. A section added by a test\n${planted}\n`);
     try {
@@ -93,6 +96,26 @@ test("RED: a MUST that hides in a table cell, before a list, or behind the word 
       assert.equal(problems.filter((p) => p.startsWith("UNMAPPED MUST")).length, 1, `${planted}\n${problems.join("\n")}`);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
+});
+
+test("RED: a clause that changes behind its first eight words needs its disposition read again", () => {
+  for (const [from, to] of [
+    ["- MUST be **generated from `library.json`**", "- MUST NOT be **generated from `library.json`**"],
+    ["balanced brackets and no tabs.", "balanced brackets and no tabs, and it MUST hum."],
+  ]) {
+    const dir = tempRoot((s) => { assert.equal(s.split(from).length, 2, from); return s.replace(from, to); });
+    try {
+      const { problems } = buildRows(dir);
+      assert.deepEqual(problems.map((p) => p.slice(0, 12)), ["CHANGED MUST"], problems.join("\n"));
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+});
+
+test("RED: a code block that never ends is reported, because it hides every MUST after it", () => {
+  const dir = tempRoot((s) => s + "\n```\nA plugin MUST hum.\n");
+  try {
+    assert.ok(buildRows(dir).problems.some((p) => p.includes("a code block that never ends")));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("RED: a clause deleted from STANDARD.md makes its mapping STALE", () => {

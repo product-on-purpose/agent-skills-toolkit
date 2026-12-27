@@ -81,7 +81,8 @@ test("the last column of sec 2.5 gives each core rule the severity that the core
   for (const [id, cell] of stated) {
     const { underCore, also } = core.get(id);
     assert.match(cell, underCore === "warn" ? /^a warning\b/ : /^an error\b/, `${id} is "${underCore}" under the core rules, and its row says "${cell}"`);
-    assert.equal(/; .+ is a warning$/.test(cell), Boolean(also), `${id}: the row and RULE_TEXT disagree on whether one case only warns`);
+    const exception = also ? `; ${also[0].toLowerCase()}${also.slice(1).replace(" only warns.", " is a warning")}` : "";
+    assert.equal(cell.replace(/^an? (?:warning|error)/, ""), exception, `${id}: the row and RULE_TEXT disagree on the case that only warns`);
   }
 });
 
