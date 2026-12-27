@@ -19,7 +19,7 @@ This page is for anyone who has just read a result of the check, or who is about
 The check reads a Claude Code or Codex plugin and compares it with a written list of 35 rules. The list is part of [the Standard](../../STANDARD.md), and the rules come in two kinds.
 
 - **The 13 core rules ask whether the plugin works.** They run for every plugin.
-- **The 22 house rules are conventions of this Standard.** No runtime enforces them, so they run only when somebody asks for them.
+- **The 22 house rules are this toolkit's own conventions.** No runtime enforces them, so they run only when somebody asks for them.
 
 Every run states one result and names the rules behind it. This one comes from a small plugin with one skill:
 
@@ -27,7 +27,7 @@ Every run states one result and names the rules behind it. This one comes from a
 Pass: 13 core rules. 22 house rules not run.
 ```
 
-Read that line literally. The 13 core rules ran and found no error. The 22 house rules did not run, so the check says nothing about them. The line also does not say that the skills are good, because no rule can see that.
+Read that line literally. The 13 core rules ran and found nothing, neither an error nor a warning. The 22 house rules did not run, so the check says nothing about them. The line also does not say that the skills are good, because no rule can see that.
 
 ---
 

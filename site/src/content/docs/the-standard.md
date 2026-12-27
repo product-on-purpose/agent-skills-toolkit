@@ -14,7 +14,7 @@ So the path is: loose components, then a plugin, then a skill library.
 
 ## When a plugin conforms
 
-A plugin conforms by meeting the core rules, which run for every plugin. It may switch on any of the house rules as well. [The rules](../reference/rules/) lists both, and says what each rule checks.
+A plugin conforms by meeting the core rules, which run for every plugin. Its `library.json` names an edition of the Standard, and no core rule reports an error at that edition. A plugin may switch on any of the house rules as well, and that does not change whether it conforms. [The rules](../reference/rules/) lists both, and says what each rule checks.
 
 ## Components
 

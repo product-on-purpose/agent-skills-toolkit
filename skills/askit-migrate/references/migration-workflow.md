@@ -29,10 +29,13 @@ The check always runs the core rules. They find plain defects, and things that t
 | Commands that each run one skill or workflow | S7 (command mapping) |
 | Hooks | G1 (hook write-ups) |
 | A generated `INDEX.md` | G4 (index current) |
+| A CI workflow that has to keep running this check | G2 (check in CI) |
+| Components that are being retired | G6 (retirement details) |
+| Component names that could clash with those of another plugin | S2 (name prefix) |
 
-[Add house rules](../../../docs/how-to/add-house-rules.md) has the longer list, and the steps to switch a rule on.
+[Add house rules](../../../docs/how-to/add-house-rules.md) names the other eight as well, and has the steps to switch a rule on.
 
-A rule about style, such as U5 (description score) or S2 (name prefix), is a matter of taste. Offer it only when the maintainer asks for it.
+A rule about how one writes and organizes a project, such as U5 (description score) or G9 (source headers), is a matter of taste. Offer it only when the maintainer asks for it.
 
 ## assess
 

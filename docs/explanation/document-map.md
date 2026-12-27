@@ -72,7 +72,7 @@ A result is only as good as the checks under it. The rules page lists every rule
 | What does each rule check, and how do I fix it? | [The rules](../reference/rules.md) | Verification |
 | A check failed and I do not understand why | [Troubleshoot the gate](../how-to/troubleshoot-the-gate.md) | Instructional |
 | How do I know the grader itself is any good? | [How the toolkit is validated and improved](validation-and-improvement.md) | Legitimacy |
-| Does the toolkit pass its own check? | [`INDEX.md`](../../INDEX.md) header, and `npx agent-skills-toolkit check . --json` | Verification |
+| Does the toolkit pass its own check? | The badge of the [README](../../README.md), or `npx agent-skills-toolkit check .` in a clone of the repository | Verification |
 
 The strongest single piece of evidence is that the toolkit runs its own gate with every rule on
 and would fail its own build if one of them failed. [Validation and

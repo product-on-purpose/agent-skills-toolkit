@@ -23,7 +23,7 @@ Cross-agent emission alone is crowded. The defensible position is the combinatio
 ## How you use it
 
 - Point `askit-migrate` at an existing repo to get a staged plan.
-- Run `askit-evaluate` to see your result and what to fix.
+- Run `askit-evaluate` to see the result and what to fix.
 - Use the `askit-build-*` skills to author each missing component, conformant by construction.
 - Let the gate (`npx agent-skills-toolkit check .`) travel with the repo and enforce it in CI.
 

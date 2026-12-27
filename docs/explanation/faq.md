@@ -30,7 +30,7 @@ core - run unchanged on both.
 No. The everyday path is the **`askit-evaluate`** skill (or the
 `/askit-evaluate` command): invoke it, or just ask your agent to "check this
 plugin against the Standard," and it reports the result, the rules that ran, and
-a fix for each finding.
+what to fix.
 
 Under the hood the same checks are also a portable script
 (`npx agent-skills-toolkit`), which is the CI engine. As the README puts it under
@@ -61,9 +61,9 @@ explains why that is more than one passing run.
 
 ## Why core rules and house rules?
 
-The core rules ask whether a plugin works, whoever wrote it. There are 13 of them. Each rests on what a vendor documents or on a plain defect, such as a link that points to nothing.
+The core rules ask whether a plugin works, whoever wrote it. There are 13 of them. Each finds a plain defect, such as a link that points to nothing, or something that the documentation of a runtime rules out or advises against.
 
-The house rules are conventions of this Standard, and there are 22 of them. A plugin switches on the ones that protect something it has. Examples are `S3` (component list) for a plugin that keeps a component index, and `G2` (check in CI) for a plugin that wants every change checked.
+The house rules are this toolkit's own conventions, and there are 22 of them. A plugin switches on the ones that protect something it has. Examples are `S3` (component list) for a plugin that keeps a component index, and `G2` (check in CI) for a plugin that wants every change checked.
 
 Because the split is by where a rule comes from, the check can tell a maintainer what is broken without asking them to adopt anything.
 

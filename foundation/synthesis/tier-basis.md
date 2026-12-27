@@ -20,7 +20,7 @@ First written 2026-08-20 (v1.16.0 W3). **Nothing in this file was filled in from
 >
 > **Three claims landed first and were removed the same day**, because they pinned the event table by quoting its rows - pipes and all - which pins rendering rather than prose. A re-render would have blanked all three at once, and `MISSING` is exit 1 with no soft path. The full eleven-event enumeration is recorded as a dated `read` in `../sources/codex.md` instead. The paragraph below is the finding as first written.
 
-**Eight of the nine pinned claims in [`../claims/vendor-claims.json`](../claims/vendor-claims.json) source from Claude Code pages** (corrected 2026-09-05: this read "all eight" until cut 4 landed `cx-hook-handler-support`, the ledger's first Codex claim, against the `cx-hooks` source) - `cc-plugins-components`, `cc-skills`, `cc-sub-agents`. The first of those was named for the plugins reference page until 2026-09-28, when the vendor moved the plugin-agent field sentences to the plugin components page. There is **one pinned claim for a Codex fact, `cx-hook-handler-support`, and none for any Cowork fact** (corrected 2026-09-28: this read "no pinned claim for any Codex fact", which contradicted the sentence before it).
+**On 2026-09-05, eight of the nine pinned claims in [`../claims/vendor-claims.json`](../claims/vendor-claims.json) came from Claude Code pages; the summary below has the count of today** (corrected 2026-09-05: this read "all eight" until cut 4 landed `cx-hook-handler-support`, the ledger's first Codex claim, against the `cx-hooks` source) - `cc-plugins-components`, `cc-skills`, `cc-sub-agents`. The first of those was named for the plugins reference page until 2026-09-28, when the vendor moved the plugin-agent field sentences to the plugin components page. There is **one pinned claim for a Codex fact, `cx-hook-handler-support`, and none for any Cowork fact** (corrected 2026-09-28: this read "no pinned claim for any Codex fact", which contradicted the sentence before it).
 
 **Section 2.2 of the Standard is defined by cross-agent parity.** `STANDARD.md` sec 2.2: *"Concepts both CC and CX support, but in different formats."* So the group whose entire definition is a statement about two agents has **pinned evidence for one of them.**
 
@@ -71,7 +71,7 @@ Component types in this group (`STANDARD.md` sec 2.3): hooks, output styles, sta
 
 | What is concluded | Rule | The vendor fact it rests on | Status | Pinned where | Confirmed |
 | --- | --- | --- | --- | --- | --- |
-| **Hooks: Codex supports a SUBSET of Claude Code's events** | `G1` (hook write-ups) | Claude Code has 31 events; **Codex has 11**, enumerated on the vendor's hook reference | **not pinned; a dated `read`.** The ledger holds no Codex claim | No claim pins `SessionEnd`: a prose candidate was drafted and rejected, and the `cx-hooks` source note records the absence deliberately (corrected 2026-08-31; this cell previously named a claim id that has never existed in the ledger). The eleven-event enumeration is recorded in [`../sources/codex.md`](../sources/codex.md), `method: read` | 2026-08-22 |
+| **Hooks: Codex supports a SUBSET of Claude Code's events** | `G1` (hook write-ups) | Claude Code has 31 events; **Codex has 11**, enumerated on the vendor's hook reference | **not pinned; a dated `read`.** The one Codex claim in the ledger is about hook handlers, not about this list | No claim pins `SessionEnd`: a prose candidate was drafted and rejected, and the `cx-hooks` source note records the absence deliberately (corrected 2026-08-31; this cell previously named a claim id that has never existed in the ledger). The eleven-event enumeration is recorded in [`../sources/codex.md`](../sources/codex.md), `method: read` | 2026-08-22 |
 | Output styles are Claude-only | no rule | Codex has no output-style feature | **`unverified`** | nothing | - |
 | Statusline differs | no rule | Codex configures a built-in picker via `config.toml` `tui.status_line`, not a shipped script | **`unverified`** | nothing | - |
 | Self-hosting CI | `G2` (check in CI) | none - this Standard's own requirement | **n/a, house** | - | - |
@@ -101,11 +101,13 @@ Cowork is not a group of components and is deliberately not a matrix column, but
 
 | | Count |
 | --- | --- |
-| Rows resting on a **pinned** claim | **10** |
-| Rows **not pinned** (`unverified`, so no expiry) | **10** |
+| Rows resting on a **pinned** claim | **9** |
+| Rows **not pinned** (`unverified`, or a dated `read`, so no expiry) | **11** |
 | Rows that are this Standard's own convention (`n/a, house`) | **3** |
 
-**Eight of the nine pinned claims are Claude Code facts, and the ninth is the ledger's first Codex one** (`cx-hook-handler-support`, landed in cut 4, 2026-09-04). The asymmetry this paragraph was written to describe is real but no longer total: every remaining `unverified` row is a Codex fact, a Cowork fact, or a cross-agent portability claim, and the Codex column now has exactly one pinned entry rather than none.
+Counted again on 2026-12-26, row by row, with the two Cowork rows. Until then the first two numbers read 10 and 10. They counted the hooks row as pinned. The claims that pinned it left the ledger on the day they landed, 2026-08-22.
+
+**Of the 13 claims in the ledger on 2026-12-26, 12 are Claude Code facts and one is a Codex fact** (`cx-hook-handler-support`, landed in cut 4, 2026-09-04). No row above rests on that one. So every row that is not pinned is a Codex fact, a Cowork fact, or a claim about more than one agent.
 
 > **`unverified` here means NOT PINNED, and that is not the same as uncited.** An earlier wording said
 > these eleven rest on "nothing first-party", which adversarial wave 2 showed is false for at least one
@@ -133,7 +135,7 @@ Cowork is not a group of components and is deliberately not a matrix column, but
 > - **Two rows, not one, are backed by `upstream-pin.json`**: skills-are-portable and
 >   references-and-assets. Neither cites a vendor claim id at all.
 >
-> So **7 + 2 = 9 rows over 8 claims** as first counted. **Now 10 pinned**, after the hooks row was pinned on 2026-08-22 by three Codex claims.
+> So **7 + 2 = 9 rows over 8 claims** as first counted. From 2026-08-22 to 2026-12-26 this line said that the hooks row had become the tenth. Its three Codex claims were removed on the day they landed, so the count is 9.
 >
 > **A counting trap this file then created for itself.** The hooks row's status briefly read
 > "**pinned, quote** (was `unverified` until 2026-08-22)" - which contains BOTH words, so any script

@@ -117,7 +117,7 @@ additive presentation, never the result itself.
 | `strict` | `false` | Check against the full live Standard instead of the version your plugin pins. |
 | `node-version` | `24` | The Node version to set up. |
 | `summary` | `true` | Write a job summary - the result, the counts and the top findings - to the run's **Summary** page. Set `false` to skip it. |
-| `advisory` | `true` | Run the deterministic ADV1-ADV4 advisory layer (ADR 0063, an advisory layer beside the result). `false` passes `--no-advisory`; the layer's findings never affect `errors`, `warnings`, or the gate either way. |
+| `advisory` | `true` | Run the deterministic ADV1-ADV4 advisory layer (ADR 0063, the advisory layer and health number). `false` passes `--no-advisory`; the layer's findings never affect `errors`, `warnings`, or the gate either way. |
 
 ## Outputs
 

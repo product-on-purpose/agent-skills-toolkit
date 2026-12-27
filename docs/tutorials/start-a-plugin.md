@@ -44,7 +44,7 @@ Pick **interview** for your first plugin; it is the fastest when you can answer 
 
 What you get is a **seed** copied from the toolkit's `templates/seed-plugin/`: a `library.json` with its four required fields, a root `AGENTS.md`, a minimal `.claude-plugin/plugin.json` (`name`, `version`, `description` only, plus `author` if you supplied one), and README and CHANGELOG starters. It passes the check, and it installs, from the very first commit, by design.
 
-> If you have an **existing** skills repo instead of a blank slate, use `askit-migrate`, not `askit-init-plugin`. It assesses what you already have, writes the minimal manifest, and produces a staged plan to conformance.
+> If you have an **existing** skills repo instead of a blank slate, use `askit-migrate`, not `askit-init-plugin`. It assesses what you already have, plans the work in order, and writes the few files that adoption needs.
 
 Check it right away, from the new folder:
 

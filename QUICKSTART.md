@@ -18,7 +18,7 @@ The toolkit installs on Claude Code and Codex - it ships both native manifests. 
 
 ## 2. Check a plugin
 
-The check says whether a plugin passes, and lists what to fix. By default it runs the 13 core rules, which look for defects that stop a plugin from working. You can add any of the 22 house rules ([the rules](docs/reference/rules.md)). There are three ways to run it, and all three run the same checks.
+The check says whether a plugin passes, and lists what to fix. By default it runs the 13 core rules, which ask whether the plugin works. You can add any of the 22 house rules ([the rules](docs/reference/rules.md)). There are three ways to run it, and all three run the same checks.
 
 **From a terminal, with nothing installed.** The gate is published to npm, so this works on any plugin directory right now, including one you have not touched yet:
 
@@ -27,7 +27,7 @@ npx agent-skills-toolkit .                     # check the plugin in this direct
 npx agent-skills-toolkit /path/to/your-plugin  # or one somewhere else
 ```
 
-**Ask your agent.** Invoke the `askit-evaluate` skill - run the `/askit-evaluate` command, or just say "check this plugin against the Standard." It runs the deterministic core and presents the result, the rules that ran, and how to fix each finding.
+**Ask your agent.** Invoke the `askit-evaluate` skill - run the `/askit-evaluate` command, or just say "check this plugin against the Standard." It runs the deterministic core and presents the result, the rules that ran, and what to fix.
 
 **From a clone.** With this repository checked out, the scripts run directly - this is the form CI and pre-commit hooks use. Anywhere Node 22.12+ runs, with one runtime dependency (a YAML parser):
 
@@ -69,8 +69,8 @@ Then add your first skill with `askit-build-skill` and run the check again to co
 
 **Bring an existing skills repo to the Standard.** Adopt an ad-hoc or foreign skills repo into a conformant plugin. Invoke `askit-migrate`, or ask your agent to "migrate this repo to the Standard." It runs in three modes:
 
-- `assess` - survey the repo, map each piece to a Standard component type, and report the gap (core rules first, then the house rules you may want).
-- `plan` - order the gaps into a staged roadmap and name the `askit-build-*` skill or check that closes each one.
+- `assess` - survey the repo, map each piece to a Standard component type, run the core rules, and list the house rules that fit what it contains.
+- `plan` - put the steps in order, settle which house rules to switch on (none is a normal answer), and name the `askit-build-*` skill or the rule that closes each step.
 - `adopt` - write the minimal canonical `library.json`, an `askit.config.json` for the house rules you chose, and a root `AGENTS.md` if you want one, so the rest of the plan can run through `askit-evaluate` and the builders.
 
 From there, the `askit-build-*` family adds each component to the Standard, and the check tells you when each one passes.

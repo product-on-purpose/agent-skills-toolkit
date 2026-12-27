@@ -712,8 +712,9 @@ blocked its own first real run** - on 7 failing tests and a stale count that had
   annotations) and **E9** (provenance as a first-class output contract) are **RESOLVED in v1.11.0**;
   **E23** (surface check provenance in the report output) is **PARTIAL** - its finding-level half
   shipped with E9, and the half it was filed for did not, so `node scripts/check.mjs .` on a clean
-  run prints a result and two counts with no provenance anywhere. Still open: **E6** (prompt-injection
-  + curl-pipe-bash content scan), **E2** (deeper MCP secret scanning), **E5** (semver-bump-vs-diff
+  run prints a result and two counts with no provenance anywhere. **E6** (prompt-injection +
+  curl-pipe-bash content scan) shipped in v1.22.0 as the advisory screen ADV3 (corrected 2026-12-26:
+  this list still had it as open). Still open: **E2** (deeper MCP secret scanning), **E5** (semver-bump-vs-diff
   verification), **E7** (eval harness hardening), **E8** (published conformance suite), **E21**
   (`covers` has no shape for a cross-component eval), **E3** (gate-config follow-ups: autofix,
   custom profiles, fingerprint suppressions), **E10** (MCP-served-skill validation - watch only, no

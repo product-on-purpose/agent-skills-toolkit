@@ -40,7 +40,7 @@ Right now "high-quality skill library" means whatever the speaker wants. The [Ad
 
 ### 2. A short list for everyone, and more by choice
 
-The Standard has two kinds of rule. The 13 **core rules** run for every plugin: your skills are well-formed, your links work, your manifests agree. The 22 **house rules** are conventions of this Standard, such as a component list, release notes or folder READMEs, and you switch on the ones you want.
+The Standard has two kinds of rule. The 13 **core rules** run for every plugin: your skills are well-formed, your links work, your manifests agree. The 22 **house rules** are this toolkit's own conventions, such as a component list, release notes or folder READMEs, and you switch on the ones you want.
 
 The split matters because "you are not compliant" is demoralizing and useless, while "these two links are broken" is a fix you can make today. Adding a house rule later never undoes earlier work.
 

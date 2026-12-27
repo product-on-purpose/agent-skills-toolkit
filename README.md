@@ -107,7 +107,7 @@ This is more than a skill builder. A single skill is where you start. The real w
 - **Start** - write your first skill, or scaffold a plugin from scratch: `askit-build-skill`, `askit-init-plugin`, `askit-init-marketplace`, or `askit-migrate` for an existing repo.
 - **Grow** - add subagents, slash commands, MCP servers, hooks, workflows, chain contracts, output styles, status lines, and settings, through the `askit-build-*` family (emitted per agent).
 - **Govern** - run the plugin over its lifetime: backlog with a why-gate, MADR decision records, releases, deprecations, templates, docs, and eval samples.
-- **Improve** - switch on the house rules you want, one by one or all together. The check names each finding and how to fix it.
+- **Improve** - fix what the check names, with the improve mode of the `askit-build-*` skills. If you want more held in place, switch on house rules, one by one or all together.
 
 The path is a flat pile of skills becoming a coherent, versioned **plugin** that passes its check and works on more than one agent: **loose components into a plugin into a skill library.**
 
@@ -122,21 +122,23 @@ What it is, and is not:
 ```mermaid
 flowchart LR
     L["Loose components<br/>flat, single-agent, ungoverned"]
-    P["A plugin that passes<br/>the 13 core rules"]
-    H["The same plugin with the<br/>house rules you choose"]
-    L --> P --> H
+    P["Plugin<br/>components, a manifest, one version"]
+    S["Skill library<br/>a plugin that conforms:<br/>no error from the core rules"]
+    H["House rules<br/>only the ones you choose"]
+    L --> P --> S
+    H -. optional .-> P
 ```
 
 ### Two ways in
 
 - **A first plugin.** Build your first agentskills.io skill, then scaffold a plugin around it. A new plugin passes the core rules from its first commit.
-- **A plugin you maintain.** Switch on house rules for the things you want held in place, such as a generated index or a component list. Add hooks, chain tests and CI when you need them.
+- **A plugin you maintain.** Run the check on it and fix what it names. If you want more held in place, such as a generated index or a component list, switch on the house rule for it.
 
 ## Use it
 
 No setup. Install the plugin and drive it through skills:
 
-- **Check a plugin** - invoke **`askit-evaluate`** (or `/askit-evaluate`, or just ask "check this plugin against the Standard"). You get a result, the findings behind it, and a fix for each rule.
+- **Check a plugin** - invoke **`askit-evaluate`** (or `/askit-evaluate`, or just ask "check this plugin against the Standard"). You get a result, the rules that ran, and what to fix.
 - **Start, build, adopt, govern** - `askit-init-plugin` scaffolds a new plugin, the `askit-build-*` family adds any component conformant by construction, `askit-migrate` brings an existing repo into line with the Standard, and `askit-backlog` / `askit-decision` / `askit-release` / `askit-deprecate` run it over its lifetime.
 
 The result can be trusted because it is deterministic: every skill runs the same model-free gate that also runs in CI, so a plugin proves itself instead of taking an agent's word for it (see [What makes it different](#what-makes-it-different)).
@@ -146,7 +148,7 @@ The loop the skills drive is always the same: create a component conformant by c
 ```mermaid
 flowchart LR
   C["Create<br/>askit-build-* (conformant by construction)"]
-  E["Evaluate<br/>node scripts/check.mjs and askit-evaluate"]
+  E["Evaluate<br/>npx agent-skills-toolkit check, or askit-evaluate"]
   I["Improve<br/>fix what the findings name"]
   C --> E --> I
   I --> E
@@ -179,6 +181,7 @@ Full inputs, outputs and troubleshooting: **[run the gate in GitHub Actions](doc
 Not on GitHub Actions? See [install and run via npm](docs/how-to/install-and-run-via-npm.md).
 
 <div align="right">(<a href="#readme-top">back to top</a>)</div>
+
 ## What makes it different
 
 Cross-agent emission is increasingly common. The defensible, less-occupied position is **checking a whole library at once, with a deterministic check whose result anyone can repeat**. The gate is a portable pipeline: the plugin on disk feeds one check module per rule, each emits findings, and they add up to one result.
@@ -205,7 +208,7 @@ The deterministic boundary is the load-bearing idea: a plugin's **structure** ru
 ```mermaid
 flowchart TD
   S["Structure<br/>manifest, anatomy, emission, CI"]
-  G["Deterministic gate<br/>node scripts/check.mjs"]
+  G["Deterministic gate<br/>npx agent-skills-toolkit check"]
   V["Pass or fail<br/>real exit code, runs in CI"]
   Q["Quality<br/>triggering and output"]
   E["askit-evaluate<br/>behavioral plus review, opt-in"]
@@ -267,7 +270,7 @@ Does your `library.json` still have a `tier`? It chooses no rules any more. [Dro
 
 The `askit-build-*` family scaffolds and improves each component type to the Standard.
 
-- **askit-build-skill** - author or improve an agentskills.io `SKILL.md`, scaffold a skill directory, and raise its conformance and description quality.
+- **askit-build-skill** - author or improve an agentskills.io `SKILL.md`, scaffold a skill directory, and fix what the check finds in an existing one.
 - **askit-build-subagent** - create or improve a Claude subagent in `agents/<name>.md`, declaring tools and chain (Claude-only).
 - **askit-build-command** - create or improve a Claude slash command that maps to a skill, giving it an explicit `/command` entry point.
 - **askit-build-mcp** - author or extend a portable `.mcp.json` server definition and wire the per-target `mcpServers` manifest pointer.
@@ -309,7 +312,7 @@ Starting new plugins and marketplaces, migrating existing repos, advising on tar
 
 - **askit-init-plugin** - scaffold a new plugin from scratch and onboard the maintainer via interview, questionnaire, or hybrid mode.
 - **askit-init-marketplace** - stand up or validate a marketplace index that catalogs plugins, checking each entry, plugin reference, and version.
-- **askit-migrate** - assess an existing skills repo against the Standard, write the minimal manifest, and produce a staged bring-to-conformance plan.
+- **askit-migrate** - assess an existing skills repo against the Standard, plan the work in order (the core rules first, then the house rules you choose), and write the few files that adoption needs.
 - **askit-capability-advisor** - report which component types a target agent can run and recommend what to build first before a plugin is built.
 - **askit-onboard** - assess where an adopter stands, plan a personalized roadmap through a short interview, and name the next step on a return visit; routes into the skills and docs pages above and never scaffolds or fixes anything itself.
 
@@ -330,7 +333,7 @@ The bounded delegate roles the toolkit's skills invoke; each is Claude-only and 
 The Claude slash commands that give the core flows an explicit `/command` entry point.
 
 - **/askit-evaluate** - invoke the `askit-evaluate` skill to report the result, per-rule findings, and remediation for a path.
-- **/askit-build-skill** - invoke the `askit-build-skill` skill to scaffold a new `SKILL.md` or raise an existing skill's conformance.
+- **/askit-build-skill** - invoke the `askit-build-skill` skill to scaffold a new `SKILL.md` or improve an existing skill.
 
 <div align="right">(<a href="#readme-top">back to top</a>)</div>
 
@@ -369,7 +372,7 @@ Two house rules are worth naming. G1 (hook write-ups) reads the toolkit's own de
 Install from the `product-on-purpose` marketplace (see [Install](#install)).
 
 - **Version** - `1.24.0` (Standard `v0.19`).
-- **Rules** - all 35: 13 core rules and 22 house rules. *A result covers the rules that ran and nothing else. It is deterministic and reproducible. It is not a content review, a safety audit, or a statement that the skills work.* The full evaluation report also carries a health number (ADR 0063, an advisory layer and a health number). It is informational and never changes the result. See [what a result does not cover](docs/explanation/limitations.md).
+- **Rules** - all 35: 13 core rules and 22 house rules. *A result covers the rules that ran and nothing else. It is deterministic and reproducible. It is not a content review, a safety audit, or a statement that the skills work.* The full evaluation report also carries a health number (ADR 0063, the advisory layer and health number). It is informational and never changes the result. See [what a result does not cover](docs/explanation/limitations.md).
 - **Install** - `product-on-purpose` marketplace (`agent-plugins`).
 - **Components** - 27 skills, 7 subagents, 2 commands.
 - **Validation spine** - 35 checks, one for each rule (`U1-U9`, `U11-U18`, `S1-S8`, `G1-G10`), read against the Standard edition that a plugin pins. A requirement that was introduced or tightened after your pin is surfaced as Standard debt. It never fails your check until you adopt it.
@@ -387,7 +390,7 @@ The one-time bootstrap of this repository is historical context (see [`docs/inte
 Each word has one meaning.
 
 - **Structure:** a *component* (the unit of reuse) sits inside a *plugin* (the unit of release, which carries the one version), which sits inside a *workspace*; a *marketplace* catalogs plugins for discovery and install.
-- **Skill library:** a plugin that passes the core rules at the Standard edition it pins. It is not a separate artifact.
+- **Skill library:** a plugin that conforms to the Standard. Its `library.json` pins an edition, and no core rule reports an error at that edition. It is not a separate artifact.
 
 The path is **loose components into a plugin into a skill library**.
 

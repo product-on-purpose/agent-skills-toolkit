@@ -109,8 +109,8 @@ Two consequences follow.
 
 The toolkit has 35 rules in two kinds.
 
-- The **13 core rules** run for every plugin. Each rests on what a vendor documents or on a plain defect, such as a link that points to nothing.
-- The **22 house rules** are conventions of this Standard. They run only when the plugin's `askit.config.json` or the run switches them on, one at a time or all at once with the `house` profile.
+- The **13 core rules** run for every plugin. Each finds a plain defect, such as a link that points to nothing, or something that the documentation of a runtime rules out or advises against.
+- The **22 house rules** are this toolkit's own conventions. They run only when the plugin's `askit.config.json` or the run switches them on, one at a time or all at once with the `house` profile.
 
 A run states one result: Pass, Pass with warnings, Fail or Could not run. A rule that did not run is listed as not run and is never counted as passed. See [the rules](../reference/rules.md).
 

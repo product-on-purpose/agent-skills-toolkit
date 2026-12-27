@@ -77,8 +77,9 @@ Do not claim or invoke components that are not present on disk.
   agree) fails on a version that differs, and warns on a name that differs.
 - **Terminology (two axes, strict):** *structure* - component (unit of reuse) <
   plugin (unit of release, holds the one version) < workspace; a marketplace
-  catalogs plugins. *Quality* - a *skill library* is a plugin that passes the core
-  rules at the Standard edition it pins. It is not a separate artifact.
+  catalogs plugins. *Quality* - a *skill library* is a plugin that conforms: its
+  `library.json` pins a Standard edition, and no core rule reports an error at that
+  edition. It is not a separate artifact.
 - **Working scratch:** design drafts and session logs live in the gitignored
   `_local/` area and must never leak into the committed entry surface.
 
