@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { renderManifest, renderClaudeNativeManifest, renderCodexNativeManifest, fieldLosses, NATIVE_LIB_KEY_MAP } from "../../scripts/generators/gen-manifest.mjs";
 import { runGate } from "../../scripts/check.mjs";
+import { check as manifestDrift } from "../../scripts/checks/manifest-drift.mjs";
 import { withPlugin } from "./_tierless-plugin.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
@@ -66,6 +67,48 @@ test("renderClaudeNativeManifest emits the shared spine from library.json", () =
   assert.deepEqual(m.keywords, ["skills", "standard"]);
   assert.equal(m.skills, undefined, "Claude manifest has no skills pointer");
   assert.equal(m.interface, undefined, "Claude manifest has no interface block");
+});
+
+// `claude plugin validate` refuses a manifest whose author, homepage or repository is null, and accepts one
+// that does not have the field at all.
+test("a field that library.json does not have is left out of both native manifests, not written as null", () => {
+  const thin = { name: "demo", version: "0.1.0", description: "A demo", standard: "0.19" };
+  const claude = JSON.parse(renderClaudeNativeManifest({ library: { data: thin } }));
+  assert.deepEqual(claude, { name: "demo", version: "0.1.0", description: "A demo", keywords: [] });
+  const codex = JSON.parse(renderCodexNativeManifest({ library: { data: thin } }));
+  assert.deepEqual(Object.keys(codex), ["name", "version", "description", "keywords", "skills", "interface"]);
+});
+
+test("a manifest generated without a name or a version in library.json agrees with it for U8 (manifests agree)", () => {
+  for (const missing of ["name", "version", "description"]) {
+    const lib = { name: "demo", version: "0.1.0", description: "A demo", standard: "0.19" };
+    delete lib[missing];
+    const ctx = { library: { data: lib } };
+    for (const render of [renderClaudeNativeManifest, renderCodexNativeManifest]) {
+      const manifest = JSON.parse(render(ctx));
+      assert.equal(missing in manifest, false, `${render.name}: ${missing}`);
+      assert.deepEqual(manifestDrift({ ...ctx, claudeManifest: manifest }), [], `${render.name}: ${missing}`);
+    }
+  }
+});
+
+// Do not widen the rule to "leave out null too": U8 compares with ===, so a library.json that says
+// "version": null and passes today would fail after the next run of the generator.
+test("a null that library.json holds itself is still copied, so that U8 (manifests agree) keeps passing", () => {
+  const ctx = { library: { data: { name: null, version: null, description: "A demo", author: null } } };
+  const manifest = JSON.parse(renderClaudeNativeManifest(ctx));
+  assert.deepEqual(manifest, { name: null, version: null, description: "A demo", author: null, keywords: [] });
+  assert.deepEqual(manifestDrift({ ...ctx, claudeManifest: manifest }), []);
+});
+
+test("CLI gen-manifest --write takes the nulls out of a manifest that an older version wrote", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "askit-gen-manifest-nulls-"));
+  const lib = { name: "demo-plugin", version: "0.1.0", description: "A demo", standard: "0.19" };
+  const older = { name: "demo-plugin", version: "0.1.0", description: "A demo", author: null, homepage: null, repository: null, keywords: [] };
+  seedPlugin(root, { lib, claudeManifest: older });
+  const r = runGen([root, "--write", "--target=claude"]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(root, ".claude-plugin/plugin.json"), "utf8")), { name: "demo-plugin", version: "0.1.0", description: "A demo", keywords: [] });
 });
 
 test("renderCodexNativeManifest adds skills pointer + interface block", () => {
@@ -157,7 +200,7 @@ test("fieldLosses flags every spine field a rich manifest carries that a thin li
     author: { name: "PM Author" },
     keywords: ["pm", "skills"],
   };
-  const rendered = { homepage: null, repository: null, author: null, keywords: [] }; // no "license" key at all, same as the real renderer omits it
+  const rendered = { keywords: [] }; // the real renderer leaves out every other field that library.json does not have
   const lib = {}; // the adopt-mode minimum: none of these fields
   const lost = fieldLosses(existing, rendered, lib);
   assert.deepEqual(
@@ -464,7 +507,7 @@ test("CLI gen-manifest --write --allow-field-loss overwrites despite the field l
 
   assert.equal(r.code, 0);
   const after = JSON.parse(readFileSync(path.join(root, ".claude-plugin/plugin.json"), "utf8"));
-  assert.equal(after.homepage, null, "the override flag means the author chose to let the thin manifest win");
+  assert.equal("homepage" in after, false, "the override flag means the author chose to let the thin manifest win");
 });
 
 test("CLI gen-manifest --write reports no refusal in the steady state (library.json already carries the fields)", () => {
