@@ -15,16 +15,16 @@ import { ALLOW, explain, GUARD_FILES, LIVING_INTERNAL, MARKED_PAGES, markersIn, 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const files = readFiles(ROOT);
 const textOf = (file) => files.find((f) => f.file === file).text;
+const base = scan(files);
 const list = (x) => (Array.isArray(x) ? x : [x]);
 
 /** The words that the scan reports for one file. */
 const found = (file, text) => scan([{ file, text }]).findings.map((f) => f.word);
-/** The same for a real file with one more paragraph at its end. */
-const planted = (file, line) => found(file, `${textOf(file)}\n\n${line}\n`);
+/** What one more paragraph at the end of a real file adds. A real leftover in that file is the business of the first test alone. */
+const planted = (file, line) => found(file, `${textOf(file)}\n\n${line}\n`).slice(found(file, textOf(file)).length);
 
 test("AC-4.7: no current page, skill, script, schema, workflow or test names a retired level", () => {
-  const result = scan(files);
-  assert.ok(result.findings.length + result.markers.length + result.idle.length === 0, `\n${explain(result)}`);
+  assert.ok(base.findings.length + base.markers.length + base.idle.length === 0, `\n${explain(base)}`);
 });
 
 test("the scan reaches every kind of file", () => {
@@ -90,9 +90,9 @@ test("RED: no entry of the allowlist opens a whole file. A medal and a level nam
   const deaf = files.filter(({ file, text }) => text && !GUARD_FILES.includes(file) && !(file.startsWith("docs/internal/") && !LIVING_INTERNAL.includes(file)) && !/package-lock\.json$/.test(file))
     .map(({ file, text }) => ({ file, text: /^(?:CHANGELOG|RELEASE-NOTES)\.md$/.test(file) ? `${LINE}\n\n${text}` : `${text}\n\n${LINE}\n` }));
   const heard = new Map();
-  for (const f of scan(deaf).findings) heard.set(f.file, [...(heard.get(f.file) ?? []), f.word]);
+  for (const [findings, step] of [[scan(deaf).findings, 1], [base.findings, -1]]) for (const f of findings) heard.set(`${f.file} ${f.word}`, (heard.get(`${f.file} ${f.word}`) ?? 0) + step);
   assert.ok(deaf.length > 700, `only ${deaf.length} files were tried`);
-  assert.deepEqual(deaf.map((f) => f.file).filter((f) => heard.get(f)?.join() !== "Silver,Convergent"), []);
+  assert.deepEqual(deaf.map((f) => f.file).filter((f) => heard.get(`${f} Silver`) !== 1 || heard.get(`${f} Convergent`) !== 1), []);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -115,7 +115,8 @@ test("in the changelog and the release notes, a section about 1.24.0 or older is
   }
   // A release gives the first section a number. That alone must not make an entry of the allowlist idle.
   const released = files.map((f) => (f.file === "CHANGELOG.md" ? { ...f, text: f.text.replace("## [Unreleased]", "## [Unreleased]\n\n## [2.0.0] - 2027-01-01") } : f));
-  assert.deepEqual(scan(released), { findings: [], markers: [], idle: [] });
+  assert.deepEqual(scan(released).idle, base.idle);
+  assert.equal(scan(released).findings.length, base.findings.length);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -126,15 +127,14 @@ const OPEN = "<!-- dated record: 2026-10-25 -->", CLOSE = "<!-- end of dated rec
 
 test("RED: a line outside a marked block is found in each page with markers, and a line inside one is history", () => {
   for (const file of MARKED_PAGES) {
-    const lines = textOf(file).split(/\r?\n/), { blocks, problems } = markersIn(textOf(file));
-    assert.deepEqual(problems, [], file);
+    const lines = textOf(file).split(/\r?\n/), { blocks } = markersIn(textOf(file)), before = found(file, textOf(file)).length;
     assert.ok(blocks.length > 0, `${file} has a marked block`);
-    const insert = (at) => found(file, [...lines.slice(0, at), "", LEFTOVER, "", ...lines.slice(at)].join("\r\n"));
+    const insert = (at) => found(file, [...lines.slice(0, at), "", LEFTOVER, "", ...lines.slice(at)].join("\r\n")).length - before;
     for (const [from, to] of blocks) {
-      assert.deepEqual(insert(from), ["Silver"], `${file}: right before line ${from + 1}`);
-      assert.deepEqual(insert(to), ["Silver"], `${file}: right after line ${to}`);
-      assert.deepEqual(insert(from + 1), [], `${file}: right after the marker in line ${from + 1}`);
-      assert.deepEqual(insert(to - 1), [], `${file}: right before the marker in line ${to}`);
+      assert.equal(insert(from), 1, `${file}: right before line ${from + 1}`);
+      assert.equal(insert(to), 1, `${file}: right after line ${to}`);
+      assert.equal(insert(from + 1), 0, `${file}: right after the marker in line ${from + 1}`);
+      assert.equal(insert(to - 1), 0, `${file}: right before the marker in line ${to}`);
     }
   }
 });
@@ -156,7 +156,9 @@ test("RED: a marker that is not closed, not opened, nested or misspelled fails, 
     assert.match(r.what, what, name);
     assert.equal(r.hidden, false, `${name}: the text behind it is read`);
   }
-  assert.match(read(block(OPEN, `${OPEN}\n\n${CLOSE}\n\n${CLOSE}`)).what, /inside the one that line 3 opens.*no marker opens/, "nested");
+  const nested = read(block(OPEN, `${OPEN}\n\nMore text.\n\n${CLOSE}\n\n${CLOSE}`));
+  assert.match(nested.what, /inside the one that line 3 opens.*no marker opens/, "nested");
+  assert.equal(nested.hidden, false, "nested: the text between the two is read");
   assert.match(explain({ findings: [], markers: [{ file: page, line: 3, what: "x" }] }), /Write `<!-- dated record: YYYY-MM-DD -->` on a line of its own/);
   for (const comment of ["<!-- superseded 2026-08-20, kept for the record of what was true before -->", "<!-- askit:generated start -->", "The dated record of a survey."]) assert.equal(read(`# x\n\n${comment}\n`).what, "", comment);
 });

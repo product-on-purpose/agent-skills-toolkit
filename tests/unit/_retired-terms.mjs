@@ -135,7 +135,7 @@ export function markersIn(text) {
     const date = OPEN.exec(line)?.[1];
     if (date && isDate(date)) {
       if (open !== null) problems.push({ line: i + 1, what: `a marker opens a dated record inside the one that line ${open + 1} opens` });
-      else open = i;
+      open = i; // so that a wrong pair hides as little as it can
     } else if (line === CLOSE) {
       if (open === null) problems.push({ line: i + 1, what: "a marker closes a dated record that no marker opens" });
       else blocks.push([open, i + 1]);
