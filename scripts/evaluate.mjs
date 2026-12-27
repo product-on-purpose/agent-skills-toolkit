@@ -476,7 +476,7 @@ function targetHasComponentEntries(target) {
 // disk and APPROXIMATES the check's not-applicable case; it is NOT the module's early-return expression,
 // and the two can diverge. Measured 2026-09-18: `"components": {}` puts G6 in this set while
 // deprecation.mjs does not early-return, and a `.mcp.json` holding `{"mcpServers": {}}` keeps U11 OUT of
-// it while mcp-valid.mjs returns early on `servers.length === 0`. Each line below says what is tested
+// it while mcp-valid.mjs has no server to look at. Each line below says what is tested
 // here, which is the only thing the report can claim.
 //
 // This replaces a FIXED base set of G1, G6 and U11 "whose artifacts are always optional", which was
@@ -492,7 +492,7 @@ export function buildConditional(target) {
   const conditional = new Set();
   // U11 (mcp-valid): no .mcp.json on disk - the module's own docblock says "Conditional: no .mcp.json
   // => not applicable". A PRESENT .mcp.json declaring no servers stays out of this set even though
-  // mcp-valid.mjs returns early on it; see the divergence noted above.
+  // mcp-valid.mjs finds no server in it; see the divergence noted above.
   if (!existsSync(path.join(target, ".mcp.json"))) conditional.add("U11");
   // U12 (mermaid-valid): no fenced mermaid block anywhere, so there is no diagram to parse.
   if (!targetHasMermaidBlocks(target)) conditional.add("U12");

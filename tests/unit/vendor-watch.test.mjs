@@ -309,6 +309,14 @@ const MEANING_REVERSALS = Object.freeze({
   // no longer documents.
   "plugin-agent-skills-preload-cap":
     "The full content of each listed skill is injected into the subagent's context at startup, up to the first 16 distinct names in the list.",
+  // U11 (MCP servers) accepts three shapes because of the next three sentences. Each reversal keeps the words
+  // and takes the permission away.
+  "mcp-file-without-wrapper":
+    "You can no longer omit the mcpServers wrapper: db at the top level of the file is ignored.",
+  "mcp-websocket-servers":
+    "WebSocket servers cannot be configured in .mcp.json, only with claude mcp add-json",
+  "mcp-variable-default":
+    "${VAR:-default}: is not supported. Only the value of VAR expands, and an unset VAR has no default",
 });
 
 test("W2-H3: every quote claim has a reversal recorded, so no fragment can be added unnoticed", () => {

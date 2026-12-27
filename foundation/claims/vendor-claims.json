@@ -39,6 +39,12 @@
       "vendor": "claude-code",
       "url": "https://code.claude.com/docs/en/plugin-evals.md",
       "note": "The guide to plugin evals, sections 'How runs are isolated' and 'Score against the no-plugin baseline'. The first is the vendor page that says no other installed plugin loads in a run, which is the single-plugin scope ADR 0064 (the vendor plugin-eval stance) depends on. Until 2026-12-25 this source was the plugin CLI reference, which is why the id says cli."
+    },
+    {
+      "id": "cc-mcp",
+      "vendor": "claude-code",
+      "url": "https://code.claude.com/docs/en/mcp",
+      "note": "Claude Code's page about MCP servers: the transports, and variables inside .mcp.json. The plugin components page says how a plugin ships the file; this page says what a server entry may hold."
     }
   ],
   "claims": [
@@ -207,6 +213,43 @@
       ],
       "verifiedOn": "2026-12-25",
       "onChange": "RED-WARD if runs stop loading the target plugin, or if the runs without it are no longer the default: the comparison page states both, so correct it before the pin. A change that only rewords the sentence is green-ward: pin the new wording and set the read date."
+    },
+    {
+      "id": "mcp-file-without-wrapper",
+      "kind": "quote",
+      "source": "cc-plugins-components",
+      "claim": "You can also omit the mcpServers wrapper and put db at the top level of the file.",
+      "antecedent": "'db' is the server in the example above the sentence, and 'the file' is the plugin's .mcp.json.",
+      "dependsOn": [
+        "U11 (mcp-valid), which accepts servers at the top level of .mcp.json",
+        "mcpFlatServers in scripts/lib/load-plugin.mjs"
+      ],
+      "verifiedOn": "2026-12-27",
+      "onChange": "ASYMMETRIC. If the vendor drops the shape without the wrapper, U11 passes a file that Claude Code no longer loads. Reporting such a file again is red-ward, because plugins that pass would start to fail, so it needs a new Standard edition with a migration window and never a patch. A change that only rewords the sentence is green-ward: pin the new wording and set the read date."
+    },
+    {
+      "id": "mcp-websocket-servers",
+      "kind": "quote",
+      "source": "cc-mcp",
+      "claim": "Configure WebSocket servers in .mcp.json or with claude mcp add-json",
+      "antecedent": "The example under the sentence sets \"type\": \"ws\" and a wss:// url. The next paragraph lists the fields of such an entry. That list is not pinned, because a new field would not touch U11.",
+      "dependsOn": [
+        "U11 (mcp-valid), which accepts a ws:// or wss:// url on a server of type \"ws\""
+      ],
+      "verifiedOn": "2026-12-27",
+      "onChange": "ASYMMETRIC. If the vendor drops WebSocket servers in .mcp.json, U11 passes a file that Claude Code no longer loads. Reporting such a file again is red-ward, because plugins that pass would start to fail, so it needs a new Standard edition with a migration window and never a patch. A change that only rewords the sentence is green-ward: pin the new wording and set the read date."
+    },
+    {
+      "id": "mcp-variable-default",
+      "kind": "quote",
+      "source": "cc-mcp",
+      "claim": "${VAR:-default}: expands to the value of VAR if VAR is set, or to default if it is unset",
+      "antecedent": "The paragraph above the list names url among the values in which a variable may stand.",
+      "dependsOn": [
+        "U11 (mcp-valid), which reads an address with the defaults of its variables when it does not parse as written"
+      ],
+      "verifiedOn": "2026-12-27",
+      "onChange": "ASYMMETRIC. If the vendor drops defaults for variables in .mcp.json, U11 passes a file that Claude Code no longer loads. Reporting such a file again is red-ward, because plugins that pass would start to fail, so it needs a new Standard edition with a migration window and never a patch. A change that only rewords the sentence is green-ward: pin the new wording and set the read date."
     }
   ]
 }

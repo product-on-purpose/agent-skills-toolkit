@@ -145,6 +145,13 @@ export function loadPlugin(root) {
   const mcpParseError = mcp.parseError;
   // Present + valid JSON but no usable mcpServers object => malformed (mcp-valid fails closed).
   const mcpMalformed = mcpPresent && !mcp.parseError && mcpMap === null;
+  // Claude Code and Codex also load a file that has the servers at the top level, without the wrapper. Those
+  // servers get a list of their own and stay OUT of mcpServers on purpose: S3 (component list) and S6 (manifest
+  // per agent) read mcpServers, so a plugin that switched U11 off would get new errors from them.
+  const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  const mcpFlatServers = mcpMalformed && isObject(mcp.data) && !Object.hasOwn(mcp.data, "mcpServers")
+    ? Object.entries(mcp.data).map(([name, def]) => ({ name, def }))
+    : null;
 
-  return { root, library, agentsMdPath, skills, subagents, agentDocs, commands, workflows, claudeManifest: claude.data, codexManifest: codex.data, claudeManifestParseError: claude.parseError, codexManifestParseError: codex.parseError, mcpServers, mcpPath, mcpParseError, mcpMalformed };
+  return { root, library, agentsMdPath, skills, subagents, agentDocs, commands, workflows, claudeManifest: claude.data, codexManifest: codex.data, claudeManifestParseError: claude.parseError, codexManifestParseError: codex.parseError, mcpServers, mcpFlatServers, mcpPath, mcpParseError, mcpMalformed };
 }
