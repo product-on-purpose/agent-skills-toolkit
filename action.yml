@@ -167,7 +167,10 @@ runs:
         GATE_EXIT=$?
         set -e
 
-        node "$ACTION_PATH/scripts/gha-action-outputs.mjs" "$RUNNER_TEMP/askit-gate.json" >> "$GITHUB_OUTPUT"
+        # The bridge gets the exit code too, because a check that refused its arguments (an unknown profile, a
+        # path that is not a folder) wrote no report. It then sets result=could-not-run and exits 1, which ends
+        # this step here, also with fail-on-error: false: nothing was checked.
+        node "$ACTION_PATH/scripts/gha-action-outputs.mjs" "$RUNNER_TEMP/askit-gate.json" "$GATE_EXIT" >> "$GITHUB_OUTPUT"
 
         if [ "$ASKIT_ANNOTATIONS" = "true" ]; then
           node "$ACTION_PATH/scripts/check.mjs" "$ASKIT_PATH" "${FLAGS[@]}" --gha || true
