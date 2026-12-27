@@ -384,6 +384,14 @@ test("NEGATIVE: a group gaining an unknown component type is reported, and the m
   assert.match(findings[0], /add an alias plus a matrix row/);
 });
 
+test("a component bullet that contains the word obligation does not end the group", () => {
+  const std = STANDARD_TEXT.replace(HEADING_2_2, `${HEADING_2_2}\n- connectors, an obligation of the vendor.`);
+  assert.notEqual(std, STANDARD_TEXT);
+  const tokens = parseGroupTokens(std)["2.2"];
+  assert.ok(tokens.includes("connectors"), "the planted bullet itself is read");
+  assert.ok(tokens.includes("subagents"), "the bullets below it are still read");
+});
+
 test("NEGATIVE: a component type taken out of a group is reported, one at a time", () => {
   // One type from each group. The floors do not see this: every group still has at least three tokens.
   for (const [from, to, alias] of [

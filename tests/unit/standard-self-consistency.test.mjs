@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECKS, ruleKind } from "../../scripts/lib/registry.mjs";
+import { ruleRecords } from "../../scripts/gen-rules.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const STANDARD = readFileSync(path.join(REPO, "STANDARD.md"), "utf8");
@@ -70,6 +71,16 @@ test("sec 2.5 and 2.6 list exactly the core rules and the house rules of the reg
   const kind = (k) => CHECKS.map((c) => c.meta.reqId).filter((r) => ruleKind(r) === k).sort();
   assert.deepEqual(rows("2.5"), kind("core"));
   assert.deepEqual(rows("2.6"), kind("house"));
+});
+
+test("the last column of sec 2.5 gives each core rule the severity that the core rules use", () => {
+  const lines = section("2.5").split("\n").filter((l) => /^\| `[USG]\d+`/.test(l));
+  const stated = lines.map((l) => [l.match(/^\| `([USG]\d+)`/)[1], l.trim().split("|").at(-2).trim()]);
+  const core = new Map(ruleRecords().filter((r) => !r.house).map((r) => [r.reqId, r.underCore]));
+  assert.equal(stated.length, core.size, "one row for each core rule");
+  for (const [id, cell] of stated) {
+    assert.match(cell, core.get(id) === "warn" ? /^a warning\b/ : /^an error\b/, `${id} is "${core.get(id)}" under the core rules, and its row says "${cell}"`);
+  }
 });
 
 test("sec 4.2 names every rule once, in the list of its own kind", () => {
