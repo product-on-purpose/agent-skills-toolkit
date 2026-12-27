@@ -13,9 +13,9 @@
     "gen": "node scripts/gen-docs-site.mjs"
   },
   "dependencies": {
-    "@astrojs/starlight": "~0.43.1",
-    "astro": "^7.4.12",
-    "astro-mermaid": "~2.2.0",
-    "sharp": "^0.35.5"
+    "@astrojs/starlight": "~0.43.4",
+    "astro": "^7.5.3",
+    "astro-mermaid": "~2.2.2",
+    "sharp": "^0.35.6"
   }
 }
