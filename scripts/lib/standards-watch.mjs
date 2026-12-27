@@ -280,7 +280,11 @@ export function refuseUnknownRules(pin, index = reqIdIndex(), label = PIN_REL) {
   const lists = pin.artifacts.map((a) => [`artifacts "${a.path}"`, a.touches]);
   for (const [part, map] of entries(pin.touches, "touches")) {
     if (!TOUCHES_PARTS.includes(part)) refuse(`${label}: touches has a part "${part}" that nothing reads. The parts are ${TOUCHES_PARTS.join(", ")}`, "bad-pin");
-    for (const [subject, list] of entries(map, `touches.${part}`)) lists.push([`touches.${part} "${subject}"`, list]);
+    for (const [subject, list] of entries(map, `touches.${part}`)) {
+      const heading = HEADING_RE.exec(subject);
+      if (part === "sections" && `${heading?.[1]} ${heading?.[2]}` !== subject) refuse(`${label}: touches.sections "${subject}" is no heading as the specification writes it, such as "## Directory structure"`, "bad-pin");
+      lists.push([`touches.${part} "${subject}"`, list]);
+    }
   }
   for (const [where, list] of lists) {
     if (list === undefined) continue;

@@ -273,7 +273,7 @@ test("a pin that names an unknown rule is refused, wherever it stands and althou
   text99.touches.fields.name = "U3";
   assert.throws(() => refuseUnknownRules(text99), (e) => e.code === "bad-pin" && /touches\.fields "name" must be a list of rule IDs/.test(e.message));
   // A container of the wrong kind has no entries to look at, so it has to be refused by itself.
-  for (const [touches, says] of [[null, "touches must be an object"], [42, "touches must be an object"], [["U3"], "touches must be an object"], [{ fields: null }, "touches.fields must be an object"], [{ sections: true }, "touches.sections must be an object"], [{ field: { name: ["U3"] } }, 'touches has a part "field" that nothing reads']]) {
+  for (const [touches, says] of [[null, "touches must be an object"], [42, "touches must be an object"], [["U3"], "touches must be an object"], [{ fields: null }, "touches.fields must be an object"], [{ sections: true }, "touches.sections must be an object"], [{ field: { name: ["U3"] } }, 'touches has a part "field" that nothing reads'], [{ sections: { "Directory structure": ["U2"] } }, 'touches.sections "Directory structure" is no heading'], [{ sections: { "##  Directory structure": ["U2"] } }, "is no heading"]]) {
     assert.throws(() => refuseUnknownRules({ ...same, touches }), (e) => e.code === "bad-pin" && e.message.includes(says), JSON.stringify(touches));
   }
   refuseUnknownRules({ ...same, touches: undefined });

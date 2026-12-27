@@ -120,7 +120,7 @@ export const RULE_TEXT = Object.freeze({
     name: "header placement", finding: "error", standard: ["3.7"],
     checks: "Governance keys such as `version` sit under `metadata` in a skill's header.",
     looksAt: "The rule looks for these keys outside `metadata` in the header of every skill: `version`, `updated`, `audience`, `category`, `agent-targets`, `status`, `deprecated-by`, `remove-in` and `chain`. It says nothing about any other key, such as `verified-against`. It does not read the headers of commands and subagents.",
-    fix: "Move the key under `metadata`. If `metadata` already has a value for it, remove the one outside. An empty `chain` under `metadata` is no value, and the one outside still counts. Move that one before you remove it.",
+    fix: "Move the key under `metadata`. If `metadata` already has a value for it, remove the one outside. A `chain:` with nothing after it, or with `null`, is no value: the one outside still counts, so move that one before you remove it. An empty list, `[]`, is a value.",
   },
   S1: {
     name: "agent targets", finding: "error", standard: ["2.2", "5.1"],
@@ -143,8 +143,8 @@ export const RULE_TEXT = Object.freeze({
   S4: {
     name: "agent chains", finding: "error", standard: ["3.6"],
     checks: "Every call that a component declares is permitted, and the contract names only components that exist.",
-    looksAt: "The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. It takes the `chain` under `metadata`, or the one outside if that is missing or empty. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow. The file can name only skills and subagents: the rule reports a workflow or a command in it as missing, even if it exists.",
-    fix: "If a header names a component that does not exist, correct the header first. Then add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone, or that names a workflow or a command. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.",
+    looksAt: "The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. It takes the `chain` under `metadata`. If that is missing or has nothing after the colon, it takes the one outside. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow. The file can name only skills and subagents: the rule reports a workflow or a command in it as missing, even if it exists.",
+    fix: "If a header names something that is no skill and no subagent, correct the header first. For a command, name the skill that the command runs. Then add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone, or that names a workflow or a command. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.",
   },
   S5: {
     name: "workflow steps", finding: "error", standard: ["3.4"],
@@ -156,7 +156,7 @@ export const RULE_TEXT = Object.freeze({
     name: "manifest per agent", finding: "error", standard: ["2.2", "3.9"],
     checks: "Every supported agent has its own manifest file. It needs `agent-targets` (S1).",
     looksAt: 'The rule looks for `.claude-plugin/plugin.json` when `agent-targets` names `claude`, and for `.codex-plugin/plugin.json` when it names `codex`. If `.mcp.json` has a server, each of these files also needs `"mcpServers": "./.mcp.json"`. The rule does not check the format of any other component.',
-    fix: "Run `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`. The command writes nothing when a native manifest holds a value that it would lose. If that value is a list of servers in `mcpServers`, move the servers into `.mcp.json` and write `\"./.mcp.json\"` in their place by hand. For another field, see U8 (manifests agree).",
+    fix: "Run `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`. The command writes nothing when a native manifest holds a value that it would lose. If the finding is about the servers, write `\"mcpServers\": \"./.mcp.json\"` into that native manifest by hand. Move servers that stand there into `.mcp.json` first, and list them in `library.json` if S3 (component list) is on.",
   },
   S7: {
     name: "command mapping", finding: "error", standard: ["3.2"],
