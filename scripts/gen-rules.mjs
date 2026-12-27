@@ -152,7 +152,7 @@ A result covers the rules that ran and nothing else. It says how many house rule
 
 ## Plugins that still declare a tier
 
-Tiers (Bronze, Silver and Gold) are retired. Version 1.24.0 is the last one that checks a plugin against its \`tier\`. Version 2.0.0 and later ignore the field: it switches no rule on, and it holds no error back. The check says so in one line when it finds the field. [Drop the tier](../how-to/drop-the-tier.md) shows how to move, and [ADR 0067 (retire the tiers)](../internal/decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md) says why.
+Tiers (Bronze, Silver and Gold) are retired. Version 1.24.0 is the last one that checks a plugin against its \`tier\`. Version 2.0.0 and later choose no rules by the field: it switches no rule on, and it holds no error of the plugin back. It has one effect left, on some mistakes in \`askit.config.json\` ([Gate configuration](gate-config.md)). The check says so in one line when it finds the field. [Drop the tier](../how-to/drop-the-tier.md) shows how to move, and [ADR 0067 (retire the tiers)](../internal/decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md) says why.
 `;
 }
 

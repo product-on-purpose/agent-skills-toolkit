@@ -15,16 +15,16 @@ Every result covers less than it may seem to. *A result covers the rules that ra
 
 Find the lines that fit your plugin.
 
-- **Nothing changes for you if all three of these are true.** Your `library.json` has no `tier`. You do not check a marketplace. No script or workflow of yours reads a report of this toolkit. The same rules run as in 1.24.0, and you have nothing to do.
+- **Nothing changes for you if all three of these are true.** Your `library.json` has no `tier`. You do not check a marketplace. No script or workflow of yours reads a report of this toolkit, runs one of its commands about tiers (`tier-report`, `evaluate --target-tier`, `evaluate --report=migration`), or gives `--mode` or `--profile` more than once. The same rules run as in 1.24.0, and you have nothing to do.
 - **Your `library.json` has a `tier`.** The house rules of that tier do not run any more. Do these four things, in this order:
   1. Run `npx agent-skills-toolkit@2.0.0 check .` and read the warnings about `askit.config.json`. Correct each setting that it names.
-  2. Decide which house rules you want to keep, and name them in `askit.config.json`. To keep all of them, write `"profile": "house"`.
+  2. Decide which house rules you want to keep, and name them in `askit.config.json`. If your tier was the highest one, `advanced`, you can write `"profile": "house"` to keep all of them. With a lower tier, name the rules one by one. That profile runs all 22 house rules, also those that your tier never asked for, and their errors count.
   3. Take the `tier` out of `library.json`.
-  4. If your plugin has an `INDEX.md` or a `manifest.generated.json` that names the tier, generate it again.
+  4. If your plugin has a `manifest.generated.json`, or an `INDEX.md` that says at its top that `gen-index` generated it, generate the file again. Correct an `INDEX.md` that you wrote yourself by hand, because the command replaces the whole file.
 
   [Drop the tier](docs/how-to/drop-the-tier.md) shows each step. You can also do all of this before you update.
 - **You check a marketplace.** The result has new words, a member can make a marketplace fail that passed before, and one exit code changed. The next section and the tables below say how.
-- **Your check failed with 1.24.0 and passes now.** That does not mean that the plugin was repaired. The rule that failed it may be a house rule that no longer runs. Step 2 above brings it back.
+- **Your check failed with 1.24.0 and passes now.** That does not mean that the plugin was repaired. The rule that failed it may be a house rule that no longer runs. Step 2 above brings it back. Or it may be U4 (a skill's name equals the name of its folder). U4 is a core rule and still runs, but it only warns now, also for a plugin with a `tier`. To let it fail the check as before, write `"U4": "error"` under `rules` in `askit.config.json`.
 - **A workflow of yours reads the output `tier` of the GitHub Action.** Read `result` in its place. GitHub does not report an error for an output that is gone. It gives you an empty text, so search your workflows for `outputs.tier`.
 - **A script of yours runs `tier-report`, or reads a JSON report.** Look up each name under "What was removed" below.
 - **Your CI generates `INDEX.md` or `manifest.generated.json` again and compares it with the committed file.** If the file names a tier, generate it once with this version. Commit it in the same change that moves to this version.
@@ -36,13 +36,14 @@ This can happen to two kinds of plugin. Both have a `tier` in `library.json`.
 1. **The plugin has a low tier and also asks for house rules above it.** An example is a plugin with the lowest tier that switches on G5 (release notes) as an error. Another example is such a plugin with `"profile": "house"`. Version 1.24.0 did not count those errors, and it said how many would start to count. They count now, and the check exits with 1. Repair what the rule found, or set the rule to `"warn"` or `"off"`.
 2. **The plugin has a setting in `askit.config.json` that the check cannot use.** Examples are a rule ID or a severity that does not exist, an unknown profile, and a waiver that names no rule. Version 1.24.0 printed a warning and went on. This version stops with exit code 2 and names the setting. Correct or remove it.
 
-**The same two cases reach a marketplace through its members.** When you run `evaluate` on the folder of a marketplace, one member of either kind makes the whole marketplace fail with exit code 1. Version 1.24.0 did not show the warning about a member's setting in the marketplace report. You may see it now for the first time. A marketplace also exits with 2, and no longer with 1, when none of its members could be found on your machine.
+**The same two cases reach a marketplace through its members.** When you run `evaluate` on the folder of a marketplace, one member of either kind makes the whole marketplace fail with exit code 1. The marketplace report of version 1.24.0 showed neither the warning about a member's setting nor the number of errors that would start to count. So you may see both cases now for the first time. A marketplace also exits with 2, and no longer with 1, when none of its members could be found on your machine and its catalogue has no error. An entry whose local folder does not exist is such an error, and still gives 1.
 
 **A CI step can also fail for a reason that is not in the plugin:**
 
 - It runs `tier-report`, `evaluate --target-tier` or `evaluate --report=migration`. All three exit with 2 and name the command to use.
+- It runs the check with `--profile house` or `--profile askit-library`, or the GitHub Action with such a `profile`, on a plugin with a low `tier`. This is the first case above, asked for on the command line. The errors above the tier count now, and the check exits with 1.
 - It generates `INDEX.md` or `manifest.generated.json` again and compares, as described above. This happens once.
-- It gives `--mode` or `--profile` twice, and the first one has no value. The check stops with exit code 2. It used to run with other options than you meant.
+- It gives `--mode` or `--profile` more than once. If one of the values is missing or wrong, the check stops with exit code 2. It used to run with other options than you meant. If all values are right, `evaluate` now uses the last one, as `check` does. So other rules can run, and the result can change **in both directions**: a check that failed before can pass. Give each option once.
 
 ### Settings that 1.24.0 ignored without a word
 
@@ -76,6 +77,8 @@ Version 1.24.0 stays available and keeps working. If a check runs in more than o
 The [table under Compatibility in the changelog](CHANGELOG.md#compatibility) also says what an old script sees in each case.
 
 **Commands and options**
+
+For a plugin with a `tier`, `tier-report` ended with exit code 0 whatever it found. `check` ends with 1 for a failure and with 2 when it could not run. A step that only makes a report has to allow that, or it stops before the report is used.
 
 | Removed | Use this |
 |---|---|
@@ -121,7 +124,7 @@ One field kept its name and changed its meaning. `summary.errors` in `evaluate -
 |---|---|
 | `askit/aboveDeclaredTier` on a result | Nothing. A rule that runs now reports an error or a warning. A rule that does not run reports nothing |
 | `declaredTier` on a run | `result` and `verdict` on the same run |
-| `tier` on a rule | `provenance` on the same rule. The value `house` marks a house rule |
+| `tier` on a rule | `provenance` on the same rule. The value `house` marks a house rule. Leave out the entries with `advisory: true`, which are no rules |
 
 GitHub may show some alerts as closed after the update, because their house rules no longer run. Some alerts of a plugin with a `tier` may appear once as closed and once as new.
 
@@ -131,7 +134,8 @@ GitHub may show some alerts as closed after the update, because their house rule
 |---|---|
 | The export `agent-skills-toolkit/tier-report`, with `computeTierReport` and `humanLine` | `evaluate()` from `agent-skills-toolkit/evaluate`, and there `result` and `verdict` |
 | `sectionFindings` | `printableFindings`, which returns one list |
-| The tier as the second argument of `gateExitFromFindings`, `standardDebtLine` and `format` | Call them with the findings only |
+| The tier as the second argument of `gateExitFromFindings` | `runGate(<path>).exitCode`. Do not give the raw findings to `gateExitFromFindings`: it counts the errors of every rule, also of those that are not switched on |
+| The tier as the second argument of `standardDebtLine` and `format` | Call them with the findings only |
 | `heldBackByTier` in what `runGate()` returns | Nothing. No error is held back by a tier any more |
 
 **Files that some scripts use by their path.** Files below `scripts/lib/` are internal, and any version may change them.

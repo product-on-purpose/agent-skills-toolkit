@@ -7,7 +7,7 @@ level: beginner
 
 # How to drop the tier
 
-Tiers are retired. Version 1.24.0 was the last one that read the `tier` in `library.json`. Version 2.0.0 and later do not choose rules by it: they run the 13 core rules, and the house rules your plugin asks for. This page moves a plugin over in four steps. It takes about ten minutes.
+Tiers are retired. Version 1.24.0 was the last one that chose rules by the `tier` in `library.json`. Version 2.0.0 and later do not choose rules by it: they run the 13 core rules, and the house rules your plugin asks for. This page moves a plugin over in four steps. It takes about ten minutes.
 
 **If your check changed when you updated,** one of these four things happened:
 
@@ -53,7 +53,7 @@ If a teammate still runs version 1.23.0 or older, write `"profile": "plain-plugi
 - Delete `tier` from the `metadata` block of your components, if they have it.
 - Correct every setting in `askit.config.json` that the check warns about. While the `tier` was there, some mistakes got only a warning, and 1.24.0 says nothing about a few of them, such as a misspelled key. Without it, they stop the run with exit code 2.
 - Leave `standard` as it is, or raise it on purpose. The check does not need a newer edition to work without a tier. An old edition can hold findings back, and then the check prints a line that starts with `Standard debt`. Those findings fail the check once you raise `standard`, so fix them first.
-- Regenerate the files that repeat the tier or the edition, if your plugin has them:
+- Regenerate the files that repeat the tier or the edition, if your plugin has them. `gen-index` replaces the whole `INDEX.md`. If yours does not say at its top that `gen-index` generated it, somebody wrote it by hand: correct the line about the tier yourself, and leave out that command.
 
 ```bash
 npx agent-skills-toolkit gen-index . --write                      # INDEX.md
