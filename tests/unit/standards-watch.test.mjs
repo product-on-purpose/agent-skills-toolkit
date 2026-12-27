@@ -414,12 +414,24 @@ test("reqIdIndex refuses if the reference table it reads is not there", () => {
 
 test("the ADR draft is a Proposed MADR skeleton with the judgment left to a human", () => {
   const text = spec({ fields: [...BASE_FIELDS, { field: "schema-version", required: "Yes", constraints: "Must be 1." }] });
-  const adr = renderAdrDraft(buildReport({ root: REPO_ROOT, pin: PIN, observed: asObserved(text) }), { number: "0099" });
+  const report = buildReport({ root: REPO_ROOT, pin: PIN, observed: asObserved(text) });
+  const adr = renderAdrDraft(report, { number: "0099" });
   assert.match(adr, /^# 0099 - /);
   assert.match(adr, /^## TL;DR$/m, "docs-presence (G10) requires every ADR to carry a TL;DR");
   assert.match(adr, /- \*\*Status:\*\* Proposed$/m);
   assert.match(adr, /sec 7\.7/, "the burndown policy must be named in the draft");
   assert.match(adr, /field-added/);
+  // The draft quotes sec 6, so it must say what sec 6 says today.
+  const rule = "the core rules that rest on it MUST track";
+  assert.ok(readFileSync(path.join(REPO_ROOT, "STANDARD.md"), "utf8").includes(rule), "sec 6 was reworded: reword the draft with it");
+  // The title has a second form, for a report that has nothing material.
+  assert.ok(report.material.length > 0);
+  const quiet = renderAdrDraft({ ...report, material: [] }, { number: "0099" });
+  assert.match(quiet, /^# 0099 - assess /);
+  for (const draft of [adr, quiet]) {
+    assert.ok(draft.includes(rule));
+    assert.doesNotMatch(draft, /\btiers?\b/i, "tiers are retired (ADR 0067)");
+  }
   const todo = (adr.match(/TO BE COMPLETED/g) ?? []).length;
   assert.ok(todo >= 4, `expected the judgment sections to be left explicitly open, found ${todo}`);
 });

@@ -27,6 +27,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The messages of nine house rules no longer name a tier.** A waiver that quotes the old words still works. The SARIF fingerprint of such a finding changes for a plugin that declares a tier, so a code-scanning tool may show it once as closed and once as new.
 - **U18 (the size of a command file) reads "not applicable" for a plugin that has a `tier` and no Codex target.** It read "pass", although nothing was checked. The result of the plugin does not change.
 - **U1 (library.json) does not look at `tier`, and S8 (the manifest mirrors the components) does not compare a component's `tier`.**
+- **`STANDARD.md` describes core rules and house rules, and no tiers.** A plugin conforms to the Standard when its `library.json` pins an edition and no core rule reports an error at that edition. This asks for less than Bronze did. U1 (library manifest), U2 (root agent guide), U5 (description score) and U16 (header placement) are house rules, and U4 (name matches folder) only warns.
+- **The Standard gets no new rule and no stricter one, and the 35 rules keep their IDs.** A sentence that only a house rule checks binds a plugin that switches that rule on, and no other plugin. A sentence that no rule checks keeps its words. The section numbers stay, so a link or a waiver that quotes one still works.
+- **`agent-targets`, `prefix` and `components` are optional fields of `library.json`.** The Standard asked for all three from Silver up. Each one is required now only with its own rule: S1 (agent targets), S2 (name prefix) and S3 (component list).
+- **U16 (header placement) does not report a `tier` at the top of a skill's header any more.** It told the author to move the field under `metadata`, where nothing reads it either. Take the field out.
+- **The page [Standard-to-check coverage](docs/reference/standard-coverage.md) says for every MUST whether a core rule or a house rule checks it, or why no rule does.** It also corrects rows that claimed too much. For example, no rule reads the header of a subagent, and no rule reports two components with the same name.
 
 ### Fixed
 

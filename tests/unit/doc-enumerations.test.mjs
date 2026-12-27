@@ -56,6 +56,17 @@ test("a stale count is reported with BOTH numbers, not just a complaint", () => 
   assert.match(msg, /16/);
 });
 
+test("a message names the letters and never a tier (ADR 0067)", () => {
+  const lines = [...stale.map(([, line]) => line), "The checks are S1-S4 and S5-S7.", "The 9 checks are `G1-G10`."];
+  for (const line of lines) {
+    const msg = scanLine(line);
+    assert.notEqual(msg, null, line);
+    assert.doesNotMatch(msg, /universal|convergent|advanced|bronze|silver|gold|\btier/i, msg);
+  }
+  assert.match(scanLine(lines.at(-2)), /the set of S rules is stale: names S1,2,3,4,5,6,7, registry ships S1,2,3,4,5,6,7,8/);
+  assert.match(scanLine(lines.at(-1)), /the count of G rules is stale: claims 9, registry ships 10/);
+});
+
 test("the tree it guards is currently clean", () => {
   assert.deepEqual(findStaleEnumerations("."), []);
 });

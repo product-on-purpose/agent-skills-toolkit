@@ -3,8 +3,8 @@
 // what-it-does: flags a top-level SKILL.md frontmatter key outside the Skills API's six-field
 //               whitelist. A key nested under `metadata` is always allowed, because the whitelist
 //               governs the TOP LEVEL only.
-// why:          STANDARD.md sec 3.1 and sec 6 claim the Universal tier is "portable across Claude
-//               Code and Codex unchanged". claude.ai and the Skills API hard-reject any top-level
+// why:          STANDARD.md sec 3.1 says that the same SKILL.md runs on Claude Code and Codex
+//               unchanged. claude.ai and the Skills API hard-reject any top-level
 //               SKILL.md key outside their six-field spec, with no warning - a skill that passes this
 //               toolkit's gate can still fail the moment it is uploaded there. This is an ADVISORY
 //               finding (never a gate failure) because Claude Code itself accepts every one of those

@@ -2,7 +2,7 @@ name: standards-watch
 
 # Re-verify, on a schedule, the UPSTREAM standard this repository pins itself against.
 #
-# STANDARD.md sec 6 obliges the Universal tier to track agentskills.io. `npm run standards-watch` has
+# STANDARD.md sec 6 obliges sec 3.1 and the core rules on it to track agentskills.io. `npm run standards-watch` has
 # existed and worked for several releases, and nothing ran it: no schedule, no workflow, no release
 # gate, and one row on the roadmap as the only surface that remembered it existed. Its twin,
 # `vendor-watch`, has had a monthly cron since v1.14.0. RS-F3 (schedule standards-watch the way

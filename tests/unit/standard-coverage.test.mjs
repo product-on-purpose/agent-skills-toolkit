@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { buildRows, render, readCommitted, extractMusts, ADR_0059_CLAUSES, PAGE } from "../../scripts/gen-standard-coverage.mjs";
+import { buildRows, render, readCommitted, extractMusts, ruleSetOf, ADR_0059_CLAUSES, PAGE, STATED_REASON } from "../../scripts/gen-standard-coverage.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const norm = (s) => String(s).replace(/\r\n/g, "\n");
@@ -46,7 +46,29 @@ test("all seven of ADR 0059's ruled clauses are carried by a row", () => {
   assert.equal(carried.size, ADR_0059_CLAUSES.length);
 });
 
-// --- RED: the guard shown failing, three ways ---------------------------------------------------
+test("AC-4.10: every MUST leads to a core rule, a house rule, or a stated reason why no rule checks it", () => {
+  const { rows } = buildRows(ROOT);
+  assert.ok(rows.length > 100, `only ${rows.length} rows`);
+  for (const r of rows) {
+    if (r.ruleSet === "-") {
+      assert.ok(STATED_REASON.includes(r.disposition), `${r.key}: "${r.disposition}" names no rule and is no stated reason`);
+      assert.ok(r.note.length > 20, `${r.key}: the reason is missing`);
+    } else {
+      assert.ok(["core", "house", "core and house"].includes(r.ruleSet), `${r.key}: ${r.ruleSet}`);
+      assert.ok(r.reqIds.length > 0, r.key);
+    }
+  }
+  for (const set of ["core", "house", "core and house", "-"]) assert.ok(rows.some((r) => r.ruleSet === set), `no row reads "${set}", so this test is not reaching one kind`);
+});
+
+test("the rule set comes from the registry, for one kind, for both and for none", () => {
+  assert.equal(ruleSetOf(["U6"]), "core");
+  assert.equal(ruleSetOf(["S3", "U5"]), "house");
+  assert.equal(ruleSetOf(["S3", "U13"]), "core and house");
+  assert.equal(ruleSetOf([]), "-");
+});
+
+// --- RED: the guard shown failing ---------------------------------------------------------------
 // "A guard that cannot be shown failing is not a guard." Each case restores the defect the guard
 // exists to catch and asserts the guard reports it.
 
@@ -57,6 +79,20 @@ test("RED: a new MUST written into STANDARD.md with no disposition is reported U
     assert.ok(problems.some((p) => p.startsWith("UNMAPPED MUST")), `expected an UNMAPPED problem, got:\n${problems.join("\n")}`);
     assert.throws(() => render(dir), /UNMAPPED MUST/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("RED: a MUST that hides in a table cell, before a list, or behind the word CI is reported too", () => {
+  for (const planted of [
+    "| `field` | OPTIONAL | Tooling MUST flag a value that nobody expected. |",
+    "A plugin with a widget MUST:\n- paint it blue.",
+    "The CI configuration MUST paint every widget blue.",
+  ]) {
+    const dir = tempRoot((s) => s + `\n### 99. A section added by a test\n${planted}\n`);
+    try {
+      const { problems } = buildRows(dir);
+      assert.equal(problems.filter((p) => p.startsWith("UNMAPPED MUST")).length, 1, `${planted}\n${problems.join("\n")}`);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
 });
 
 test("RED: a clause deleted from STANDARD.md makes its mapping STALE", () => {

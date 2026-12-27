@@ -20,10 +20,10 @@ export const PAGE = "docs/reference/rules.md";
  * tests/unit/gen-rules.test.mjs compares it with what the check really emits. `also` names an exception.
  */
 export const RULE_TEXT = Object.freeze({
-  U3: { name: "valid header", checks: "Every component's header parses and has a name and a description within the length limit.", finding: "error" },
-  U4: { name: "name matches folder", checks: "A component's name equals its folder name.", finding: "error" },
+  U3: { name: "valid header", checks: "Every skill's header parses and has a valid name and a description within the length limit.", finding: "error" },
+  U4: { name: "name matches folder", checks: "A skill's name equals its folder name.", finding: "error" },
   U6: { name: "links resolve", checks: "Every link to a reference file points to a file that exists.", finding: "error" },
-  U7: { name: "body length", checks: "A component's body stays under the instruction budget.", finding: "warn" },
+  U7: { name: "body length", checks: "A skill's body stays under the instruction budget.", finding: "warn" },
   U8: { name: "manifests agree", checks: "`library.json` and the native manifests can be read, and carry the same name and version.", finding: "error", also: "A name that differs only warns." },
   U9: { name: "package version", checks: "`package.json` and `library.json` carry the same version.", finding: "error" },
   U11: { name: "MCP servers", checks: "Every MCP server definition is well formed and contains no secret.", finding: "error" },
@@ -36,7 +36,7 @@ export const RULE_TEXT = Object.freeze({
   U1: { name: "library manifest", checks: "`library.json` exists and has a name, a version, a description and a Standard edition.", finding: "error" },
   U2: { name: "root agent guide", checks: "A root `AGENTS.md` exists.", finding: "error", also: "A plugin with no skills only warns." },
   U5: { name: "description score", checks: "A skill description says what the skill does and when to use it, by this toolkit's own score.", finding: "warn" },
-  U16: { name: "header placement", checks: "Governance keys such as `version` sit under `metadata` in the header.", finding: "error" },
+  U16: { name: "header placement", checks: "Governance keys such as `version` sit under `metadata` in a skill's header.", finding: "error" },
   S1: { name: "agent targets", checks: "`library.json` names the agents the plugin supports.", finding: "error" },
   S2: { name: "name prefix", checks: "`library.json` declares a name prefix, and every component carries it.", finding: "error" },
   S3: { name: "component list", checks: "The component list in `library.json` matches the files on disk.", finding: "error" },

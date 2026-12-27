@@ -2,7 +2,7 @@
 // what-it-does: reads the upstream pin, extracts a structural surface from the fetched agentskills.io
 //               specification, classifies each delta as material / review / cosmetic, resolves the
 //               reqIds a delta touches, and renders the report, the ADR skeleton, and a proposed re-pin
-// why:          sec 6 says the Universal tier MUST track agentskills.io, but nothing pinned the upstream,
+// why:          sec 6 says that sec 3.1 and the core rules on it MUST track agentskills.io, but nothing pinned the upstream,
 //               so "has the spec changed" was unanswerable; this makes the detection half deterministic
 //               and, deliberately, write-incapable, so a watcher can propose but never amend the Standard
 // used-by:      scripts/standards-watch.mjs (the CLI) and skills/askit-standards-watch; covered by
@@ -502,14 +502,14 @@ export function renderReport(report) {
 export function renderAdrDraft(report, { number = "NNNN", date = report.generatedAt } = {}) {
   const deltas = [...report.material, ...report.review];
   const title = report.material.length > 0
-    ? "track the agentskills.io upstream change in the Universal tier"
-    : "assess the agentskills.io upstream change against the Universal tier";
+    ? "track the agentskills.io upstream change in sec 3.1 and the core rules that rest on it"
+    : "assess the agentskills.io upstream change against sec 3.1 and the core rules that rest on it";
   const L = [];
   L.push(`# ${number} - ${title}`);
   L.push("");
   L.push("## TL;DR");
-  L.push("- **Decision:** TO BE COMPLETED - what the Universal tier does about the upstream change.");
-  L.push(`- **Why:** STANDARD.md sec 6 requires the Universal tier to track agentskills.io; ${report.material.length} material and ${report.review.length} review-level deltas were detected against the pin verified ${report.pinnedAt?.date ?? "(unrecorded)"}.`);
+  L.push("- **Decision:** TO BE COMPLETED - what sec 3.1 and the core rules that rest on it do about the upstream change.");
+  L.push(`- **Why:** STANDARD.md sec 6 requires sec 3.1 and the core rules that rest on it to track agentskills.io; ${report.material.length} material and ${report.review.length} review-level deltas were detected against the pin verified ${report.pinnedAt?.date ?? "(unrecorded)"}.`);
   L.push("- **Status:** Proposed.");
   L.push("");
   L.push("- **Status:** Proposed");
@@ -518,7 +518,7 @@ export function renderAdrDraft(report, { number = "NNNN", date = report.generate
   L.push("");
   L.push("## Context and problem statement");
   L.push("");
-  L.push(`STANDARD.md sec 6 states, normatively, that where agentskills.io evolves the Universal tier MUST track it. \`${PIN_REL}\` pins the upstream revision the Universal tier is written against. A watch run on ${report.generatedAt} found the pin out of date.`);
+  L.push(`STANDARD.md sec 6 states, normatively, that where agentskills.io evolves, sec 3.1 and the core rules that rest on it MUST track it. \`${PIN_REL}\` pins the upstream revision that they are written against. A watch run on ${report.generatedAt} found the pin out of date.`);
   L.push("");
   L.push("Watched artifacts:");
   L.push("");
@@ -540,9 +540,9 @@ export function renderAdrDraft(report, { number = "NNNN", date = report.generate
   L.push("");
   L.push("## Decision drivers");
   L.push("");
-  L.push("- sec 6: the Universal tier MUST track agentskills.io; higher tiers stay this Standard's domain.");
+  L.push("- sec 6: sec 3.1 and the core rules that rest on it MUST track agentskills.io; the rest stays this Standard's domain.");
   L.push("- sec 7.7: a new or tightened requirement ships as a `warn` for one Standard MINOR, then becomes an `error`. A relaxation is always safe and needs no burndown.");
-  L.push("- The Universal tier is the portability floor: a requirement that upstream does not impose does not belong in it.");
+  L.push("- Skills are the portable base of a plugin: a requirement that upstream does not impose does not belong in the core rules for them.");
   L.push("");
   L.push("## Considered options");
   L.push("");

@@ -45,7 +45,7 @@ test("a top-level key that is ALSO nested gets the OTHER message, because it is 
 });
 
 test("a correctly nested key reports nothing", () => {
-  assert.deepEqual(check(ctxOf({ name: "demo", metadata: { version: "0.1.0", tier: "universal" } })), []);
+  assert.deepEqual(check(ctxOf({ name: "demo", metadata: { version: "0.1.0", audience: "beginner" } })), []);
 });
 
 test("THE VOCABULARY IS OPEN: an unknown top-level key is never a finding", () => {
@@ -74,7 +74,9 @@ test("PRESENCE, not nullishness: an explicit top-level `version: null` is still 
 test("every sec 3.7 key is covered, and each produces its own finding", () => {
   const all = { name: "demo", version: "1", updated: "d", tier: "t", audience: "a", category: "c",
                 "agent-targets": [], status: "s", "deprecated-by": "x", "remove-in": "y", chain: [] };
-  assert.equal(check(ctxOf(all)).length, 10, "ten sec 3.7 keys, ten findings");
+  const f = check(ctxOf(all));
+  assert.equal(f.length, 9, "nine keys, nine findings: `tier` is there too, and it is no key any more");
+  assert.ok(!f.some((x) => /"tier"/.test(x.message)), "nothing reads a tier in either place, so no author is told to move one (ADR 0067)");
 });
 
 test("an unparseable frontmatter is U3's finding, not this one's", () => {

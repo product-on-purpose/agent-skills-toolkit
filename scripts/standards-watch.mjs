@@ -2,7 +2,7 @@
 // what-it-is:   the upstream standards-watch CLI (STANDARD.md sec 6)
 // what-it-does: fetches every artifact the upstream pin names, hands the bytes to the deterministic
 //               differ, and prints the report, the ADR skeleton, or a proposed re-pin to stdout
-// why:          sec 6 obliges the Universal tier to track agentskills.io, and nothing pinned the
+// why:          sec 6 obliges sec 3.1 and the core rules on it to track agentskills.io, and nothing pinned the
 //               upstream, so the obligation was unauditable; this makes the question answerable and,
 //               by printing rather than writing, keeps the answer a proposal a human acts on
 // used-by:      npm run standards-watch; skills/askit-standards-watch; tests/unit/standards-watch.test.mjs

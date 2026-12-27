@@ -6,8 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 // what-it-does: guards foundation/synthesis/capability-matrix.md against drifting away from
-//   STANDARD.md's tier sections, and against claiming currency it cannot evidence. Two assertions,
-//   per v1.16.0 W4: (1) every component type named in a tier section appears in the matrix, and
+//   STANDARD.md's three component groups (sec 2.1 to 2.3), and against claiming currency it cannot evidence. Two assertions,
+//   per v1.16.0 W4: (1) every component type named in a group appears in the matrix, and
 //   (2) every agent COLUMN of the matrix carries a confirmed-against version and a date.
 //
 // why-a-test-and-not-a-check: this grades THIS repository's own evidence, not any plugin. It carries
@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 //   a naive version of this guard would extract nothing and go green - a partial drift guard, which
 //   is worse than no guard because it exists and passes. The FLOORS make a broken parser fail loudly.
 //
-// one-direction-only: this does NOT assert the reverse (matrix rows the tier sections do not name).
+// one-direction-only: this does NOT assert the reverse (matrix rows the three groups do not name).
 //   "References / assets" and "Workflow" would both trip it and it needs its own allowlist, which is
 //   outside W4's "scope this narrowly". File it if it matters; do not widen this here.
 
@@ -33,7 +33,7 @@ const REPO = path.resolve(HERE, "../..");
 const STANDARD_PATH = path.join(REPO, "STANDARD.md");
 const MATRIX_PATH = path.join(REPO, "foundation", "synthesis", "capability-matrix.md");
 
-const TIER_SECTIONS = ["2.1", "2.2", "2.3"];
+const GROUP_SECTIONS = ["2.1", "2.2", "2.3"];
 
 /**
  * Standard prose to matrix row name. An EXPLICIT table rather than fuzzy containment, so every
@@ -56,7 +56,7 @@ const ALIASES = new Map([
 ]);
 
 /**
- * Tokens a tier section names that are NOT component types with a per-agent capability answer, each
+ * Tokens a group names that are NOT component types with a per-agent capability answer, each
  * with its reason. Derived by RUNNING the extractor, not by predicting what it would produce.
  *
  * Every entry is also asserted to still be extractable (see the dead-entry test): an allowlist that
@@ -74,13 +74,12 @@ const NOT_A_COMPONENT_TYPE = new Map([
 ]);
 
 /** A broken parser must fail loudly rather than pass vacuously. */
-// tokensPerTier was 1 against live extractions of 7, 5 and 6, so a tier could lose most of its
+// tokensPerGroup was 1 against live extractions of 7, 5 and 6, so a group could lose most of its
 // component bullets and still clear the floor - total emptiness was caught, partial loss was not.
 // Raised to 3, which is a FLOOR and not an equality pin: pinning the live counts would reject a
 // legitimate removal, which is the change-prohibition shape the false-FAIL lens found three of.
-// The remaining gap - a tier losing ONE component type - is only closable by the reverse-direction
-// check this file's docblock declares out of scope. Filed rather than half-built.
-const FLOORS = { tokensPerTier: 3, componentRows: 8, honestRows: 2, agentColumns: 2, foundationChildren: 1 };
+// A group that loses ONE component type is caught by deadAliases() below: its alias matches nothing.
+const FLOORS = { tokensPerGroup: 3, componentRows: 8, honestRows: 2, agentColumns: 2, foundationChildren: 1 };
 
 /** Columns of the component table that name a document, not an agent. */
 const NON_AGENT_COLUMNS = new Set(["Component", "Standard", "Notes"]);
@@ -99,38 +98,37 @@ const EARLIEST_PLAUSIBLE_READING = "2025-01-01";
 // ---------------------------------------------------------------------------------------------
 
 /**
- * The component-type tokens each tier section names, as { "2.1": [...], ... }.
+ * The component-type tokens each group names, as { "2.1": [...], ... }.
  *
  * Parentheticals are stripped BEFORE splitting on commas, because sec 2.1's first bullet carries
  * commas INSIDE parentheses (`SKILL.md` + `references/`, `scripts/`, `assets/`) and a naive split
  * shreds it into fragments.
  *
- * The section ends at the next `###` or at "A/An <Tier>-tier plugin MUST". Note the `An?`: sec 2.3
- * reads "An Advanced-tier plugin MUST", and a boundary matching only "A " swallows four requirement
- * bullets as if they were component types. That was this guard's own first false positive.
+ * A group ends at the next `###` or at the line that introduces its obligations. Without the second, bulleted
+ * obligations are read as if they were component types. That was this guard's own first false positive, when
+ * the line read "An Advanced-tier plugin MUST".
  */
-function parseTierTokens(text) {
+function parseGroupTokens(text) {
   const out = {};
-  for (const sec of TIER_SECTIONS) {
+  for (const sec of GROUP_SECTIONS) {
     const start = text.indexOf(`### ${sec} `);
     if (start === -1) { out[sec] = []; continue; }
     const rest = text.slice(start);
-    // Deliberately LOOSE: any line introducing the tier's requirement list ends the component bullets.
-    // The first version matched only "A <Tier>-tier plugin MUST" and missed sec 2.3's "An", swallowing
-    // four requirement bullets as component types. The false-FAIL lens then showed a second reword would
-    // do it again - lowercase "must", "Convergent-tier plugins MUST", "A Tier 2 plugin MUST" - each
-    // producing a wall of findings telling the maintainer that prose is a missing component type. So the
-    // SHAPE is widened rather than the one instance patched.
-    // #{1,3} - SHALLOWER-OR-EQUAL to the tier heading's own level. Widening this to #{2,6} to fix a
-    // false FAIL created a new one: a #### heading is a SUBSECTION OF a tier section, not the end of
+    // Deliberately LOOSE: any line that speaks of obligations ends the component bullets, whatever else it
+    // says. The obligations are a numbered list today, which the bullet filter below skips anyway. The line
+    // above them is what keeps them out if somebody turns that list into bullets.
+    // An earlier version matched one exact sentence, and each reword of it produced a wall of findings
+    // telling the maintainer that prose is a missing component type.
+    // #{1,3} - SHALLOWER-OR-EQUAL to the group heading's own level. Widening this to #{2,6} to fix a
+    // false FAIL created a new one: a #### heading is a SUBSECTION OF a group, not the end of
     // it, so adding a note inside sec 2.2 truncated extraction to zero and only the floor noticed. A
     // terminator that matches more aggressively ends the section too early. Found by probing the fix
     // set directly rather than reasoning about it.
-    const end = rest.search(/\n(?:#{1,3}\s|An?\s+[A-Za-z0-9 -]*?tier\s+plugins?\s+must\b)/i);
+    const end = rest.search(/\n(?:#{1,3}\s|(?!\s*-\s)[^\n]*\bobligations?\b)/i);
     const body = rest.slice(0, end === -1 ? rest.length : end);
     const tokens = [];
     // Strips ** as well as backticks, matching parseMatrix's strip(). Without it, bolding a component
-    // name in a tier bullet - "- **Subagents**, slash commands" - yields the token "**subagents**",
+    // name in a group's bullet - "- **Subagents**, slash commands" - yields the token "**subagents**",
     // which misses the "subagents" alias and is reported as an unknown component type. Pure formatting,
     // hard fail, and the asymmetry with parseMatrix made it look deliberate. Found by the false-FAIL lens.
     const norm = (x) => x.trim().replace(/\*\*/g, "").replace(/\.$/, "").replace(/^full\s+/i, "").replace(/\s+/g, " ").toLowerCase();
@@ -212,7 +210,7 @@ function parseMatrix(text) {
  */
 function verify(tokens, matrix) {
   const findings = [];
-  for (const sec of TIER_SECTIONS) {
+  for (const sec of GROUP_SECTIONS) {
     for (const t of tokens[sec] ?? []) {
       if (NOT_A_COMPONENT_TYPE.has(t)) continue;
       const mapped = ALIASES.get(t);
@@ -273,12 +271,18 @@ function verify(tokens, matrix) {
   return findings;
 }
 
+/** Aliases that no group names any more. A component type taken out of the Standard leaves one behind. */
+function deadAliases(tokens) {
+  const named = new Set(GROUP_SECTIONS.flatMap((s) => tokens[s] ?? []));
+  return [...ALIASES.keys()].filter((a) => !named.has(a));
+}
+
 /** Floor violations as a LIST, so a negative test can assert the floors actually fire. */
 function floorViolations(tokens, matrix) {
   const out = [];
-  for (const sec of TIER_SECTIONS) {
+  for (const sec of GROUP_SECTIONS) {
     const n = (tokens[sec] ?? []).length;
-    if (n < FLOORS.tokensPerTier) out.push(`sec ${sec} yielded ${n} tokens (floor ${FLOORS.tokensPerTier}); the heading or its bullet list moved, and every subset assertion would pass vacuously.`);
+    if (n < FLOORS.tokensPerGroup) out.push(`sec ${sec} yielded ${n} tokens (floor ${FLOORS.tokensPerGroup}); the heading or its bullet list moved, and every subset assertion would pass vacuously.`);
   }
   if (matrix.components.size < FLOORS.componentRows) out.push(`parsed ${matrix.components.size} component rows, floor ${FLOORS.componentRows}`);
   if (matrix.confirmed.size < FLOORS.honestRows) out.push(`parsed ${matrix.confirmed.size} confirmed-against rows, floor ${FLOORS.honestRows}`);
@@ -294,21 +298,26 @@ const MATRIX_TEXT = readFileSync(MATRIX_PATH, "utf8");
 // ---------------------------------------------------------------------------------------------
 
 test("the live STANDARD.md and capability matrix agree: no drift findings", () => {
-  const findings = verify(parseTierTokens(STANDARD_TEXT), parseMatrix(MATRIX_TEXT));
+  const findings = verify(parseGroupTokens(STANDARD_TEXT), parseMatrix(MATRIX_TEXT));
   assert.deepEqual(findings, [], `capability matrix drift:\n  - ${findings.join("\n  - ")}`);
 });
 
 test("FLOORS: extraction is non-vacuous, so a renamed heading fails loudly instead of passing green", () => {
-  const v = floorViolations(parseTierTokens(STANDARD_TEXT), parseMatrix(MATRIX_TEXT));
+  const v = floorViolations(parseGroupTokens(STANDARD_TEXT), parseMatrix(MATRIX_TEXT));
   assert.deepEqual(v, [], `floor violations:\n  - ${v.join("\n  - ")}`);
 });
 
 test("every NOT_A_COMPONENT_TYPE entry is still extracted from the Standard (no dead allowlist entries)", () => {
-  const all = new Set(TIER_SECTIONS.flatMap((s) => parseTierTokens(STANDARD_TEXT)[s] ?? []));
+  const all = new Set(GROUP_SECTIONS.flatMap((s) => parseGroupTokens(STANDARD_TEXT)[s] ?? []));
   for (const entry of NOT_A_COMPONENT_TYPE.keys()) {
     assert.ok(all.has(entry),
-      `"${entry}" is allowlisted but no longer appears in any tier section. An allowlist that outlives the text it excuses hides the next real finding; remove the entry.`);
+      `"${entry}" is allowlisted but no longer appears in any group. An allowlist that outlives the text it excuses hides the next real finding; remove the entry.`);
   }
+});
+
+test("every component type with an alias is still named by a group, so a type cannot leave the Standard unnoticed", () => {
+  assert.deepEqual(deadAliases(parseGroupTokens(STANDARD_TEXT)), [],
+    "a component type left sec 2.1 to 2.3. If that is meant, remove its alias here and its row from the matrix.");
 });
 
 test("agent columns are DERIVED from the matrix header, so a newly added column cannot escape the guard", () => {
@@ -331,6 +340,8 @@ test("agent columns are DERIVED from the matrix header, so a newly added column 
 // The negative cases. These are the point: a guard that cannot be shown failing is not a guard, and
 // keeping the failures as standing tests is stronger than demonstrating them once by hand.
 // ---------------------------------------------------------------------------------------------
+
+const HEADING_2_2 = "### 2.2 Components that need one format per agent";
 
 /** One synthetic component row, so negative tests can name a row without hardcoding its whole text. */
 const synthRow = (name) => `| ${name} | 3.x | yes | yes | . |`;
@@ -359,24 +370,38 @@ const SYNTHETIC_MATRIX = [
   "| Codex | plugins page as published | 2026-08-18 | read |", "",
 ].join("\n");
 
-test("NEGATIVE: a tier section gaining an unknown component type is reported, and the message says what to decide", () => {
+test("NEGATIVE: a group gaining an unknown component type is reported, and the message says what to decide", () => {
   // Adds a bullet to sec 2.2 rather than rewriting its existing one. The earlier version pinned that
   // bullet's exact text, so ANY correct edit to it broke the fixture - including adding a component
   // type, which is precisely the edit this guard exists to support. Its message was good and it was
   // still a false fail; anchoring on the HEADING survives edits to the bullets beneath it.
-  const HEADING_2_2 = "### 2.2 Tier 2 - Convergent (Silver)";
   assert.ok(STANDARD_TEXT.includes(HEADING_2_2), "sec 2.2's heading moved; update this test");
   const std = STANDARD_TEXT.replace(HEADING_2_2, `${HEADING_2_2}\n- connectors.`);
   assert.notEqual(std, STANDARD_TEXT);
-  const findings = verify(parseTierTokens(std), parseMatrix(SYNTHETIC_MATRIX));
+  const findings = verify(parseGroupTokens(std), parseMatrix(SYNTHETIC_MATRIX));
   assert.equal(findings.length, 1);
   assert.match(findings[0], /names "connectors"/);
   assert.match(findings[0], /add an alias plus a matrix row/);
 });
 
+test("NEGATIVE: a component type taken out of a group is reported, one at a time", () => {
+  // One type from each group. The floors do not see this: every group still has at least three tokens.
+  for (const [from, to, alias] of [
+    ["- MCP server definitions (", "- (", "mcp server definitions"],
+    ["- Subagents, slash commands,", "- Subagents,", "slash commands"],
+    [", output styles, statusline,", ", statusline,", "output styles"],
+  ]) {
+    const std = STANDARD_TEXT.replace(from, to);
+    assert.notEqual(std, STANDARD_TEXT, `the bullet with "${from}" moved; update this test`);
+    const tokens = parseGroupTokens(std);
+    assert.deepEqual(deadAliases(tokens), [alias]);
+    assert.deepEqual(floorViolations(tokens, parseMatrix(MATRIX_TEXT)), []);
+  }
+});
+
 test("NEGATIVE: a component type the Standard names but the matrix dropped is reported", () => {
   const matrix = SYNTHETIC_MATRIX.replace(synthRow("Hook") + "\n", "");
-  const findings = verify(parseTierTokens(STANDARD_TEXT), parseMatrix(matrix));
+  const findings = verify(parseGroupTokens(STANDARD_TEXT), parseMatrix(matrix));
   assert.equal(findings.length, 1);
   assert.match(findings[0], /matrix row "Hook"/);
   assert.match(findings[0], /did not follow/);
@@ -384,7 +409,7 @@ test("NEGATIVE: a component type the Standard names but the matrix dropped is re
 
 test("NEGATIVE: an agent column with no confirmed-against row is reported", () => {
   const matrix = SYNTHETIC_MATRIX.replace("| Codex | plugins page as published | 2026-08-18 | read |\n", "");
-  const findings = verify(parseTierTokens(STANDARD_TEXT), parseMatrix(matrix));
+  const findings = verify(parseGroupTokens(STANDARD_TEXT), parseMatrix(matrix));
   assert.equal(findings.length, 1);
   assert.match(findings[0], /agent column "Codex" with no row/);
 });
@@ -392,7 +417,7 @@ test("NEGATIVE: an agent column with no confirmed-against row is reported", () =
 test("NEGATIVE: a confirmed-against row with a non-ISO date is reported", () => {
   const matrix = SYNTHETIC_MATRIX.replace("| Claude Code | `2.1.235` | 2026-08-18 | read |",
                                           "| Claude Code | `2.1.235` | recently | read |");
-  const findings = verify(parseTierTokens(STANDARD_TEXT), parseMatrix(matrix));
+  const findings = verify(parseGroupTokens(STANDARD_TEXT), parseMatrix(matrix));
   assert.equal(findings.length, 1);
   assert.match(findings[0], /no real ISO date/);
 });
@@ -406,20 +431,20 @@ test("NEGATIVE: a NEW agent column added to the matrix cannot escape the guard",
     .replaceAll("| yes | yes | . |", "| yes | yes | yes | . |");
   const m = parseMatrix(matrix);
   assert.deepEqual(m.agentColumns, ["Claude Code", "Codex", "Cowork"]);
-  const findings = verify(parseTierTokens(STANDARD_TEXT), m);
+  const findings = verify(parseGroupTokens(STANDARD_TEXT), m);
   assert.equal(findings.length, 1);
   assert.match(findings[0], /agent column "Cowork" with no row/);
 });
 
-test("NEGATIVE: a renamed tier heading empties the extraction, which the FLOORS catch", () => {
-  const std = STANDARD_TEXT.replace("### 2.2 Tier 2 - Convergent (Silver)", "### 2.2b Tier 2 - Convergent (Silver)");
+test("NEGATIVE: a renamed group heading empties the extraction, which the FLOORS catch", () => {
+  const std = STANDARD_TEXT.replace(HEADING_2_2, HEADING_2_2.replace("2.2", "2.2b"));
   assert.notEqual(std, STANDARD_TEXT, "fixture anchor no longer matches STANDARD.md; update this test");
-  const tokens = parseTierTokens(std);
+  const tokens = parseGroupTokens(std);
   assert.equal(tokens["2.2"].length, 0, "the rename should empty sec 2.2's extraction");
   // verify() alone stays SILENT - which is exactly why the floors exist...
   assert.deepEqual(verify(tokens, parseMatrix(SYNTHETIC_MATRIX)), []);
   // ...and THIS is the assertion adversarial wave 1 found missing. Without it, setting
-  // FLOORS.tokensPerTier to 0 left all eleven tests green, so nothing proved the floors caught
+  // FLOORS.tokensPerGroup to 0 left all eleven tests green, so nothing proved the floors caught
   // anything. A floor nobody exercises is the same class of defect the floors exist to prevent.
   const v = floorViolations(tokens, parseMatrix(SYNTHETIC_MATRIX));
   assert.ok(v.some((x) => x.includes("sec 2.2")), `the floors must fire on a renamed heading; got: ${JSON.stringify(v)}`);
@@ -430,25 +455,29 @@ test("NEGATIVE: a dropped References / assets row IS caught (it was not, until p
   // parentheticals were discarded this row had no token pointing at it and could be deleted freely.
   const dropped = SYNTHETIC_MATRIX.replace(synthRow("References / assets") + "\n", "");
   assert.ok(!parseMatrix(dropped).components.has("References / assets"), "fixture should have lost the row");
-  const findings = verify(parseTierTokens(STANDARD_TEXT), parseMatrix(dropped));
+  const findings = verify(parseGroupTokens(STANDARD_TEXT), parseMatrix(dropped));
   assert.equal(findings.length, 1, `expected exactly the dropped-row finding, got: ${JSON.stringify(findings)}`);
   assert.match(findings[0], /matrix row "References \/ assets"/);
 });
 
-test("the boundary regex handles BOTH 'A <Tier>-tier plugin MUST' and 'An Advanced-tier plugin MUST'", () => {
-  // Regression guard for this file's own first false positive: a boundary matching only "A " ran
-  // past sec 2.3's "An Advanced-tier plugin MUST" and swallowed four requirement bullets
-  // ("document every hook", "its event", "its scope", ...) as if they were component types.
-  const tokens = parseTierTokens(STANDARD_TEXT);
-  // Asserts ONLY what the regression is about. An earlier version deepEqual'd the whole extraction
-  // against a frozen list, which made every edit to sec 2.3 fail - reordering two words, adding a
-  // component correctly - and reported it under a comment about a boundary-regex bug, so a maintainer
-  // who reordered a bullet was told the boundary regex regressed. A regression pin that doubles as a
-  // change-prohibition, misdiagnosing its own failure. Found by the false-FAIL lens.
-  assert.ok(tokens["2.3"].includes("hooks"), "sec 2.3 must still yield its component tokens");
-  for (const swallowed of ["document every hook", "its event", "its scope", "pass its own validation"]) {
-    assert.ok(!tokens["2.3"].includes(swallowed), `sec 2.3 must not extract the requirement bullet "${swallowed}"`);
-  }
+test("the obligations of a group are never read as component types, numbered or as bullets", () => {
+  // Regression guard for this file's own first false positive: the boundary missed the line that introduces
+  // the obligations of sec 2.3, and four of them ("document every hook", "its event", "its scope", ...) were
+  // reported as missing component types. Today they are numbered, and the filter for bullets skips them. So
+  // this turns every numbered item of the three groups into a bullet: only the boundary keeps them out then.
+  const live = parseGroupTokens(STANDARD_TEXT);
+  const groups = STANDARD_TEXT.slice(STANDARD_TEXT.indexOf("### 2.1 "), STANDARD_TEXT.indexOf("### 2.4 "));
+  const items = groups.match(/^\d+\. /gm) ?? [];
+  assert.ok(items.length >= 9, `only ${items.length} obligations found under sec 2.1 to 2.3`);
+  const bulleted = STANDARD_TEXT.replace(groups, () => groups.replace(/^\d+\. /gm, "- "));
+  assert.deepEqual(parseGroupTokens(bulleted), live, "an obligation was read as a component type");
+  // The introducing line may be reworded, as long as it still says what the list holds.
+  const reworded = bulleted.replaceAll("House rules check these obligations.", "The following is an obligation of a plugin.");
+  assert.notEqual(reworded, bulleted);
+  assert.deepEqual(parseGroupTokens(reworded), live);
+  // And without any introducing line, bullets are reported loudly instead of vanishing.
+  const bare = bulleted.replace(/^House rules check these obligations.*$/gm, "");
+  assert.ok(verify(parseGroupTokens(bare), parseMatrix(MATRIX_TEXT)).length > 0, "obligations without an introducing line must be reported");
 });
 
 
@@ -459,21 +488,21 @@ test("the boundary regex handles BOTH 'A <Tier>-tier plugin MUST' and 'An Advanc
 // introducing a defect of the class it was fixing) has recurred four times in one release.
 // ---------------------------------------------------------------------------------------------
 
-test("a #### subheading INSIDE a tier section does not truncate its extraction", () => {
+test("a #### subheading INSIDE a group does not truncate its extraction", () => {
   // The boundary was briefly widened to #{2,6} to stop rejecting reworded requirement lead-ins. That
   // made a DEEPER heading end the section, so a note added inside sec 2.2 cut its bullets off and
   // extraction went to zero - caught only by the floor, and reported as a vanished heading.
   // The anchor carries NO newline. An earlier version ended it with "\n" and passed locally while
-  // failing on the Windows CI runner: a clean checkout is CRLF, so "(Silver)\n" never matched and the
+  // failing on the Windows CI runner: a clean checkout is CRLF, so a heading plus "\n" never matched and the
   // fixture silently became a no-op. It passed here only because this file's own probe script rewrites
   // STANDARD.md with LF - the test was being run against a file the tooling had normalized.
-  const H = "### 2.2 Tier 2 - Convergent (Silver)";
+  const H = HEADING_2_2;
   assert.ok(STANDARD_TEXT.includes(H), "sec 2.2's heading moved; update this test");
   const std = STANDARD_TEXT.replace(H, `${H}\n\n#### A clarifying note\n\nSome prose.\n`);
   assert.notEqual(std, STANDARD_TEXT);
-  const tokens = parseTierTokens(std);
+  const tokens = parseGroupTokens(std);
   assert.ok(tokens["2.2"].includes("subagents"),
-    `a subsection heading must not end the tier section; got ${JSON.stringify(tokens["2.2"])}`);
+    `a subsection heading must not end the group; got ${JSON.stringify(tokens["2.2"])}`);
   assert.deepEqual(floorViolations(tokens, parseMatrix(MATRIX_TEXT)), []);
 });
 
@@ -489,7 +518,7 @@ test("an escaped pipe in a Notes cell is content, not a column boundary", () => 
     "Codex has no output-style feature; Claude-only.",
     "Claude-only \\| see sec 2.3.");
   assert.notEqual(matrix, MATRIX_TEXT, "the Output style Notes cell moved; update this test");
-  assert.deepEqual(verify(parseTierTokens(STANDARD_TEXT), parseMatrix(matrix)), []);
+  assert.deepEqual(verify(parseGroupTokens(STANDARD_TEXT), parseMatrix(matrix)), []);
 });
 
 test("NEGATIVE: a real, non-future, non-placeholder date that predates the project is still reported", () => {
@@ -500,7 +529,7 @@ test("NEGATIVE: a real, non-future, non-placeholder date that predates the proje
   const matrix = MATRIX_TEXT.replace("| Claude Code | `2.1.235` | 2026-08-18 |",
                                      "| Claude Code | `2.1.235` | 1970-01-01 |");
   assert.notEqual(matrix, MATRIX_TEXT, "the Claude Code honest row moved; update this test");
-  const findings = verify(parseTierTokens(STANDARD_TEXT), parseMatrix(matrix));
+  const findings = verify(parseGroupTokens(STANDARD_TEXT), parseMatrix(matrix));
   assert.equal(findings.length, 1, JSON.stringify(findings));
   assert.match(findings[0], /implausible "On" date/);
 });

@@ -17,10 +17,10 @@ The 22 **house rules** are this toolkit's own conventions. No runtime enforces t
 
 | Rule | What it checks | Based on | Effect |
 | --- | --- | --- | --- |
-| [`U3`](universal-checks.md) valid header | Every component's header parses and has a name and a description within the length limit. | a runtime's documentation | Fails |
-| [`U4`](universal-checks.md) name matches folder | A component's name equals its folder name. | a runtime's documentation | Warns |
+| [`U3`](universal-checks.md) valid header | Every skill's header parses and has a valid name and a description within the length limit. | a runtime's documentation | Fails |
+| [`U4`](universal-checks.md) name matches folder | A skill's name equals its folder name. | a runtime's documentation | Warns |
 | [`U6`](universal-checks.md) links resolve | Every link to a reference file points to a file that exists. | a plain defect | Fails |
-| [`U7`](universal-checks.md) body length | A component's body stays under the instruction budget. | a runtime's documentation | Warns |
+| [`U7`](universal-checks.md) body length | A skill's body stays under the instruction budget. | a runtime's documentation | Warns |
 | [`U8`](universal-checks.md) manifests agree | `library.json` and the native manifests can be read, and carry the same name and version. | a plain defect | Fails. A name that differs only warns. |
 | [`U9`](universal-checks.md) package version | `package.json` and `library.json` carry the same version. | a plain defect | Fails |
 | [`U11`](universal-checks.md) MCP servers | Every MCP server definition is well formed and contains no secret. | a plain defect | Fails |
@@ -40,7 +40,7 @@ A rule that warns never fails a plugin. To make it block, set it to `error` as s
 | [`U1`](universal-checks.md) library manifest | `library.json` exists and has a name, a version, a description and a Standard edition. | Fails |
 | [`U2`](universal-checks.md) root agent guide | A root `AGENTS.md` exists. | Fails. A plugin with no skills only warns. |
 | [`U5`](universal-checks.md) description score | A skill description says what the skill does and when to use it, by this toolkit's own score. | Warns |
-| [`U16`](universal-checks.md) header placement | Governance keys such as `version` sit under `metadata` in the header. | Fails |
+| [`U16`](universal-checks.md) header placement | Governance keys such as `version` sit under `metadata` in a skill's header. | Fails |
 | [`S1`](silver-checks.md) agent targets | `library.json` names the agents the plugin supports. | Fails |
 | [`S2`](silver-checks.md) name prefix | `library.json` declares a name prefix, and every component carries it. | Fails |
 | [`S3`](silver-checks.md) component list | The component list in `library.json` matches the files on disk. | Fails |

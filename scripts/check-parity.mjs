@@ -8,8 +8,8 @@
 //               against the upstream-pin.json SOURCE blob it is a different identity from) and flags
 //               any skew between them. GATING since v1.12.0: an undocumented disagreement fails the
 //               job - see PARITY_MODE.
-// why:          STANDARD.md sec 6 claims the Universal tier tracks agentskills.io and the README claims
-//               a Bronze plugin is portable; until this script existed the only evidence for either was
+// why:          STANDARD.md sec 6 says that every skill is an agentskills.io-compliant skill, and that sec 3.1
+//               tracks agentskills.io; until this script existed the only evidence for either was
 //               this repository's own gate. ADR 0040 found `agentskills validate` reporting "Valid
 //               skill" for all 24 skills while `metadata.chain` was being silently mangled by the
 //               reference parser, because the reference VALIDATOR never inspects `metadata` contents at
