@@ -14,7 +14,7 @@ The seven askit subagents are bounded, read-only or narrowly scoped delegates th
 
 ## askit-evaluator
 
-**Purpose.** The delegated assessment role behind `askit-evaluate`. Runs `npx agent-skills-toolkit evaluate <target> --json` and reports findings grouped by severity and requirement ID, each with its file path and the remediation the message states. Read-only: it never edits the target.
+**Purpose.** The delegated assessment role behind `askit-evaluate`. Runs `npx agent-skills-toolkit evaluate <target> --json` and reports findings grouped by severity and requirement ID, each with its file path and the remediation the message states. If the target has an `askit.config.json`, it also reports the errors of core rules that this file hides. Read-only: it never edits the target.
 
 **Parent skill.** `askit-evaluate` (primary); also dispatched by `askit-skill-author` for post-authoring conformance checks.
 
@@ -82,7 +82,7 @@ Under `askit-build-skill` its findings are partitioned by `scripts/lib/craft-rev
 
 ## askit-skill-author
 
-**Purpose.** The delegated authoring role behind `askit-build-skill`. Scaffolds `skills/<name>/` from the skill template, writes a conformant `SKILL.md` (frontmatter and body), emits native manifests for the declared agent targets (`gen-manifest --write`, with `--target=all`, `--target=claude` or `--target=codex`), and iterates to zero gate errors. `library.json` needs `author`, `homepage` and `repository` before that command, because it writes `null` for each one that is missing, and `claude plugin validate` then fails. Delegates conformance assessment to `askit-evaluator`. The one subagent in this set that has both read and write access plus Bash (needed for scaffolding and manifest generation).
+**Purpose.** The delegated authoring role behind `askit-build-skill`. Scaffolds `skills/<name>/` from the skill template, writes a conformant `SKILL.md` (frontmatter and body), adds the skill to every list that already names the plugin's skills one by one, emits native manifests for the declared agent targets (`gen-manifest --write`, with `--target=all`, `--target=claude` or `--target=codex`), and iterates to zero gate errors. `library.json` needs `author`, `homepage` and `repository` before that command, because it writes `null` for each one that is missing, and Claude Code then rejects its manifest. Delegates conformance assessment to `askit-evaluator`. Changes nothing when the plugin has a `SKILL.md` at its root and no `skills/` folder, because that skill has to move first. The one subagent in this set that has both read and write access plus Bash (needed for scaffolding and manifest generation).
 
 **Parent skill.** `askit-build-skill`.
 

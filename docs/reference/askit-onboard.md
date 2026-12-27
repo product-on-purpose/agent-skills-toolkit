@@ -14,6 +14,8 @@ existing skills and docs pages; it never scaffolds or fixes anything itself.
 - `assess`: survey the adopter's repository read-only (via the `askit-explorer` subagent when the
   harness can dispatch it, inline otherwise), run the check, report its result, the house rules that
   are switched on and the component inventory, and name which capability regions are untouched.
+  A plugin with skills outside `skills/<name>/` goes to `askit-migrate`, because the check does not read
+  those.
 - `plan`: interview briefly, pick the matching doors from the [routing map](../../skills/askit-onboard/references/routing-map.md),
   put them in order (pass the core rules, choose house rules or none, then new components), and - only after the adopter confirms - write a personalized roadmap to `.askit/onboarding-roadmap.md`
   in the adopter's own repository.

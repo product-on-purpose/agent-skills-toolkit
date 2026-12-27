@@ -427,7 +427,7 @@ export function formatMarketplaceReport(r) {
   }
   if (r.findings.length) {
     lines.push("");
-    lines.push("  Collection findings (cross-member; no member's own gate reports these):");
+    lines.push("  Collection findings (about the catalogue and between its members):");
     for (const f of r.findings) lines.push(`    [${f.severity}] ${f.check}: ${f.message}`);
   }
   lines.push("");

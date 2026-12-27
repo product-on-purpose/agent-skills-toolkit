@@ -238,7 +238,7 @@ test("exits 1 when the Status section states the rules twice, also when the firs
 
 test("exits 1 when a second rules claim stands beside the right one in another spelling", () => {
   for (const second of ["- **Rules**: Only the core rules run in CI.", "- **rules** - Only the core rules run in CI.", "- **RULES:** Only the core rules run in CI.", "* __Rules__ - Only the core rules run in CI.",
-    "- Rules: Only the core rules run in CI.", "- **Rules** \u2013 Only the core rules run in CI.", "- **Rules** Only the core rules run in CI."]) {
+    "- Rules: Only the core rules run in CI.", "\nRules: Only the core rules run in CI.", "- **Rules** \u2013 Only the core rules run in CI.", "- **Rules** Only the core rules run in CI."]) {
     const { status, out } = guard(mkToolkit({ extraStatus: `${second}\n` }));
     assert.equal(status, 1, second);
     assert.ok(out.includes(`(found: "${RULES_CLAIM}", "Only the core rules run in CI")`), out);

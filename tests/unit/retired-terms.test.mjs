@@ -95,6 +95,11 @@ test("RED: a level name with a capital letter is found in the forms that the old
     ["A triggering eval set is a Universal SHOULD.", ["Universal"]],
     ["Upgrade this plugin from Universal to Advanced.", ["Universal", "Advanced"]],
     ["Move from `universal` to `advanced`.", ["universal", "advanced"]],
+    ["This plugin is rated Advanced by the toolkit.", ["Advanced"]],
+    ["A plugin must be Advanced or higher.", ["Advanced"]],
+    ["It moved from Advanced / 0 errors to None / 2 errors.", ["Advanced"]],
+    ["It reports Advanced with 0 errors.", ["Advanced"]],
+    ["The settings page declares Advanced, and the options are rated Advanced.", ["Advanced", "Advanced"]],
     ["Universal, then the rest. Universal and Advanced both.", ["Universal", "Advanced"]],
     ["It needs `universal` or higher.", ["universal"]],
   ]) assert.deepEqual(termsIn(text).map((t) => t.word), words, text);
@@ -102,6 +107,7 @@ test("RED: a level name with a capital letter is found in the forms that the old
 
 test("a capital letter alone makes no level: a label, a longer name and the start of a sentence are no finding", () => {
   for (const text of ["See the Advanced section of the settings page.", "Open the Advanced tab, then save.", "Click **Advanced**, then \"Save\".", "Choose Advanced (at the bottom).", "The \"Advanced\" button is grey.", "Under Advanced, name the folder.",
+    "Go to Settings, then Advanced.", "Go to Tools, then to Advanced.", "Go to the repository settings and then to **Advanced**.", "Settings / Advanced.", "In the menu, Advanced (the last entry) has it.", "Open the Advanced tab / the menu.", "The levels are Basic, Advanced / Expert.",
     "A Universal Windows Platform app.", "It reads Universal Analytics data.", "Advanced users write their own rules.", "Universal support is not a goal.", "**Advanced:** pass a second folder.", "- Advanced usage",
     "Useful to a beginner and to an advanced author.", "The advice is universal and advanced.", "From the basics to advanced topics."]) assert.deepEqual(termsIn(text), [], text);
 });
@@ -153,20 +159,25 @@ test("in the changelog and the release notes, a section about 1.24.0 or older is
   }
 });
 
-const NOTES_2 = "## 2.0.0 - 2027-01-01\n\nThe tiers are gone, and so is `computeTierReport`. The page /reference/gold-checks/ leads to the rules.\n\n";
+// Notes as somebody may write them. None of them has to name a tier, a level or an old address, and each of them may.
+const NOTES_2 = [
+  "The tiers are gone, and so is `computeTierReport`. The page /reference/gold-checks/ leads to the rules.",
+  "The quality tiers are retired. Every plugin runs the 13 core rules, and you choose the house rules. Read `docs/how-to/drop-the-tier.md` if your `library.json` still has a `tier`.",
+  "Bronze, Silver and Gold are gone. A plugin runs the core rules, and it chooses its house rules.",
+  "Every plugin runs the 13 core rules now. You choose the house rules.",
+].map((text) => `## 2.0.0 - 2027-01-01\n\n${text}\n\n`);
 /** The real files as a release leaves them: `change` gets the changelog, and the notes get a section for 2.0.0 while they have none. */
-const released = (change) => files.map((f) => (f.file === "CHANGELOG.md" ? { ...f, text: change(f.text.replaceAll("\r\n", "\n")) } : f.file === "RELEASE-NOTES.md" && !/^## 2\.0\.0 /m.test(f.text) ? { ...f, text: f.text.replaceAll("\r\n", "\n").replace("\n## ", `\n${NOTES_2}## `) } : f));
+const released = (change, notes) => files.map((f) => (f.file === "CHANGELOG.md" ? { ...f, text: change(f.text.replaceAll("\r\n", "\n")) } : f.file === "RELEASE-NOTES.md" && !/^## 2\.0\.0 /m.test(f.text) ? { ...f, text: f.text.replaceAll("\r\n", "\n").replace("\n## ", `\n${notes}## `) } : f));
 
-test("a release changes the headings, and that alone gives no finding and makes no entry idle", () => {
+test("a release changes the headings and adds its notes, and that alone gives no finding and makes no entry idle", () => {
+  // By file and word. The line of a finding moves with the headings, and a real leftover is the business of the first test alone.
+  const places = (r) => [r.findings.map((f) => `${f.file}: ${f.word}`), r.idle];
   const at = /^## \[(?:Unreleased|2\.0\.0)\].*$/m, later = "## [2.1.0] - 2027-06-01\n\n- A new option.\n\n";
   for (const [name, change] of [
     ["the section gets its number", (t) => t.replace(at, "## [2.0.0] - 2027-01-01")],
     ["and an empty section stands above it", (t) => t.replace(at, "## [Unreleased]\n\n## [2.0.0] - 2027-01-01")],
     ["and later versions do", (t) => t.replace(at, `## [Unreleased]\n\n${later}## [2.0.1] - 2027-02-01\n\n- A fix.\n\n## [2.0.0] - 2027-01-01`)],
-  ]) {
-    const after = scan(released(change));
-    assert.deepEqual([after.findings, after.idle], [base.findings, base.idle], name);
-  }
+  ]) for (const notes of NOTES_2) assert.deepEqual(places(scan(released(change, notes))), places(base), `${name}: ${notes}`);
 });
 
 test("RED: the changelog and the notes may speak of tiers in the section about the version that retires them, and in no other", () => {
@@ -193,12 +204,10 @@ test("RED: the changelog and the notes may speak of tiers in the section about t
   assert.deepEqual([scan([{ file: "CHANGELOG.md", text }], []).findings.length, scan([{ file: "CHANGELOG.md", text }], [exact]).findings.length], [1, 0]);
 });
 
-test("an entry for that one section waits until a file has it, and is idle when the section has nothing to allow", () => {
-  const entry = { file: "RELEASE-NOTES.md", only: RETIRING, text: /tier/, why: "x" };
-  const idle = (text) => scan([{ file: "RELEASE-NOTES.md", text }], [entry, { file: "a.md", text: "tier", why: "x" }]).idle.filter((i) => i.startsWith("the file RELEASE-NOTES.md")).length;
-  assert.equal(idle("# x\n\n## 1.24.0\n\nA tier.\n"), 0, "no such section yet");
-  assert.equal(idle("# x\n\n## 2.0.0\n\nA tier.\n\n## 1.24.0\n"), 0, "the section uses it");
-  assert.equal(idle("# x\n\n## 2.0.0\n\nNothing.\n\n## 1.24.0\n\nA tier.\n"), 1, "the section does not");
+test("an entry for that one section is never idle, and the same entry for the whole file is", () => {
+  const entry = { file: "RELEASE-NOTES.md", text: /tier/, why: "x" };
+  const idle = (text, e) => scan([{ file: "RELEASE-NOTES.md", text }], [e]).idle.length;
+  for (const text of ["# x\n\n## 1.24.0\n\nA tier.\n", "# x\n\n## 2.0.0\n\nNothing.\n\n## 1.24.0\n\nA tier.\n"]) assert.deepEqual([idle(text, { ...entry, only: RETIRING }), idle(text, entry)], [0, 2], text);
 });
 
 // ---------------------------------------------------------------------------------------------------------------

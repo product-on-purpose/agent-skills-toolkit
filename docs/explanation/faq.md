@@ -111,7 +111,8 @@ has the steps.
 
 ## The gate says my plugin has 0 errors. Is it good?
 
-Not necessarily. It says that no rule that ran found an error. The gate never reads
+Not necessarily. It says that no rule that ran reports an error, and a finding that
+somebody waived in `askit.config.json` does not count. The gate never reads
 for sense, so a plugin can pass every rule and still contain a skill
 whose instructions are wrong. That boundary is deliberate and is set out in
 [what this toolkit cannot do](limitations.md#1-the-gate-checks-structure-never-quality).

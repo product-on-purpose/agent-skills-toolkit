@@ -126,7 +126,11 @@ function fenceRun(line) {
 // image. A code span closes with a run of backticks as long as the one that opens it, and it may go over a line end.
 const SPAN_OR_LINK = /\\`|(?<!`)(`+)(?!`)[\s\S]*?[^`]\1(?!`)|(\]\()([^)\n]+)(\))/g;
 
-/** The links of one block, which is a run of lines without a blank line or a fence in it. */
+// A line that begins a block of its own without a blank line before it: a list item, a heading, a row of a table. No code
+// span goes over its beginning.
+const OWN_BLOCK = /^\s*(?:\||(?:[-*+]|\d{1,9}[.)]|#{1,6})(?:\s|$))/;
+
+/** The links of one block, which is a run of lines without a blank line, a fence or the beginning of another block in it. */
 function rewriteBlock(text, srcFileAbs) {
   return text
     // inline links and images: [text](target) / ![alt](target "title"). Inline code is shown as written, so a link that is
@@ -158,7 +162,9 @@ function rewriteBodyLinks(body, srcFileAbs) {
     const line = lines[i];
     const run = fenceRun(line);
     if (!run && !fence && line.trim() !== '') {
+      if (OWN_BLOCK.test(line)) endBlock();
       block.push(line);
+      if (/^\s*#{1,6}\s/.test(line)) endBlock(); // a heading has one line
       continue;
     }
     // A blank line, a fence or a line inside a fence: it ends the block and stays as it is.

@@ -31,7 +31,7 @@ An **unresolvable** entry is a defect in the catalogue and fails the collection:
 
 ## 03 Collection findings
 
-These are the defects that exist only BETWEEN members. No member's own gate reports any of them.
+These are the defects of the catalogue and between its members.
 
 | Severity | Class | Finding |
 | --- | --- | --- |

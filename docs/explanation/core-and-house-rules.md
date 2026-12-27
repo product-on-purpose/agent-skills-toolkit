@@ -140,7 +140,7 @@ Because the pin comes last, no setting can make a rule stricter than your editio
 
 A maintainer may waive a core rule for their own build. That is fair, because the result is for them. It is not fair in a result that others will read, because a plugin could then hide its own defects.
 
-The mode `published-verdict` closes that gap. It ignores every setting in the plugin's own `askit.config.json` that lowers or waives a core rule. The pinned edition in `library.json` still counts, and the output names the findings that it holds back. The plugin's house rules stay its own choice. The same plugin with one waived link reads Pass in its own run and Fail in this mode.
+The mode `published-verdict` closes that gap. It ignores every setting in the plugin's own `askit.config.json` that lowers or waives a core rule. The pinned edition in `library.json` still counts, and the output names the findings that it holds back. The plugin's house rules stay its own choice. The same plugin with one waived link reads Pass in its own run and Fail in this mode. To ask only whether the core rules hold, run `npx agent-skills-toolkit check <path> --profile core --mode published-verdict`.
 
 See [Published-verdict mode](../reference/gate-config.md#published-verdict-mode) for the details.
 

@@ -35,7 +35,7 @@ const LEVEL_AFTER = [
   new RegExp(`^${NEAR}[USG]\\d`), // "Universal (`U1-U9`)"
 ];
 const LEVEL_BEFORE = new RegExp(`(?<![a-z])${RATED}(?![a-z])[^.\\n]{0,40}$`, "i");
-const CLAIM_BEFORE = new RegExp(`(?<![a-z])(?:at|declar(?:es?|ed|ing)|earn(?:s|ed|ing)?|reach(?:es|ed|ing)?|claim(?:s|ed|ing)?|gate)${NEAR}$`, "i");
+const CLAIM_BEFORE = new RegExp(`(?<![a-z])(?:at|declar(?:es?|ed|ing)|earn(?:s|ed|ing)?|reach(?:es|ed|ing)?|claim(?:s|ed|ing)?|rat(?:ed|es|ing)|gate)${NEAR}$`, "i");
 // Two levels in one breath: "from Universal to Advanced", "Universal, Convergent". In lower case only a step from one to
 // the other counts, because "universal and advanced" is ordinary English.
 const NAMES = "(?:universal|convergent|advanced|bronze|silver|gold)(?![a-z])";
@@ -46,15 +46,16 @@ const OR_HIGHER = new RegExp(`^${NEAR}(?:or|and)[ \\t]+(?:higher|lower|above|bel
 // A capital letter inside a sentence, in brackets or in quotes makes a name of the word. "Universal" is a name there
 // unless it begins a longer one, such as "Universal Windows Platform". "Advanced" is also the label of a tab, a menu or a
 // section in many programs. So it is a level only where the word stands alone, as in "(Advanced)", "is Advanced." and
-// "Advanced 0/0", or before a word that the old pages used with it. After "open" or "click" it is a label.
+// "Advanced 0/0", or before a word that the old pages used with it. After "open", "click" or "go to" it is a label, and so
+// it is right after the word "settings" or "menu", as in "Go to Settings, then Advanced".
 const MID_SENTENCE = /(?:[a-z0-9,;:/][ \t]+[*_`"'(]{0,3}|[("/])$/;
 const LONGER_NAME = /^[ \t]+(?!(?:SHOULD|MUST|MAY)(?![A-Za-z]))[A-Z]/;
-const ALONE = /^[*_`"']{0,3}(?:$|[.,;:)\]|/]|[ \t]+(?:[(|\d]|-[ \t]|(?:set|band|floor|bar|rung|ladder|requirements?|capabilit(?:y|ies)|hooks?|components?|SHOULD|MUST)(?![a-z])))/;
-const LABEL_BEFORE = /(?<![a-z])(?:open|click|choose|select|press|tap|see|expand|under|tab|menu|panel|section|heading|button)[ \t]+[*_`"'(]{0,3}$/i;
+const ALONE = /^[*_`"']{0,3}(?:$|[.,;:)\]|/]|[ \t]+(?:[(|\d]|\/[ \t]*\d|with[ \t]+\d|-[ \t]|(?:set|band|floor|bar|rung|ladder|requirements?|capabilit(?:y|ies)|hooks?|components?|SHOULD|MUST)(?![a-z])))/;
+const LABEL_BEFORE = /(?<![a-z])(?:open|click|choose|select|press|tap|see|expand|under|tab|menu|panel|section|heading|button)[ \t]+[*_`"'(]{0,3}$|(?<![a-z])(?:go to(?![a-z])[^.\n]*|(?:settings|preferences|options|menu)[*_`"')]*[ \t]*[,:/]?[ \t]*(?:(?:and|then|to)[ \t]+){0,3})[*_`"'(]{0,3}$/i;
 const namesLevel = (w, before, after) => MID_SENTENCE.test(before) && !LABEL_BEFORE.test(before) && (/^u/i.test(w) ? !LONGER_NAME.test(after) : ALONE.test(after));
 const isCell = (before, after) => /\|[ \t]*$/.test(before) && /^[ \t]*\|/.test(after);
 const isLevel = (w, before, after) =>
-  LEVEL_AFTER.some((re) => re.test(after)) || LEVEL_BEFORE.test(before) || STEP_AFTER.test(after) || STEP_BEFORE.test(before) || (/^u/i.test(w) && OR_HIGHER.test(after)) ||
+  LEVEL_AFTER.some((re) => re.test(after)) || LEVEL_BEFORE.test(before) || STEP_AFTER.test(after) || STEP_BEFORE.test(before) || OR_HIGHER.test(after) ||
   (/^[A-Z]/.test(w) && (CLAIM_BEFORE.test(before) || PAIR_AFTER.test(after) || PAIR_BEFORE.test(before) || namesLevel(w, before, after) || isCell(before, after)));
 
 /**
@@ -194,7 +195,7 @@ const asPattern = (t) => (t instanceof RegExp ? new RegExp(t.source, `${t.flags.
  *   idle      each part of an entry that allows nothing: a file, or a text
  * An entry allows a term only where the term stands inside the allowed text. A second one on the same line counts.
  * An entry with `only: RETIRING` allows it in one section of the file, the one about the version that retires the tiers.
- * In a file that has no such section yet, that entry is not idle: it waits for the release.
+ * Such an entry is never idle. People still write that section, and a sentence that they leave out is no mistake.
  */
 export function scan(files, allow = ALLOW) {
   const entries = allow.map((e) => ({
@@ -213,7 +214,6 @@ export function scan(files, allow = ALLOW) {
     const lines = text.split("\n");
     const current = MARKED_PAGES.includes(file) ? without(lines, blocks) : BY_VERSION.includes(file) ? without(lines, oldSections(lines)) : text;
     const section = mine.some((e) => e.only) ? retiringSection(lines) : null;
-    if (!section) for (const e of mine) if (e.only) e.f.used = true;
     for (const [part, first] of [[file, 0], [current, 1]]) {
       const hits = termsIn(part);
       if (!hits.length) continue;
@@ -230,7 +230,7 @@ export function scan(files, allow = ALLOW) {
       }
     }
   }
-  const idle = entries.flatMap((e) => [...e.files.filter((f) => !f.used).map((f) => `the file ${f.f} in the entry for ${allowName(e)}`), ...e.texts.filter((t) => !t.used).map((t) => `the text ${t.t} in the entry for ${allowName(e)}`)]);
+  const idle = entries.filter((e) => !e.only).flatMap((e) => [...e.files.filter((f) => !f.used).map((f) => `the file ${f.f} in the entry for ${allowName(e)}`), ...e.texts.filter((t) => !t.used).map((t) => `the text ${t.t} in the entry for ${allowName(e)}`)]);
   return { findings, markers, idle };
 }
 const allowName = (e) => `${e.files[0].f}: ${e.texts[0].t}`;
@@ -275,8 +275,8 @@ export function explain({ findings, markers = [], idle = [] }) {
 // term inside it, so a second term on the same line still fails. An entry is wide in its files or loose in its text,
 // and never both: a folder as the file goes with one fixed form of words. A part that allows nothing fails the test.
 // CHANGELOG.md and RELEASE-NOTES.md grow with each version. A loose text there gets `only: RETIRING`, so that it holds for
-// one section. A later version that has to name the old field, for example to remove `tierRetirementNotice`, gets an entry
-// of its own with the exact text.
+// one section and may allow nothing there. A later version that has to name the old field, for example to remove
+// `tierRetirementNotice`, gets an entry of its own with the exact text.
 
 const ADR_0043 = "0043-bronze-scaffold-defaults-a-minimal-native-manifest.md";
 const ADR_0063 = "0063-an-advisory-layer-beside-the-tier-and-a-health-number-that-never-enters-it.md";
@@ -324,7 +324,7 @@ export const ALLOW = [
 
   // --- the changelog and the release notes: the one version that retires the tiers ---
   { file: ["CHANGELOG.md", "RELEASE-NOTES.md"], only: RETIRING, text: TIER_WORD, why: "the section about the version that retires them says what went and what to do" },
-  { file: ["CHANGELOG.md", "RELEASE-NOTES.md"], only: RETIRING, text: ["asks for less than Bronze did", "asked for all three from Silver up", "names Bronze or Silver", "- Advanced (Gold)\"", "\"tier universal\"", "**Tier:** Gold (advanced).", "/reference/universal-checks/", "/reference/silver-checks/", "/reference/gold-checks/", "/how-to/climb-from-bronze-to-silver/", "/tutorials/climb-to-gold/", "/tutorials/start-a-plugin-and-reach-bronze/"], why: "the same section, where it names an old level or an old address" },
+  { file: ["CHANGELOG.md", "RELEASE-NOTES.md"], only: RETIRING, text: [/Bronze, Silver,? (?:and|or) Gold/, /Universal, Convergent,? (?:and|or) Advanced/, "UNIVERSAL_CHECKS_REL", "asks for less than Bronze did", "asked for all three from Silver up", "names Bronze or Silver", "- Advanced (Gold)\"", "\"tier universal\"", "**Tier:** Gold (advanced).", "/reference/universal-checks/", "/reference/silver-checks/", "/reference/gold-checks/", "/how-to/climb-from-bronze-to-silver/", "/tutorials/climb-to-gold/", "/tutorials/start-a-plugin-and-reach-bronze/"], why: "the same section, where it names an old level or an old address" },
   { file: "RELEASE-NOTES.md", text: "Entries for 1.24.0 and earlier speak of tiers, which are retired", why: "the header says how to read the older notes" },
 
   // --- pages that tell a reader what to do with a leftover field ---

@@ -155,7 +155,7 @@ if (typeof libStandard === "string") {
   }
 }
 
-const RULES_LABEL = /(?:(?:\*\*|__)[ \t]*rules[ \t]*:?[ \t]*(?:\*\*|__)|^[ \t]*[-*+][ \t]+rules(?=[ \t]*[-:\u2013\u2014]))[ \t]*[-:\u2013\u2014]?[ \t]*([^.\n]*)/gim;
+const RULES_LABEL = /(?:(?:\*\*|__)[ \t]*rules[ \t]*:?[ \t]*(?:\*\*|__)|^[ \t]*[-*+][ \t]+rules(?=[ \t]*[-:\u2013\u2014])|^[ \t]*rules(?=[ \t]*:))[ \t]*[-:\u2013\u2014]?[ \t]*([^.\n]*)/gim;
 
 // 2. The Status section must state the rules that run on this repository, once and with the right counts.
 //
@@ -169,8 +169,8 @@ if (lib?.name === "agent-skills-toolkit") {
   const { core, house } = describeRules(loadConfig(dir).config);
   const running = core.on.length + house.on.length;
   const want = `${running === CHECKS.length ? "all " : ""}${running}: ${core.on.length} core rules and ${house.on.length} house rules`;
-  // Every label that a reader takes for this one counts, whatever its case and whatever separates it from the claim.
-  // A second claim with a colon in place of the hyphen would otherwise stand beside the right one unseen.
+  // A label counts in any case when it is bold, when it begins a list item, or when it begins a line and has a colon. A
+  // second claim in another spelling would otherwise stand beside the right one unseen.
   const claims = [...statusBody.matchAll(RULES_LABEL)].map((m) => m[1].trim());
   if (claims.length !== 1 || claims[0] !== want) {
     failures.push(

@@ -26,6 +26,8 @@ The HTML is fully self-contained: inline CSS, one small inline script (TOC scrol
 - **`md`**: a Markdown report for PR review and for agents.
 - **`html`**: the self-contained designed page.
 
+Only `evaluate` makes these reports. A plugin that has no `library.json`, no `AGENTS.md` and no `skills/` folder, for example one with only hooks, can only be checked with `check`, which makes no designed report.
+
 With `--out <file>` the report is written to the file and a `Wrote <file>` line goes to stderr; otherwise it prints to stdout. The process exit code always reflects the deterministic gate, never the chosen format, so rendering a report never masks a failing gate.
 
 ## Report types (`--report`)

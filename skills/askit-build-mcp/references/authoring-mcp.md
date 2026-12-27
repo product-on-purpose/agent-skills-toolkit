@@ -27,6 +27,11 @@ standard format both Claude and Codex read:
 Each native manifest (`.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`) references it with a
 generated `"mcpServers": "./.mcp.json"` pointer. This is the one path for both agents (sec 3.9).
 
+A plugin may already hold its servers somewhere else: inside a native manifest, or in another file that the
+manifest names. Do not replace that entry with the pointer, because those servers would stop loading. Add the
+new server in the same place, or ask the maintainer to move all of them into `.mcp.json` first.
+A server inside one native manifest reaches only the agent of that manifest.
+
 Do **not** put plugin MCP entries in `config.toml`. The user-level `mcp_servers` table managed by
 `codex mcp add|list` is a separate, non-plugin path: a server registered there belongs to the user, not
 to your plugin, and it will not travel with an install.
@@ -150,7 +155,8 @@ which satisfies the other two:
 For a plugin that supports one agent, use `--target=claude` or `--target=codex`. `library.json` needs
 `author`, `homepage` and `repository` first. The command writes `null` for each one that is missing, and
 `claude plugin validate` then rejects the manifest. A plugin without these fields keeps its small manifest
-by hand, and gets the pointer line by hand too. For the others, `library.json` is the
+by hand, and gets the pointer line by hand too. The same holds for a manifest that the command refuses to
+write. For the others, `library.json` is the
 authored source of truth; the native manifests are output. No rule notices every edit by hand: `U8` sees
 a changed name or version, and `S6` a changed pointer. The next regeneration overwrites the rest.
 

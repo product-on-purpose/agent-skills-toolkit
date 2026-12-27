@@ -50,7 +50,7 @@ Inventory first, then map. A foreign repo rarely uses the Standard's folder name
 | MCP server config | MCP | `.mcp.json` |
 | `AGENTS.md` / `CLAUDE.md` | instructions | root |
 
-Then run `npx agent-skills-toolkit check <repo> --mode published-verdict`. This mode reads the core rules without what the plugin switched off, lowered or waived for itself in `askit.config.json`. A plain `check` passes in those cases, although the core rules are not met. An error of a core rule starts with `[error/objective]` or `[error/vendor-cited]`. One that starts with `[error/house]` belongs to a house rule that the plugin chose.
+Then run `npx agent-skills-toolkit check <repo> --profile core --mode published-verdict`. "Pass" or "Pass with warnings" means that the core rules hold, whatever the plugin switched off, lowered or waived in its own `askit.config.json`. "Fail" names the errors. An error marked `house` belongs to a house rule that the plugin chose. "Could not run" is never a pass.
 
 What the check can read depends on what is there:
 
@@ -58,10 +58,11 @@ What the check can read depends on what is there:
 |---|---|
 | Components in the standard folders, with or without a manifest | Runs the core rules on them. Without `library.json`, the result line adds "No Standard edition claimed." |
 | Only a native manifest | Runs, but has little to look at. A pass says little here |
-| One `SKILL.md` at the root, and no `library.json` | "Could not run", exit code 2. The repo is a single skill, so run `npx agent-skills-toolkit evaluate <repo>` |
+| One `SKILL.md` at the root, and no `library.json` | "Could not run", exit code 2 |
+| One `SKILL.md` at the root, and a `library.json` | Runs, but does not read that skill. A pass says nothing about it |
 | Components in other folders only | "Could not run", exit code 2: "found nothing to check" |
 
-In the last case, check one skill at a time with `npx agent-skills-toolkit evaluate <folder of the skill>`, which works for a skill in any folder.
+In the last three cases, check one skill at a time with `npx agent-skills-toolkit evaluate <folder of the skill> --profile core --mode published-verdict`, as long as that folder has no `library.json`. Then move each skill to `skills/<name>/`, with its `references/` and other folders, before `adopt` writes a `library.json`.
 
 To see what the house rules would say, add `--profile house`. Read that list as information. Its result will usually be "Fail", which says nothing about whether the plugin works. A house rule that the plugin's own `askit.config.json` sets to `"off"` stays off in this run too, and the result line then counts fewer than 22. Before a `library.json` exists the list is incomplete. Rules that read a setting in that file stay silent without it, such as S1 (agent targets), S2 (name prefix) and S3 (component list).
 
@@ -69,7 +70,7 @@ To see what the house rules would say, add `--profile house`. Read that list as 
 
 Stage the work so that the repo can be released after each stage:
 
-1. **The core rules.** Fix the errors: headers, links, manifests that disagree. Move components that live outside the standard folders. Decide about the warnings. After every step, run the check with `--mode published-verdict`, until it prints no error of a core rule.
+1. **The core rules.** Move components that live outside the standard folders. Fix the errors: headers, links, manifests that disagree. Decide about the warnings. After every step, run the command from `assess` again, until it says "Pass" or "Pass with warnings". An error marked `house` can wait for stage 2.
 2. **Adoption, and the house rules you chose.** Run `adopt`. Then make each chosen rule pass, one at a time, and change it from `"warn"` to `"error"` in `askit.config.json` when it does.
 3. **More than one agent, if wanted.** Declare `agent-targets`, then emit the native manifests (see below). Add a chain contract only if components call each other.
 4. **Optional parts.** Hooks, workflows, a docs site, samples.
@@ -99,7 +100,7 @@ If the file exists already, three settings in it can defeat the choice:
 - A line under `rules` for a house rule that nobody chose runs that rule. Delete the line, also when the choice is "none".
 - A line with `"off"` for a rule that was chosen keeps the rule off, whatever the profile says. Change it.
 
-Show the maintainer these changes first. Keep the other settings, such as the waivers.
+A waiver under `suppressions` for a chosen rule hides what the rule finds, so ask the maintainer whether it should stay. Show the maintainer all these changes first, and keep the other settings.
 
 Run `npx agent-skills-toolkit check <repo>` and compare the result line with the choice. For the example above it ends in "13 core rules, and 3 house rules this plugin chose. 19 house rules not run." The number alone does not say which rules ran, so compare the lines under `rules` with the choice too.
 
@@ -124,12 +125,12 @@ The repo may already have native manifests that somebody wrote by hand. Copy the
 
 If the refusal says that no `library.json` field carries a value, stop. The generated file cannot hold it, and the plugin would lose what the field switches on, such as an MCP server or its skills. There are two safe ways:
 
-- **Move what the field describes, and generate then.** Put inline MCP servers into a `.mcp.json` at the root, and skills from another folder into `skills/`. Then delete the field from the native manifest by hand and run the command again. It adds the pointer to `.mcp.json` by itself.
-- **Keep the native manifest that somebody wrote by hand.** Do not run the command for that agent. Change the name and the version there by hand whenever `library.json` changes. U8 (manifests agree) reports a difference in either.
+- **Move what the field describes, and generate then.** Put all inline MCP servers into a `.mcp.json` at the root, and skills from another folder into `skills/`. Then delete the field from the native manifest by hand and run the command again. It adds the pointer to `.mcp.json` by itself.
+- **Keep the native manifest that somebody wrote by hand.** Do not run the command for that agent. Change the name and the version there by hand whenever `library.json` changes. U8 (manifests agree) reports a difference in either. With `--target=all`, one refused manifest stops the whole run, so generate the others one by one: the other agent alone, and `manifest.generated.json`, if there is one, with `--target=resolved`.
 
 The option `--allow-field-loss` drops all fields that the refusal names, in every manifest of that run, and not only one of them. Use it only after the maintainer has seen that list and agreed to lose each field on it.
 
-Check the result every time. Run `claude plugin validate .`, and read its last line, "Validation passed" or "Validation failed". What it says about the plugin directory does not change the result. If it rejects a `null`, add that field to `library.json` and generate again. If the plugin has no such address, delete the `null` line from the generated file. The next run writes the line again. Look for `null` in the Codex manifest yourself, because the command does not read that file.
+Check the result every time. If the repo has a `.claude-plugin/plugin.json`, run `claude plugin validate .`, and read its last line, "Validation passed" or "Validation failed". What it says about the plugin directory does not change the result. If it rejects a `null`, add that field to `library.json` and generate again. If the plugin has no such address, delete the `null` line from the generated file. The next run writes the line again. Look for `null` in the Codex manifest yourself, because the command does not read that file.
 
 ## Handing off
 

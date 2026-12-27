@@ -151,6 +151,15 @@ test("renderSarif renders an advisory finding as level note with an askit/adviso
   });
 });
 
+test("provenance sorts the rules into 13 core and 22 house rules once the advisory ones are left out, as the changelog says", () => {
+  inFixture(({ ctx, r }) => {
+    const rules = renderSarif(ctx, { findings: r.findings, advisoryFindings: [] }).runs[0].tool.driver.rules;
+    const real = rules.filter((rule) => rule.properties.advisory !== true);
+    assert.ok(real.length < rules.length, "the control: there are advisory ones to leave out");
+    assert.deepEqual([real.filter((x) => x.properties.provenance !== "house").length, real.filter((x) => x.properties.provenance === "house").length], [13, 22]);
+  });
+});
+
 test("renderSarif renders nothing extra when advisoryFindings is null (the layer is off) or empty", () => {
   inFixture(({ ctx, r }) => {
     const withNull = renderSarif(ctx, { findings: r.findings, advisoryFindings: null }).runs[0].results.length;

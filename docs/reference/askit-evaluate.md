@@ -19,6 +19,11 @@ Assesses a known, local skill, plugin or marketplace against the Standard.
   that ran, and each finding with its severity. `--json` emits the full report, format 2
   (`schemaVersion: 2`, described in `schemas/report.v2.json`); see the skill's
   `references/report-format.md` for the shape.
+- **Behind a pass:** a plugin can switch off, lower or waive a core rule in its own `askit.config.json`.
+  `npx agent-skills-toolkit check <path> --profile core --mode published-verdict` says whether the core
+  rules hold all the same. For a single skill or a marketplace, use `evaluate` in place
+  of `check`.
+- **Designed report:** `--format=html` or `--format=md`, for every target that `evaluate` recognizes.
 - **Exit code:** 0 for a pass, with or without warnings. 1 when there is at least one error. 2 when nothing could be checked or a setting has to be corrected.
 - **The skill's other modes:** a behavioral evaluation and a qualitative review. A model does both,
   so they never change the result.

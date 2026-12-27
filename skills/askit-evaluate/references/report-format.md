@@ -24,13 +24,21 @@ A single skill has no `library.json`, so only the core rules for a single skill 
 
 A pass does not always answer that. In its own `askit.config.json`, a plugin can switch a core rule off, lower it to a warning, or waive what it found. The run then passes. The `verdict` shows only a rule that is switched off: "12 of 13 core rules (this plugin switched off U6)". A waived error leaves no trace in it.
 
-One command answers the question for every plugin:
+One command answers the question. For a plugin:
 
 ```
-npx agent-skills-toolkit check <path> --mode published-verdict
+npx agent-skills-toolkit check <path> --profile core --mode published-verdict
 ```
 
-This mode reads the core rules as if the plugin had not changed them for itself. The plugin meets the core rules when the run prints no error of a core rule. Such a line starts with `[error/objective]` or `[error/vendor-cited]`. A line that starts with `[error/house]` belongs to a house rule that the plugin chose, and says nothing about the core rules.
+For a single skill (a folder with its own `SKILL.md`) or a marketplace:
+
+```
+npx agent-skills-toolkit evaluate <path> --profile core --mode published-verdict
+```
+
+"Pass" or "Pass with warnings" means that the core rules hold, whatever the plugin switched off, lowered or waived in its own `askit.config.json`. "Fail" names the errors. If the plugin chose single house rules under `rules`, an error of one of them makes the run fail too, and `check` marks that error `house`. "Could not run" is never a pass.
+
+The edition in the `standard` field of `library.json` still counts. If it is an older one, an error of a newer rule is only a warning, and the line "Standard debt" counts these.
 
 ## Designed report formats (--format)
 
@@ -40,6 +48,8 @@ This mode reads the core rules as if the plugin had not changed them for itself.
 - `json`: the raw object (`--json` is an alias for `--format=json`).
 - `md`: a Markdown report for PR review and for agents to read.
 - `html`: a self-contained HTML page for a non-engineer (inline CSS, one small inline script for the table of contents, the copy buttons, and print; no external assets, no web fonts).
+
+Only `evaluate` makes these reports. A plugin that has no `library.json`, no `AGENTS.md` and no `skills/` folder can only be checked with `check`, so it has no designed report.
 
 With `--out <file>` the report is written to the file and a `Wrote <file>` line is printed to stderr; without it the report goes to stdout. The exit code always reflects the result, never the chosen format, so rendering a report never hides a failure.
 

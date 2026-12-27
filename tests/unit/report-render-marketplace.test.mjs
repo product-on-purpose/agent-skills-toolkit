@@ -103,6 +103,13 @@ test("the report the snapshots are made from is a real one, with nothing of this
 
 const OPTS = { date: "2026-01-01", exitCode: 1, reportType: "marketplace" };
 
+test("no output says that a member's own check is silent about the collection findings, because it reports one kind of them too", () => {
+  assert.ok(REPORT.findings.some((f) => f.check === "marketplace-agent-restricted-fields"), "the control: the finding that U14 (refused agent fields) reports for the member");
+  const text = formatMarketplaceReport(REPORT);
+  assert.match(text, /^ {2}Collection findings \(about the catalogue and between its members\):$/m);
+  for (const page of [text, renderMarkdown(REPORT, OPTS), renderHtml(REPORT, OPTS)]) assert.doesNotMatch(page, /own gate|only between members/i);
+});
+
 test("deriveCollectionModel: projects the verdict, coverage and per-member labels without inventing anything", () => {
   const m = deriveCollectionModel(REPORT, OPTS);
   assert.equal(m.subject, "example-catalogue");

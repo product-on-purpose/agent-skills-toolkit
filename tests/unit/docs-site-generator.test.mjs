@@ -119,6 +119,10 @@ test("a link inside inline code is an example and stays as written, and a link b
     [`An escaped \\\` sign, ${link}, and \\\` again.`, `An escaped \\\` sign, ${rewritten}, and \\\` again.`],
     // A code span may go over a line end. Read line by line, the second line would look like code from "`" to "`".
     [`Run \`one\ntwo\` first, then ${link}, then \`three\`.`, `Run \`one\ntwo\` first, then ${rewritten}, then \`three\`.`],
+    // A list item, a heading and a row of a table end the text before them, so a lone sign there hides no link here.
+    ...[(a, b) => `1. ${a}\n2. ${b}`, (a, b) => `- ${a}\n  - ${b}`, (a, b) => `## ${a}\n${b}`, (a, b) => `${a}\n## ${b}`, (a, b) => `| ${a} |\n|---|\n| ${b} |`]
+      .map((block) => [link, rewritten].map((l) => block("A sign ` alone", `Then ${l}, and \`code\``))),
+    [`- Run \`one\n  two\` first, then ${link}, then \`three\`.`, `- Run \`one\n  two\` first, then ${rewritten}, then \`three\`.`],
     [`A sign \` alone.\n\nThen ${link}, and a \` again.`, `A sign \` alone.\n\nThen ${rewritten}, and a \` again.`],
   ]) {
     assert.equal(transform(text, SRC), want);

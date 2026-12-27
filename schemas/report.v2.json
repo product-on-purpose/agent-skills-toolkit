@@ -250,7 +250,7 @@
         },
         "members": { "type": "array", "items": { "$ref": "#/definitions/member" } },
         "findings": {
-          "description": "The collection findings, which no member's own check reports: a defect of the catalogue, a clash between two members, or a member that could not be read. What a member's own check found is counted in its own entry.",
+          "description": "The collection findings: a defect of the catalogue, a clash between two members, or a member that could not be read. What a member's own check found is counted in its own entry.",
           "type": "array",
           "items": { "$ref": "#/definitions/finding" }
         },

@@ -32,8 +32,10 @@ export const RETIRED = Object.freeze({
 // A <meta> tag, or a part of a page in which something that looks like one is only text.
 const META = /<!--[\s\S]*?-->|<(script|style|title|textarea|template)\b[\s\S]*?<\/\1\s*>|<meta(?=[\s/])((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
 const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
-const SIGNS = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', sol: '/', colon: ':', semi: ';', equals: '=', num: '#', period: '.' };
-const plain = (value) => value.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (m, hex, dec, name) => (name ? SIGNS[name] ?? m : String.fromCodePoint(parseInt(hex ?? dec, hex ? 16 : 10))));
+const SIGNS = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', sol: '/', colon: ':', semi: ';', equals: '=', num: '#', period: '.', Tab: '\t', NewLine: '\n' };
+// A number that no character has becomes the replacement character, as in a browser.
+const character = (code) => (code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '\uFFFD');
+const plain = (value) => value.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (m, hex, dec, name) => (name ? SIGNS[name] ?? m : character(parseInt(hex ?? dec, hex ? 16 : 10))));
 
 /** The attributes of one tag. Their order and the case of their names do not matter, and the first of two counts. */
 function attributes(source) {

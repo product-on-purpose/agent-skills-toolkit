@@ -161,6 +161,8 @@ test("a refresh is read in every spelling that a browser follows, and text that 
     `<meta http-equiv="refresh" content="0 ${to}">`,
     `<meta http-equiv="refresh" content="0.5;${to}">`,
     `<meta http-equiv="refresh" content="0;url=${to.replaceAll("/", "&#x2F;")}">`,
+    `<meta http-equiv="refresh" content="0&Tab;;&NewLine;url=${to}">`,
+    `<meta name="description" content="&#1114112; &#xFFFFFFFFFF; &#0;"><meta http-equiv="refresh" content="0;url=${to}">`,
     `<meta charset="utf-8"><meta data-x="a > b" http-equiv="refresh" content="0;url=${to}">`,
   ]) assert.deepEqual(refreshOf(`<!doctype html><title>x</title>${tag}<body></body>`), { delay: 0, url: to }, tag);
   assert.deepEqual(refreshOf('<meta http-equiv="refresh" content="30">'), { delay: 30, url: "" }, "the page loads itself again");
