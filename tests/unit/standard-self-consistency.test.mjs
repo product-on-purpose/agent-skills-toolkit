@@ -76,10 +76,12 @@ test("sec 2.5 and 2.6 list exactly the core rules and the house rules of the reg
 test("the last column of sec 2.5 gives each core rule the severity that the core rules use", () => {
   const lines = section("2.5").split("\n").filter((l) => /^\| `[USG]\d+`/.test(l));
   const stated = lines.map((l) => [l.match(/^\| `([USG]\d+)`/)[1], l.trim().split("|").at(-2).trim()]);
-  const core = new Map(ruleRecords().filter((r) => !r.house).map((r) => [r.reqId, r.underCore]));
+  const core = new Map(ruleRecords().filter((r) => !r.house).map((r) => [r.reqId, r]));
   assert.equal(stated.length, core.size, "one row for each core rule");
   for (const [id, cell] of stated) {
-    assert.match(cell, core.get(id) === "warn" ? /^a warning\b/ : /^an error\b/, `${id} is "${core.get(id)}" under the core rules, and its row says "${cell}"`);
+    const { underCore, also } = core.get(id);
+    assert.match(cell, underCore === "warn" ? /^a warning\b/ : /^an error\b/, `${id} is "${underCore}" under the core rules, and its row says "${cell}"`);
+    assert.equal(/; .+ is a warning$/.test(cell), Boolean(also), `${id}: the row and RULE_TEXT disagree on whether one case only warns`);
   }
 });
 

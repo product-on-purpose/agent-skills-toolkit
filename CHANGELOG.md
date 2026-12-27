@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format is based on
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 `CHANGELOG.md` is the full technical history. A curated, user-facing
-`RELEASE-NOTES.md` is added at Gold (Standard sec 10.6); the two are distinct.
+`RELEASE-NOTES.md` stands beside it (Standard sec 10.6); the two are distinct.
 
 ## [Unreleased]
 

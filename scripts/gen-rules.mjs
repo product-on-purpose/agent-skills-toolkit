@@ -22,11 +22,11 @@ export const PAGE = "docs/reference/rules.md";
 export const RULE_TEXT = Object.freeze({
   U3: { name: "valid header", checks: "Every skill's header parses, and has a name, and a description within the length limit. The characters and the length of the name are checked only where it equals the folder name. Where it differs, U4 (name matches folder) reports that instead.", finding: "error" },
   U4: { name: "name matches folder", checks: "A skill's name equals its folder name.", finding: "error" },
-  U6: { name: "links resolve", checks: "Every relative link in a `SKILL.md`, and in the Markdown files directly in its `references/`, leads to something that exists.", finding: "error" },
+  U6: { name: "links resolve", checks: "Every relative link of the form `[text](path)` in a `SKILL.md`, and in the Markdown files directly in its `references/`, leads to something that exists.", finding: "error" },
   U7: { name: "body length", checks: "A skill's body stays within 500 lines.", finding: "warn" },
   U8: { name: "manifests agree", checks: "`library.json` and the native manifests can be read, and carry the same name and version.", finding: "error", also: "A name that differs only warns." },
   U9: { name: "package version", checks: "`package.json`, where it has a version, carries the version of `library.json`.", finding: "error" },
-  U11: { name: "MCP servers", checks: "Every MCP server definition is well-formed, and has no secret in its `env`, its `bearer_token` or its URL.", finding: "error", also: "An HTTP server with no address only warns." },
+  U11: { name: "MCP servers", checks: "Every MCP server definition is well-formed, and has no recognizable secret in its `env`, its `bearer_token` or its URL.", finding: "error", also: "An HTTP server with no address only warns." },
   U12: { name: "diagrams", checks: "Every Mermaid diagram is structurally valid.", finding: "error" },
   U13: { name: "skills registered", checks: "Where a manifest lists the skills, every skill on disk is listed and every listed skill exists.", finding: "error" },
   U14: { name: "refused agent fields", checks: "No agent declares a field that Claude Code refuses for security reasons.", finding: "error" },
@@ -46,14 +46,14 @@ export const RULE_TEXT = Object.freeze({
   S7: { name: "command mapping", checks: "Every command names the one skill or workflow it runs.", finding: "error" },
   S8: { name: "status agrees", checks: "A component's status in its header matches `library.json`.", finding: "error" },
   G1: { name: "hook write-ups", checks: "Every hook says what it is and what it fires on.", finding: "error" },
-  G2: { name: "check in CI", checks: "A CI workflow runs this toolkit's check.", finding: "error" },
-  G3: { name: "chain tests", checks: "Every chain and every hook has a test case under `evals/`.", finding: "error" },
+  G2: { name: "check in CI", checks: "A CI workflow calls this toolkit's check.", finding: "error" },
+  G3: { name: "chain tests", checks: "Every chain and every hook is named in an eval file under `evals/`.", finding: "error" },
   G4: { name: "index current", checks: "The generated `INDEX.md` is up to date.", finding: "error" },
   G5: { name: "release notes", checks: "A `RELEASE-NOTES.md` exists beside the changelog.", finding: "error" },
   G6: { name: "retirement details", checks: "A deprecated component names its replacement and the version that removes it.", finding: "error" },
   G7: { name: "docs headers", checks: "Every published docs page has the header fields this toolkit uses.", finding: "error" },
-  G8: { name: "folder READMEs", checks: "Every meaningful folder has a README that lists its contents.", finding: "error" },
-  G9: { name: "source headers", checks: "Every source file starts with this toolkit's four-line header.", finding: "error" },
+  G8: { name: "folder READMEs", checks: "Each folder that the check looks at has a README that lists its contents.", finding: "error" },
+  G9: { name: "source headers", checks: "Every source file in `scripts/`, `site/scripts/` and `hooks/` starts with this toolkit's four-line header.", finding: "error" },
   G10: { name: "docs sections", checks: "All four documentation sections have content, and the architecture pages link up.", finding: "error" },
 });
 
@@ -108,7 +108,7 @@ The ${house.length} **house rules** are this toolkit's own conventions. No runti
 
 ${table(["Rule", "What it checks", "Based on", "Effect"], core.map((r) => [ruleCell(r), r.checks, r.basis, effect(r.underCore, r)]))}
 
-A rule that warns does not fail a plugin. To make it block, set it to \`error\` as shown under [Switch on house rules](#switch-on-house-rules). Choosing all house rules together does this for U4 (name matches folder).
+A rule that warns does not fail a plugin. To make it block, set it to \`error\` as shown under [Switch on house rules](#switch-on-house-rules). The profile \`house\` does this for U4 (name matches folder).
 
 ## House rules
 
@@ -125,6 +125,8 @@ Name the ones you want in \`askit.config.json\`, at the root of the plugin. This
 }
 \`\`\`
 
+Both \`error\` and \`warn\` switch a rule on. With \`error\` every finding of that rule is an error, and with \`warn\` every finding is a warning. The last column of the table above says what happens under the profile \`house\`.
+
 To run all of them, use \`"profile": "house"\` there, or \`--profile house\` for one run:
 
 \`\`\`bash
@@ -133,7 +135,7 @@ npx agent-skills-toolkit check . --profile house
 
 \`core\` and \`house\` are short names for the two older profile names, \`${PROFILE_ALIASES.core}\` and \`${PROFILE_ALIASES.house}\`. Both pairs work. A machine-readable report still uses the older ones. [Gate configuration](gate-config.md) has every setting.
 
-A setting the toolkit does not recognise, such as a misspelled rule, stops the run. Otherwise a rule you asked for could be left out without a word.
+A setting the toolkit does not recognise, such as a misspelled rule, stops the run. Otherwise a rule you asked for could be left out without a word. Some of these mistakes only warn for now when \`library.json\` still has a \`tier\` ([Gate configuration](gate-config.md)).
 
 ## What a result means
 
@@ -144,7 +146,7 @@ ${table(["Result", "Meaning", "Exit code"], [
     ["Could not run", "The command, the folder or the configuration has to be corrected first.", "2"],
   ])}
 
-A result covers the rules that ran and nothing else. It says how many house rules did not run. It is not a review of the content, a safety audit, or a statement that the skills work. A pass is a claim about a Standard edition only when \`library.json\` pins one.
+A result covers the rules that ran and nothing else. It says how many house rules did not run. It is not a review of the content, a safety audit, or a statement that the skills work. A pass is a claim about a Standard edition only when \`library.json\` pins one, and only when the plugin does not waive, lower or switch off a core rule that would report an error.
 
 ## Plugins that still declare a tier
 
