@@ -10,9 +10,9 @@ import { check, meta } from "../../scripts/checks/self-hosting.mjs";
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-test("meta declares G2 advanced", () => {
+test("meta declares G2, a house rule", () => {
   assert.equal(meta.reqId, "G2");
-  assert.equal(meta.tier, "advanced");
+  assert.equal(meta.provenance, "house");
 });
 
 test("a plugin with no CI workflow is a G2 error", () => {

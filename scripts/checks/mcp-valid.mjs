@@ -4,7 +4,7 @@
 // used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 
-export const meta = { id: "mcp-valid", tier: "universal", reqId: "U11", since: "0.x", provenance: "objective" };
+export const meta = { id: "mcp-valid", reqId: "U11", since: "0.x", provenance: "objective" };
 
 // Inline values that look like a credential rather than an env/indirection reference.
 const SECRETISH_KEY = /(token|secret|key|password|passwd|api[_-]?key|bearer)/i;
@@ -48,8 +48,9 @@ export function check(ctx) {
     if (!isStdio && !isHttp) {
       // A typed http server with an empty/absent url is the managed-connector pattern: the host
       // (e.g. Claude Cowork) supplies the endpoint at runtime. Anthropic's official knowledge-work
-      // plugins ship gmail/google-calendar this way suite-wide, so it is a warning, not a tier-blocking
-      // error (the U10 / ADR 0028 lesson: do not fail the platform author's own deliberate convention).
+      // plugins ship gmail/google-calendar this way suite-wide, so it is a warning and not an
+      // error that fails the run (the U10 / ADR 0028 lesson: do not fail the platform author's own
+      // deliberate convention).
       // A genuinely underspecified server (no type, no command, no url) stays an error.
       const urlEmpty = def.url === "" || def.url == null;
       if (def.type === "http" && urlEmpty) {

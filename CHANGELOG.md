@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format is based on
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 `CHANGELOG.md` is the full technical history. A curated, user-facing
-`RELEASE-NOTES.md` is added at Gold (Standard sec 10.6); the two are distinct.
+`RELEASE-NOTES.md` stands beside it (Standard sec 10.6); the two are distinct.
 
 ## [Unreleased]
 
@@ -27,6 +27,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The messages of nine house rules no longer name a tier.** A waiver that quotes the old words still works. The SARIF fingerprint of such a finding changes for a plugin that declares a tier, so a code-scanning tool may show it once as closed and once as new.
 - **U18 (the size of a command file) reads "not applicable" for a plugin that has a `tier` and no Codex target.** It read "pass", although nothing was checked. The result of the plugin does not change.
 - **U1 (library.json) does not look at `tier`, and S8 (the manifest mirrors the components) does not compare a component's `tier`.**
+- **Standard edition 0.19 describes core rules and house rules, and no tiers.** A plugin conforms to the Standard when its `library.json` pins an edition and no core rule reports an error at that edition. This asks for less than Bronze did. U1 (library manifest), U2 (root agent guide), U5 (description score) and U16 (header placement) are house rules, and U4 (name matches folder) warns under the core rules.
+- **Edition 0.19 adds no rule and makes none stricter, and the 35 rules keep their IDs.** No plugin gets a new finding from it, at any pin. A sentence that only a house rule checks binds a plugin that switches that rule on, and no other plugin. A sentence that no rule checks still stands; only its words about tiers changed. The section numbers stay, so a waiver or a reference such as "sec 3.1" still means the same place. Several headings have new titles, so a link to a heading may need its new anchor.
+- **`agent-targets`, `prefix` and `components` are optional fields of `library.json`.** The Standard asked for all three from Silver up. Each one is required now only with its own rule: S1 (agent targets), S2 (name prefix) and S3 (component list).
+- **U16 (header placement) does not report a `tier` at the top of a skill's header any more.** It told the author to move the field under `metadata`, where nothing reads it either. Take the field out. A plugin that switches U16 on, and failed only because of this field, passes now. No other exit code changes with edition 0.19.
+- **The page [Standard-to-check coverage](docs/reference/standard-coverage.md) says for every MUST whether a core rule or a house rule checks it, or why no rule does.** It also corrects rows that claimed too much. For example, no rule checks that the header of a subagent has a name and a description, and no rule reports two components with the same name.
 
 ### Fixed
 
@@ -87,6 +92,8 @@ This table is for scripts and workflows that were written for version 1.24.0 or 
 | `gate.tier`, and ", Tier none" in the verdict, in the records of `scripts/eval-run.mjs` | The counts of errors and warnings in the same record | They are missing in new records. The aggregate reads old and new records together |
 | `scripts/gen-tier-badge.mjs`, in a clone of this repository | `scripts/gen-result-badge.mjs` | Node cannot find the file. It was never in the npm package |
 | `scripts/lib/migrate-report.mjs`, imported by its path | `evaluate --profile house` | Node cannot find the file |
+| `impacts[].tier` in the JSON of `scripts/standards-watch.mjs`, a script that only a clone of this repository has | `impacts[].kind`, which is `core` or `house` | The field is missing. The text output says "core rule" or "house rule" where it said "tier universal" and the like |
+| `meta.tier` in the modules below `scripts/checks/`, which the npm package contains and does not export | `meta.provenance`, where `house` marks a house rule and every other value a core rule | The field is missing |
 | `tier` in `manifest.generated.json` | Nothing. Take `tier` out of `library.json` too | The field is missing after the next `gen-manifest`. A file that still has it stays valid. A script that generates the file again and compares it reports a difference, once |
 | The level in `INDEX.md`, such as "**Tier:** Gold (advanced)." | Nothing | It is missing after the next `gen-index`. A file that still names it stays valid. A script that generates the file again and compares it reports a difference, once |
 | An `INDEX.md` that this version wrote, checked by 1.24.0 | Take `tier` out of `library.json`, or check with this version | G4 (INDEX.md is up to date) fails in 1.24.0 while the plugin still has a `tier` |

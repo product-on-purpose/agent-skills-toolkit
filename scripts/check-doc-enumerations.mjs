@@ -29,7 +29,6 @@ const ROOT = process.argv[2] || ".";
 // Truth, derived - never a literal. A spine change moves this with no doc edit required.
 const TRUTH = { U: new Set(), S: new Set(), G: new Set() };
 for (const c of CHECKS) TRUTH[c.meta.reqId[0]].add(Number(c.meta.reqId.slice(1)));
-const TIER_NAME = { U: "Universal", S: "Convergent", G: "Advanced" };
 const fmt = (s) => [...s].sort((a, b) => a - b).join(",");
 
 // History is append-only and CORRECTLY states the numbers of its own day. A blockquote in these
@@ -45,7 +44,7 @@ function governedDocs() {
     !HISTORY_FILES.has(f));
 }
 
-// Two spellings, because prose uses both. The hyphen form may drop the repeated tier letter
+// Two spellings, because prose uses both. The hyphen form may drop the repeated letter
 // ("`U1-U9`"); the word form must repeat it, so that "U1 to 5 files" cannot be read as a range.
 // A guard that knows only one spelling passes on the other while looking like it checked - the
 // glossary said "backed by checks `U1` through `U12`" and the hyphen-only first draft of this
@@ -71,51 +70,51 @@ export function scanLine(line) {
     }
   }
   if (!any) return null;
-  const tiers = "USG".split("").filter((t) => found[t].size);
+  const letters = "USG".split("").filter((t) => found[t].size);
   const cm = line.match(COUNT);
   const claimed = cm ? Number(cm[1] ?? cm[2]) : null;
 
   // Shape 0 - a range that names a reqId the registry does not ship. This needs no guess about
   // whether the author MEANT to be complete: `U10` was retired in Standard v0.11, so no correct
-  // Universal range spans it, and "backed by checks `U1` through `U12`" is wrong on its face.
+  // range of U rules spans it, and "backed by checks `U1` through `U12`" is wrong on its face.
   // Intent-shaped rules (a count, two spans) all missed that line because it is a single span
   // with no number attached; existence catches it, and keeps catching the same mistake after any
   // future retirement without this file being touched.
   const ghosts = [];
-  for (const t of tiers) for (const n of found[t]) if (!TRUTH[t].has(n)) ghosts.push(`${t}${n}`);
+  for (const t of letters) for (const n of found[t]) if (!TRUTH[t].has(n)) ghosts.push(`${t}${n}`);
   if (ghosts.length) {
     return `names ${ghosts.length} check(s) the registry does not ship: ${ghosts.join(", ")}` +
-      (ghosts.includes("U10") ? " (U10 was retired in Standard v0.11, so a Universal range may not span it)" : "");
+      (ghosts.includes("U10") ? " (U10 was retired in Standard v0.11, so a range of U rules may not span it)" : "");
   }
 
-  // Shape 1 - a full-spine list: ranges for all three tiers on one line.
-  if (tiers.length === 3) {
+  // Shape 1 - a full-spine list: ranges for all three letters on one line.
+  if (letters.length === 3) {
     const bad = "USG".split("").filter((t) => fmt(found[t]) !== fmt(TRUTH[t]));
-    const total = tiers.reduce((n, t) => n + found[t].size, 0);
+    const total = letters.reduce((n, t) => n + found[t].size, 0);
     const truth = "USG".split("").reduce((n, t) => n + TRUTH[t].size, 0);
     if (bad.length) {
       return `full-spine list is stale: ${bad.map((t) =>
-        `${TIER_NAME[t]} names ${t}${fmt(found[t])} but the registry ships ${t}${fmt(TRUTH[t])}`).join("; ")}` +
+        `the line names ${t}${fmt(found[t])} but the registry ships ${t}${fmt(TRUTH[t])}`).join("; ")}` +
         (claimed !== null ? ` (the line claims ${claimed}, its own list expands to ${total}, the registry has ${truth})` : "");
     }
     return null;
   }
 
-  // Shape 2 - a single-tier list that claims to be complete. Completeness is read from the
-  // SHAPE the author used, not from English: an author writes two spans for one tier
+  // Shape 2 - a list for one letter that claims to be complete. Completeness is read from the
+  // SHAPE the author used, not from English: an author writes two spans for one letter
   // ("`U1-U9`, `U11-U13`") only when spelling out a whole set that has a hole in it - the hole
   // being retired U10. One span ("`U11-U13` - well-formed MCP entries") is a subset by
   // construction and is deliberately not flagged. An earlier draft of this guard tested the line
   // for the words "full"/"every"/"all" instead, and fired on README.md:242 and :252, where
   // "every shipped skill" and "every component" are ordinary prose about the checks' SUBJECT.
-  if (tiers.length === 1 && (claimed !== null || spans[tiers[0]] >= 2)) {
-    const t = tiers[0];
+  if (letters.length === 1 && (claimed !== null || spans[letters[0]] >= 2)) {
+    const t = letters[0];
     if (fmt(found[t]) !== fmt(TRUTH[t])) {
-      return `${TIER_NAME[t]} set is stale: names ${t}${fmt(found[t])}, registry ships ${t}${fmt(TRUTH[t])}` +
+      return `the set of ${t} rules is stale: names ${t}${fmt(found[t])}, registry ships ${t}${fmt(TRUTH[t])}` +
         (claimed !== null && claimed !== TRUTH[t].size ? `; the line also claims ${claimed} checks, the true count is ${TRUTH[t].size}` : "");
     }
     if (claimed !== null && claimed !== TRUTH[t].size) {
-      return `${TIER_NAME[t]} count is stale: claims ${claimed}, registry ships ${TRUTH[t].size}`;
+      return `the count of ${t} rules is stale: claims ${claimed}, registry ships ${TRUTH[t].size}`;
     }
   }
   return null;

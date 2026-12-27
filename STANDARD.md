@@ -1,6 +1,7 @@
 # The Advanced Skill Library Standard
 
-> **Standard version 0.18**, amended 2026-12-25 (promoted to the repository root at v0.8 on 2026-05-26). This is the normative Standard that every tool in `agent-skills-toolkit` enforces; the version-history notes below record how the frozen draft converged.
+> **Standard version 0.19**, amended 2026-12-26 (promoted to the repository root at v0.8 on 2026-05-26). This is the normative Standard that every tool in `agent-skills-toolkit` enforces; the version-history notes below record how the frozen draft converged.
+> v0.19: **the tiers are retired, and a plugin conforms when it meets the core rules. No rule is added, no rule is made stricter, and there are still 35.** Bronze, Silver and Gold (Universal, Convergent and Advanced) leave this Standard. The note on v0.18 said that this would happen "in its next major revision"; per sec 7.7 a change that only relaxes is a MINOR, so the edition is 0.19 and not 1.0. A plugin conforms when it pins an edition and no core rule reports an error at that edition (sec 2). That is less than Bronze asked for: `U1` (library manifest), `U2` (root agent guide), `U5` (description score) and `U16` (header placement) are house rules now, and `U4` (name matches folder) warns under the core rules. The 13 core rules run for every plugin (sec 2.5). The 22 house rules bind only a plugin that switches them on (sec 2 and 2.6). In `library.json`, `agent-targets`, `prefix` and `components` are required only with `S1` (agent targets), `S2` (name prefix) and `S3` (component list). Sec 5 now names `standard` beside `name` and `version`, because conformance rests on it; sec 5.1 required it already. A `tier` that is still in a file has no meaning (sec 5.1), and it is no longer a key of sec 3.7. Sections 2, 4.2, 5, 5.1 and 8.3 are rewritten. Section 3.10 asks for a root `AGENTS.md` only with `U2` (root agent guide), and Section 7.7 says that a plugin switches house rules on in `askit.config.json`. The other sections lose only their words about tiers. Section numbers and rule IDs stay as they were. Sec 5.1 now names the component key `mcpServers`, where it said `mcp`. That is the key that `S3` (component list) reads. A sentence that no rule checks still stands. Only its words about tiers changed, and no result says whether it is met. Per sec 7.7 a relaxation needs no warning window. The stricter rules that ADR 0061 collects for a later edition are not part of this one ([ADR 0067](docs/internal/decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md)).
 > v0.18: **declaring a tier becomes optional. Nothing is added, nothing is tightened, and the spine stays at 35.** A `library.json` without `tier` is complete (sec 5.1), and so is a component entry without one. Such a plugin claims no level, and tooling names none: it states a result and says which rules ran (sec 2.4). By default those are the core rules, the ones that check a plain defect or a documented limit of a runtime; the rules that are this project's own conventions run when the plugin or whoever runs the check asks for them. That default result is not a claim of conformance to this Standard. A plugin that still declares a tier is held to exactly what it was held to at 0.17. The tiers themselves are retired and leave this Standard in its next major revision ([ADR 0067](docs/internal/decisions/0067-retire-the-tiers-core-rules-for-everyone-house-rules-by-choice.md)). Per sec 7.7 a relaxation needs no warning window and is not tied to a pin. The strengthening set that ADR 0061 had planned for this edition number moves to a later edition, so its warning window stays intact.
 > v0.17: **three warning windows close, and two clauses are relaxed to what the tooling can honestly promise. No new check, no tightening, and the spine stays at 35.** The three graduations are `G1` (a hook handler type the agent parses and silently skips), `G2` (CI that credits an EXECUTED gate rather than a mention) and `G8` (a folder README that exists but cannot be read). All three shipped warn-first with `until: "0.17"`, so they become gate-failing errors for a plugin that adopts this revision and change nothing for one that stays below it. **No cap metadata is deleted** - an expired cap is inert, and removing one would red-line every plugin still pinned beneath it. **`U18` is NOT a fourth graduation and never was**: it emits `warn` natively, so its cap capped a warn at warn, which is a no-op. That was measured at both pins with `G2` as a positive control and ruled in [ADR 0061](docs/internal/decisions/0061-u18-is-permanently-warn-and-the-strengthening-set-is-standard-0-18.md); the v0.16 note above is corrected in place rather than rewritten. **`G8`'s graduation carries ADR 0056's condition, and it was met by re-running the census rather than by trusting the date:** every folder README in this repository and across all six reference-family members, **zero unreadable**, re-measured on 2026-09-28 by grading all seven at pin 0.17. (This note first gave a count of 514 files. That was a working-directory figure including gitignored material; the tracked tree holds 116.) **Two relaxations ride this revision because a relaxation has no burndown** (sec 7.7): it can never make a passing plugin fail, so it adds nothing to the window ledger that made "graduations only" worth protecting. First, `G2`'s clause stops promising "CI that passes" - the check reads workflow text offline and cannot observe a run, a trigger firing or a green result, and making it ask a CI provider was refused because two people grading the same commit would get different answers (HC-09, the G2 clause-versus-check gap, ruled here). Second, the co-located `HISTORY.md` requirement drops from MUST to SHOULD: it was a MUST that no check read, and this Standard's own reference implementation violated it **35 times while its gate reported Gold** ([E67](docs/internal/backlog/enhancements.md)). Two sentences claiming "tooling enforces this" are deleted in the same change, because they were false at every revision that carried them.
 > v0.16: **one check added and two existing checks tightened, all three warn-first and all three capped until 0.17.** The spine moves from 34 to **35**. **`U18` (`command-size-cap`, sec 3.2, ADR 0058)** is the new one: on a plugin that declares `codex` as an agent-target, a `commands/*.md` over the byte cap Codex applies when it migrates commands into skills is a `warn`. The vendor **SKIPS** an oversized command rather than truncating it - `codex-rs/core-plugins/src/command_migration.rs` does `continue`, so no skill is written and no error is raised - which makes this the only thing the spine grades whose symptom is a component's ABSENCE. The check measures the source file as a **declared proxy** for the rendered skill the vendor actually caps, and that is why it is a `warn` rather than an `error`: an error would assert a measurement it did not take. **`G1` (hook documentation)** now reports a hook handler type Codex parses and silently skips, and **`G2` (self-hosting CI)** now credits a gate that is EXECUTED rather than merely named; both shipped in the same train. **CORRECTED at 0.17 (ADR 0061): only `G1` and `G2` of the three actually graduate.** `U18` emits `warn` natively, so its `until: "0.17"` cap capped a warn at warn - a no-op that changed no severity at any pin, measured against a fixture with `G2` as a positive control. Its cap is removed and it is permanently `warn`, which is what ADR 0058 intended all along. The rest of this note stands. **All three carried `until: "0.17"` and never `until: "0.16"`**, because `scripts/lib/standard-ceiling.mjs` gates on `isAfter(migration.until, pinned)`: a cap expiring at the revision that introduces it is inert for every adopter of that revision, which would give a plugin adopting 0.16 zero migration window. `U18` additionally carries `since: "0.16"`, because `until` alone would leave a plugin pinned below 0.16 exposed to a check that did not exist at its pin. **Blast radius was measured for all three, not argued:** the six reference-family members were graded at the catalogue's pinned shas before and after each change, with zero movement. The `G2` tightening is additionally recorded as having had a WRONG first version - a rule that blanked quoted runs moved a member from passing to failing, and that member's CI was correct - which is why the measurement is the rule and the argument is not.
@@ -32,11 +33,11 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY are used as defined in
 
 ## 0. Scope and intent
 
-This Standard describes how to structure a **plugin** as an advanced skill library that goes beyond a flat collection of standalone skills. It defines components (skills, commands, subagents, hooks, workflows, chain contracts), the conformance tiers that make a plugin portable across agents, and the CI and release expectations that keep a plugin healthy at scale.
+This Standard describes how to structure a **plugin** as an advanced skill library that goes beyond a flat collection of standalone skills. It defines components (skills, commands, subagents, hooks, workflows, chain contracts), the rules that keep a plugin portable across agents, and the CI and release expectations that keep a plugin healthy at scale.
 
-It targets two agents as first-class: **Claude Code (CC)** and **OpenAI Codex CLI (CX)**, and remains compatible with the broader agentskills.io ecosystem (~50 agents) at its Universal tier.
+It targets two agents as first-class: **Claude Code (CC)** and **OpenAI Codex CLI (CX)**. Its portable components (Section 2.1) remain compatible with the broader agentskills.io ecosystem (~50 agents).
 
-A plugin MAY conform at any single tier. Higher tiers include all requirements of lower tiers.
+A plugin conforms by meeting the core rules. It MAY switch on any of the house rules as well (Section 2).
 
 ### Terminology (two axes)
 The vocabulary is strict because two independent axes never mix.
@@ -48,8 +49,8 @@ The vocabulary is strict because two independent axes never mix.
 - **Workspace** - a directory holding several plugins developed together (e.g., `product-on-purpose/`). Not installable.
 - **Marketplace** - a catalog that lists plugins for discovery and install. Separate from the plugins it lists.
 
-*Quality - how GOOD a plugin is, per this Standard:*
-- **Skill library** - **not a separate artifact.** The designation for a plugin that conforms to this Standard, graded Bronze/Silver/Gold. "Library" is a grade, not a thing; an *advanced skill library* is a plugin that reaches the high tiers. (Example: `pm-skills` is a plugin that is also a skill library.)
+*Quality - whether a plugin conforms to this Standard:*
+- **Skill library** - **not a separate artifact.** The designation for a plugin that conforms to this Standard (Section 2). "Library" names that property, not a thing. The *advanced skill library* of the title is a plugin that goes beyond a flat collection of standalone skills.
 
 The path is **loose components -> plugin -> skill library**. There is exactly one **plugin (release) version**, carried on the plugin manifest; components also carry their own local versions, which roll up into it (Section 7.4).
 
@@ -61,111 +62,168 @@ The path is **loose components -> plugin -> skill library**. There is exactly on
 2. **Instruction budget.** Frontier models reliably follow on the order of 150 to 200 instructions. A plugin SHOULD treat context as scarce; every instruction MUST earn its place.
 3. **Progressive disclosure.** Detail MUST load on demand (references, scripts, assets), not up front.
 4. **Agent-native.** Components MUST be written for an agent reader, not as human docs an agent happens to consume.
-5. **Portable by default, advanced by choice.** A plugin MUST be usable at the Universal tier on any compliant agent, and MAY add agent-specific power at higher tiers.
+5. **Portable by default, agent-specific by choice.** The portable components of a plugin (Section 2.1) MUST be usable on any compliant agent, and a plugin MAY add agent-specific components.
 6. **Self-evidence.** A plugin SHOULD be able to validate itself against this Standard in CI.
-7. **A la carte adoption.** Any single component MUST be usable without adopting the rest of the plugin or the Standard. A skill dropped into an existing plugin works on its own; library conformance is something a plugin climbs toward, not a precondition for using one piece.
+7. **A la carte adoption.** Any single component MUST be usable without adopting the rest of the plugin or the Standard. A skill dropped into an existing plugin works on its own; conformance is a property of the whole plugin, not a precondition for using one piece.
 
 ---
 
-## 2. Conformance tiers
+## 2. Conformance: core rules and house rules
 
-Tiers reflect a verified reality: Claude Code and Codex support the same *concepts* but in different *file formats*. The tier of a component is fixed by how portable its artifact is.
+This Standard has 35 rules, of two kinds.
 
-### 2.1 Tier 1 - Universal (Bronze)
+- **Core rules.** The 13 core rules ask whether a plugin works. Each one finds a plain defect, or something that the documentation of Claude Code, Codex or the agentskills.io format rules out or advises against. They apply to every plugin. Section 2.5 lists them.
+- **House rules.** The 22 house rules are conventions of this Standard. No runtime enforces them. A plugin chooses them, one by one or all together. Section 2.6 lists them. A plugin switches them on in its `askit.config.json` (Section 7.7); [the rules](docs/reference/rules.md) shows the settings. A `tier` that is still in `library.json` switches none on (Section 5.1).
+
+**Conformance.** A plugin conforms to this Standard when its `library.json` pins an edition in `standard`, and no core rule reports an error at that edition. A warning does not end conformance. The severities in Section 2.5 decide this, and the pinned edition can hold an error back to a warning (Section 7.7). A waiver (an entry under `suppressions` in `askit.config.json`) does not count here. Neither does another severity that a plugin or a profile sets for a core rule. The profile `house` in `askit.config.json` switches on all house rules, and it also makes `U4` (name matches folder) an error. A check can then fail while the plugin still conforms. Switching a house rule on adds an obligation, and it does not change whether the plugin conforms.
+
+**Whom an obligation binds.** This document states obligations for plugins, components and tools. The rule that checks an obligation decides whom it binds.
+
+- If a core rule checks it, it binds every plugin.
+- If only a house rule checks it, it binds a plugin that switches that rule on, and no other plugin. Section 5 is the exception: its required fields are asked of every plugin that pins an edition. Only `U1` (library manifest) checks all of them, so a run without `U1` can pass a plugin that lacks one. A missing `name`, `version` or `description` does not by itself end conformance. It does so where a core rule reports an error for it, as `U8` (manifests agree) does when a native manifest has a `version` and `library.json` has none.
+- If no rule checks it, it stands as it is written, and no result says whether it is met.
+- If its subject is a tool, it binds the tool.
+
+Where a rule checks only a part of a sentence, the rest of that sentence binds the same plugins as the part that is checked, and no result says whether the rest is met. Where a core rule and a house rule each check a part, each part follows its own rule. The [coverage page](docs/reference/standard-coverage.md) lists every sentence of Sections 1 to 12 that has a "must" in capitals, with the rule that checks it or the reason why none does. Sections 2.5 and 2.6 say it for each rule.
+
+Sections 2.1 to 2.3 sort the components by how portable they are. Claude Code and Codex support the same *concepts*, but often in different *file formats*. The three groups put no plugin above another, and a plugin may use components from any of them.
+
+### 2.1 Components with the same files on every agent
 Components whose **identical files** work across all agentskills.io-compliant agents.
 - agentskills.io skills (`SKILL.md` + `references/`, `scripts/`, `assets/`)
 - `AGENTS.md` project instructions
 - MCP server definitions (the server is portable; only its registration location differs)
 
-A Universal-tier plugin MUST:
-- Contain only agentskills.io-compliant skills (see Section 3.1).
-- Carry a minimal `library.json` (at least `name` and `version`; Section 5.1 lists every required field) - the manifest that makes it a plugin (Section 5). Declaring a `tier` is optional.
-- Carry an `AGENTS.md` at the repository root.
-- Declare `compatibility` on skills that have environment requirements.
-- Keep its authored markdown structurally valid where it carries diagrams: every fenced `mermaid` block MUST be structurally well-formed (a recognized diagram keyword, balanced brackets, no tabs), so it renders rather than showing a broken box (`U12`, `mermaid-valid`; conditional on the plugin carrying diagrams).
-- Register every skill it ships: where the plugin's manifest enumerates skills (`library.json` `components.skills`, or a `.claude-plugin/marketplace.json` `plugins[]` catalog whose entries point under `skills/`), every skill directory on disk MUST be registered, and every registered skill MUST exist on disk (`U13`, `skill-registration`; conditional on the plugin carrying an enumerating manifest). A skill on disk but unregistered ships invisibly to installers; a registered skill with no directory cannot be delivered. This is introduced at Standard 0.12 and, per sec 7.7, ships as a `warn` for the 0.12 minor before it becomes a gate-failing `error` at 0.13.
-- Ship no agent that declares a field the runtime refuses: an agent under the plugin's `agents/` directory MUST NOT declare `hooks`, `mcpServers` or `permissionMode` (`U14`, `agent-restricted-fields`). Claude Code's subagents documentation states, verbatim (read 2026-09-28): "For security reasons, plugin subagents don't support the `hooks`, `mcpServers`, or `permissionMode` frontmatter fields." The runtime ignores the field when it loads the agent, and nothing tells the author, so what they believe they configured is simply not in effect. Introduced at Standard 0.13; a plugin pinned below 0.13 sees a `warn` until it adopts 0.13. Applies to every agent the plugin ships, independent of its declared `agent-targets`, because a consumer can install any plugin into Claude Code and `agent-targets` is a declaration of intent rather than an installation constraint (ADR 0045).
+These obligations are for every plugin, and core rules check all of them except item 2. Section 5 covers `library.json`, and Section 3.10 covers the root `AGENTS.md`.
 
-### 2.2 Tier 2 - Convergent (Silver)
-Concepts both CC and CX support, but in **different formats**, so they MUST be emitted per agent target.
+1. Every skill in the plugin MUST be agentskills.io-compliant (Section 3.1). `U3` (valid header) and `U4` (name matches folder) check it.
+2. A skill that has environment requirements MUST declare them in `compatibility`. No rule checks this.
+3. Every fenced `mermaid` block MUST be structurally well-formed: a recognized diagram keyword, balanced brackets and no tabs. Otherwise it shows a broken box instead of a diagram (`U12`, `mermaid-valid`; only where the plugin has diagrams).
+4. Where a manifest of the plugin lists the skills, every skill directory on disk MUST be registered there, and every registered skill MUST exist on disk (`U13`, `skill-registration`). Such a manifest is `library.json` with `components.skills`, or a `.claude-plugin/marketplace.json` whose `plugins[]` entries point under `skills/`. A skill on disk but unregistered ships invisibly to installers; a registered skill with no directory cannot be delivered. Introduced at Standard 0.12 as a `warn`, and an `error` from 0.13.
+5. An agent under the plugin's `agents/` directory MUST NOT declare `hooks`, `mcpServers` or `permissionMode` (`U14`, `agent-restricted-fields`). Claude Code's subagents documentation states, verbatim (read 2026-09-28): "For security reasons, plugin subagents don't support the `hooks`, `mcpServers`, or `permissionMode` frontmatter fields." The runtime ignores the field when it loads the agent, and nothing tells the author, so what they believe they configured is simply not in effect. Introduced at Standard 0.13; a plugin pinned below 0.13 sees a `warn` until it adopts 0.13. Applies to every agent the plugin ships, independent of its declared `agent-targets`, because a consumer can install any plugin into Claude Code and `agent-targets` is a declaration of intent rather than an installation constraint (ADR 0045).
+
+### 2.2 Components that need one format per agent
+Concepts both CC and CX support, but in **different formats**, so they MUST be emitted per agent target, for each agent that takes them from a plugin.
 - Subagents, slash commands, plugin packaging, workflows, chain contracts.
 
-A Convergent-tier plugin MUST, in addition to Tier 1:
-- Declare its **agent targets** (`claude`, `codex`, or both) in the plugin manifest (`library.json`, Section 5).
-- Provide each Convergent component in the correct format for every declared target (Section 3).
-- Declare chain contracts for any skill or subagent that invokes another (Section 3.6) - a conditional MUST: required when chaining is used, not otherwise.
+House rules check these obligations. Each one binds a plugin that switches on the rule it names:
 
-### 2.3 Tier 3 - Advanced (Gold)
+1. The plugin MUST declare its **agent targets** (`claude`, `codex`, or both) in `library.json` (Section 5). The rule is `S1` (agent targets).
+2. Each of these components that the plugin ships MUST be present in the correct format for every declared target that takes it from a plugin (Section 3). Codex takes no subagents from a plugin (Section 3.3). The rule is `S6` (manifest per agent), which checks the native manifests only.
+3. A chain contract MUST cover every skill or subagent that invokes another (Section 3.6). This is conditional: required when chaining is used, not otherwise. The rule is `S4` (agent chains).
+
+### 2.3 Lifecycle and agent-specific capabilities
 Deep, lifecycle, and often agent-specific capability.
 - Hooks (session lifecycle, tool-use guards), output styles, statusline, and full self-hosting CI.
 
-Some Advanced capabilities exist on only one agent, which is exactly why they sit at the agent-specific tier: **output styles are Claude-only** (Codex has no equivalent), and the **statusline differs** (Claude uses a custom script; Codex configures a built-in picker via `config.toml` `tui.status_line`). A plugin claims these only for the agents that support them; their absence on an agent is not a conformance failure.
+Some of these exist on only one agent. **Output styles are Claude-only** (Codex has no equivalent), and the **statusline differs** (Claude uses a custom script; Codex configures a built-in picker via `config.toml` `tui.status_line`). A plugin claims these only for the agents that support them; their absence on an agent is not a conformance failure.
 
-An Advanced-tier plugin MUST, in addition to Tier 2:
-- Document every hook, its event, and its scope (Section 3.5).
-- Provide CI that validates the plugin against this Standard (Section 4).
-- Pass its own validation (self-hosting).
+Each of these obligations binds a plugin that switches on the rule it names:
 
-### 2.4 Declaring a tier
-A skill declares its portability with the agentskills.io `compatibility` field. A plugin may declare an overall tier, and it declares its agent targets where Section 5.1 requires them, in its manifest (Section 5). Tooling MUST be able to verify a claimed tier and MUST report the highest tier a plugin that declares one actually satisfies. For a plugin that declares no tier, tooling names no level: it states a result (Pass, Pass with warnings, Fail or Could not run) and which rules ran.
+1. Every hook MUST be documented, with its event and its scope (Section 3.5). The rule is `G1` (hook write-ups), which does not read the scope.
+2. The plugin MUST provide CI that validates it against this Standard (Section 4). The rule is `G2` (check in CI).
+3. The plugin MUST pass that validation (self-hosting). This binds a plugin that switches on `G2` (check in CI), but no rule checks it: `G2` reads the workflow file and does not see whether a run passed.
 
-**Report format.** Tooling MUST emit both a machine-readable and a human-readable form. For a plugin that declares a tier, the machine form names the tier achieved, the tiers satisfied, and - for the next tier up - the specific blocking requirements keyed to their requirement IDs (e.g., the `G1`-`G10` of Section 2.6):
+### 2.4 Results and reports
+A skill declares its portability with the agentskills.io `compatibility` field. A plugin declares its agent targets in its manifest, where Section 5.1 requires them.
+
+A check of a plugin has one of four results.
+
+| Result | When |
+|---|---|
+| Pass | No errors and no warnings. |
+| Pass with warnings | No errors, and at least one warning. An error that the pinned edition holds back to a warning counts as a warning. |
+| Fail | At least one error. |
+| Could not run | The command, the folder or the configuration has to be corrected first. |
+
+A finding that is waived does not change the result. So a plugin can pass and still not conform, when it waives an error of a core rule, switches a core rule off or lowers it (Section 2). A result states which rules ran. A rule that did not run is never counted as passed. A report also lists the findings that are waived, and those that the pinned edition holds back. A result for a plugin that pins no edition says that no edition is claimed.
+
+**Report format.** Tooling MUST emit both a machine-readable and a human-readable form. The machine form names the result, says how many rules ran and with which configuration, and lists the findings keyed to their requirement IDs. A full evaluation report also names each rule and its outcome. This is an extract of one:
 ```json
-{ "tier": "silver",
-  "satisfies": ["bronze", "silver"],
-  "blocked": { "gold": ["G3: no eval cases for chain rs-synthesis"] } }
+{ "schemaVersion": 2,
+  "result": "fail",
+  "verdict": "Fail: 13 core rules, and 1 house rule this plugin chose. 21 house rules not run.",
+  "summary": { "errors": 1, "warns": 0 },
+  "checks": [
+    { "reqId": "U6", "kind": "core", "outcome": "fail" },
+    { "reqId": "S3", "kind": "house", "outcome": "pass" },
+    { "reqId": "G4", "kind": "house", "outcome": "not-run" } ] }
 ```
-For such a plugin, the human form is a one-line summary naming the tier and what blocks the next one, e.g. `Tier: Silver (Gold blocked: G3 eval coverage missing for 1 chain)`. The `blocked` list is the actionable payload: it is a to-do list to the next tier, not just a grade. (Formal tier badges are a later addition; v1 reports the tier, it does not brand it.)
+The human form is a one-line summary, such as the `verdict` above. The list of findings is the actionable payload: it is a to-do list. A result covers the rules that ran and nothing else. It is not a review of the content, a safety audit, or a statement that the skills work.
 
-### 2.5 Tier requirements (concrete)
-| Dimension | Bronze (Universal) | Silver (Convergent) | Gold (Advanced) |
+### 2.5 The core rules
+These rules run for every plugin. A finding of a rule that warns does not fail a plugin, unless the plugin or its profile raises that rule to `error`. The profile `house` does so for `U4` (name matches folder). Where the third column says "here", the row itself is the only statement of the rule.
+
+| Rule | What it checks | Stated in | A finding is |
 |---|---|---|---|
-| Components allowed | agentskills.io skills + references/assets, AGENTS.md, MCP | + subagents, commands, workflows, plugin packaging, chain contracts | + hooks, output styles, self-hosting CI |
-| Hard requirements | valid frontmatter; name=dir; description meets the 8.1 bar; references one level deep; AGENTS.md present; minimal `library.json` (name/version; tier optional); component `version` present | + declares `agent-targets`; emits each convergent component per target; chain contracts valid (no orphans/phantoms); manifest matches disk; semver | + hooks documented (event/scope/failure); CI validates the plugin against this Standard and passes; eval/regression coverage for chains and hooks; generated INDEX + manifest |
-| Governance | samples optional | + two backlogs, per-component HISTORY (a SHOULD since v0.17, Section 7.3), CHANGELOG | + RELEASE-NOTES, deprecation policy |
-| Audience | beginner on-ramp | intermediate | advanced |
-Higher tiers include all lower-tier requirements. A plugin at Gold is, by construction, a self-proving example of this Standard (an advanced skill library).
+| `U3` (valid header) | A skill's header parses, and has a name, and a description within the length limit. The characters and the length of the name are checked only where it equals the folder name. Where it differs, `U4` (name matches folder) reports that instead. | 3.1, 3.8 | an error |
+| `U4` (name matches folder) | A skill's name equals its folder name. | 3.1 | a warning |
+| `U6` (links resolve) | Every relative link of the form `[text](path)` in a `SKILL.md`, and in the Markdown files directly in its `references/`, leads to something that exists. | here | an error |
+| `U7` (body length) | A skill's body stays within 500 lines. | 1, 3.1 | a warning |
+| `U8` (manifests agree) | `library.json` and the native manifests can be read, and carry the same name and version. | 5 | an error; a name that differs is a warning |
+| `U9` (package version) | `package.json`, where it has a version, carries the version of `library.json`. | here | an error |
+| `U11` (MCP servers) | Every MCP server definition is well-formed, and has no recognizable secret in its `env`, its `bearer_token` or its URL. | 3.9, 9 | an error; an HTTP server with no address is a warning |
+| `U12` (diagrams) | Every Mermaid diagram is structurally valid. | 2.1 | an error |
+| `U13` (skills registered) | Where a manifest lists the skills, the list and the disk agree. | 2.1 | an error |
+| `U14` (refused agent fields) | No agent declares a field that Claude Code refuses. | 2.1 | an error |
+| `U15` (agents folder) | No `README.md` and no Markdown file with a leading underscore lies under `agents/`, because Claude Code loads each one as a subagent. | 3.3 | an error |
+| `U17` (marketplace file) | A marketplace file can be read and does not mix two kinds of source. | 12 | an error |
+| `U18` (command size) | A command stays under the size at which Codex skips it. Only for a plugin that names `codex` in `agent-targets`. | 3.2 | a warning |
 
-### 2.6 Gold (Advanced) requirements - frozen (v1 build target)
-Because a Gold plugin is the self-proving reference for this Standard, every Gold requirement is a hard, testable build target rather than an aspiration. This subsection **freezes** the Gold criteria and draws the line between the **baseline v1 requires** and the **advanced elaboration the toolkit roadmap defers** - resolving the otherwise circular case where the prover and the proof criteria are defined in parallel. A plugin claiming Gold MUST satisfy every item below, and tooling MUST verify each.
+The letter in an ID is historical. It does not say whether a rule is a core rule or a house rule. `U10` (no dashes) was retired at Standard 0.11.
 
-| # | Requirement (MUST, in addition to Bronze + Silver) | Satisfied by | Deferred elaboration (NOT required at Gold) |
+### 2.6 The house rules
+A plugin that switches on a house rule MUST meet the obligation in the row of that rule, and tooling MUST verify it. The last column says what the check does not see. "Here" in the third column has the same meaning as in Section 2.5.
+
+| # | Obligation | Stated in | What the check does not see |
 |---|---|---|---|
-| G1 | **Hooks documented.** Every hook present documents its event, trigger, matcher (if applicable), scope, and failure behavior (3.5). | hook-documentation check | - |
-| G2 | **Self-hosting CI that invokes the gate.** The plugin ships a CI workflow that runs the full tier-applicable check suite via the portable scripts (Section 4). **Weakened from "and passes it" at v0.17 (HC-09 ruled):** the check reads workflow text offline and cannot observe a run, a trigger firing, or whether CI is green, so the clause now promises only what a deterministic offline grader can see. Making the gate ask a CI provider whether a run went green was refused - it would make two people grading the same commit get different answers. | self-hosting check (workflow text; NOT a live CI result) | - |
-| G3 | **Eval/regression coverage for chains and hooks (baseline).** Each chain contract and each hook has at least one eval/regression case; CI executes them; a regression check confirms that changing one component does not silently break a chained consumer or a hook. The bar is structural + behavioral *presence and execution*. | eval sets present + run in CI; chain-contract integrity check | the multi-tier eval **engine** (Static / LLM-Judge / Monte-Carlo). Baseline presence is required; the advanced judging system is roadmap. |
-| G4 | **Generated INDEX + manifests.** `INDEX.md`, the native plugin manifests (`.claude-plugin/plugin.json`, Codex `plugin.json`), and `manifest.generated.json` are generated from the **authored** `library.json` + component frontmatter (`gen-index`, `gen-manifest`) and drift-checked; a hand-edited generated file is an `error`. (`library.json` itself is authored canonical, NOT a generated artifact - see Section 5; its `components` index MAY be synced from on-disk frontmatter and is drift-checked the same way.) | gen-index / gen-manifest + drift check | - |
-| G5 | **RELEASE-NOTES.** The plugin maintains `RELEASE-NOTES.md` (curated, user-facing), distinct from `CHANGELOG.md` (10.6). | release-notes presence check | - |
-| G6 | **Deprecation policy.** The plugin defines and follows a deprecation policy: `status: deprecated` + `deprecated-by` + `remove-in` handling (7.5), and tooling recognizes deprecated components. | frontmatter handling + deprecation check | a dedicated `deprecate` **automation skill**. The *policy and frontmatter handling* are required; *automating* them is roadmap. |
-| G7 | **Docs frontmatter taxonomy.** Every published `docs/**` page (excluding `docs/internal/`) carries the Section 8.4 taxonomy: `title`, `description` (no colon-space), `audience`, `level`, and optional `tags` / `doc-role`. Conditional on a published docs tree. | docs-frontmatter check | - |
-| G8 | **Folder-README inventory.** Every meaningful folder (the repo's source and component folders) carries a `README.md` with a frontmatter `title` and an inventory whose listed immediate children set-equal the folder's actual immediate children (ADR 0024 D1.1). Conditional on the allowlisted folder existing. | folder-readme check | - |
-| G9 | **Source docblocks.** Every hand-authored `*.mjs` / `*.js` / `*.py` under the in-scope source roots carries a four-field header docblock (what it is / what it does / why / what uses it) in its first lines (ADR 0024 D1.2). Presence of the four fields, never prose quality. Conditional on in-scope source existing. | source-doc check | - |
-| G10 | **Docs presence.** The four Diataxis quadrants (`docs/{tutorials,how-to,reference,explanation}`) are non-empty, every ADR (`docs/internal/decisions/NNNN-*.md`) carries a `## TL;DR`, and the `doc-role: architecture-overview` page resolvably links the `architecture-detailed` page (ADR 0024 D4 / sec 10.4). Conditional on a published docs tree. | docs-presence check | - |
+| U1 | **Library manifest.** `library.json` exists and has `name`, a semver `version`, `description` and `standard`. | 5, 5.1 | the value of `name`, `description` and `standard`, such as whether the name is kebab-case and equals the directory name |
+| U2 | **Root agent guide.** A root `AGENTS.md` exists. | 3.10 | its links and its counts |
+| U5 | **Description score.** A skill's description says what the skill does and when to use it. This rule only warns, unless the plugin sets it to `error`. | 3.1, 8.1 | a description that is not in English, and whether a description that scores well really says what the skill does |
+| U16 | **Header placement.** The keys of Section 3.7 sit under `metadata` in a skill's header. | 3.7 | the headers of commands and subagents, and the key `verified-against` |
+| S1 | **Agent targets.** `library.json` names the agents that the plugin supports. | 2.2, 5.1 | a missing `library.json`, which `U1` reports |
+| S2 | **Name prefix.** `library.json` declares a prefix, and every skill, command and subagent carries it. | 5.1, 8.2 | other component types, and a missing `library.json` |
+| S3 | **Component list.** The component index in `library.json` and the disk list the same skills, subagents, commands, workflows and MCP servers. | 3.4, 5.1 | hooks and chain contracts, the `path` and `version` of an entry, and a missing `library.json` |
+| S4 | **Agent chains.** Every call that a component declares is permitted, and the contract names only components that exist. | 3.6 | a call that is not declared, and whether the contract permits the steps of a workflow |
+| S5 | **Workflow steps.** Every step names a skill that exists. | 3.4 | steps that are only in the text of the workflow |
+| S6 | **Manifest per agent.** Every declared target has its native manifest, which points to the MCP servers where there are any. | 2.2, 3.9 | the format of any other component |
+| S7 | **Command mapping.** Every command has a description and names the one skill or workflow that it runs. | 3.2 | what the description says, and whether a skill and a workflow have the same name |
+| S8 | **Status agrees.** A status in a component's header equals the status of its entry in `library.json`. | 5.1 | workflows, hooks and MCP servers |
+| G1 | **Hooks documented.** Every hook present documents its event, trigger, matcher (if applicable), scope, and failure behavior. | 3.5 | scope and failure behavior |
+| G2 | **Self-hosting CI that invokes the gate.** The plugin ships a CI workflow that runs the core rules and the house rules it chose, via the portable scripts. This row does not say "and passes", because an offline reader of workflow text cannot see that (HC-09, the G2 clause-versus-check gap). | 4 | which command, folder or rules the workflow names, whether a trigger fires, whether a run happens, and whether CI is green |
+| G3 | **Eval/regression coverage for chains and hooks.** Each chain contract and each hook has at least one eval/regression case; CI executes them; a regression check confirms that changing one component does not silently break a chained consumer or a hook. The bar is structural + behavioral *presence and execution*. | 8.3 | whether an eval set holds a case, and whether CI executes one (HC-07, the CI promise of `G3`, is open) |
+| G4 | **Generated index and manifests.** `INDEX.md`, the native plugin manifests (`.claude-plugin/plugin.json`, Codex `plugin.json`), and `manifest.generated.json` are generated from the **authored** `library.json` + component frontmatter (`gen-index`, `gen-manifest`) and drift-checked; a hand-edited generated file is an `error`. (`library.json` itself is authored, NOT generated - see Section 5; its `components` index MAY be synced from on-disk frontmatter and is drift-checked the same way.) | 5, 10.3 | everything but `INDEX.md`. `U8` (manifests agree) compares the name and version of the native manifests |
+| G5 | **Release notes.** The plugin maintains `RELEASE-NOTES.md` (curated, user-facing), distinct from `CHANGELOG.md`. | 10.6 | whether the text is curated |
+| G6 | **Deprecation policy.** The plugin defines and follows a deprecation policy: `status: deprecated` + `deprecated-by` + `remove-in` handling, and tooling recognizes deprecated components. | 7.5 | whether a removal lands in a MAJOR and in the changelog |
+| G7 | **Docs frontmatter taxonomy.** Every published `docs/**` page (excluding `docs/internal/`) carries the Section 8.4 taxonomy. Conditional on a published docs tree. | 8.4 | whether a description follows the shape of Section 8.1, the form of `doc-role`, and pages that are not `.md` files |
+| G8 | **Folder-README inventory.** Each of the folders below, where it exists, carries a `README.md` with a frontmatter `title` and an inventory whose listed immediate children set-equal the folder's actual immediate children (ADR 0024 D1.1). The folders are `scripts` with its `checks`, `generators` and `lib`, `templates`, `evals`, `.github/workflows`, `site/scripts`, `hooks`, each folder directly in `skills/`, and each folder directly in `docs/` except `internal`. | here | any other folder |
+| G9 | **Source docblocks.** Every hand-authored `*.mjs` / `*.js` / `*.py` in the folders that the check looks at (`scripts/`, `site/scripts/` and `hooks/`) carries a four-field header docblock (what it is / what it does / why / what uses it) in its first lines (ADR 0024 D1.2). Presence of the four fields, never prose quality. Conditional on such a file existing. | here | the quality of the text |
+| G10 | **Docs presence.** The four Diataxis quadrants (`docs/{tutorials,how-to,reference,explanation}`) are non-empty, every ADR (`docs/internal/decisions/NNNN-*.md`) carries a `## TL;DR`, and the `doc-role: architecture-overview` page resolvably links the `architecture-detailed` page (ADR 0024 D4 / sec 10.4). Conditional on a published docs tree. | here | whether the link to the detailed page stands outside a code block |
 
-**Tier inclusion** (a Gold plugin satisfies every Bronze and Silver requirement) is a structural property of the monotonic tiers, not a numbered check; it was carried as "G7" before v0.10 and is now an unnumbered statement, freeing `G7` for `docs-frontmatter`. The Gold checks are `G1-G10`; the spine is `U1-U9` + `U11-U18` + `S1-S8` + `G1-G10` = **35** (`U10` no-dashes retired in v0.11, `U13` skill-registration added in v0.12, `U14` agent-restricted-fields added in v0.13, `U15` agents-dir-registerable added in v0.14; see the version notes at the top).
+Two things are not required by any house rule: an eval **engine** that judges the results (Static / LLM-Judge / Monte-Carlo), which goes beyond `G3` (chain tests), and a `deprecate` **automation skill**, which goes beyond `G6` (retirement details).
 
-Conformance **badges/branding** are not a Gold requirement at v1: tooling reports the tier it verifies (2.4); it does not brand it. The toolkit targets Gold at v1 and MUST pass `G1-G10` against itself before release.
+The repository of this toolkit switches on all 22 house rules for itself. It MUST pass all 35 rules before a release.
 
 ---
 
 ## 3. Component specifications
 
-Each component spec gives: purpose, required structure, fields, per-agent format, validation rules, tier.
+Each component spec gives: purpose, required structure, fields, per-agent format, validation rules.
 
-### 3.1 Skill (Universal)
+### 3.1 Skill
 - **Purpose:** package procedural knowledge an agent loads on demand.
 - **Structure:** a directory whose name equals the skill `name`, containing `SKILL.md`; OPTIONAL `references/`, `scripts/`, `assets/`.
 - **Frontmatter (agentskills.io):**
   - `name` (REQUIRED): 1-64 chars, lowercase `a-z`/`0-9`/`-`, no leading/trailing/consecutive hyphen, MUST equal parent directory name.
   - `description` (REQUIRED): 1-1024 chars; MUST state what the skill does AND when to use it, with trigger keywords.
   - `license` (OPTIONAL).
-  - `compatibility` (OPTIONAL): 1-500 chars; environment/product requirements; used for tier declaration.
+  - `compatibility` (OPTIONAL): 1-500 chars; environment/product requirements; this is how a skill states its portability (Section 2.4).
   - `metadata` (OPTIONAL): arbitrary string map; this Standard's conventional keys are defined in Section 3.7.
   - `allowed-tools` (OPTIONAL, experimental).
 - **Validation rules:** frontmatter MUST validate; `SKILL.md` SHOULD be < 500 lines and instructions < ~5000 tokens; deep content MUST move to `references/` (one level deep).
-- **Per-agent format:** identical across agents. Both Claude Code and Codex consume agentskills.io-compatible skills (Codex reads them from `.agents/skills/` in-repo and `$HOME/.agents/skills` globally), so the same `SKILL.md` runs on both unchanged - this is what anchors the Universal tier.
+- **Per-agent format:** identical across agents. Both Claude Code and Codex consume agentskills.io-compatible skills (Codex reads them from `.agents/skills/` in-repo and `$HOME/.agents/skills` globally), so the same `SKILL.md` runs on both unchanged - this is what makes skills the portable base of a plugin (Section 2.1).
 
-### 3.2 Slash command / invocation (Convergent)
+### 3.2 Slash command / invocation
 - **Purpose:** give a skill an explicit, user-invocable entry point.
 - **CC format:** `commands/<name>.md` with command frontmatter and `$ARGUMENTS`/named args.
 - **CX format:** the Codex target is a **skill packaged inside a Codex plugin** (`.codex-plugin/plugin.json` plus the skill at `skills/<name>/SKILL.md` within the plugin), explicitly invocable. Standalone custom prompts (`~/.codex/prompts/*.md`) remain deprecated in favor of skills; tooling MAY emit the legacy prompt behind an explicit flag with a deprecation warning, but the default Codex target is a skill within a plugin.
@@ -174,34 +232,34 @@ Each component spec gives: purpose, required structure, fields, per-agent format
 - **A command a target's migration would DROP is a defect of the plugin, not of the target.** On a plugin that declares `codex` as an agent-target, every `commands/*.md` SHOULD stay under the byte cap at which Codex's command migration refuses it (`U18`, `command-size-cap`). Codex migrates a plugin's commands into skills and **skips** any whose rendered skill exceeds `MAX_MIGRATED_COMMAND_SKILL_BYTES` (4000 bytes, read 2026-09-05 from `openai/codex` at `52e73e3a`): the loop moves on, no `SKILL.md` is written, and no error is raised anywhere. The command therefore does not exist on Codex, and absence has no symptom - which is why this is the requirement rather than a note. The cap applies to the RENDERED skill, so the check measures the source file as a declared proxy and reports at `warn`; asserting an exact rendered size would be claiming a measurement it did not take. Introduced at Standard 0.16 and **permanently `warn`** (ADR 0058, corrected by ADR 0061). It does **not** graduate, and no revision is scheduled to make it gate: the check measures the source file as a declared proxy for a rendered skill it never sees, and an error would assert a measurement it did not take. **This clause previously read "it gates from 0.17", which was false** - the check emits `warn` natively, so its `until: "0.17"` cap was a no-op that would have changed nothing when the window closed.
 - **Parity note:** on Codex a "command" is realized as an explicitly-invocable skill, not a distinct command artifact. This is **functional parity, not identical UX** - the same intent is invocable on both agents, but Codex users invoke a skill rather than a `/command`. Tooling and docs MUST set this expectation rather than implying byte-for-byte command equivalence.
 
-### 3.3 Subagent (Convergent)
+### 3.3 Subagent
 - **Purpose:** a bounded delegate with its own tools and prompt.
 - **CC format:** `agents/<name>.md` (markdown + frontmatter; auto-discovered, @-mentionable).
 - **CX format:** Codex custom agents are declared in a `config.toml` `[agents.<name>]` table (`description`, `config_file`, optional `nickname_candidates`) with the role defined in a per-agent TOML (e.g., `agents/<name>.toml`). **As of Codex CLI rust-v0.153.3 (re-verified 2026-09-04) these are a USER/PROJECT `config.toml` concern, NOT a plugin-distributable component:** the Codex plugin manifest (`plugin.json`) has no `agents` field (its component pointers are `skills`/`hooks`/`mcpServers`/`apps`), and `[agents.*].config_file` resolves relative to the `config.toml` that defines it, with no plugin-to-config merge path. A distributed plugin therefore CANNOT ship Codex-ingested subagents; subagents are effectively a Claude-only component for plugin distribution until Codex adds an `agents` manifest field. Built-in Codex roles include default/worker/explorer.
 - **Rules:** a subagent MUST declare its purpose and the narrowest tool set it needs. A subagent that may be invoked by skills MUST appear in a chain contract (3.6). A subagent declares its target agents via `agent-targets` (3.7); because Codex does not ingest plugin-shipped subagents (above), a subagent distributed in a plugin targets Claude (`agent-targets: [claude]`). The "emit both formats" rule applies to components Codex CAN ingest as a plugin (skills, hooks, MCP); it does NOT apply to subagents under the current Codex plugin model.
-- **Every `.md` file under `agents/` MUST be a registered subagent** (`U15`, `agents-dir-registerable`). Claude Code discovers subagents by scanning `agents/` for `*.md` and registers **every file it finds**: a directory holding `real-agent.md`, `README.md`, `_README.md` and `README.txt` registers three subagents, `real-agent`, `README` and `_README`. The underscore prefix protects nothing; only the non-`.md` extension is skipped. A file the plugin excludes from its own registration is therefore still a live subagent, with whatever name and frontmatter it happens to carry, and it escapes every check that reads the registration list. There are exactly two conformant resolutions and neither is "register the folder guide": **register the file** (give it the plugin prefix and declare it in `library.json` `components.subagents`), or **move it out of `agents/`**. Folder documentation for `agents/` belongs in `AGENTS.md` or the root README's component table; for the same reason, `agents/` is excluded from the meaningful-folder README requirement (`G8`, sec 2.6). Introduced at Standard 0.14; a plugin pinned below 0.14 sees a `warn` until it adopts 0.14 (ADR 0046).
+- **Every `.md` file under `agents/` MUST be a subagent** (`U15`, `agents-dir-registerable`). Claude Code discovers subagents by scanning `agents/` for `*.md` and registers **every file it finds**: a directory holding `real-agent.md`, `README.md`, `_README.md` and `README.txt` registers three subagents, `real-agent`, `README` and `_README`. The underscore prefix protects nothing; only the non-`.md` extension is skipped. A file the plugin excludes from its own registration is therefore still a live subagent, with whatever name and frontmatter it happens to carry, and it escapes every check that reads the registration list. There are exactly two conformant resolutions and neither is "register the folder guide": **make it a real subagent** (rename a `README.md` or a file with a leading underscore; with `S2` (name prefix) switched on it also carries the prefix, and with `S3` (component list) switched on it is also declared in `library.json` `components.subagents`), or **move it out of `agents/`**. Folder documentation for `agents/` belongs in `AGENTS.md` or the root README's component table; for the same reason, `agents/` is excluded from the meaningful-folder README requirement (`G8`, sec 2.6). Introduced at Standard 0.14; a plugin pinned below 0.14 sees a `warn` until it adopts 0.14 (ADR 0046).
 
-### 3.4 Workflow (Convergent)
+### 3.4 Workflow
 - **Purpose:** an ordered arc chaining multiple skills toward an outcome.
 - **Format:** `_workflows/<name>.md` defining ordered steps, the skill invoked at each step, inputs/outputs handed between steps, and exit criteria.
 - **Rules:** every skill referenced MUST exist; every chaining step MUST be permitted by a chain contract (3.6); a workflow SHOULD declare which agent targets it supports. A workflow file MUST be mirrored in the components index: every `_workflows/<name>.md` on disk MUST be declared in `library.json` `components.workflows`, and every declared workflow MUST exist on disk (`S3`, `components-index`; the same bidirectional mirror sec 5.1 requires of skills, subagents and commands). A workflow on disk but undeclared ships invisibly to installers; a declared workflow with no file cannot be delivered. **Introduced at Standard 0.14 and, per sec 7.7, held at `warn` through 0.14; the window closed and it is a gate-failing `error` from 0.15** (ADR 0047, and the graduation decision in ADR 0047's 2026-08-18 correction). A folder `README.md` and `_`-prefixed control files under `_workflows/` are not workflows and are excluded from the mirror.
 
-### 3.5 Hook (Advanced)
+### 3.5 Hook
 - **Purpose:** event-driven enforcement or context injection.
 - **CC:** 31 events (session lifecycle, tool loop, subagents, file/config, notifications). Registered in `settings.json`, plugin `hooks/hooks.json` (using `${CLAUDE_PLUGIN_ROOT}`), or component frontmatter. Types: `command`, `http`, `mcp_tool`, `prompt`, `agent`.
 - **CX:** a smaller event set of **12** (read 2026-09-04): `SessionStart`, `SessionEnd`, `SubagentStart`, `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`, `UserPromptSubmit`, `SubagentStop`, `Stop`, `Interrupt`. Handler types are **not** the Claude set: only `command` and `mcp_tool` execute. The vendor's words are *"`command` and `mcp_tool` handlers are supported. `prompt` and `agent` handlers are parsed but skipped"* - so a `prompt`- or `agent`-type hook shipped to Codex is a silent no-op, not an error.
 - **Rules:** each hook MUST document its event, trigger, scope, and failure behavior. A blocking hook (e.g., PreToolUse deny) MUST emit an actionable message. Hooks MUST be idempotent where the event can repeat.
 
-### 3.6 Chain contract (Convergent)
+### 3.6 Chain contract
 - **Purpose:** make safe inter-component invocation explicit rather than implicit.
 - **Format:** an `agents/_chain-permitted.yaml` declaring, per skill/subagent, which other components it MAY invoke; and an OPTIONAL `agents/_pairing.yaml` declaring recommended skill+subagent pairings.
 - **Rules:** chain contracts are a **conditional MUST** - required if and only if chaining is used. Any component that invokes another MUST be listed in a chain contract; a plugin that contains **no** inter-component invocation is NOT required to ship a `_chain-permitted.yaml` (no empty governance files for plugins that do not chain). Tooling MUST flag invocations not covered by a contract (orphans) and contract entries pointing at missing components (phantoms). This conditional rule is what makes the contract a safety mechanism rather than ceremony: it binds exactly when there is an invocation to make safe.
 
 ### 3.7 Conventional `metadata` keys
-Within the agentskills.io arbitrary `metadata` map, this Standard defines these keys. `version` is REQUIRED on every component at every tier. A `HISTORY.md` is RECOMMENDED at Bronze and SHOULD be maintained at Silver+ (Section 7.3; this line still read REQUIRED until 2026-09-28, because the v0.17 demotion was first applied to Section 7.3 alone); **when a `HISTORY.md` is present, `version` SHOULD equal its latest entry.** **No tooling checks this**, and an earlier revision of this line said it did (v0.17). The rest are RECOMMENDED for governance:
-- `version` (string, semver), `updated` (date), `tier` (`universal`|`convergent`|`advanced`), `audience` (`beginner`|`intermediate`|`advanced`), `category` (string), `agent-targets` (list), `status` (`active`|`deprecated`|`experimental`), `deprecated-by` (component name, when status is deprecated), `remove-in` (target plugin version), `verified-against` (map of agent name to the agent version this component was last CHECKED against, ADR 0054).
+Within the agentskills.io arbitrary `metadata` map, this Standard defines these keys. `version` is REQUIRED on every component. A `HISTORY.md` SHOULD be maintained (Section 7.3); **when a `HISTORY.md` is present, `version` SHOULD equal its latest entry.** **No tooling checks this**, and an earlier revision of this line said it did (v0.17). The rest are RECOMMENDED for governance:
+- `version` (string, semver), `updated` (date), `audience` (`beginner`|`intermediate`|`advanced`), `category` (string), `agent-targets` (list), `status` (`active`|`deprecated`|`experimental`), `deprecated-by` (component name, when status is deprecated), `remove-in` (target plugin version), `verified-against` (map of agent name to the agent version this component was last CHECKED against, ADR 0054).
 
-**`verified-against` records a READING, not a correctness claim**, and it is OPTIONAL at every tier. It means a human checked the component against that agent version; it asserts nothing about versions since, and a component whose recorded version predates a platform change is a prompt to look rather than a defect. It is deliberately unchecked: the useful assertion - that somebody actually read the component - is not machine-checkable, and a check for a field nobody populates would measure adoption of the check rather than quality (ADR 0054).
+**`verified-against` records a READING, not a correctness claim**, and it is OPTIONAL. It means a human checked the component against that agent version; it asserts nothing about versions since, and a component whose recorded version predates a platform change is a prompt to look rather than a defect. It is deliberately unchecked: the useful assertion - that somebody actually read the component - is not machine-checkable, and a check for a field nobody populates would measure adoption of the check rather than quality (ADR 0054).
 
 **These keys live under `metadata` and are not read at the top level.** A key named above, declared at the top level of a component's frontmatter instead of inside the `metadata` map, MUST be reported (`U16`, `metadata-placement`). Nothing reads it there, so an author who wrote a `version` at the top level has not recorded one and receives no signal either way - the same silent no-op class as `U14`. Where the key appears in both places the nested one is read and the top-level copy is dead weight that can drift from it. Introduced at Standard 0.14; a plugin pinned below 0.14 sees a `warn` until it adopts 0.14 (ADR 0050).
 
@@ -213,22 +271,22 @@ Only skills are governed by agentskills.io frontmatter (3.1). This Standard exte
 - **Hook:** `event`, `matcher` (when applicable), `type` (`command`|`http`|`mcp_tool`|`prompt`|`agent`), `on-failure` (block behavior).
 - **Workflow:** `steps` (ordered skill references), `agent-targets`, `exit-criteria`.
 - **Rules:** frontmatter MUST be valid YAML; required keys MUST be present; `description` MUST be non-empty, and a SKILL's description MUST additionally satisfy the discoverability bar (8.1). **The bar is scoped, not universal.** An earlier draft of this section made 8.1 mandatory for every component while sec 3.2 and sec 8.1 both excluded commands, which let a command simultaneously conform to and violate this document. A component-wide requirement that a component-specific section contradicts is a defect in this Standard, not a choice for a reader to resolve.
-- **The vocabulary is OPEN.** A key beyond those named here is PERMITTED at every tier, and is neither validated nor interpreted by this Standard. A plugin MAY carry its own keys at the top level or inside `metadata` without penalty. This is stated as a rule rather than left as silence, because silence reads as an unfinished thought: strictness was considered and rejected on measurement (44.9 percent of 2342 skills across thirteen sources carry a top-level key this Standard does not name, and 58.2 percent carry an unnamed `metadata.*` key), and because sec 3.7's own opening calls the agentskills.io `metadata` map **arbitrary** - a rule rejecting unknown keys inside it would put this Standard in contradiction with the spec it profiles. What IS constrained is PLACEMENT of the keys this Standard does define (sec 3.7, `U16`). See ADR 0050.
+- **The vocabulary is OPEN.** A key beyond those named here is PERMITTED, and is neither validated nor interpreted by this Standard. A plugin MAY carry its own keys at the top level or inside `metadata` without penalty. This is stated as a rule rather than left as silence, because silence reads as an unfinished thought: strictness was considered and rejected on measurement (44.9 percent of 2342 skills across thirteen sources carry a top-level key this Standard does not name, and 58.2 percent carry an unnamed `metadata.*` key), and because sec 3.7's own opening calls the agentskills.io `metadata` map **arbitrary** - a rule rejecting unknown keys inside it would put this Standard in contradiction with the spec it profiles. What IS constrained is PLACEMENT of the keys this Standard does define (sec 3.7, `U16`). See ADR 0050.
 
-### 3.9 MCP server (Universal)
+### 3.9 MCP server
 - **Purpose:** connect the plugin to external tools, data, or prompts via the Model Context Protocol. The server definition is portable; only its registration location differs per agent.
 - **Structure:** a server entry declaring `name`, `transport` (`stdio` | `http`), the `command`/`args` (or URL) that launches/reaches it, optional `env`, and the `tools`/`resources`/`prompts` it exposes.
 - **Per-agent format:** the server definition is the same; **registration differs in mechanism, not location.** A distributed plugin registers MCP via a bundled `.mcp.json` at the plugin root (the standard portable `{ "mcpServers": { ... } }` format, holding all of the plugin's servers) that each native manifest references through its `mcpServers` pointer. This is the path for both Claude and Codex. The user-level `config.toml` `mcp_servers` table is a separate, non-plugin path (managed by `codex mcp add|list`) and is NOT how a distributed plugin registers its servers. Multi-target plugins MUST emit the `mcpServers` pointer for each declared target.
 - **Validation rules:** the server entry MUST be present and well-formed; secrets MUST NOT be committed (use `env` indirection, Section 9); a referenced `command` SHOULD be resolvable.
-- **Tier:** Universal (the server is portable; only registration location varies).
+- **Portability:** the server is portable; only its registration location varies.
 
-### 3.10 AGENTS.md (Universal)
+### 3.10 AGENTS.md
 - **Purpose:** the project-level agent instructions + navigation entrypoint - the first thing an agent reads.
 - **Structure:** `AGENTS.md` at the repository root (OPTIONAL nested `AGENTS.md` for directory-specific overrides); markdown.
 - **Content:** conventions, build/test/lint commands, review expectations, and a pointer into the plugin's components (it is the agent-facing counterpart to the human `INDEX.md`).
 - **Per-agent format:** identical - both Claude Code and Codex read root `AGENTS.md`.
-- **Validation rules:** REQUIRED at the repository root at every tier; internal links MUST resolve; its component/count references MUST stay in sync with the manifest and on-disk components (drift is an `error`, Section 10.3).
-- **Tier:** Universal.
+- **Validation rules:** REQUIRED at the repository root for a plugin that switches on `U2` (root agent guide); internal links MUST resolve; its component/count references MUST stay in sync with the manifest and on-disk components (drift is an `error`, Section 10.3).
+- **Portability:** the same file on every agent.
 
 ---
 
@@ -237,13 +295,15 @@ Only skills are governed by agentskills.io frontmatter (3.1). This Standard exte
 ### 4.1 CI-agnostic runner
 All checks MUST be implemented as portable scripts (single runtime) runnable locally, in any CI, or invoked by a skill. The runner targets **Node, baseline Node >= 22.12.0**; the recommended pinned runtime is **Node 24** (Active LTS), declared via a committed `.nvmrc` / `.node-version`, and CI SHOULD run on that pinned version. A validator/generator has no need for bleeding-edge APIs, but the baseline MUST NOT recommend an end-of-life runtime: Node 20 reached EOL on 2026-04-30 and is below the `>=22.12.0` floor that Astro 6 (the basis of every family documentation site) requires. A co-located plugin core's runtime floor follows this clause, not its documentation site (ADR 0025). A CI configuration (e.g., GitHub Actions) MUST only shell out to those scripts; the plugin MUST NOT depend on a specific CI provider for correctness.
 
-### 4.2 Required checks (by tier)
-- **Universal:** frontmatter validity; `name`/directory match; description quality; instruction-budget warning; reference-link validity; mermaid-block validity (`U12`).
-- **Convergent (adds):** per-target format presence for every Convergent component; chain-contract integrity (no orphans/phantoms); workflow skill-existence.
-- **Advanced (adds):** hook documentation completeness; self-hosting check (the plugin passes its own validators); count/cross-reference consistency across README/AGENTS.md/manifest; docs frontmatter taxonomy (`G7`); folder-README inventory (`G8`); source-docblock presence (`G9`); docs presence - Diataxis non-empty, ADR TL;DRs, architecture overview-to-detailed link (`G10`).
+### 4.2 Required checks
+- **Core rules, on every run:** skill header validity (`U3`); `name`/directory match (`U4`, which warns under the core rules); reference-link validity (`U6`); body length (`U7`, a warning); manifest agreement (`U8`); package version (`U9`); MCP server validity (`U11`); mermaid-block validity (`U12`); skill registration (`U13`); refused agent fields (`U14`); no stray Markdown files in `agents/` (`U15`); marketplace file shape (`U17`); command size (`U18`, a warning, and only for a plugin that targets Codex).
+- **House rules, for a plugin that switches them on:** library manifest (`U1`); root agent guide (`U2`); description quality (`U5`, a warning); header placement (`U16`); agent targets (`S1`); name prefix (`S2`); component index (`S3`); chain-contract integrity, no orphans or phantoms (`S4`); workflow skill-existence (`S5`); per-target manifest presence (`S6`); command mapping (`S7`); status agreement (`S8`); hook documentation (`G1`); self-hosting CI (`G2`); eval coverage of chains and hooks (`G3`); generated index (`G4`); release notes (`G5`); deprecation details (`G6`); docs frontmatter taxonomy (`G7`); folder-README inventory (`G8`); source-docblock presence (`G9`); docs presence - Diataxis non-empty, ADR TL;DRs, architecture overview-to-detailed link (`G10`).
+- **No rule checks this:** count and cross-reference consistency across README, `AGENTS.md` and the manifest.
+
+Sections 2.5 and 2.6 say what each rule asks for.
 
 ### 4.3 Release gates
-A release SHOULD pass an aggregate gate (all tier-applicable checks) before tagging. Versioning MUST be semver. A changelog SHOULD describe what changed, in user-facing terms.
+A release SHOULD pass an aggregate gate (every core rule, and the house rules that the plugin switched on) before tagging. Versioning MUST be semver. A changelog SHOULD describe what changed, in user-facing terms.
 
 ### 4.4 Local / CI parity
 Every check MUST produce identical results run locally or in CI. The CI configuration MUST contain no validation logic of its own; it MUST only invoke the portable scripts. This guarantees a contributor can reproduce any CI failure locally with the same command.
@@ -255,10 +315,9 @@ Checks MUST emit machine-readable results with a severity of `error` or `warn`. 
 
 ## 5. Plugin manifest (`library.json`)
 
-**Every conformant plugin, at any tier, MUST carry a `library.json`** with at least `name` and `version` (Section 5.1 gives the full required set) - this is the artifact that makes a directory a *plugin* (a release unit with a version), per Section 0. A bare folder of agentskills.io skills without a `library.json` is **loose components**, not a conformant plugin; the individual skills remain usable a la carte (Principle 7), but the collection only becomes a conformant plugin once it carries the manifest. A plugin that declares no `tier` claims no level.
+**Every plugin that claims an edition of this Standard MUST carry a `library.json`** with at least `name`, `version` and `standard` (Section 5.1 gives the full required set) - this is the artifact that makes a directory a *plugin* (a release unit with a version), per Section 0. A bare folder of agentskills.io skills without a `library.json` is **loose components**, not a conformant plugin; the individual skills remain usable a la carte (Principle 7), but the collection only becomes a conformant plugin once it carries the manifest. A check can run without the file. Its result then claims no edition (Section 2.4).
 
-At **Convergent tier and above** (a declared `tier` of `convergent` or `advanced`) the manifest MUST additionally declare:
-- `agent-targets`, the component name `prefix` (Section 8.2), and a component index (skills, commands, subagents, workflows, hooks).
+Three more fields belong to house rules. A plugin that switches on one of these rules MUST declare its field: `agent-targets` for `S1` (agent targets), the component name `prefix` for `S2` (name prefix, Section 8.2), and `components`, the component index, for `S3` (component list).
 
 `library.json` is the **single source of truth** for the plugin's cross-agent metadata. (The filename follows the `package.json` precedent: a manifest is named for what it *describes* - the plugin's library-conformance metadata - not for an artifact it creates.) The agent-native manifests - Claude's `.claude-plugin/plugin.json` and Codex's `plugin.json` - MUST be **generated from `library.json`**, not hand-maintained in parallel, so the same facts are never duplicated across schemas this Standard does not own (consistent with the single-source-of-truth rule in Section 10.3). All manifests MUST be consistent with what is actually present on disk and with each other (tooling enforces this).
 
@@ -268,11 +327,10 @@ At **Convergent tier and above** (a declared `tier` of `convergent` or `advanced
 | `name` | string | REQUIRED | kebab-case; equals the plugin directory name. |
 | `version` | string (semver) | REQUIRED | The single plugin version (Section 7.4); the manifest's version is authoritative. |
 | `description` | string | REQUIRED | What the plugin is and when to use it; meets the 8.1 bar. |
-| `standard` | string | REQUIRED | The version of THIS Standard the plugin targets (e.g. `"0.18"`, the current version), so tooling can validate against the right ruleset. The gate honors this pin per sec 7.7: a requirement introduced after the pinned version is surfaced as a `warn`, never a gate-failing `error`, until the plugin re-pins. |
-| `tier` | `"universal"` \| `"convergent"` \| `"advanced"` | OPTIONAL | The declared target tier, when there is one; tooling verifies the tier actually satisfied (Section 2.4) and MUST flag a claim above what is met; without it the plugin claims no level. |
-| `agent-targets` | array of `"claude"` \| `"codex"` | REQUIRED at Convergent+ | Agents this plugin emits for. Omitted at Universal (skills are agent-agnostic). |
-| `prefix` | string | REQUIRED at Convergent+ | The multi-agent component name prefix (Section 8.2). |
-| `components` | object | REQUIRED at Convergent+ | Component index, keyed by type (`skills`, `commands`, `subagents`, `hooks`, `workflows`, `chain-contracts`, `mcp`); each value an array of component entries (below). |
+| `standard` | string | REQUIRED | The version of THIS Standard the plugin targets (e.g. `"0.19"`, the current version), so tooling can validate against the right ruleset. The gate honors this pin per sec 7.7: a requirement introduced after the pinned version is surfaced as a `warn`, never a gate-failing `error`, until the plugin re-pins. |
+| `agent-targets` | array of `"claude"` \| `"codex"` | OPTIONAL; REQUIRED with `S1` | Agents this plugin emits for. `S6` (manifest per agent) and `U18` (command size) read it and check nothing without it. A plugin that ships only skills, and does not switch on `S1`, can leave it out (skills are agent-agnostic). |
+| `prefix` | string | OPTIONAL; REQUIRED with `S2` | The multi-agent component name prefix (Section 8.2). |
+| `components` | object | OPTIONAL; REQUIRED with `S3` | Component index, keyed by type (`skills`, `commands`, `subagents`, `hooks`, `workflows`, `chain-contracts`, `mcpServers`); each value an array of component entries (below). |
 | `selfValidation` | `"vendored"` \| `"npx"` | OPTIONAL | Which self-validation command a generated `INDEX.md` names. **Absent means `"npx"`**, which is correct for every plugin that consumes a conformance toolkit rather than vendoring one; `"vendored"` declares that the plugin ships the gate itself. A CLOSED enum, not a command string: the generator owns the command text for each case and the manifest only selects between them, so a plugin cannot write arbitrary text into its own generated index. A present-but-unrecognised value is a finding and is not honoured - generation falls back to `"npx"`. Introduced at Standard 0.13. |
 | `engines` | object | OPTIONAL | Runner constraints, e.g. `{ "node": ">=20" }` (Section 4.1). |
 | `license` | string (SPDX id) | OPTIONAL | - |
@@ -285,9 +343,10 @@ A **component entry** (within `components.<type>[]`):
 | `name` | string | REQUIRED | Unique within the plugin; carries the `prefix`. |
 | `path` | string | REQUIRED | Repo-relative path to the component. |
 | `version` | string (semver) | REQUIRED | Matches the component's frontmatter `version` and `HISTORY.md` (Section 7.3). |
-| `tier` | tier enum | OPTIONAL | The component's own tier. |
 | `status` | `"active"` \| `"deprecated"` \| `"experimental"` | REQUIRED | Mirrors frontmatter (Section 3.7). |
 | `agent-targets` | array | OPTIONAL | Per-component override of the plugin default (e.g. a Claude-only `output-style`). |
+
+**A leftover `tier`.** Up to Standard 0.18, this file, a component entry and a component's header could have a `tier`. Tiers are retired (ADR 0067, retire the tiers). The field has no meaning for conformance: it switches no rule on, it holds no error of a rule back, and it is not a finding. Tooling may say once per run that it can go.
 
 `library.json` MUST NOT contain a marketplace listing (Section 12). Tooling MUST validate `library.json` against this schema, and MUST flag any component entry whose `path`, `version`, or `status` disagrees with the component on disk.
 
@@ -295,10 +354,10 @@ A **component entry** (within `components.<type>[]`):
 
 ## 6. agentskills.io conformance mapping
 
-This Standard is a strict superset of the agentskills.io specification at the Universal tier:
-- Every Universal-tier skill is, by definition, an agentskills.io-compliant skill and MUST pass `skills-ref`-equivalent validation.
-- The Convergent and Advanced tiers add structure (subagents, workflows, hooks, chain contracts, CI) that agentskills.io does not specify, without violating it.
-- Where agentskills.io evolves, the Universal tier MUST track it; higher tiers remain this Standard's domain.
+For the components in Section 2.1, this Standard is a strict superset of the agentskills.io specification:
+- Every skill is, by definition, an agentskills.io-compliant skill and MUST pass `skills-ref`-equivalent validation.
+- Sections 2.2 and 2.3 add structure (subagents, workflows, hooks, chain contracts, CI) that agentskills.io does not specify, without violating it.
+- Where agentskills.io evolves, Section 3.1 and the core rules that rest on it MUST track it; the rest remains this Standard's domain.
 
 ---
 
@@ -308,7 +367,7 @@ A plugin is not a snapshot; it evolves. This section governs that evolution. (Th
 
 ### 7.1 Intake and backlog
 A plugin SHOULD maintain two distinct backlogs, stored as **structured markdown in-repo** under `docs/internal/backlog/` (one file for new-component proposals and one for enhancements). Local-first and version-controlled; no external tracker dependency.
-- **New-component backlog:** proposals to add a skill, command, subagent, hook, workflow, etc. Each item MUST record: proposed `name`, component type, target `tier`, `agent-targets`, rationale, and status.
+- **New-component backlog:** proposals to add a skill, command, subagent, hook, workflow, etc. Each item MUST record: proposed `name`, component type, `agent-targets`, rationale, and status.
 - **Enhancement backlog:** features, fixes, and refinements to *existing* components. Each item MUST reference the target component and describe the change.
 
 A new-component proposal SHOULD pass a "why gate" before entering the backlog: it MUST justify why it is warranted and confirm it does not duplicate an existing component.
@@ -317,7 +376,7 @@ A new-component proposal SHOULD pass a "why gate" before entering the backlog: i
 Each skill SHOULD ship representative samples (RECOMMENDED: at least 3 golden examples plus at least 1 anti-example) showing realistic inputs and outputs. The anti-example demonstrates a case the skill should NOT handle (teaching when not to fire). The count is a SHOULD, not a MUST - a trivial skill is not blocked from conformance over example count - but any sample that IS present MUST remain consistent with the current skill behavior and MUST be validated in CI (a drifted sample is an `error`). Samples are part of the best-in-class quality bar, not optional decoration.
 
 ### 7.3 Per-component history
-Each component MUST carry its current `version` (semver) in frontmatter (`metadata.version`) at every tier, and SHOULD maintain dated change notes in a **co-located history file** (`HISTORY.md` beside the component) **at Silver and above** (RECOMMENDED at Bronze). **Demoted to SHOULD at v0.17** (E67): it had been a requirement nothing checked, and one this Standard's own reference implementation broke 35 times while grading Gold. The frontmatter version is the machine-readable pointer; the history file is the human-readable record. When both exist, the frontmatter version SHOULD equal the latest `HISTORY.md` entry (Section 3.7). **Demoted alongside the clause above at v0.17**, and it is recorded that the first pass of that demotion missed this sentence - the coverage generator refused to build with a stale mapping, which is what caught it. The plugin-level CHANGELOG aggregates component histories; the frontmatter version, history file, and CHANGELOG SHOULD NOT contradict each other. **No tooling checks this**, and an earlier revision of this line said it did (v0.17).
+Each component MUST carry its current `version` (semver) in frontmatter (`metadata.version`), and SHOULD maintain dated change notes in a **co-located history file** (`HISTORY.md` beside the component). **Demoted to SHOULD at v0.17** (E67): it had been a requirement nothing checked, and one this Standard's own reference implementation broke 35 times while its own gate passed. The frontmatter version is the machine-readable pointer; the history file is the human-readable record. When both exist, the frontmatter version SHOULD equal the latest `HISTORY.md` entry (Section 3.7). **Demoted alongside the clause above at v0.17**, and it is recorded that the first pass of that demotion missed this sentence - the coverage generator refused to build with a stale mapping, which is what caught it. The plugin-level CHANGELOG aggregates component histories; the frontmatter version, history file, and CHANGELOG SHOULD NOT contradict each other. **No tooling checks this**, and an earlier revision of this line said it did (v0.17).
 
 ### 7.4 Versioning policy
 Components and the plugin MUST use semver. There is exactly one plugin version, carried in the plugin manifest (`library.json`); a component's version is local to that component.
@@ -338,9 +397,9 @@ A plugin SHOULD document how proposals enter the backlog, the gates they pass, a
 ### 7.7 Standard versioning and compatibility
 This section governs how the Standard ITSELF evolves, distinct from sec 7.4, which governs a plugin's own version.
 
-**Versioning.** The Standard is versioned `MAJOR.MINOR`. Adding a new tier requirement (a new `U#`/`S#`/`G#`) or tightening an existing one (a stricter rule, or a `warn` promoted to `error`) is an additive change that bumps the MINOR. Removing or relaxing a requirement is also a MINOR (the always-safe direction). A breaking redefinition of an existing requirement is reserved for a MAJOR.
+**Versioning.** The Standard is versioned `MAJOR.MINOR`. Adding a new rule (a new `U#`/`S#`/`G#`), core or house, or tightening an existing one (a stricter rule, or a `warn` promoted to `error`) is an additive change that bumps the MINOR. Removing or relaxing a requirement is also a MINOR (the always-safe direction). A breaking redefinition of an existing requirement is reserved for a MAJOR.
 
-**Burndown (warn-then-error, MUST for tightenings).** A newly introduced or tightened tier requirement SHOULD ship as a `warn` for the one Standard MINOR that introduces it, then become a gate-failing `error` in the next MINOR. This gives a downstream library a one-version migration window before a tightening can fail its build. A requirement MAY instead be introduced directly as an `error` only in a MAJOR bump.
+**Burndown (warn-then-error, MUST for tightenings).** A newly introduced or tightened rule, core or house, SHOULD ship as a `warn` for the one Standard MINOR that introduces it, then become a gate-failing `error` in the next MINOR. This gives a downstream library a one-version migration window before a tightening can fail its build. A requirement MAY instead be introduced directly as an `error` only in a MAJOR bump.
 
 **Pinned-version grading (MUST).** Every check declares the Standard version it was introduced at (its `since`). Tooling MUST read `library.json.standard` and grade a plugin against the requirement set of the version it pins: a requirement introduced AFTER the pinned version is reported as a `warn` (surfaced, never gate-failing) for that run, not an `error`. A plugin opts into newer requirements by raising its pinned `standard`. This keeps the sec 5.1 promise that `standard` lets "tooling validate against the right ruleset."
 
@@ -354,7 +413,7 @@ This section governs how the Standard ITSELF evolves, distinct from sec 7.4, whi
 
 **Determinism.** This policy is enforced by pure version comparison (a `MAJOR.MINOR` ordering where a pre-policy baseline sentinel sorts below every real version), so the gate that applies it stays synchronous and model-free.
 
-**Consumer-side configuration (non-normative for conformance).** A grader MAY accept consumer-side configuration (a local `askit.config.json` that selects a named profile, sets per-rule severities, and lists a suppressions baseline) to scope HOW it grades. This configuration is the grader's local preference, NOT part of the plugin contract: a plugin is conformant or not independent of how any grader is configured. A PUBLISHED conformance verdict MUST NOT let the graded SUBJECT weaken an objective or vendor-cited finding to dodge it. **This is stated in terms of WHO chose the setting, and it changed at Standard 0.13.** Through 0.12 a published verdict merely clamped a subject's `off` up to a `warn`, which meant turning the mode on could never fail a passing gate; from 0.13 a subject-owned reduction is discarded entirely and the finding returns to the severity a grader-selected rubric would give it, so a published verdict CAN now fail where it passed. A subject may still be STRICTER about itself, and settings the GRADER supplied are honoured in full. A subject-owned suppression is likewise cleared rather than merely surfaced, because a waiver and a lowered severity are two independent ways to dodge the same finding. This profile and suppression mechanism is also the opt-in home for house preferences a tier requirement should not impose (the home ADR 0028 named for the retired no-dashes rule). Advisory findings are likewise non-normative for conformance (ADR 0063, an advisory layer beside the tier): a plugin is conformant or not regardless of what the separate, deterministic advisory layer (`ADV1` through `ADV4`) reports beside the verdict.
+**Consumer-side configuration (non-normative for conformance).** A grader MAY accept consumer-side configuration (a local `askit.config.json` that selects a named profile, sets per-rule severities, and lists a suppressions baseline) to scope HOW it grades. For conformance, this configuration does not count: a plugin is conformant or not independent of how any grader is configured. A plugin also uses this file to switch house rules on, under `rules` or with the profile `house` (Section 2). That adds obligations, and it does not change whether the plugin conforms. A PUBLISHED conformance verdict MUST NOT let the graded SUBJECT weaken an objective or vendor-cited finding to dodge it. **This is stated in terms of WHO chose the setting, and it changed at Standard 0.13.** Through 0.12 a published verdict merely clamped a subject's `off` up to a `warn`, which meant turning the mode on could never fail a passing gate; from 0.13 a subject-owned reduction is discarded entirely and the finding returns to the severity a grader-selected rubric would give it, so a published verdict CAN now fail where it passed. A subject may still be STRICTER about itself, and settings the GRADER supplied are honoured in full. A subject-owned suppression is likewise cleared rather than merely surfaced, because a waiver and a lowered severity are two independent ways to dodge the same finding. This profile and suppression mechanism is also the opt-in home for house preferences that no rule should impose on everyone (the home ADR 0028 named for the retired no-dashes rule). Advisory findings are likewise non-normative for conformance (ADR 0063, the advisory layer): a plugin is conformant or not regardless of what the separate, deterministic advisory layer (`ADV1` through `ADV4`) reports beside the verdict.
 
 ---
 
@@ -367,7 +426,7 @@ A component's `description` is its primary discovery signal; the agent decides r
 
 **The scorer reads English and DECLINES rather than fails outside it.** Tooling implementing this rubric MUST NOT report a description as failing the bar when it cannot read the description's language: a low score would be a claim about the description, and only "not scored" is a claim the tool has evidence for. The reference implementation measures English function-word density and emits nothing below a floor, reporting the count of declined descriptions separately so a decline is never mistaken for a pass. The measurement behind this: the reference scorer's English trigger-phrase pattern fired on **0 of 346** parseable descriptions in a French corpus in which **341 carried an explicit French trigger clause**, and because that pattern is worth 0.35 of a 1.00 score against a 0.70 threshold, the bar was **unpassable in French by construction, at any quality** (ADR 0049).
 
-Tooling SHOULD score descriptions against this rubric, producing a 0-1 score and emitting a `warn` (never an `error`) below **0.7** - description quality is judgment, so a heuristic score must not hard-gate:
+Tooling SHOULD score descriptions against this rubric, producing a 0-1 score and emitting a `warn` below **0.7**. Description quality is judgment, so a heuristic score blocks a plugin only when that plugin sets `U5` (description score) to `error` for itself:
 - **States what** the component does (action/output) - required signal.
 - **States when** to use it / the trigger condition - required signal.
 - **Concrete trigger keywords** present (words a user would actually say) - weighted.
@@ -378,12 +437,14 @@ Tooling SHOULD score descriptions against this rubric, producing a 0-1 score and
 ### 8.2 Naming and taxonomy
 Beyond the agentskills.io `name` rules, a plugin SHOULD adopt consistent, documented naming: kebab-case, optional family/phase prefixes (e.g., `verb-noun`), and bundle naming. Names MUST be unique within the plugin. Tooling MUST flag collisions and SHOULD flag taxonomy drift.
 
-**Multi-agent namespace prefix.** Generic names (`init`, `skill`, `plugin`, `subagent`) collide across plugins. Claude Code namespaces plugin skills automatically (`plugin-name:skill`), but Codex and the wider ecosystem do not all do so. Therefore an advanced multi-agent plugin SHOULD carry a **short, unique name prefix** on every component (e.g., `<prefix>-init`), so names disambiguate on every agent, not only where plugin namespacing exists. The prefix is declared once in the plugin manifest (`library.json`).
+**Multi-agent namespace prefix.** Generic names (`init`, `skill`, `plugin`, `subagent`) collide across plugins. Claude Code namespaces plugin skills automatically (`plugin-name:skill`), but Codex and the wider ecosystem do not all do so. Therefore a plugin that targets several agents SHOULD carry a **short, unique name prefix** on every component (e.g., `<prefix>-init`), so names disambiguate on every agent, not only where plugin namespacing exists. The prefix is declared once in the plugin manifest (`library.json`).
 
-### 8.3 Testing and eval coverage (by tier)
-- **Universal:** SHOULD provide samples (7.2), and SHOULD provide a **triggering eval set of >= 20 `{query, should_trigger}` cases** per skill that verify the description fires when it should and stays silent when it should not.
-- **Convergent:** SHOULD provide eval prompts exercising chained behavior across components.
-- **Advanced:** MUST provide regression coverage for chains and hooks (does changing one component break another?).
+### 8.3 Testing and eval coverage
+No core rule asks for tests. `G3` (chain tests) is the only house rule that does.
+
+- **Every skill:** a plugin SHOULD provide samples (7.2), and SHOULD provide a **triggering eval set of >= 20 `{query, should_trigger}` cases** per skill that verify the description fires when it should and stays silent when it should not.
+- **Chains:** a plugin whose components invoke each other SHOULD provide eval prompts exercising chained behavior across components.
+- **Chains and hooks, with `G3` switched on:** the plugin MUST provide regression coverage for chains and hooks (does changing one component break another?).
 
 ---
 
@@ -402,7 +463,7 @@ Every published documentation page under `docs/**` (excluding `docs/internal/`, 
 ## 10. Plugin anatomy and internal structure
 
 ### 10.1 Repository layout
-A conformant plugin SHOULD follow this layout (components present per declared tier):
+A conformant plugin SHOULD follow this layout (only the parts that the plugin uses):
 ```
 <plugin>/
   library.json                   canonical cross-agent manifest (authored SoT)  [agent]
@@ -415,9 +476,9 @@ A conformant plugin SHOULD follow this layout (components present per declared t
   CHANGELOG.md                   full release history                  [both]
   RELEASE-NOTES.md               curated user-facing highlights        [human]
   manifest.generated.json        structured skill index (CI-built)     [agent]
-  STANDARD.md                    Standard + tier targeted
+  STANDARD.md                    Standard edition targeted
   skills/<skill>/                per-skill layout (10.2)
-  agents/ commands/ hooks/ _workflows/   components per tier (subagents/commands/hooks/workflows)
+  agents/ commands/ hooks/ _workflows/   components, where the plugin has them (subagents/commands/hooks/workflows)
   agents/_chain-permitted.yaml   chain contract (3.6), when chaining is used
   templates/                     global templates (SKILL.md, ADR, eval-set)
   docs/
@@ -441,11 +502,11 @@ skills/<skill>/
   references/    lazy-loaded knowledge (agentskills)           [agent]
   examples/      >= 3 golden/ + anti/ samples                  [both]
   output/        output contract (11) + sample outputs         [both]
-  evals/         trigger + behavior eval sets (advanced tier)  [agent]
+  evals/         trigger + behavior eval sets (8.3)            [agent]
   assets/        templates, schemas, data (agentskills)
   decisions/     OPTIONAL per-component ADRs
 ```
-**Two forms per component type.** Non-skill components MAY use a *simple* single-file form (`agents/<name>.md`, `commands/<name>.md`, `hooks/hooks.json`) for trivial cases, or a *rich co-located directory* (`agents/<name>/` containing the definition plus its own `HISTORY.md`, `examples/`, `evals/`). The rich form is RECOMMENDED at Gold so every component carries its own history, examples, and evals.
+**Two forms per component type.** Non-skill components MAY use a *simple* single-file form (`agents/<name>.md`, `commands/<name>.md`, `hooks/hooks.json`) for trivial cases, or a *rich co-located directory* (`agents/<name>/` containing the definition plus its own `HISTORY.md`, `examples/`, `evals/`). The rich form is RECOMMENDED for a plugin that keeps a history, examples, and evals for every component.
 
 ### 10.3 Dual representation: agent-facing vs human-facing (single source of truth)
 Every level of the plugin has an **agent view** and a **human view**, and structured facts MUST live in exactly one canonical place; the other view is generated from or linked to it, never duplicated.
@@ -471,7 +532,7 @@ A plugin SHOULD provide a `templates/` directory holding global templates (SKILL
 `CHANGELOG.md` is the full technical history (Keep a Changelog style). `RELEASE-NOTES.md` is curated, user-facing highlights per release. They are distinct artifacts and MUST NOT be conflated.
 
 ### 10.7 Onboarding
-A plugin SHOULD provide an onboarding entrypoint (an `init`/onboarding skill) that interviews a new user (target agent, tier, domain, first components) and scaffolds a starting point. This is RECOMMENDED, not required.
+A plugin SHOULD provide an onboarding entrypoint (an `init`/onboarding skill) that interviews a new user (target agent, house rules, domain, first components) and scaffolds a starting point. This is RECOMMENDED, not required.
 
 ---
 
@@ -523,12 +584,12 @@ The separation rule applies to BOTH formats: a plugin MUST NOT embed a marketpla
 ---
 
 ## Appendix A: Open items for this draft
-- RESOLVED (2026-05-25): Gold (Advanced) requirement set frozen as G1-G7 in Section 2.6 (later expanded to G1-G10 at Standard v0.10, ADR 0024), with the required-baseline-vs-deferred-elaboration line drawn (eval engine, `deprecate` skill, and badges are deferred; their baselines are required). Resolves the prover-vs-proof circularity (design D2a). Remaining build-time work is implementing the checks, not deciding the criteria.
+- RESOLVED (2026-05-25): Gold (Advanced) requirement set frozen as G1-G7 in Section 2.6 (later expanded to G1-G10 at Standard v0.10, ADR 0024), with the required-baseline-vs-deferred-elaboration line drawn (eval engine, `deprecate` skill, and badges are deferred; their baselines are required). Resolves the prover-vs-proof circularity (design D2a). Remaining build-time work is implementing the checks, not deciding the criteria. SUPERSEDED (2026-12-26, ADR 0067, Standard v0.19): the tiers are retired, and Section 2.6 lists the house rules.
 - RESOLVED (2026-05-25, per OpenAI Codex docs): Codex custom prompts are **deprecated in favor of skills**, so the command spec's Codex target is a **skill with explicit invocation** (3.2), not the legacy prompt. Codex has **no output-style** feature, so `build-output-style` is **Claude-only**. Codex skills are agentskills.io-compatible (repo `.agents/skills/`, user `$HOME/.agents/skills`); subagents declared in `config.toml` `[agents.*]` + per-role `.toml` (3.3). No emitter remains gated.
 - BUILD-TIME CONFIRM (small residual): the canonical Codex emission *contract* is fixed (skills, `config.toml [agents.*]` + `agents/*.toml`, native `plugin.json`), but the exact on-disk layout a *distributed Codex plugin* uses to surface its bundled skills to `.agents/skills` discovery should be verified against current Codex plugin-packaging docs when the emitter is built. Does not block the design; affects only generator file placement.
 - RESOLVED (2026-05-25): chain contracts are a **conditional MUST** - required if and only if chaining is used (Section 3.6); a plugin with no inter-component invocation ships none. Chosen over a blanket Convergent MUST to avoid empty governance files and honor a la carte minimalism.
 - RESOLVED (2026-05-25): manifest model = canonical `library.json` (cross-agent SoT) + native manifests generated from it (Section 5); field schema pinned in Section 5.1 (top-level fields + component-entry shape).
-- RESOLVED (2026-05-25): tier-reporting format pinned (Section 2.4) - machine (JSON) + human one-liner, with a `blocked` list keyed to the requirement IDs. Conformance **badges/branding** remain deferred (v1 reports the tier, does not brand it).
+- RESOLVED (2026-05-25): tier-reporting format pinned (Section 2.4) - machine (JSON) + human one-liner, with a `blocked` list keyed to the requirement IDs. Conformance **badges/branding** remain deferred (v1 reports the tier, does not brand it). SUPERSEDED (2026-12-26, ADR 0067, Standard v0.19): a report states a result and which rules ran, and no tier.
 - RESOLVED (2026-05-25): Node baseline = Node >= 20 (LTS); CI also exercises current Active LTS (Section 4.1). SUPERSEDED (2026-06-01, ADR 0025, Standard v0.9): baseline raised to Node >= 22.12.0, recommended pin Node 24 (Node 20 EOL plus the Astro 6 floor).
 - RESOLVED (2026-05-25): sample count = SHOULD >= 3 golden + >= 1 anti-example (Section 7.2).
 - RESOLVED (2026-05-25): version-propagation pinned (Section 7.4) - one plugin version; plugin bump = the largest component bump since last release (MAJOR>MINOR>PATCH), as a MUST so tooling can compute and verify it.

@@ -4,7 +4,7 @@
 // used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 
-export const meta = { id: "library-json", tier: "universal", reqId: "U1", since: "0.x", provenance: "house" };
+export const meta = { id: "library-json", reqId: "U1", since: "0.x", provenance: "house" };
 
 /** The closed enum for library.json `selfValidation`. Absent means "npx". */
 export const SELF_VALIDATION_VALUES = Object.freeze(["vendored", "npx"]);

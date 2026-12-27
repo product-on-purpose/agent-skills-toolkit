@@ -7,9 +7,9 @@ import { check, meta } from "../../scripts/checks/prefix.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 
-test("meta declares S2 convergent", () => {
+test("meta declares S2, a house rule", () => {
   assert.equal(meta.reqId, "S2");
-  assert.equal(meta.tier, "convergent");
+  assert.equal(meta.provenance, "house");
 });
 
 test("golden silver fixture has prefix sf- - no error", () => {

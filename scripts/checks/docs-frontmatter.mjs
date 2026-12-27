@@ -8,7 +8,7 @@ import { relPath, isInsideRoot, realPathOrNull } from "../lib/fs-utils.mjs";
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { parseFrontmatter } from "../lib/frontmatter.mjs";
 
-export const meta = { id: "docs-frontmatter", tier: "advanced", reqId: "G7", since: "0.10", provenance: "house" };
+export const meta = { id: "docs-frontmatter", reqId: "G7", since: "0.10", provenance: "house" };
 
 const AUDIENCE = new Set(["non-engineer", "engineer", "both"]);
 const LEVEL = new Set(["beginner", "intermediate", "advanced"]);
@@ -45,14 +45,14 @@ function collect(root, dir, out, seen = new Set([realPathOrNull(root), realPathO
 }
 
 /**
- * G7 (Gold): every published documentation page under docs/** (excluding docs/internal/, which is
+ * G7 (house rule): every published documentation page under docs/** (excluding docs/internal/, which is
  * committed maintainer governance and never published) carries the docs frontmatter taxonomy
  * (Standard sec 8.4): `title` (non-empty string), `description` (non-empty string with no ": "
  * colon-space), `audience` in {non-engineer, engineer, both}, `level` in {beginner, intermediate,
  * advanced}, optional `tags` (array of strings) and `doc-role`. The taxonomy is what makes the docs
  * tree audience-aware and lets the site generator emit each page. Conditional: a plugin with no
  * public docs/ tree passes vacuously. Distinct from `frontmatter-valid` (U3), which validates a
- * component's SKILL.md / agent frontmatter, not docs pages. Advanced tier.
+ * component's SKILL.md / agent frontmatter, not docs pages.
  */
 export function check(ctx) {
   const root = ctx.root;

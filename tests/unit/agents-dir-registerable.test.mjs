@@ -28,9 +28,8 @@ function withAgents(files) {
   return dir;
 }
 
-test("meta declares U15 universal, vendor-cited, since 0.14, with no migration metadata", () => {
+test("meta declares U15, vendor-cited, since 0.14, with no migration metadata", () => {
   assert.equal(meta.reqId, "U15");
-  assert.equal(meta.tier, "universal");
   // vendor-cited, because the rule rests on Claude Code's discovery behaviour, not on our convention.
   // Under ADR 0044's trust step a subject cannot weaken it about itself in published-verdict mode.
   assert.equal(meta.provenance, "vendor-cited");

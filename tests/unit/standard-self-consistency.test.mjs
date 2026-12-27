@@ -1,6 +1,7 @@
 // what-it-is:   a self-consistency guard over STANDARD.md as a PUBLISHED normative document
 // what-it-does: asserts the component-wide contract in sec 3.8 does not contradict the component-specific
-//               sections, and that the present-tense spine and version claims agree with the registry
+//               sections, that the present-tense counts and versions are true, and that sec 2.5, 2.6 and 4.2
+//               list the core rules and the house rules of the registry
 // why:          review wave 2 found the shipped Standard contradicting itself: sec 3.8 made the sec 8.1
 //               discoverability bar mandatory for EVERY component while sec 3.2 demoted it to a SHOULD for
 //               commands and sec 8.1 excluded them outright, so a command could simultaneously conform to
@@ -12,7 +13,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHECKS } from "../../scripts/lib/registry.mjs";
+import { CHECKS, ruleKind } from "../../scripts/lib/registry.mjs";
+import { ruleRecords } from "../../scripts/gen-rules.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const STANDARD = readFileSync(path.join(REPO, "STANDARD.md"), "utf8");
@@ -52,14 +54,43 @@ test("sec 8.1 scopes itself, and sec 3.2 agrees with it", () => {
   assert.doesNotMatch(s32, /a command'?s? `?description`? MUST satisfy the discoverability bar/i);
 });
 
-test("every present-tense spine count in STANDARD.md matches the registry", () => {
-  // Historical version notes record what the spine WAS at an earlier version and must not be rewritten;
+test("every present-tense count of all rules in STANDARD.md matches the registry", () => {
+  // Historical version notes record what the count WAS at an earlier version and must not be rewritten;
   // present-tense claims must be true today. The distinguishing marker is the leading "> vX.Y:" quote.
+  // "35 rules" is the count of all of them. "13 core rules" and "22 house rules" belong to gen-rules.test.mjs.
   const n = CHECKS.length;
-  const presentTense = STANDARD.split("\n").filter((l) => !l.startsWith("> v"));
-  for (const line of presentTense) {
-    const m = line.match(/the spine is[^=]*=\s*\*\*(\d+)\*\*/);
-    if (m) assert.equal(Number(m[1]), n, `a present-tense spine claim says ${m[1]}; the registry has ${n}`);
+  const claims = (text) => text.split("\n").filter((l) => !l.startsWith("> v")).flatMap((l) => [...l.matchAll(/\b(\d+) rules\b/g)].map((m) => Number(m[1])));
+  const stated = claims(STANDARD);
+  assert.ok(stated.length >= 2, `only ${stated.length} counts found, so this test is not reading the ones in sec 2 and 2.6`);
+  assert.deepEqual(stated.filter((c) => c !== n), [], `the registry has ${n} rules`);
+  assert.deepEqual(claims("It has 34 rules.\n> v0.13: it had 31 rules."), [34], "RED: a wrong count is seen, and an old note is left alone");
+});
+
+test("sec 2.5 and 2.6 list exactly the core rules and the house rules of the registry", () => {
+  const rows = (num) => [...section(num).matchAll(/^\| `?([USG]\d+)\b/gm)].map((m) => m[1]).sort();
+  const kind = (k) => CHECKS.map((c) => c.meta.reqId).filter((r) => ruleKind(r) === k).sort();
+  assert.deepEqual(rows("2.5"), kind("core"));
+  assert.deepEqual(rows("2.6"), kind("house"));
+});
+
+test("the last column of sec 2.5 gives each core rule the severity that the core rules use", () => {
+  const lines = section("2.5").split("\n").filter((l) => /^\| `[USG]\d+`/.test(l));
+  const stated = lines.map((l) => [l.match(/^\| `([USG]\d+)`/)[1], l.trim().split("|").at(-2).trim()]);
+  const core = new Map(ruleRecords().filter((r) => !r.house).map((r) => [r.reqId, r]));
+  assert.equal(stated.length, core.size, "one row for each core rule");
+  for (const [id, cell] of stated) {
+    const { underCore, also } = core.get(id);
+    assert.match(cell, underCore === "warn" ? /^a warning\b/ : /^an error\b/, `${id} is "${underCore}" under the core rules, and its row says "${cell}"`);
+    const exception = also ? `; ${also[0].toLowerCase()}${also.slice(1).replace(" only warns.", " is a warning")}` : "";
+    assert.equal(cell.replace(/^an? (?:warning|error)/, ""), exception, `${id}: the row and RULE_TEXT disagree on the case that only warns`);
+  }
+});
+
+test("sec 4.2 names every rule once, in the list of its own kind", () => {
+  const lists = Object.fromEntries([["core", "Core rules"], ["house", "House rules"]].map(([k, lead]) => [k, section("4.2").split("\n").find((l) => l.startsWith(`- **${lead}`)) ?? ""]));
+  for (const k of ["core", "house"]) {
+    const named = [...lists[k].matchAll(/`([USG]\d+)`/g)].map((m) => m[1]).sort();
+    assert.deepEqual(named, CHECKS.map((c) => c.meta.reqId).filter((r) => ruleKind(r) === k).sort(), k);
   }
 });
 

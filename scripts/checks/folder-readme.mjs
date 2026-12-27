@@ -1,4 +1,4 @@
-// what-it-is:   the G8 folder-readme Gold check
+// what-it-is:   the G8 folder-readme check (a house rule)
 // what-it-does: asserts every meaningful folder carries a README.md with a frontmatter title and an
 //               inventory section whose listed immediate children set-equal the folder's actual ones
 // why:          folder docs that silently drift from their contents are the rot ADR 0024 D1 closes;
@@ -10,7 +10,7 @@ import { relPath, SKIP_DIRS, isInsideRoot } from "../lib/fs-utils.mjs";
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { parseFrontmatter } from "../lib/frontmatter.mjs";
 
-export const meta = { id: "folder-readme", tier: "advanced", reqId: "G8", since: "0.10", provenance: "house" };
+export const meta = { id: "folder-readme", reqId: "G8", since: "0.10", provenance: "house" };
 
 // Names that are never inventory items: the README itself, gitignored/scratch/tool dirs (reused from
 // the shared SKIP_DIRS, since readdirSync surfaces untracked entries like .git/_local/node_modules),
@@ -118,12 +118,12 @@ function parseInventory(text) {
 }
 
 /**
- * G8 (Gold): every meaningful folder carries a README.md with a frontmatter `title` and an inventory
+ * G8 (house rule): every meaningful folder carries a README.md with a frontmatter `title` and an inventory
  * whose listed immediate children set-equal the actual immediate children (excluding INVENTORY_SKIP).
  * Reports a missing README, a missing/empty title, each under-listed child (on disk, not in the
  * inventory), and each phantom (in the inventory, not on disk). A new symmetric set-difference - NOT a
  * reuse of index-drift (string equality) or manifest-drift (scalar compares). Vacuous on a plugin with
- * no allowlisted folders. Advanced tier.
+ * no allowlisted folders.
  */
 /**
  * ACTIVATION-NEUTRAL, following catalogue-manifest-shape.mjs: it states what the migration is ABOUT and

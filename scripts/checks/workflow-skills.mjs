@@ -4,7 +4,7 @@
 // used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 
-export const meta = { id: "workflow-skills", tier: "convergent", reqId: "S5", since: "0.x", provenance: "house" };
+export const meta = { id: "workflow-skills", reqId: "S5", since: "0.x", provenance: "house" };
 
 /**
  * Reads `ctx.workflows` (ADR 0047). This check used to hand-roll its own `readdirSync` over

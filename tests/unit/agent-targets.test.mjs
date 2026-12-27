@@ -7,9 +7,9 @@ import { check, meta } from "../../scripts/checks/agent-targets.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 
-test("meta declares S1 convergent", () => {
+test("meta declares S1, a house rule", () => {
   assert.equal(meta.reqId, "S1");
-  assert.equal(meta.tier, "convergent");
+  assert.equal(meta.provenance, "house");
 });
 
 test("golden silver fixture has agent-targets - no error", () => {

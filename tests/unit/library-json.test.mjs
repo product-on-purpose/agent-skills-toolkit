@@ -9,9 +9,9 @@ const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const golden = path.join(FIXTURES, "golden/minimal-skill");
 const missing = path.join(FIXTURES, "anti/missing-library-json");
 
-test("meta declares U1 at universal tier", () => {
+test("meta declares U1, a house rule", () => {
   assert.equal(meta.reqId, "U1");
-  assert.equal(meta.tier, "universal");
+  assert.equal(meta.provenance, "house");
 });
 
 test("golden library.json produces no errors", () => {

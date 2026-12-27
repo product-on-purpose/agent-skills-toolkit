@@ -101,7 +101,6 @@ const NEAR_CAP_NOTE =
  */
 export const meta = {
   id: "command-size-cap",
-  tier: "universal",
   reqId: "U18",
   since: "0.16",
   provenance: "vendor-cited",

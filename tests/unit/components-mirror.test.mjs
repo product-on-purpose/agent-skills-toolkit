@@ -8,9 +8,9 @@ import { check, meta } from "../../scripts/checks/components-mirror.mjs";
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-test("meta declares S8 convergent", () => {
+test("meta declares S8, a house rule", () => {
   assert.equal(meta.reqId, "S8");
-  assert.equal(meta.tier, "convergent");
+  assert.equal(meta.provenance, "house");
 });
 
 test("status-disagree: a frontmatter status that the entry does not mirror is an S8 error", () => {

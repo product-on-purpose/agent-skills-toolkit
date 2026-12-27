@@ -35,9 +35,8 @@ const agent = (name, frontmatter, extra = {}) => ({ name, file: `agents/${name}.
 
 // --- the check itself ------------------------------------------------------------------------------
 
-test("U14 is registered as a vendor-cited Universal check introduced at Standard 0.13", () => {
+test("U14 is registered as a vendor-cited core rule introduced at Standard 0.13", () => {
   assert.equal(meta.reqId, "U14");
-  assert.equal(meta.tier, "universal");
   assert.equal(meta.provenance, "vendor-cited", "the requirement is the vendor's, not this project's convention");
   assert.equal(meta.since, "0.13");
   assert.equal(SINCE_BY_REQ.U14, "0.13", "and the registry agrees");

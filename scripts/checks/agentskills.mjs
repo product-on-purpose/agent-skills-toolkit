@@ -1,5 +1,5 @@
 // what-it-is:   the agentskills check
-// what-it-does: composes the agentskills.io base checks (anatomy plus frontmatter) over each skill, the Universal portability floor
+// what-it-does: composes the agentskills.io base checks (anatomy plus frontmatter) over each skill, the portability floor of the format
 // why:          enforces a Standard requirement deterministically so the gate stays model-free
 // used-by:      imported by scripts/evaluate.mjs as checkAgentskills; NOT in the registry CHECKS array (it exports checkAgentskills, not check, and reqId is null)
 import { check as frontmatter } from "./frontmatter-valid.mjs";
@@ -20,4 +20,4 @@ export function checkAgentskills(ctx) {
   return [...frontmatter(ctx), ...nameDir(ctx), ...description(ctx), ...refs(ctx), ...budget(ctx)];
 }
 
-export const meta = { id: "agentskills", tier: "universal", reqId: null, since: "0.x", provenance: "vendor-cited" };
+export const meta = { id: "agentskills", reqId: null, since: "0.x", provenance: "vendor-cited" };

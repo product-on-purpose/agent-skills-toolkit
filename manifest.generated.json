@@ -1,7 +1,7 @@
 {
   "name": "agent-skills-toolkit",
   "version": "1.24.0",
-  "standard": "0.18",
+  "standard": "0.19",
   "skills": [
     {
       "name": "askit-backlog",

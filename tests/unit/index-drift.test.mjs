@@ -9,9 +9,9 @@ import { runGate } from "../../scripts/check.mjs";
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-test("meta declares G4 advanced", () => {
+test("meta declares G4, a house rule", () => {
   assert.equal(meta.reqId, "G4");
-  assert.equal(meta.tier, "advanced");
+  assert.equal(meta.provenance, "house");
 });
 
 test("index-stale fixture: a hand-edited INDEX that differs from gen-index is a G4 error", () => {

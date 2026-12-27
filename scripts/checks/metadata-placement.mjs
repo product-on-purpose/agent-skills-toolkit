@@ -20,14 +20,16 @@ import { topLevelChainIsLive } from "./chain-contract.mjs";
  */
 export const meta = {
   id: "metadata-placement",
-  tier: "universal",
   reqId: "U16",
   since: "0.14",
   provenance: "house",
 };
 
 /**
- * Standard sec 3.7, verbatim. `chain` is included because ADR 0041 placed it in the same namespace and
+ * The keys of Standard sec 3.7 that are looked for. `tier` left both the section and this list when tiers were
+ * retired (ADR 0067), because telling an author to move a field that nothing reads would be wrong. Two things
+ * differ from the section. `verified-against` is not looked for (ADR 0054 leaves it unchecked). `chain` is
+ * included although the section does not name it, because ADR 0041 placed it in the same namespace and
  * `chain-contract.mjs` still carries a legacy top-level fallback - that fallback keeps READING a misplaced
  * `chain`, and this check is what finally TELLS the author it is misplaced. The two are complementary, not
  * redundant: removing the fallback would be a red-ward behaviour change and belongs to its own decision.
@@ -35,7 +37,6 @@ export const meta = {
 const SEC_37_KEYS = Object.freeze([
   "version",
   "updated",
-  "tier",
   "audience",
   "category",
   "agent-targets",

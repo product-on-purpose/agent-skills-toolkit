@@ -13,9 +13,9 @@ import { SEVERITY } from "../../scripts/lib/findings.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 
-test("meta declares S4 convergent", () => {
+test("meta declares S4, a house rule", () => {
   assert.equal(meta.reqId, "S4");
-  assert.equal(meta.tier, "convergent");
+  assert.equal(meta.provenance, "house");
 });
 
 test("golden silver fixture (no chaining) - no findings (conditional)", () => {

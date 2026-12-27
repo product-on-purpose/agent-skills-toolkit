@@ -14,7 +14,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 
-export const meta = { id: "chain-contract", tier: "convergent", reqId: "S4", since: "0.x", provenance: "house" };
+export const meta = { id: "chain-contract", reqId: "S4", since: "0.x", provenance: "house" };
 
 /**
  * WHICH chain declaration is actually in force. The ONE definition, exported so U16 can ask rather than

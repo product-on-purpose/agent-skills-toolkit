@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { readdirSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { CHECKS, runAllChecks, provenanceByReq } from "../../scripts/lib/registry.mjs";
 import { PROVENANCE } from "../../scripts/lib/findings.mjs";
@@ -72,4 +73,18 @@ test("every registered check declares a meta.provenance in the PROVENANCE enum [
     assert.ok(allowed.has(m.meta?.provenance), `check ${m.meta?.id} must declare a provenance in ${[...allowed].join("/")} (got ${m.meta?.provenance})`);
   }
   assert.equal(provenanceByReq().size, CHECKS.length, "provenanceByReq() covers every registered reqId");
+});
+
+// Tiers are retired (ADR 0067). A `tier` in a meta would be a second way to sort the rules beside the provenance,
+// and the two could disagree about one rule. The folder is read from disk and not from CHECKS, because a module
+// that is not registered, like agentskills.mjs, would otherwise be missed.
+test("no check module has a tier in its meta", async () => {
+  const dir = path.join(REPO_ROOT, "scripts/checks");
+  const files = readdirSync(dir).filter((f) => f.endsWith(".mjs"));
+  assert.ok(files.length > CHECKS.length, "the control: the folder holds every registered check and the one that is not");
+  for (const file of files) {
+    const { meta } = await import(pathToFileURL(path.join(dir, file)).href);
+    assert.ok(meta, `${file} exports no meta`);
+    assert.equal(Object.hasOwn(meta, "tier"), false, `${file} has a tier in its meta again`);
+  }
 });

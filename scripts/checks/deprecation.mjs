@@ -4,12 +4,12 @@
 // used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 
-export const meta = { id: "deprecation", tier: "advanced", reqId: "G6", since: "0.x", provenance: "house" };
+export const meta = { id: "deprecation", reqId: "G6", since: "0.x", provenance: "house" };
 
 const VALID_STATUS = new Set(["active", "deprecated", "experimental"]);
 
 /**
- * G6 (Gold baseline, deprecation handling): tooling recognizes a component's lifecycle status,
+ * G6 (house rule, deprecation handling): tooling recognizes a component's lifecycle status,
  * and a component marked `deprecated` MUST declare its replacement (`deprecated-by`) and the
  * version it will be removed in (`remove-in`), per Standard sec 3.7 / 7.5. Read from the
  * library.json component entries (the uniform place every component type carries `status`).

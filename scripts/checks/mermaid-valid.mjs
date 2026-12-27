@@ -1,4 +1,4 @@
-// what-it-is:   the U12 mermaid-valid Bronze check
+// what-it-is:   the U12 mermaid-valid check (a core rule)
 // what-it-does: structurally validates every fenced ```mermaid block in tracked .md/.mdx files
 //               (non-empty; a recognized diagram keyword on the first diagram line, after any leading
 //               %%{init}%% directive, %% comment, or --- config block; brackets balanced ignoring
@@ -20,7 +20,7 @@ import path from "node:path";
 import { relPath, SKIP_DIRS, isInsideRoot, realPathOrNull } from "../lib/fs-utils.mjs"; // SKIP_DIRS: shared directory skip set, matched by basename at any depth
 import { finding, SEVERITY } from "../lib/findings.mjs";
 
-export const meta = { id: "mermaid-valid", tier: "universal", reqId: "U12", since: "0.10", provenance: "objective" };
+export const meta = { id: "mermaid-valid", reqId: "U12", since: "0.10", provenance: "objective" };
 
 // The recognized Mermaid diagram-type keywords, kept in one named constant so a new diagram type is a
 // one-line addition. Covers the current Mermaid registry (mermaid-js/mermaid diagram-orchestration):
@@ -239,7 +239,7 @@ function stripComments(s) {
 }
 
 /**
- * U12 (Bronze): every fenced ```mermaid block in a tracked .md/.mdx file is structurally well-formed.
+ * U12 (core rule): every fenced ```mermaid block in a tracked .md/.mdx file is structurally well-formed.
  * Four rules: non-empty body; first non-blank line begins with a recognized diagram keyword; brackets
  * balanced ignoring quoted spans; no tab character. Repo-wide content hygiene (like U10 no-dashes, it
  * does NOT exclude docs/internal/), minus the generated Pattern S copies (kept deterministic). A file

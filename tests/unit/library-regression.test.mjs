@@ -8,9 +8,9 @@ import { check, meta } from "../../scripts/checks/library-regression.mjs";
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-test("meta declares G3 advanced", () => {
+test("meta declares G3, a house rule", () => {
   assert.equal(meta.reqId, "G3");
-  assert.equal(meta.tier, "advanced");
+  assert.equal(meta.provenance, "house");
 });
 
 test("no chains and no hooks -> no findings (conditional)", () => {

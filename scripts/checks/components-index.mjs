@@ -2,13 +2,13 @@
 // what-it-does: asserts the library.json components index and disk list the same skills, subagents, commands and
 //               workflows, MATCHING BY NAME in both directions. It reads no entry's "path", "version" or
 //               "status": a declared version disagreeing with the component's frontmatter passes (reproduced
-//               2026-09-18). "status"/"tier" agreement with frontmatter is S8's; the path/version-agreement
+//               2026-09-18). "status" agreement with frontmatter is S8's; the path/version-agreement
 //               rule is ADR 0059's sec 5.1 ruling and is not written
 // why:          enforces the Standard requirement S3 deterministically, one module per reqId, so the gate stays model-free
 // used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 
-export const meta = { id: "components-index", tier: "convergent", reqId: "S3", since: "0.x", provenance: "house" };
+export const meta = { id: "components-index", reqId: "S3", since: "0.x", provenance: "house" };
 
 /**
  * The workflow half of the components mirror is a NEW SUBRULE under an existing reqId, so it needs

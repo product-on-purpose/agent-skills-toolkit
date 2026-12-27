@@ -1,20 +1,20 @@
 // what-it-is:   the release-notes check (G5)
-// what-it-does: G5 (Gold): the plugin maintains a curated, user-facing RELEASE-NOTES.md at the root, distinct from the full technical CHANGELOG.md (Standard sec 2.6 G5, sec 10.6)
+// what-it-does: G5 (house rule): the plugin maintains a curated, user-facing RELEASE-NOTES.md at the root, distinct from the full technical CHANGELOG.md (Standard sec 2.6 G5, sec 10.6)
 // why:          enforces the Standard requirement G5 deterministically, one module per reqId, so the gate stays model-free
 // used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-export const meta = { id: "release-notes", tier: "advanced", reqId: "G5", since: "0.x", provenance: "house" };
+export const meta = { id: "release-notes", reqId: "G5", since: "0.x", provenance: "house" };
 
 function isFile(p) { return existsSync(p) && statSync(p).isFile(); }
 
 /**
- * G5 (Gold): the plugin maintains a curated, user-facing RELEASE-NOTES.md at the root, distinct
+ * G5 (house rule): the plugin maintains a curated, user-facing RELEASE-NOTES.md at the root, distinct
  * from the full technical CHANGELOG.md (Standard sec 2.6 G5, sec 10.6). Enforces presence,
  * non-emptiness, and distinctness (a RELEASE-NOTES.md byte-identical to CHANGELOG.md is not a
- * curated, user-facing companion). Advanced tier.
+ * curated, user-facing companion).
  */
 export function check(ctx) {
   const rn = path.join(ctx.root, "RELEASE-NOTES.md");

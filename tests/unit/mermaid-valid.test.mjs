@@ -29,9 +29,9 @@ function inTmp(prefix, fn) {
   }
 }
 
-test("meta declares U12 universal", () => {
+test("meta declares U12, a core rule", () => {
   assert.equal(meta.reqId, "U12");
-  assert.equal(meta.tier, "universal");
+  assert.equal(meta.provenance, "objective");
 });
 
 test("a structurally valid diagram passes with no findings (golden fixture)", () => {

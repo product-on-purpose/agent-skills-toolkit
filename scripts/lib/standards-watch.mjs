@@ -2,7 +2,7 @@
 // what-it-does: reads the upstream pin, extracts a structural surface from the fetched agentskills.io
 //               specification, classifies each delta as material / review / cosmetic, resolves the
 //               reqIds a delta touches, and renders the report, the ADR skeleton, and a proposed re-pin
-// why:          sec 6 says the Universal tier MUST track agentskills.io, but nothing pinned the upstream,
+// why:          sec 6 says that sec 3.1 and the core rules on it MUST track agentskills.io, but nothing pinned the upstream,
 //               so "has the spec changed" was unanswerable; this makes the detection half deterministic
 //               and, deliberately, write-incapable, so a watcher can propose but never amend the Standard
 // used-by:      scripts/standards-watch.mjs (the CLI) and skills/askit-standards-watch; covered by
@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { CHECKS } from "./registry.mjs";
+import { CHECKS, ruleKind } from "./registry.mjs";
 import { escapeMdCell } from "./md-escape.mjs";
 
 /** The tracked upstream pin, relative to the plugin root. */
@@ -246,9 +246,9 @@ const TABLE_ROW_RE = /^\|\s*(U\d+|S\d+|G\d+)\s*\|\s*`([^`]+)`\s*\|\s*(.+?)\s*\|\
 
 /**
  * The reqId -> {module, what, standardSection} map, PARSED from docs/reference/universal-checks.md
- * rather than restated here, joined with each check module's own meta (tier, since, provenance) from
- * the registry. Deliberately not a second copy of a mapping that already exists in two places: a
- * duplicate would drift the first time a check moved.
+ * rather than restated here, joined with each check module's own meta (since, provenance) and with its
+ * kind, core or house, from the registry. Deliberately not a second copy of a mapping that already exists
+ * in two places: a duplicate would drift the first time a check moved.
  */
 export function reqIdIndex(root) {
   const full = path.join(root, UNIVERSAL_CHECKS_REL);
@@ -271,7 +271,7 @@ export function reqIdIndex(root) {
     const meta = mod.meta;
     if (!meta?.reqId) continue;
     const row = byReq.get(meta.reqId);
-    if (row) Object.assign(row, { tier: meta.tier, since: meta.since, provenance: meta.provenance ?? "objective" });
+    if (row) Object.assign(row, { kind: ruleKind(meta.reqId), since: meta.since, provenance: meta.provenance ?? "objective" });
   }
   return byReq;
 }
@@ -405,7 +405,7 @@ export function buildReport({ root, pin, observed }) {
   }
 
   const reqIds = [...new Set([...material, ...review].flatMap((d) => d.touches ?? []))].sort();
-  const impacts = reqIds.map((r) => index.get(r) ?? { reqId: r, module: "(unmapped)", what: "no row in docs/reference/universal-checks.md", standardSection: "", tier: "", since: "", provenance: "" });
+  const impacts = reqIds.map((r) => index.get(r) ?? { reqId: r, module: "(unmapped)", what: "no row in docs/reference/universal-checks.md", standardSection: "", kind: "", since: "", provenance: "" });
   const unmappedDeltas = [...material, ...review].filter((d) => (d.touches ?? []).length === 0);
 
   const verdict = material.length > 0 ? "material-change"
@@ -476,7 +476,7 @@ export function renderReport(report) {
     for (const i of report.impacts) {
       L.push(`  ${i.reqId}  ${i.module}`);
       L.push(`      ${i.what}`);
-      L.push(`      Standard ${i.standardSection || "(unmapped)"} | tier ${i.tier || "?"} | since ${i.since || "?"} | ${i.provenance || "?"}`);
+      L.push(`      Standard ${i.standardSection || "(unmapped)"} | ${i.kind ? `${i.kind} rule` : "?"} | since ${i.since || "?"} | ${i.provenance || "?"}`);
     }
   }
   if (report.unmappedDeltas.length > 0) {
@@ -502,14 +502,14 @@ export function renderReport(report) {
 export function renderAdrDraft(report, { number = "NNNN", date = report.generatedAt } = {}) {
   const deltas = [...report.material, ...report.review];
   const title = report.material.length > 0
-    ? "track the agentskills.io upstream change in the Universal tier"
-    : "assess the agentskills.io upstream change against the Universal tier";
+    ? "track the agentskills.io upstream change in sec 3.1 and the core rules that rest on it"
+    : "assess the agentskills.io upstream change against sec 3.1 and the core rules that rest on it";
   const L = [];
   L.push(`# ${number} - ${title}`);
   L.push("");
   L.push("## TL;DR");
-  L.push("- **Decision:** TO BE COMPLETED - what the Universal tier does about the upstream change.");
-  L.push(`- **Why:** STANDARD.md sec 6 requires the Universal tier to track agentskills.io; ${report.material.length} material and ${report.review.length} review-level deltas were detected against the pin verified ${report.pinnedAt?.date ?? "(unrecorded)"}.`);
+  L.push("- **Decision:** TO BE COMPLETED - what sec 3.1 and the core rules that rest on it do about the upstream change.");
+  L.push(`- **Why:** STANDARD.md sec 6 requires sec 3.1 and the core rules that rest on it to track agentskills.io; ${report.material.length} material and ${report.review.length} review-level deltas were detected against the pin verified ${report.pinnedAt?.date ?? "(unrecorded)"}.`);
   L.push("- **Status:** Proposed.");
   L.push("");
   L.push("- **Status:** Proposed");
@@ -518,7 +518,7 @@ export function renderAdrDraft(report, { number = "NNNN", date = report.generate
   L.push("");
   L.push("## Context and problem statement");
   L.push("");
-  L.push(`STANDARD.md sec 6 states, normatively, that where agentskills.io evolves the Universal tier MUST track it. \`${PIN_REL}\` pins the upstream revision the Universal tier is written against. A watch run on ${report.generatedAt} found the pin out of date.`);
+  L.push(`STANDARD.md sec 6 states, normatively, that where agentskills.io evolves, sec 3.1 and the core rules that rest on it MUST track it. \`${PIN_REL}\` pins the upstream revision that they are written against. A watch run on ${report.generatedAt} found the pin out of date.`);
   L.push("");
   L.push("Watched artifacts:");
   L.push("");
@@ -540,9 +540,9 @@ export function renderAdrDraft(report, { number = "NNNN", date = report.generate
   L.push("");
   L.push("## Decision drivers");
   L.push("");
-  L.push("- sec 6: the Universal tier MUST track agentskills.io; higher tiers stay this Standard's domain.");
+  L.push("- sec 6: sec 3.1 and the core rules that rest on it MUST track agentskills.io; the rest stays this Standard's domain.");
   L.push("- sec 7.7: a new or tightened requirement ships as a `warn` for one Standard MINOR, then becomes an `error`. A relaxation is always safe and needs no burndown.");
-  L.push("- The Universal tier is the portability floor: a requirement that upstream does not impose does not belong in it.");
+  L.push("- Skills are the portable base of a plugin: a requirement that upstream does not impose does not belong in the core rules for them.");
   L.push("");
   L.push("## Considered options");
   L.push("");

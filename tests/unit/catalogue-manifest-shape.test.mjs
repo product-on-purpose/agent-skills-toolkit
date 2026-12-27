@@ -32,9 +32,8 @@ const run = (body) => {
 const BAD_JSON = '{ "name": "c", "plugins": [ { "source": "./a"  <<< NOT JSON';
 const entries = (...sources) => JSON.stringify({ name: "c", plugins: sources.map((s, i) => ({ name: `p${i}`, source: s })) });
 
-test("meta declares U17 universal, objective, since 0.14", () => {
+test("meta declares U17, objective, since 0.14", () => {
   assert.equal(meta.reqId, "U17");
-  assert.equal(meta.tier, "universal");
   assert.equal(meta.provenance, "objective", "whether a file parses is the most objective property there is");
   assert.equal(meta.since, "0.14");
 });

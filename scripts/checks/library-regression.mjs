@@ -7,7 +7,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 
-export const meta = { id: "library-regression", tier: "advanced", reqId: "G3", since: "0.x", provenance: "house" };
+export const meta = { id: "library-regression", reqId: "G3", since: "0.x", provenance: "house" };
 
 function isDir(p) { return existsSync(p) && statSync(p).isDirectory(); }
 function isFile(p) { return existsSync(p) && statSync(p).isFile(); }
@@ -44,7 +44,7 @@ function loadEvalSets(root) {
 /**
  * Parse the chain contract into [caller, callee] edges (empty when absent/invalid).
  * A non-array callee value is a contract-shape error owned by the chain-contract check (S4),
- * which fails the gate at Convergent, so a scalar shorthand cannot reach Gold unrecognized.
+ * which reports it as an error, so a plugin that runs S4 does not miss a scalar shorthand.
  */
 function contractEdges(root) {
   const contractPath = path.join(root, "agents", "_chain-permitted.yaml");
@@ -85,7 +85,7 @@ const edgeKey = (caller, callee) => JSON.stringify([caller, callee]);
 const renderEdge = (caller, callee) => `${caller} -> ${callee}`;
 
 /**
- * G3 (Gold baseline): each chain edge (in agents/_chain-permitted.yaml) and each hook event
+ * G3 (house rule): each chain edge (in agents/_chain-permitted.yaml) and each hook event
  * (in hooks/hooks.json) MUST carry at least one eval/regression case under evals/. An eval
  * covering an edge the contract no longer permits, or a hook that is not registered, is a stale
  * case - the regression signal that a component changed and a consumer's eval dangles. Malformed
@@ -142,7 +142,7 @@ export function check(ctx) {
       }
     }
     if ("skill" in covers) {
-      // A triggering eval set (a Universal SHOULD per sec 8.3); not gated by the G3 baseline.
+      // A triggering eval set (a SHOULD for every skill, per sec 8.3); not gated by the G3 baseline.
       claimed = true;
     }
     if (!claimed) {

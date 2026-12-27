@@ -7,9 +7,9 @@ import { check, meta } from "../../scripts/checks/per-target-presence.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 
-test("meta declares S6 convergent", () => {
+test("meta declares S6, a house rule", () => {
   assert.equal(meta.reqId, "S6");
-  assert.equal(meta.tier, "convergent");
+  assert.equal(meta.provenance, "house");
 });
 
 test("golden silver fixture has both native manifests - no error", () => {

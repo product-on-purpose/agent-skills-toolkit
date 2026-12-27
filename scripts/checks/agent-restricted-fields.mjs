@@ -25,7 +25,6 @@ import { AGENT_FIELDS_DOC, AGENT_FIELDS_QUOTE, PLUGIN_AGENT_SUPPORTED_FIELDS, un
  */
 export const meta = {
   id: "agent-restricted-fields",
-  tier: "universal",
   reqId: "U14",
   since: "0.13",
   provenance: "vendor-cited",

@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { readJsonSafe } from "../lib/fs-utils.mjs";
 
-export const meta = { id: "self-hosting", tier: "advanced", reqId: "G2", since: "0.x", provenance: "house" };
+export const meta = { id: "self-hosting", reqId: "G2", since: "0.x", provenance: "house" };
 
 // The gate entrypoint, anchored so a longer filename (scripts/check.mjsx, .mjs.bak) does not match.
 const GATE_PATH = /scripts\/check\.mjs(?![\w.])/;
@@ -135,11 +135,11 @@ function gateNpmScripts(root) {
 }
 
 /**
- * G2 (Gold): the plugin ships self-hosting CI - a workflow under .github/workflows/ that runs the
+ * G2 (house rule): the plugin ships self-hosting CI - a workflow under .github/workflows/ that runs the
  * conformance gate, directly (node scripts/check.mjs) or via an npm script that resolves to it
  * (npm run <script> / npm test). YAML comments are stripped first so a mere mention does not count.
  * "Self-hosting" = the plugin passes its own validators in CI; whether the run is green is a GitHub
- * runtime concern. Standard sec 2.6 G2, sec 4. Advanced tier.
+ * runtime concern. Standard sec 2.6 G2, sec 4.
  */
 export function check(ctx) {
   const wfDir = path.join(ctx.root, ".github", "workflows");
