@@ -261,7 +261,7 @@ test("a page of unfinished links takes linear time (U6)", () => {
 
 // The query was decoded together with the path, so "/../" inside it led from a missing file to one that exists.
 test("nothing in a query or in an encoded separator makes a missing file look present (U6)", () => {
-  for (const raw of ["gone.md?file=%2F..%2FSKILL.md", "<gone.md?file=%2F..%2FSKILL.md>", 'gone.md?file=%2F..%2FSKILL.md "Title"', "gone.md?file=%5C..%5CSKILL.md", "gone%2F..%2FSKILL.md", "gone%5c..%5cSKILL.md", "references%2Fguide.md", "?file=SKILL.md", "gone.md#x?y", 'gone.md?next=/../SKILL.md "Open"', "<gone.md?next=/../SKILL.md>", "gone.md\\?next=/../SKILL.md", 'gone.md#x?y/../../SKILL.md "Open"']) {
+  for (const raw of ["gone.md?file=%2F..%2FSKILL.md", "<gone.md?file=%2F..%2FSKILL.md>", 'gone.md?file=%2F..%2FSKILL.md "Title"', "gone.md?file=%5C..%5CSKILL.md", "gone%2F..%2FSKILL.md", "gone%5c..%5cSKILL.md", "references%2Fguide.md", "?file=SKILL.md", "gone.md#x?y", 'gone.md?next=/../SKILL.md "Open"', "<gone.md?next=/../SKILL.md>", 'gone.md\\?next=/../SKILL.md "Open"', 'gone.md#x?y/../../SKILL.md "Open"']) {
     const ctx = skillCtx(`see [g](${raw})`);
     writeFileSync(path.join(ctx.skills[0].dir, "SKILL.md"), "x");
     mkdirSync(path.join(ctx.skills[0].dir, "references"), { recursive: true });
