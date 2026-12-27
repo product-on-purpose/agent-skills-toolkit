@@ -120,7 +120,7 @@ export const RULE_TEXT = Object.freeze({
     name: "header placement", finding: "error", standard: ["3.7"],
     checks: "Governance keys such as `version` sit under `metadata` in a skill's header.",
     looksAt: "The rule looks for these keys outside `metadata` in the header of every skill: `version`, `updated`, `audience`, `category`, `agent-targets`, `status`, `deprecated-by`, `remove-in` and `chain`. It says nothing about any other key, such as `verified-against`. It does not read the headers of commands and subagents.",
-    fix: "Move the key under `metadata`. If `metadata` already has a value for it, remove the one outside.",
+    fix: "Move the key under `metadata`. If `metadata` already has a value for it, remove the one outside. An empty `chain` under `metadata` is no value, and the one outside still counts. Move that one before you remove it.",
   },
   S1: {
     name: "agent targets", finding: "error", standard: ["2.2", "5.1"],
@@ -137,14 +137,14 @@ export const RULE_TEXT = Object.freeze({
   S3: {
     name: "component list", finding: "error", standard: ["3.4", "5.1"],
     checks: "The component list in `library.json` matches the files on disk.",
-    looksAt: "The rule compares the names under `components` in `library.json` with the skills, subagents, commands, workflows and MCP servers on disk. It does not look at hooks and chain contracts. It does not check the `path` or the `version` of an entry. When `library.json` is missing, the rule checks nothing, and U1 (library manifest) reports that.",
-    fix: "Add an entry for each component that is missing, and remove the entry of one that is gone. No command writes this list for you. For a skill, write the `path` too, because U13 (skills registered) reads it.",
+    looksAt: "The rule compares the names under `components` in `library.json` with the skills, subagents, commands, workflows and MCP servers on disk. It does not compare hooks and chain contracts, but every value under `components` has to be a list. It does not check the `path` or the `version` of an entry. When `library.json` is missing, the rule checks nothing, and U1 (library manifest) reports that.",
+    fix: "Add an entry for each component that is missing, and remove the entry of one that is gone. Write `components` as an object with one list for each type, such as `{ \"skills\": [] }`. No command writes this list for you. For a skill, write the `path` too, because U13 (skills registered) reads it.",
   },
   S4: {
     name: "agent chains", finding: "error", standard: ["3.6"],
     checks: "Every call that a component declares is permitted, and the contract names only components that exist.",
-    looksAt: "The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow. The file can name only skills and subagents: the rule reports a workflow or a command in it as missing, even if it exists.",
-    fix: "Add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone, or that names a workflow or a command. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.",
+    looksAt: "The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. It takes the `chain` under `metadata`, or the one outside if that is missing or empty. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow. The file can name only skills and subagents: the rule reports a workflow or a command in it as missing, even if it exists.",
+    fix: "If a header names a component that does not exist, correct the header first. Then add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone, or that names a workflow or a command. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.",
   },
   S5: {
     name: "workflow steps", finding: "error", standard: ["3.4"],
@@ -156,7 +156,7 @@ export const RULE_TEXT = Object.freeze({
     name: "manifest per agent", finding: "error", standard: ["2.2", "3.9"],
     checks: "Every supported agent has its own manifest file. It needs `agent-targets` (S1).",
     looksAt: 'The rule looks for `.claude-plugin/plugin.json` when `agent-targets` names `claude`, and for `.codex-plugin/plugin.json` when it names `codex`. If `.mcp.json` has a server, each of these files also needs `"mcpServers": "./.mcp.json"`. The rule does not check the format of any other component.',
-    fix: "Run `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`.",
+    fix: "Run `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`. The command writes nothing when a native manifest holds a value that it would lose. If that value is a list of servers in `mcpServers`, move the servers into `.mcp.json` and write `\"./.mcp.json\"` in their place by hand. For another field, see U8 (manifests agree).",
   },
   S7: {
     name: "command mapping", finding: "error", standard: ["3.2"],

@@ -212,7 +212,7 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 #### U16 header placement
 
 - **What it looks at:** The rule looks for these keys outside `metadata` in the header of every skill: `version`, `updated`, `audience`, `category`, `agent-targets`, `status`, `deprecated-by`, `remove-in` and `chain`. It says nothing about any other key, such as `verified-against`. It does not read the headers of commands and subagents.
-- **How to fix it:** Move the key under `metadata`. If `metadata` already has a value for it, remove the one outside.
+- **How to fix it:** Move the key under `metadata`. If `metadata` already has a value for it, remove the one outside. An empty `chain` under `metadata` is no value, and the one outside still counts. Move that one before you remove it.
 - **Stated in:** the Standard, section 3.7.
 - **Came in with:** edition 0.14.
 - **Code:** `scripts/checks/metadata-placement.mjs`
@@ -235,16 +235,16 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 
 #### S3 component list
 
-- **What it looks at:** The rule compares the names under `components` in `library.json` with the skills, subagents, commands, workflows and MCP servers on disk. It does not look at hooks and chain contracts. It does not check the `path` or the `version` of an entry. When `library.json` is missing, the rule checks nothing, and U1 (library manifest) reports that.
-- **How to fix it:** Add an entry for each component that is missing, and remove the entry of one that is gone. No command writes this list for you. For a skill, write the `path` too, because U13 (skills registered) reads it.
+- **What it looks at:** The rule compares the names under `components` in `library.json` with the skills, subagents, commands, workflows and MCP servers on disk. It does not compare hooks and chain contracts, but every value under `components` has to be a list. It does not check the `path` or the `version` of an entry. When `library.json` is missing, the rule checks nothing, and U1 (library manifest) reports that.
+- **How to fix it:** Add an entry for each component that is missing, and remove the entry of one that is gone. Write `components` as an object with one list for each type, such as `{ "skills": [] }`. No command writes this list for you. For a skill, write the `path` too, because U13 (skills registered) reads it.
 - **Stated in:** the Standard, sections 3.4 and 5.1.
 - **Came in with:** an edition before 0.10.
 - **Code:** `scripts/checks/components-index.mjs`
 
 #### S4 agent chains
 
-- **What it looks at:** The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow. The file can name only skills and subagents: the rule reports a workflow or a command in it as missing, even if it exists.
-- **How to fix it:** Add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone, or that names a workflow or a command. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.
+- **What it looks at:** The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. It takes the `chain` under `metadata`, or the one outside if that is missing or empty. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow. The file can name only skills and subagents: the rule reports a workflow or a command in it as missing, even if it exists.
+- **How to fix it:** If a header names a component that does not exist, correct the header first. Then add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone, or that names a workflow or a command. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.
 - **Stated in:** the Standard, section 3.6.
 - **Came in with:** an edition before 0.10.
 - **Code:** `scripts/checks/chain-contract.mjs`
@@ -260,7 +260,7 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 #### S6 manifest per agent
 
 - **What it looks at:** The rule looks for `.claude-plugin/plugin.json` when `agent-targets` names `claude`, and for `.codex-plugin/plugin.json` when it names `codex`. If `.mcp.json` has a server, each of these files also needs `"mcpServers": "./.mcp.json"`. The rule does not check the format of any other component.
-- **How to fix it:** Run `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`.
+- **How to fix it:** Run `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`. The command writes nothing when a native manifest holds a value that it would lose. If that value is a list of servers in `mcpServers`, move the servers into `.mcp.json` and write `"./.mcp.json"` in their place by hand. For another field, see U8 (manifests agree).
 - **Stated in:** the Standard, sections 2.2 and 3.9.
 - **Came in with:** an edition before 0.10.
 - **Code:** `scripts/checks/per-target-presence.mjs`

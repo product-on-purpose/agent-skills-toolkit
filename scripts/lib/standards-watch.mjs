@@ -262,16 +262,26 @@ export function reqIdIndex(checks = CHECKS, text = RULE_TEXT) {
   }]));
 }
 
+/** The parts of `touches` that touchesFor() reads. */
+const TOUCHES_PARTS = ["fields", "directories", "sections"];
+
 /**
- * Refuses a pin with a `touches` list that names a rule nobody has. Every list is read, not only those of the parts
+ * Refuses a pin with a `touches` list that names a rule nobody has, or with a `touches` of the wrong shape. Every list is read, not only those of the parts
  * that changed: a wrong ID would otherwise stay unnoticed until upstream moves, and then the report would leave out
  * the rule that was meant (AC-4.13). readPin() calls this, so the CLI stops before it fetches anything.
  */
 export function refuseUnknownRules(pin, index = reqIdIndex(), label = PIN_REL) {
-  const lists = [
-    ...pin.artifacts.map((a) => [`artifacts "${a.path}"`, a.touches]),
-    ...Object.entries(pin.touches ?? {}).flatMap(([part, map]) => Object.entries(map ?? {}).map(([subject, list]) => [`touches.${part} "${subject}"`, list])),
-  ];
+  // A map of the wrong kind has no entries, so a loop over them would call it right.
+  const entries = (map, where) => {
+    if (map === undefined) return [];
+    if (map === null || typeof map !== "object" || Array.isArray(map)) refuse(`${label}: ${where} must be an object`, "bad-pin");
+    return Object.entries(map);
+  };
+  const lists = pin.artifacts.map((a) => [`artifacts "${a.path}"`, a.touches]);
+  for (const [part, map] of entries(pin.touches, "touches")) {
+    if (!TOUCHES_PARTS.includes(part)) refuse(`${label}: touches has a part "${part}" that nothing reads. The parts are ${TOUCHES_PARTS.join(", ")}`, "bad-pin");
+    for (const [subject, list] of entries(map, `touches.${part}`)) lists.push([`touches.${part} "${subject}"`, list]);
+  }
   for (const [where, list] of lists) {
     if (list === undefined) continue;
     if (!Array.isArray(list)) refuse(`${label}: ${where} must be a list of rule IDs`, "bad-pin");

@@ -92,16 +92,18 @@ function brokenLinks(page, dir) {
 test("each rule in the two tables leads to its own part of the page, and no link of the page is broken", () => {
   const page = read(PAGE);
   const dir = path.join(REPO, path.dirname(PAGE));
-  const rows = [...page.matchAll(/^\| \[`([USG]\d+)`\]\(#([^)]+)\) ([^|]+) \|/gm)];
+  const rows = [...page.matchAll(/^\| \[`([USG]\d+)`\]\(#([^)]+)\) ([^|]+) \| ([^|]*) \|/gm)];
   const details = page.split("\n## Each rule in detail\n")[1].split("\n## ")[0].split("\n#### ").slice(1);
   assert.equal(rows.length, CHECKS.length);
-  for (const [, id, target, name] of rows) {
+  for (const [, id, target, name, checks] of rows) {
+    assert.equal(checks, RULE_TEXT[id].checks, `${id}: the sentence in the table`);
     assert.equal(target, anchor(`${id} ${name}`), id);
     const { meta } = CHECKS.find((c) => c.meta.reqId === id);
     const part = details.find((d) => anchor(d.split("\n")[0]) === target);
     assert.ok(part, `${id} has no part of its own`);
     for (const text of [RULE_TEXT[id].looksAt, RULE_TEXT[id].fix, `scripts/checks/${meta.id}.mjs`]) assert.ok(part.includes(text), `${id}: ${text}`);
-    for (const section of RULE_TEXT[id].standard) assert.ok(part.includes(` ${section}`), `${id}: section ${section}`);
+    const stated = part.match(/^- \*\*Stated in:\*\* the Standard, sections? (.+)\.$/m)?.[1].split(" and ");
+    assert.deepEqual(stated, RULE_TEXT[id].standard, `${id}: the sections`);
     assert.match(part, meta.since === "0.x" ? /an edition before 0\.10\./ : new RegExp(`edition ${meta.since.replace(".", "\\.")}\\.`), `${id}: the edition`);
   }
   assert.deepEqual(brokenLinks(page, dir), []);

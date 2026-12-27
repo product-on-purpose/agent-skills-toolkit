@@ -272,6 +272,11 @@ test("a pin that names an unknown rule is refused, wherever it stands and althou
   const text99 = structuredClone(same);
   text99.touches.fields.name = "U3";
   assert.throws(() => refuseUnknownRules(text99), (e) => e.code === "bad-pin" && /touches\.fields "name" must be a list of rule IDs/.test(e.message));
+  // A container of the wrong kind has no entries to look at, so it has to be refused by itself.
+  for (const [touches, says] of [[null, "touches must be an object"], [42, "touches must be an object"], [["U3"], "touches must be an object"], [{ fields: null }, "touches.fields must be an object"], [{ sections: true }, "touches.sections must be an object"], [{ field: { name: ["U3"] } }, 'touches has a part "field" that nothing reads']]) {
+    assert.throws(() => refuseUnknownRules({ ...same, touches }), (e) => e.code === "bad-pin" && e.message.includes(says), JSON.stringify(touches));
+  }
+  refuseUnknownRules({ ...same, touches: undefined });
 });
 
 test("a non-structural artifact is escalated whole, never parsed", () => {
@@ -466,12 +471,17 @@ test("the CLI resolves every rule with no page on disk, and refuses an unknown o
   assert.match(all.stdout, /Rules this change lands on/);
   for (const { meta } of CHECKS) assert.ok(all.stdout.includes(`scripts/checks/${meta.id}.mjs`), `${meta.reqId} is in the report`);
   assert.doesNotMatch(all.stdout, /unmapped|undefined/);
-  for (const args of [[], ["--emit-pin"]]) {
-    const wrong = await runWatch((pin) => { pin.touches.sections = { "### Some section": ["U99"] }; }, args);
-    assert.equal(wrong.code, 2);
-    assert.deepEqual(wrong.seen, [], "nothing was fetched");
-    assert.match(wrong.stderr, /names U99, and no rule has that ID\. Correct it in the pin/);
-    assert.equal(wrong.stdout, "");
+  for (const args of [[], ["--json"], ["--adr-draft"], ["--emit-pin"]]) {
+    for (const [change, says] of [
+      [(pin) => { pin.touches.sections = { "### Some section": ["U99"] }; }, /names U99, and no rule has that ID\. Correct it in the pin/],
+      [(pin) => { pin.touches.fields = null; }, /touches\.fields must be an object/],
+    ]) {
+      const wrong = await runWatch(change, args);
+      assert.equal(wrong.code, 2, args.join());
+      assert.deepEqual(wrong.seen, [], "nothing was fetched");
+      assert.match(wrong.stderr, says);
+      assert.equal(wrong.stdout, "");
+    }
   }
 });
 
