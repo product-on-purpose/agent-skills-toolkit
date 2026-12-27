@@ -6,8 +6,7 @@
 > technical history), and `docs/internal/release-plans/` (the per-release spec + implementation
 > packets). Do not add accretive per-release paragraphs here; append them to those instead.
 >
-> Last updated: 2026-12-25 (v1.24.0 shipped: release A of the plan to retire the tiers. It is tagged, on the
-> GitHub release page, on npm, and pinned by the `agent-plugins` marketplace).
+> Last updated: 2026-12-27 (v2.0.0 cut: release B of the plan to retire the tiers).
 >
 > **This page is the STATE. The PLAN is [`roadmap.md`](roadmap.md)** (added 2026-09-17): what is open,
 > what each open item depends on, what "done" means for it with its acceptance criteria quoted
@@ -18,13 +17,13 @@
 
 | Fact | Value |
 |---|---|
-| Version | **1.24.0**, released 2026-12-25: tag `v1.24.0`, the GitHub release, npm, and the pin in the `agent-plugins` marketplace. The record of this release and of the earlier ones is below the table. |
+| Version | **2.0.0**, cut 2026-12-27: the major version that removes the tiers. Its packet is [`release-plans/plan_v2.0.0/`](release-plans/plan_v2.0.0/README.md). The record of the earlier releases is below the table. |
 | Rules | All 35: 13 core rules and 22 house rules. `askit.config.json` selects the profile `house`. |
-| Standard pin | **0.19**, the `standard` field of `library.json`. Release 1.24.0 shipped with edition 0.18. |
+| Standard pin | **0.19**, the `standard` field of `library.json`. Release 1.24.0 shipped with edition 0.18. Release 2.0.0 ships with edition 0.19. |
 | Spine | 35 checks |
 | Scopes | 3 (plugin, component, marketplace) |
 | Skills | **27** (`askit-onboard` added 2026-10-25, [PR #374](https://github.com/product-on-purpose/agent-skills-toolkit/pull/374)) |
-| Tests | **2125, 0 failures** (2121 pass, 4 skipped; local suite run **2026-12-25** on the v1.24.0 release branch with `CODEX_REQUIRED=1`, MEASURED rather than carried forward). The record of what each step added is below the table. |
+| Tests | **2267, 0 failures** (2263 pass, 4 skipped; local suite run **2026-12-27** on the v2.0.0 release branch with `CODEX_REQUIRED=1`, MEASURED rather than carried forward). The record of what each step added is below the table. |
 | Self-proving | `node scripts/check.mjs .` exits 0 with all 35 rules on, with 0 errors and 0 warnings |
 
 ### The release record behind the table

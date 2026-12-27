@@ -19,7 +19,7 @@ Most skill collections are a flat, single-agent, ungoverned pile. This is a writ
 <p>
   <img src="https://img.shields.io/badge/status-active-success?style=flat-square" alt="Status: Active">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="License: Apache-2.0"></a>
-  <img src="https://img.shields.io/badge/version-1.24.0-blue?style=flat-square" alt="Version 1.24.0">
+  <img src="https://img.shields.io/badge/version-2.0.0-blue?style=flat-square" alt="Version 2.0.0">
   <a href="https://product-on-purpose.github.io/agent-skills-toolkit/badges/result.json"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fproduct-on-purpose.github.io%2Fagent-skills-toolkit%2Fbadges%2Fresult.json&style=flat-square" alt="Rule check badge, generated in CI at the checked commit sha - click through for the raw JSON (result, sha, Standard pin, date)"></a>
   <a href="#the-catalog"><img src="https://img.shields.io/badge/skills-27-brightgreen?style=flat-square" alt="Skills: 27"></a>
   <img src="https://img.shields.io/badge/checks-35-brightgreen?style=flat-square" alt="Validation checks: 35">
@@ -164,7 +164,7 @@ reports the result, and marks each finding on the file that caused it.
 ```yaml
 - uses: actions/checkout@v7
 
-- uses: product-on-purpose/agent-skills-toolkit@v1.24.0   # pin a tag or a sha
+- uses: product-on-purpose/agent-skills-toolkit@v2.0.0   # pin a tag or a sha
   with:
     path: .
 ```
@@ -373,7 +373,7 @@ Two house rules are worth naming. G1 (hook write-ups) reads the toolkit's own de
 
 Install from the `product-on-purpose` marketplace (see [Install](#install)).
 
-- **Version** - `1.24.0` (Standard `v0.19`).
+- **Version** - `2.0.0` (Standard `v0.19`).
 - **Rules** - all 35: 13 core rules and 22 house rules. *A result covers the rules that ran and nothing else. It is deterministic and reproducible. It is not a content review, a safety audit, or a statement that the skills work.* The full evaluation report also carries a health number (ADR 0063, the advisory layer and health number). It is informational and never changes the result. See [what a result does not cover](docs/explanation/limitations.md).
 - **Install** - `product-on-purpose` marketplace (`agent-plugins`).
 - **Components** - 27 skills, 7 subagents, 2 commands.

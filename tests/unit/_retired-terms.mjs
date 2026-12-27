@@ -310,7 +310,7 @@ export const ALLOW = [
 
   // --- the living internal pages, outside their dated records ---
   { file: "docs/internal/DESIGN.md", text: "**Tiers are retired.**", why: "says that the design below is history" },
-  { file: "docs/internal/STATUS.md", text: "release A of the plan to retire the tiers", why: "names the plan" },
+  { file: "docs/internal/STATUS.md", text: ["release B of the plan to retire the tiers", "the major version that removes the tiers"], why: "names the plan" },
   { file: "docs/internal/STATUS.md", text: "`universal-checks.md` had stopped at `U13`", why: "what an old release corrected in a page that is gone" },
   { file: "docs/internal/roadmap.md", text: ["its subject ended when the tiers were retired", "the tiers are retired.**", "that made the `tier` field optional", "is moot since the tiers were retired", "The tiers were retired in December 2026"], why: "says which plans ended with the tiers" },
 

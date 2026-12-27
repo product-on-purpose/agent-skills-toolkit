@@ -7,9 +7,7 @@ level: beginner
 
 # How to drop the tier
 
-> **The version that ignores the `tier` is not released yet.** The newest release, 1.24.0, still reads it. You can take all four steps now, with 1.24.0.
-
-Tiers are retired. Version 1.24.0 was the last one that read the `tier` in `library.json`. Later versions do not choose rules by it: they run the 13 core rules, and the house rules your plugin asks for. This page moves a plugin over in four steps. It takes about ten minutes.
+Tiers are retired. Version 1.24.0 was the last one that read the `tier` in `library.json`. Version 2.0.0 and later do not choose rules by it: they run the 13 core rules, and the house rules your plugin asks for. This page moves a plugin over in four steps. It takes about ten minutes.
 
 **If your check changed when you updated,** one of these four things happened:
 
@@ -62,7 +60,7 @@ npx agent-skills-toolkit gen-index . --write                      # INDEX.md
 npx agent-skills-toolkit gen-manifest . --write --target=resolved # manifest.generated.json
 ```
 
-Do this even if the check passes. Versions after 1.24.0 accept an `INDEX.md` that still has the old tier line, so no rule reminds you of it.
+Do this even if the check passes. Version 2.0.0 and later accept an `INDEX.md` that still has the old tier line, so no rule reminds you of it.
 
 The Claude and Codex manifests contain neither, so they stay as they are.
 
@@ -88,9 +86,9 @@ Check that the number of house rules is the number you chose. If it is higher, a
 
 ## In CI
 
-The GitHub Action has a `result` output (`pass`, `fail` or `could-not-run`). It replaces the `tier` output, which the version after 1.24.0 no longer has. A workflow that still reads `tier` gets an empty text, and GitHub reports no error.
+The GitHub Action has a `result` output (`pass`, `fail` or `could-not-run`). It replaces the `tier` output, which version 2.0.0 no longer has. A workflow that still reads `tier` gets an empty text, and GitHub reports no error.
 
-A step that runs `npx agent-skills-toolkit check .` needs no change, because its exit code is still 0 for a pass and 1 for a failure. A step that runs `tier-report` exits with 2 in the version after 1.24.0. Run `check` in its place.
+A step that runs `npx agent-skills-toolkit check .` needs no change, because its exit code is still 0 for a pass and 1 for a failure. A step that runs `tier-report` exits with 2 in version 2.0.0 and later. Run `check` in its place.
 
 ## See also
 

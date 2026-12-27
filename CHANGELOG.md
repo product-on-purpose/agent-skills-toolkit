@@ -9,6 +9,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-27
+
 **What you have to do when you update from 1.24.0:**
 
 - **Your plugin has no `tier`, you do not check a marketplace, and no script or workflow of yours reads a report of this toolkit.** Nothing.
