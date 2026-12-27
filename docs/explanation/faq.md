@@ -61,7 +61,7 @@ explains why that is more than one passing run.
 
 ## Why core rules and house rules?
 
-The core rules ask whether a plugin works, whoever wrote it. There are 13 of them. Each finds a plain defect, such as a link that points to nothing, or something that the documentation of a runtime rules out or advises against.
+The core rules ask whether a plugin works, whoever wrote it. There are 13 of them. Each finds a plain defect, such as a link that points to nothing, or something that the documentation of Claude Code, Codex or the agentskills.io format rules out or advises against.
 
 The house rules are this toolkit's own conventions, and there are 22 of them. A plugin switches on the ones that protect something it has. Examples are `S3` (component list) for a plugin that keeps a component index, and `G2` (check in CI) for a plugin that wants every change checked.
 

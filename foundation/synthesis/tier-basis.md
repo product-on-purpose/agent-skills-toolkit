@@ -16,7 +16,7 @@ First written 2026-08-20 (v1.16.0 W3). **Nothing in this file was filled in from
 
 ## The headline finding, and it was not expected
 
-> **UPDATE 2026-08-22: this finding drove a fix, and is now PARTLY SUPERSEDED.** A `quote` claim for a Codex hook event landed that day against a new `cx-hooks` source, so the file now holds **9 claims across two vendors** rather than 8 across one. The asymmetry is narrowed, barely: **Codex has ONE claim to Claude Code's eight, and Cowork still has none.**
+> **UPDATE 2026-08-22: this finding drove a fix, and is now PARTLY SUPERSEDED.** The claims for Codex hook events that landed that day were removed the same day, as the next paragraph says. The first Codex claim that stayed landed on 2026-09-04 and is about hook handlers, which made **9 claims across two vendors** rather than 8 across one. The asymmetry is narrowed, barely: **Codex has ONE claim to Claude Code's eight, and Cowork still has none.**
 >
 > **Three claims landed first and were removed the same day**, because they pinned the event table by quoting its rows - pipes and all - which pins rendering rather than prose. A re-render would have blanked all three at once, and `MISSING` is exit 1 with no soft path. The full eleven-event enumeration is recorded as a dated `read` in `../sources/codex.md` instead. The paragraph below is the finding as first written.
 
@@ -76,13 +76,13 @@ Component types in this group (`STANDARD.md` sec 2.3): hooks, output styles, sta
 | Statusline differs | no rule | Codex configures a built-in picker via `config.toml` `tui.status_line`, not a shipped script | **`unverified`** | nothing | - |
 | Self-hosting CI | `G2` (check in CI) | none - this Standard's own requirement | **n/a, house** | - | - |
 
-### The hooks row is the one this release was written to expose, and it is now CLOSED
+### The hooks row is the one this release was written to expose, and it is only partly closed
 
 **The hook obligation rests on an event list.** `STANDARD.md` sec 2.3 says that every hook MUST be documented, with its event and its scope. So it rests on a claim about which events Codex supports - and **that list is written in the capability matrix, sourced from nothing, dated never.**
 
 Both halves are unverified in different ways. Claude Code's "31 events" is a count nobody pinned. Codex's nine are enumerated in the matrix with no citation and no date.
 
-**PARTLY RESOLVED 2026-08-22, by doing exactly that: opening the reference, counting, and pinning - and then learning what can and cannot be pinned.** The eleven events are enumerated on the vendor's page **only as a table.** Three claims quoting those rows landed and were removed the same day: a pipe is rendering, not prose, and a re-render would have reported all three `MISSING` at once, which is exit 1 with no soft path. **One event, `SessionEnd`, is pinned by a prose sentence** that would disappear if the event did. The set itself is a dated `read` in [`../sources/codex.md`](../sources/codex.md) - real evidence, without an automatic re-check. **The reading found real drift:** this file and the capability matrix both recorded **nine or ten** events; the vendor documents **eleven**. `SessionEnd` was missing from our record, confirmed in the vendor's own event table, its timeout rules, its parameters table and a config example.
+**PARTLY RESOLVED 2026-08-22, by doing exactly that: opening the reference, counting, and pinning - and then learning what can and cannot be pinned.** The eleven events are enumerated on the vendor's page **only as a table.** Three claims quoting those rows landed and were removed the same day: a pipe is rendering, not prose, and a re-render would have reported all three `MISSING` at once, which is exit 1 with no soft path. No claim in the ledger pins an event today: the one about `SessionEnd` was removed with the others. The set itself is a dated `read` in [`../sources/codex.md`](../sources/codex.md) - real evidence, without an automatic re-check. **The reading found real drift:** this file and the capability matrix both recorded **nine or ten** events; the vendor documents **eleven**. `SessionEnd` was missing from our record, confirmed in the vendor's own event table, its timeout rules, its parameters table and a config example.
 
 **Claude Code's "31 events" is still `unverified`** - a count nobody pinned. Half a row closed is still half a row open.
 

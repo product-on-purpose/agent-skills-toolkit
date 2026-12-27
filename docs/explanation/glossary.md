@@ -27,7 +27,7 @@ Every term below is defined in one sentence, and the sections run roughly in the
 
 **Skill library** - the designation for a plugin that conforms to the Standard, a property rather than an artifact you install.
 
-**Core rule** - one of the 13 rules that run for every plugin, each of which finds a plain defect or something that the documentation of a runtime rules out or advises against.
+**Core rule** - one of the 13 rules that run for every plugin, each of which finds a plain defect or something that the documentation of Claude Code, Codex or the agentskills.io format rules out or advises against.
 
 **House rule** - one of the 22 rules that are this toolkit's own conventions and run only when a plugin or a run switches them on.
 

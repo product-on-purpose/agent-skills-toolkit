@@ -11,10 +11,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 **What you have to do when you update from 1.24.0:**
 
-- **Your plugin has no `tier`, and no script or workflow of yours reads a report of this toolkit.** Nothing.
+- **Your plugin has no `tier`, you do not check a marketplace, and no script or workflow of yours reads a report of this toolkit.** Nothing.
 - **Your `library.json` has a `tier`.** Run `npx agent-skills-toolkit check .` once after the update and read the warnings. The check runs the 13 core rules now, so it may report less than before. Choose the house rules that you want to keep in `askit.config.json`, or all of them with `"profile": "house"`. Then take the `tier` out. [How to drop the tier](docs/how-to/drop-the-tier.md) has the four steps, and you can take them before you update.
 - **The check stops with exit code 2.** Correct the setting in `askit.config.json` that the message names.
 - **Your CI generates `INDEX.md` or `manifest.generated.json` again and compares.** Generate and commit both files in the change that moves to the new version, if they name a tier.
+- **You check a marketplace.** The run exits 2, and no longer 1, when none of the members could be found on this machine. A member with a wrong setting in `askit.config.json` can make a marketplace fail that passed before. Its words for the result are new.
 - **A script or a workflow reads a JSON report, the badge file or the `tier` output of the Action, or uses an export or a command about tiers.** Look it up in the [table under Compatibility](#compatibility).
 
 ### Changed
