@@ -7,7 +7,7 @@
 //               keywords, the component pointers), and it never reads manifest.generated.json
 // why:          enforces the Standard requirement U8 deterministically, one module per reqId, so the gate stays model-free;
 //               making version drift an error keeps the portable gate authoritative for what the release.yml tag guard checks
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 
 export const meta = { id: "manifest-drift", tier: "universal", reqId: "U8", since: "0.x", provenance: "objective" };

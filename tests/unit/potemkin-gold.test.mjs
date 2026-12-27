@@ -37,7 +37,7 @@ test("E61 (the tier certifies file shape): a plugin of placeholder files passes 
   const e = evaluate(POTEMKIN, { profile: "house" });
 
   assert.equal(e.verdict, "Pass: 13 core rules, and all 22 house rules this run chose.", "the placeholder plugin passes all 35");
-  assert.equal(e.tier, "none", "its declared tier earns it no grade");
+  assert.equal("tier" in e, false, "its declared tier earns it no grade");
   assert.equal(g.errorCount, 0);
   assert.equal(g.exitCode, 0, "the gate passes it");
   // Zero warnings is the load-bearing half. The fixture pins `"standard": "0.15"`, one minor behind the

@@ -5,19 +5,59 @@
 // why:          a plugin used to be told it had earned a tier, and a rule that was switched off was counted as
 //               passed. Every surface that states a result takes it from here,
 //               so none of them can claim more than the rules that ran
-// used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/tier-report.mjs, scripts/gen-tier-badge.mjs,
+// used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/gen-result-badge.mjs,
 //               scripts/gen-site-reports.mjs, scripts/gha-step-summary.mjs, scripts/lib/result-render.mjs,
-//               scripts/lib/sarif-render.mjs and scripts/lib/marketplace/evaluate-marketplace.mjs
-import { CHECKS, provenanceByReq } from "./registry.mjs";
+//               scripts/lib/report-render.mjs, scripts/lib/sarif-render.mjs and scripts/lib/marketplace/evaluate-marketplace.mjs
+import { CHECKS, provenanceByReq, ruleKind } from "./registry.mjs";
 import { ORIGIN } from "./config.mjs";
 import { resolveFindings } from "./resolve-config.mjs";
 import { compareStandard, parseStandard } from "./standard-version.mjs";
 import { finding, SEVERITY } from "./findings.mjs";
-import { declaresNoTier } from "./tier.mjs";
+import { declaresNoTier } from "./retired-tier.mjs";
 import { foundNothingToCheck, onlySkillIsAtTheRoot } from "./load-plugin.mjs";
 
 /** The machine values of `result`. "Pass with warnings" is PASS plus a warning count, never a fourth value. */
 export const RESULT = Object.freeze({ PASS: "pass", FAIL: "fail", COULD_NOT_RUN: "could-not-run" });
+
+/** The version of every JSON report, from `check` and from `evaluate`. Format 1 described tiers. */
+export const REPORT_SCHEMA_VERSION = 2;
+
+/** The exit code that goes with a result. A report states both, so they come from one place. */
+export const exitCodeOf = (result) => ({ [RESULT.PASS]: 0, [RESULT.FAIL]: 1 }[result] ?? 2);
+
+/**
+ * The result of a report about a marketplace, for all three formats that print one. A saved report of format 1 stated it
+ * as a colour, in the field that now holds the sentence. Any other value is no result, and must not read as a pass.
+ */
+export const collectionResultOf = (report) =>
+  Object.values(RESULT).includes(report.result) ? report.result : (OLD_COLOURS.get(report.verdict) ?? RESULT.COULD_NOT_RUN);
+
+const OLD_COLOURS = new Map([["green", RESULT.PASS], ["red", RESULT.FAIL]]);
+
+/**
+ * What the coverage of a marketplace report adds about the members that were found and could not run, or "". The
+ * coverage counts them as graded, because the run did reach them.
+ */
+export function stoppedMembersNote(members) {
+  const n = members.filter((m) => m.result === RESULT.COULD_NOT_RUN).length;
+  return n ? ` (${n} of them could not run)` : "";
+}
+
+/**
+ * Said in place of "no member could be checked" about a saved marketplace report that did check some and states no
+ * result that this version knows. Both read "Could not run", and only one of the two reasons is true.
+ */
+export const noKnownResult = (report) => (report.coverage?.graded > 0 ? "This report states no result that this version knows." : "");
+
+/**
+ * What a marketplace report prints about its catalogue. The report object keeps the three values as marketplace.json has
+ * them, so one can be an object that cannot be turned into text. Anything that is no text counts as not stated.
+ */
+export function catalogueText(report) {
+  const text = (value) => (typeof value === "string" ? value : null);
+  const { name, version, owner } = report.catalogue ?? {};
+  return { name: text(name), version: text(version), owner: text(owner) };
+}
 
 /** Said wherever a result is stated for a target that pins no Standard edition (ADR 0067 section 3, rule 5). */
 export const NO_EDITION_CLAIMED = "No Standard edition claimed.";
@@ -91,12 +131,12 @@ export function switchedOffRules(config, reqIds = CHECKS.map((m) => m.meta.reqId
 export function describeRules(config, reqIds = CHECKS.map((m) => m.meta.reqId)) {
   const provenance = provenanceByReq();
   const off = switchedOffRules(config, reqIds);
-  const split = (house) => {
-    const all = reqIds.filter((r) => (provenance.get(r) === "house") === house);
+  const split = (kind) => {
+    const all = reqIds.filter((r) => ruleKind(r, provenance) === kind);
     return { total: all.length, on: all.filter((r) => !off.has(r)), off: all.filter((r) => off.has(r)) };
   };
-  const core = split(false);
-  const house = split(true);
+  const core = split("core");
+  const house = split("house");
   const owners = new Set(house.on.map((r) => (config.rules[r] ?? config.profile).origin === ORIGIN.GRADER ? "run" : "plugin"));
   return { core, house, houseChosenBy: owners.size === 0 ? null : owners.size === 2 ? "both" : [...owners][0], notRun: off };
 }
@@ -107,10 +147,10 @@ export function resultOf({ errors = 0, couldNotRun = false } = {}) {
   return errors > 0 ? RESULT.FAIL : RESULT.PASS;
 }
 
-/** The word a person reads for a result. */
+/** The word a person reads for a result. Only a stated pass reads as one: a value this version does not know is none. */
 export function resultWord(result, warns = 0) {
-  if (result === RESULT.COULD_NOT_RUN) return "Could not run";
   if (result === RESULT.FAIL) return "Fail";
+  if (result !== RESULT.PASS) return "Could not run";
   return warns > 0 ? "Pass with warnings" : "Pass";
 }
 
@@ -136,7 +176,7 @@ export function claimsEdition(library) {
   return parseStandard(pinned) !== null && compareStandard(pinned, "0.0") >= 0;
 }
 
-/** Report format 1 keeps the older profile names, so that a reader of it sees no new value. People read these. */
+/** A JSON report keeps the older profile names, so that a reader of it sees no new value. People read these. */
 export const SHORT_PROFILE_NAMES = { "plain-plugin": "core", "askit-library": "house" };
 
 /**

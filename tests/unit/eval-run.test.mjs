@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import {
   EvalRunError, toPosix, resolvePosix, loadCorpus, resolveTarget, verifyPin, assertGradeable, planBatch, runOne,
 } from "../../scripts/lib/eval-run.mjs";
+import { evaluate } from "../../scripts/evaluate.mjs";
 
 // F2 (E11), the deterministic half of the eval-run pipeline. The three properties under test are the ones
 // that made a hand-run untrustworthy: a tree that is NOT at the pinned sha must fail LOUDLY (the recorded
@@ -52,7 +53,7 @@ function entryFor({ dir, sha }, over = {}) {
 }
 
 /** A seam stub: records every invocation and honors --out by writing a placeholder file. */
-function stubSeam({ gateStdout = "\n0 error(s), 0 warning(s).\n", gateStatus = 0, json = { scope: "plugin", tier: "convergent", profile: "plain-plugin", summary: { errors: 0, warns: 0 } } } = {}) {
+function stubSeam({ gateStdout = "\n0 error(s), 0 warning(s).\n", gateStatus = 0, json = { scope: "plugin", profile: "plain-plugin", summary: { errors: 0, warns: 0 } } } = {}) {
   const calls = [];
   const seam = ({ script, args, cwd }) => {
     calls.push({ script, args, cwd });
@@ -216,7 +217,7 @@ test("runOne refuses when the gate seam and the render seam disagree on errors/w
   // a missing skills/ as a warning, while evaluate.mjs grades the same bytes correctly as a component.
   const { seam } = stubSeam({
     gateStdout: "\n0 error(s), 1 warning(s).\n",
-    json: { scope: "component", tier: null, profile: "plain-plugin", summary: { errors: 0, warns: 0 } },
+    json: { scope: "component", profile: "plain-plugin", summary: { errors: 0, warns: 0 } },
   });
   try {
     assert.throws(
@@ -237,12 +238,17 @@ test("runOne refuses when the gate seam and the render seam disagree on errors/w
 });
 
 test("runOne compares the findings about the plugin, so a warning about its askit.config.json is no disagreement", () => {
-  const warning = { check: "config", severity: "warn", effectiveSeverity: "warn", operator: true, message: "unknown setting 'profil'", reqId: null };
-  const real = { check: "x", severity: "warn", effectiveSeverity: "warn", message: "m", reqId: "U7" };
-  const waived = { ...real, severity: "error", effectiveSeverity: "error", suppressed: true };
-  for (const [findings, refused] of [[[warning], false], [[waived], false], [[warning, real], true]]) {
+  // Real report objects, because the point is which of these findings a report counts for the plugin.
+  const waived = { rules: { G4: "error" }, suppressions: [{ reqId: "G4", reason: "no index yet" }] };
+  for (const [config, about, refused] of [[{ profil: "core" }, { operatorWarns: 1 }, false], [waived, {}, false], [{ profil: "core", rules: { G4: "warn" } }, { operatorWarns: 1, warns: 1 }, true]]) {
     const clone = makePinnedClone(SILVER), out = tmpOutDir();
-    const { seam } = stubSeam({ json: { scope: "plugin", tier: "none", profile: "plain-plugin", findings, summary: { errors: 0, warns: findings.length } } });
+    // In a copy, because the clone has to stay as it was committed.
+    const configured = path.join(out, "configured");
+    cpSync(SILVER, configured, { recursive: true });
+    writeFileSync(path.join(configured, "askit.config.json"), JSON.stringify(config));
+    const report = evaluate(configured);
+    assert.deepEqual(report.summary, { errors: 0, warns: 0, operatorErrors: 0, operatorWarns: 0, ...about }, "the control");
+    const { seam } = stubSeam({ json: report });
     const run = () => runOne(entryFor(clone), { repoRoot: ROOT, outDir: out }, { seam, now: () => FIXED_NOW });
     try {
       if (refused) assert.throws(run, /disagree/i); else run();
@@ -318,6 +324,9 @@ test("runOne at the pin writes the conformance report and a record skeleton (rea
     assert.equal(sk.target.sha, clone.sha);
     assert.equal(sk.gate.errors, 0, "the silver fixture grades clean under plain-plugin");
     assert.equal(typeof sk.gate.warns, "number");
+    assert.equal(sk.gate.verdict, `0E / ${sk.gate.warns}W (plain-plugin)`, "the verdict text names no tier");
+    assert.equal("tier" in sk.gate, false, "and neither does the record");
+    assert.deepEqual([sk.gate.reportErrors, sk.gate.reportWarns], [sk.gate.errors, sk.gate.warns], "both reports count the plugin");
     assert.equal(sk.advisory.tokens, null, "the deterministic run makes no model call, so the advisory fields are pending");
     assert.ok(sk.bounds.length >= 1, "coverage bounds are recorded (R-PIPE-5)");
     assert.ok(sk.seamCommands.some((c) => /npm run check\b/.test(c)), `the gate ran through the npm seam: ${JSON.stringify(sk.seamCommands)}`);

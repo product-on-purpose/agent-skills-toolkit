@@ -40,14 +40,12 @@ import {
 import {
   detectMarketplaceScope,
   evaluateMarketplace,
-  marketplaceExitCode,
   formatMarketplaceReport,
 } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { resolveRegistrationSource } from "../../scripts/checks/skill-registration.mjs";
 import { evaluate } from "../../scripts/evaluate.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { runGate } from "../../scripts/check.mjs";
-import { computeTierReport } from "../../scripts/tier-report.mjs";
 import { PLUGIN_SURFACES } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -592,7 +590,7 @@ test("triggerTokens / jaccard: the advisory similarity is plain arithmetic, not 
 
 // --- Aggregation: self-consistency worst-member ---------------------------------------------------
 
-test("aggregation: GREEN when every graded member satisfies its own claim, with coverage stated unconditionally", () => {
+test("aggregation: a pass when every graded member satisfies its own claim, with coverage stated unconditionally", () => {
   const root = tmp();
   const siblings = tmp();
   try {
@@ -606,23 +604,25 @@ test("aggregation: GREEN when every graded member satisfies its own claim, with 
       { name: "beta", version: "0.1.0", source: { source: "url", url: "https://x/beta.git", sha: "pin2" } },
     ]);
     const r = evaluateMarketplace(root, { searchRoots: [siblings] });
-    assert.equal(r.verdict, "green");
-    assert.equal(marketplaceExitCode(r), 0);
+    assert.equal(r.result, "pass");
+    assert.equal(r.exitCode, 0);
     assert.deepEqual(r.coverage, { graded: 2, total: 2, notGraded: 0, unresolvable: 0 });
     assert.deepEqual(r.summary.failingMembers, []);
+    // Both identities are unconfirmed, because the members are no git checkouts, and there are two collection warnings.
+    assert.equal(r.verdict, "Pass with warnings: 2 of 2 members checked, 2 collection warnings.");
     // The pin columns are present even though nothing disagrees - the whole point of them being
     // unconditional (ADR 0039 question 1).
     assert.equal(r.members[0].pinSha, "pin1");
     assert.equal(r.members[0].entryVersion, "0.1.0");
     assert.equal(r.members[0].gradedSha, null, "a member that is not a git checkout has no graded sha, and says so rather than guessing");
-    assert.match(formatMarketplaceReport(r), /Collection verdict: GREEN - graded 2 of 2 member/);
+    assert.match(formatMarketplaceReport(r), /^Collection verdict: Pass with warnings - graded 2 of 2 member/m);
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(siblings, { recursive: true, force: true });
   }
 });
 
-test("aggregation: RED when one member fails the rules IT CHOSE, and the report names it", () => {
+test("aggregation: a failure when one member fails the rules IT CHOSE, and the report names it", () => {
   const root = tmp();
   const siblings = tmp();
   try {
@@ -638,9 +638,11 @@ test("aggregation: RED when one member fails the rules IT CHOSE, and the report 
       { name: "overclaimer", version: "0.1.0", source: { source: "url", url: "https://x/overclaimer.git", sha: "p" } },
     ]);
     const r = evaluateMarketplace(root, { searchRoots: [siblings] });
-    assert.equal(r.verdict, "red");
-    assert.equal(marketplaceExitCode(r), 1);
+    assert.equal(r.result, "fail");
+    assert.equal(r.exitCode, 1);
     assert.deepEqual(r.summary.failingMembers, ["overclaimer"]);
+    assert.deepEqual(r.members.map((m) => m.result), ["pass", "pass", "fail"]);
+    assert.match(r.verdict, /^Fail: 3 of 3 members checked, 1 of them does not pass(, \d collection warnings?)?\.$/);
     // No COLLECTION-level error was raised: the red comes purely from a member's own verdict, which is
     // what "self-consistency worst-member" means and is why the report must make the source obvious.
     assert.equal(r.summary.errors, 0);
@@ -662,7 +664,7 @@ test("aggregation: an UNRESOLVABLE entry reds the collection even when every res
       { name: "dead", version: "1.0.0", source: "./members/renamed-away" },
     ]);
     const r = evaluateMarketplace(root, { searchRoots: [siblings] });
-    assert.equal(r.verdict, "red");
+    assert.equal(r.result, "fail");
     assert.equal(r.coverage.unresolvable, 1);
     const resolvability = r.findings.filter((f) => f.check === MARKETPLACE_CHECKS.RESOLVABILITY);
     const errors = resolvability.filter((f) => f.severity === "error");
@@ -687,8 +689,8 @@ test("aggregation: a member ABSENT from this machine does NOT red - it is an env
       { name: "never-cloned", version: "1.0.0", source: { source: "url", url: "https://x/never-cloned.git", sha: "p" } },
     ]);
     const r = evaluateMarketplace(root, { searchRoots: [siblings] });
-    assert.equal(r.verdict, "green", "reddening this would train a maintainer to ignore the red");
-    assert.equal(marketplaceExitCode(r), 0);
+    assert.equal(r.result, "pass", "reddening this would train a maintainer to ignore the red");
+    assert.equal(r.exitCode, 0);
     assert.deepEqual(r.coverage, { graded: 1, total: 2, notGraded: 1, unresolvable: 0 });
     assert.match(formatMarketplaceReport(r), /graded 1 of 2 member\(s\), 1 not graded/);
   } finally {
@@ -699,7 +701,7 @@ test("aggregation: a member ABSENT from this machine does NOT red - it is an env
 
 // --- Findings from the v1.12.0 pre-release adversarial review ---------------------------------
 
-test("aggregation: a catalogue where NOTHING could be graded is UNKNOWN, never green", () => {
+test("aggregation: a catalogue where NOTHING could be graded could not run, and is never a pass", () => {
   // Review finding: with every entry not-graded, the collection had zero errors and zero failing
   // members, so it reported GREEN at coverage 0 of N - a pass asserted from no evidence, on a catalogue
   // that may be entirely undeliverable. ADR 0039's "an absent member does not red" is about PARTIAL
@@ -713,10 +715,13 @@ test("aggregation: a catalogue where NOTHING could be graded is UNKNOWN, never g
       { name: "gone-b", version: "1.0.0", source: { source: "url", url: "https://x/gone-b.git", sha: "p" } },
     ]);
     const r = evaluateMarketplace(root, { searchRoots: [siblings] });
-    assert.equal(r.verdict, "unknown");
-    assert.equal(marketplaceExitCode(r), 1, "unknown must not exit 0; only green does");
+    assert.equal(r.result, "could-not-run");
+    assert.equal(r.exitCode, 2, "a run that saw nothing must not exit 0; it could not run, like any other");
+    assert.equal(r.exitCode, 2, "and the report says so itself");
+    assert.equal(r.verdict, "Could not run: this catalogue lists 2 members, and none of them could be checked.");
+    assert.deepEqual(r.members.map((m) => m.result), [null, null], "a member nobody checked has no result");
     assert.deepEqual(r.coverage, { graded: 0, total: 2, notGraded: 2, unresolvable: 0 });
-    assert.match(formatMarketplaceReport(r), /UNKNOWN - this catalogue lists members but NONE of them could be graded/);
+    assert.match(formatMarketplaceReport(r), /Could not run - this catalogue lists members but NONE of them could be graded/);
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(siblings, { recursive: true, force: true });
@@ -728,8 +733,8 @@ test("aggregation: an EMPTY catalogue is green - nothing listed is not the same 
   try {
     writeCatalogue(root, []);
     const r = evaluateMarketplace(root, { searchRoots: [] });
-    assert.equal(r.verdict, "green");
-    assert.equal(marketplaceExitCode(r), 0);
+    assert.equal(r.result, "pass");
+    assert.equal(r.exitCode, 0);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -749,7 +754,7 @@ test("resolution: a guessed candidate that is not a plugin is passed over, not r
 
     const r = evaluateMarketplace(root, { searchRoots: [first, second] });
     assert.equal(r.members[0].status, "resolved", "the shadowing directory must not stop the search");
-    assert.equal(r.verdict, "green");
+    assert.equal(r.result, "pass");
 
     // With ONLY the shadowing directory, it is absence, not a catalogue defect.
     const shadowOnly = evaluateMarketplace(root, { searchRoots: [first] });
@@ -769,7 +774,7 @@ test("resolution: an EXPLICIT location that is not a plugin IS a broken entry", 
     writeCatalogue(root, [{ name: "hollow", source: "./members/hollow" }]);
     const byPath = evaluateMarketplace(root, { searchRoots: [] });
     assert.equal(byPath.members[0].status, "unresolvable");
-    assert.equal(byPath.verdict, "red");
+    assert.equal(byPath.result, "fail");
 
     writeFileSync(path.join(root, "askit.marketplace.json"), JSON.stringify({ members: { mapped: "./members/hollow" } }));
     writeCatalogue(root, [{ name: "mapped", source: { source: "npm", package: "mapped" } }]);
@@ -863,7 +868,7 @@ test("resolution: an UNCONFIRMED identity is graded but raises a collection warn
     const r = evaluateMarketplace(root, { searchRoots: [siblings] });
     assert.equal(r.members[0].status, "resolved", "a vendored copy or extracted tarball is still a legitimate checkout");
     assert.equal(r.members[0].identityConfirmed, false);
-    assert.equal(r.verdict, "green", "an unconfirmed identity is a doubt, not a defect");
+    assert.equal(r.result, "pass", "an unconfirmed identity is a doubt, not a defect");
     assert.equal(r.summary.warns, 1, "but the doubt is stated, so no green rests silently on an assumption");
     assert.match(r.findings.find((f) => f.severity === "warn").message, /identity could not be confirmed/);
   } finally {
@@ -963,7 +968,7 @@ test("aggregation: the three seeded cross-member defects produce exactly those t
     assert.ok(kinds.includes(MARKETPLACE_CHECKS.SKILL_COLLISION), "cross-member skill collision");
     assert.ok(kinds.includes(MARKETPLACE_CHECKS.VERSION_AGREEMENT), "registry-vs-member version disagreement");
     assert.ok(kinds.includes(MARKETPLACE_CHECKS.RESOLVABILITY), "unresolvable entry");
-    assert.equal(r.verdict, "red");
+    assert.equal(r.result, "fail");
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(siblings, { recursive: true, force: true });
@@ -1001,12 +1006,10 @@ test("a member's own verdict is IDENTICAL whether it is graded alone or as part 
 
     const ctx = loadPlugin(member);
     const aloneGate = runGate(member, ctx);
-    const aloneTier = computeTierReport(member, ctx, aloneGate.findings);
     assert.ok(aloneGate.errorCount > 0, "the member must have errors for the parity below to mean anything");
     const asMember = evaluateMarketplace(root, { searchRoots: [siblings] }).members[0];
 
-    assert.equal(asMember.earnedTier, aloneTier.tier);
-    assert.equal(asMember.declaredTier, null, "the tier in library.json is not carried into the report");
+    assert.deepEqual(["declaredTier", "earnedTier", "noTier"].filter((key) => key in asMember), [], "the tier in library.json is not carried into the report");
     assert.equal(asMember.result, aloneGate.result);
     assert.equal(asMember.tierRetirementNotice, aloneGate.tierRetirementNotice);
     assert.ok(asMember.tierRetirementNotice, "and both say that the tier does nothing");
@@ -1014,10 +1017,10 @@ test("a member's own verdict is IDENTICAL whether it is graded alone or as part 
     assert.equal(asMember.warns, aloneGate.warnCount);
     assert.equal(asMember.exitCode, aloneGate.exitCode);
     assert.equal(asMember.failsOwnClaim, aloneGate.exitCode !== 0);
-    // The independently-computed tier from evaluate()'s own pipeline agrees too, so the equality is not
+    // The independently-computed result from evaluate()'s own pipeline agrees too, so the equality is not
     // an artifact of both sides calling the same function.
-    assert.equal(asMember.earnedTier, evaluate(member).tier);
     assert.equal(asMember.result, evaluate(member).result);
+    assert.equal(asMember.exitCode, evaluate(member).exitCode);
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(siblings, { recursive: true, force: true });

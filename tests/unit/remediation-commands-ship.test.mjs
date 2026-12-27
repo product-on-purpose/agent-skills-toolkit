@@ -110,5 +110,5 @@ test("the guard can fail, and it really is reading both sides", () => {
   const files = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8")).files;
   assert.ok(isShipped("scripts/generators/gen-manifest.mjs", files), "the files list genuinely ships it now");
   assert.ok(!isShipped("scripts/lib/eval-run.mjs", files), "and the EXCLUSION works: scripts/lib/ ships the directory, and !scripts/lib/eval-run.mjs takes that one back out");
-  assert.ok(isShipped("scripts/lib/tier.mjs", files), "while a non-excluded file under the same directory is still shipped");
+  assert.ok(isShipped("scripts/lib/retired-tier.mjs", files), "while a non-excluded file under the same directory is still shipped");
 });

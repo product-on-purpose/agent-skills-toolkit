@@ -1,12 +1,12 @@
 // what-it-is:   the index-drift check (G4)
 // what-it-does: G4 (Gold): INDEX.md is generated from library.json + component frontmatter (gen-index) and drift-checked - a hand-edited generated INDEX is an error (Standard sec 2.6 G4)
 // why:          enforces the Standard requirement G4 deterministically, one module per reqId, so the gate stays model-free
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { renderIndex, renderLegacyIndex } from "../generators/gen-index.mjs";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { TIER_ORDER } from "../lib/tier.mjs";
+import { TIER_ORDER } from "../lib/retired-tier.mjs";
 
 export const meta = { id: "index-drift", tier: "advanced", reqId: "G4", since: "0.x", provenance: "house" };
 
@@ -28,10 +28,11 @@ const LEGACY_INDEX_MIGRATION = Object.freeze({
 // Windows/CI checkouts where git may rewrite line endings.
 const norm = (s) => s.replace(/\r\n/g, "\n").replace(/\s+$/, "");
 
-// gen-index writes the tier into the file for a plugin that still has the field, and the field does nothing (ADR
-// 0067). So the file is current when it is what the generator writes for this plugin with ANY tier, or with none.
+// gen-index writes no level, and versions up to v1.24.0 wrote the `tier` of library.json into the file. The field
+// does nothing (ADR 0067). So the file is current when it is what the generator writes for this plugin, with no
+// level line or with the old line for ANY of the three levels, whatever library.json says about a tier today.
 const sameButTheTier = (onDisk, render, ctx) => [undefined, ...TIER_ORDER].some((tier) =>
-  norm(onDisk) === norm(render({ ...ctx, library: { ...ctx.library, data: { ...ctx.library?.data, tier } } })));
+  norm(onDisk) === norm(render(ctx, tier)));
 
 /**
  * G4 (Gold): INDEX.md is generated from library.json + component frontmatter (gen-index) and
@@ -60,9 +61,10 @@ export function check(ctx) {
     // component list, anything at all beyond this one line - stays a hard error, so strictness is
     // unchanged for every case except the one this toolkit caused. A cap that swallowed real drift
     // would be a worse defect than the one it migrates.
-    // The tier decides between the two messages, as it did in v1.24.0. Otherwise an old finding would get the other
+    // The tier in library.json decides between the two messages, as it did in v1.24.0: the first one is for a file
+    // that names exactly that level, or none when the field names none. Otherwise an old finding would get the other
     // message, and a waiver that quotes the first one would stop working.
-    if (norm(onDisk) === norm(renderLegacyIndex(ctx))) {
+    if (norm(onDisk) === norm(renderLegacyIndex(ctx, ctx.library?.data?.tier))) {
       // The remediation names ONE command, and it is a subcommand of the package this project actually
       // owns. The first version of this message offered a hyphenated `npx <toolkit>-gen-index` name that
       // this repository does not publish - unusable as an instruction, and a package-claim supply-chain

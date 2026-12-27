@@ -4,7 +4,7 @@ title: "scripts/advisory - folder guide"
 
 # scripts/advisory
 
-The advisory screen modules (ADR 0063): deterministic, model-free signals that report beside the tier
+The advisory screen modules (ADR 0063): deterministic, model-free signals that report beside the result
 and never gate it. `scripts/lib/advisory-registry.mjs` declares ADV1-ADV4's metadata (advisoryId, title,
 category, provenance) and runs whichever modules are registered here over a check context.
 

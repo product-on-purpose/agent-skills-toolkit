@@ -8,7 +8,7 @@
 //               it would contradict the upstream spec. What IS checked is PLACEMENT: U16 (metadata-placement)
 //               reports a sec 3.7 key declared at the top level, where nothing reads it
 // why:          enforces the Standard requirement U3 deterministically, one module per reqId, so the gate stays model-free
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { relPath } from "../lib/fs-utils.mjs";
 

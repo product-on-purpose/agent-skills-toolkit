@@ -16,7 +16,7 @@ import { parseArgs as parseEvalRunArgs } from "../../scripts/eval-run.mjs";
 // backslash path handed to a CLI entry point was silently read as a different directory, so the gate
 // reported a clean pass having graded nothing. scripts/lib/eval-run.mjs already normalized paths INSIDE
 // the eval-run pipeline; this file covers the other entry points named in the fix - check.mjs,
-// evaluate.mjs, tier-report.mjs, standards-watch.mjs, eval-run.mjs's own CLI flags, and the generators -
+// evaluate.mjs, standards-watch.mjs, eval-run.mjs's own CLI flags, and the generators -
 // which previously had NO argv parsing tests at all.
 //
 // normalizeArgPath's own branch logic (Windows swap vs POSIX no-op) is covered exhaustively, on every
@@ -178,11 +178,11 @@ test(
 );
 
 test(
-  "CLI tier-report.mjs: backslash and forward-slash spellings of the same root produce identical --json output",
+  "CLI check.mjs: backslash and forward-slash spellings of the same root produce identical --json output",
   { skip: WINDOWS_ONLY },
   () => {
-    const fwd = runCli("scripts/tier-report.mjs", [SF_FWD, "--json"]);
-    const bs = runCli("scripts/tier-report.mjs", [SF_BS, "--json"]);
+    const fwd = runCli("scripts/check.mjs", [SF_FWD, "--json"]);
+    const bs = runCli("scripts/check.mjs", [SF_BS, "--json"]);
     assert.equal(fwd.code, 0);
     assert.equal(bs.code, 0);
     assert.deepEqual(JSON.parse(bs.stdout), JSON.parse(fwd.stdout));

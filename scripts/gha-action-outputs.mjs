@@ -1,8 +1,8 @@
 // what-it-is:   the GitHub Action's outputs bridge
 // what-it-does: reads the --json report scripts/check.mjs already produced (buildJsonReport's shape:
-//               tierReport.tier, errorCount, warnCount, exitCode, advisoryLayer, advisoryFindings, plus
+//               schemaVersion, errorCount, warnCount, exitCode, advisoryLayer, advisoryFindings, plus
 //               the full findings/config check.mjs already computes), VALIDATES that shape, and prints
-//               GITHUB_OUTPUT-format "name=value" lines for the outputs action.yml exposes: result, tier,
+//               GITHUB_OUTPUT-format "name=value" lines for the outputs action.yml exposes: result,
 //               errors, warnings, operator-errors, advisory-count
 // why:          Standard sec 4.1/4.4 (CI-agnostic runner, local/CI parity) requires CI configuration
 //               to hold no validation logic of its own, only invoke a portable script; action.yml
@@ -11,13 +11,15 @@
 //               pipe with nothing left to decide - a straight field projection, no new computation.
 //               Validation here is FAIL CLOSED, not decorative: a parseable-but-schema-incomplete
 //               report - a JSON contract drift, or output truncated into a differently-shaped-but-
-//               still-valid object - must never be read as tier=none/errors=0/warnings=0, because a
-//               gate that reports success because it could not find the grade is the worst possible
+//               still-valid object - must never be read as errors=0/warnings=0, because a
+//               gate that reports success because it could not find the result is the worst possible
 //               failure mode for this project specifically (pre-release adversarial review, Finding 2).
 // used-by:      action.yml (this repository's own published GitHub Action)
 import { readFileSync } from "node:fs";
 
-const VALID_TIERS = ["universal", "convergent", "advanced", "none"];
+// The one report format this file reads. Written out here and not imported from the code that writes the report, so
+// that a change of the format has to be a change of this file too.
+const SCHEMA_VERSION = 2;
 const VALID_RESULTS = ["pass", "fail", "could-not-run"];
 
 /**
@@ -32,11 +34,10 @@ export function validateReport(report) {
   }
 
   const problems = [];
-  const tier = report.tierReport?.tier;
-  if (typeof tier !== "string" || !VALID_TIERS.includes(tier)) {
-    problems.push(`tierReport.tier: expected one of ${VALID_TIERS.join(", ")}, got ${JSON.stringify(tier)}`);
+  if (report.schemaVersion !== SCHEMA_VERSION) {
+    problems.push(`schemaVersion: expected ${SCHEMA_VERSION}, got ${JSON.stringify(report.schemaVersion)}`);
   }
-  // ADR 0067: the output that replaces `tier`. Validated like every other field, because a workflow that
+  // Validated like every other field, because a workflow that
   // branches on an empty `result` would read "not fail" as a pass.
   if (!VALID_RESULTS.includes(report.result)) {
     problems.push(`result: expected one of ${VALID_RESULTS.join(", ")}, got ${JSON.stringify(report.result)}`);
@@ -53,7 +54,7 @@ export function validateReport(report) {
   // that is not a directory - but none of those reach this file, because the Action never gets as far
   // as writing a report for them. An unloadable rubric DOES: the gate grades, writes a full report, and
   // exits 2. Rejecting it here failed the Action's outputs step with "exitCode: expected 0 or 1, got 2",
-  // which reads as a toolkit bug rather than as "your askit.config.json does not parse", and left tier,
+  // which reads as a toolkit bug rather than as "your askit.config.json does not parse", and left result,
   // errors, warnings and sarif-path unset for the rest of the job.
   if (![0, 1, 2].includes(report.exitCode)) {
     problems.push(`exitCode: expected 0, 1 or 2, got ${JSON.stringify(report.exitCode)}`);
@@ -103,8 +104,6 @@ export function toGithubOutputLines(report) {
   const advisoryCount = report.advisoryLayer === "on" ? String(report.advisoryFindings.length) : "";
   return [
     `result=${report.result}`,
-    // "none" for a plugin that declares no tier. TEMPORARY: release B removes this output (ADR 0067).
-    `tier=${report.tierReport.tier}`,
     `errors=${report.errorCount}`,
     `warnings=${report.warnCount}`,
     `operator-errors=${report.operatorErrorCount}`,

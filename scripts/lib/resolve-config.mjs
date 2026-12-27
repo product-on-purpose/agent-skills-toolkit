@@ -3,9 +3,9 @@
 // what-it-does: annotates each finding with its effective severity, its provenance, a suppressed flag,
 //               the published-verdict trust step's notice, and the Standard ceiling - leaving the array
 //               intact so the report shows what was overruled/waived/held back rather than hiding it
-// why:          one resolution path keeps check.mjs, evaluate.mjs, and tier-report.mjs consistent and keeps
+// why:          one resolution path keeps check.mjs, evaluate.mjs, and the badge consistent and keeps
 //               the gate deterministic (a pure data transform over the finding array, no model, no I/O)
-// used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/tier-report.mjs
+// used-by:      scripts/check.mjs, scripts/evaluate.mjs, scripts/gen-result-badge.mjs
 import { ORIGIN } from "./config.mjs";
 import { DEFAULT_PROFILE, PROFILES } from "./profiles.mjs";
 import { matchSuppression } from "./suppressions.mjs";
@@ -53,8 +53,8 @@ const HAS_VISIBLE = /[\P{White_Space}--\p{Default_Ignorable_Code_Point}--\p{Cc}-
 const HAS_VISIBLE_G = /[\P{White_Space}--\p{Default_Ignorable_Code_Point}--\p{Cc}--\p{Cs}]/gv;
 
 // Built ONCE, on first use, and tolerant of a Node compiled WITHOUT internationalization. Constructing
-// it at module load made this module unimportable on such a build, and check, evaluate and tier-report
-// all import it - so an exotic Node turned the whole gate into a TypeError before any grading ran. The
+// it at module load made this module unimportable on such a build, and check and evaluate
+// both import it - so an exotic Node turned the whole gate into a TypeError before any grading ran. The
 // fallback is code-point segmentation: less precise at one boundary of one quoted sentence, still
 // well-formed UTF-16, and a degraded notice is a far better failure than an unusable tool.
 let segmenterInstance;

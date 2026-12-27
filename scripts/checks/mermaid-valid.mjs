@@ -6,7 +6,7 @@
 // why:          a malformed diagram renders as a broken box on the docs site; this portable gate
 //               catches it deterministically without the heavy mermaid runtime (the astro-mermaid
 //               build is the render-time second layer of the toolkit's two-layer philosophy)
-// used-by:      scripts/lib/registry.mjs (the CHECKS array), scripts/check.mjs, scripts/tier-report.mjs
+// used-by:      scripts/lib/registry.mjs (the CHECKS array), scripts/check.mjs, scripts/evaluate.mjs
 //
 // U12 is the one check in the repo that populates finding().line (the optional structured line
 // number added for SARIF's region.startLine and GitHub Actions annotations - see

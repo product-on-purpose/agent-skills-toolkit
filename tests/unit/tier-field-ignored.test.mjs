@@ -9,8 +9,8 @@ import { evaluateMarketplace, formatMarketplaceReport } from "../../scripts/lib/
 import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { renderStepSummary } from "../../scripts/gha-step-summary.mjs";
 import { matchSuppression } from "../../scripts/lib/suppressions.mjs";
-import { describeRules } from "../../scripts/lib/run-result.mjs";
-import { resolveRunConfig } from "../../scripts/lib/config.mjs";
+import { describeRules, tierRetirementNotice } from "../../scripts/lib/run-result.mjs";
+import { configFrom, resolveRunConfig } from "../../scripts/lib/config.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { renderLegacyIndex } from "../../scripts/generators/gen-index.mjs";
 import { edited, libraryWith, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
@@ -21,6 +21,9 @@ import { edited, libraryWith, ROOT, withFiles, withPlugin } from "./_tierless-pl
 const SKILL = "skills/nb-tidy/SKILL.md";
 const withTier = (tier, extra = () => {}) => ({ "library.json": libraryWith((l) => { l.tier = tier; extra(l); }) });
 const LEVEL = /\b(bronze|silver|gold|convergent|universal|advanced)\b/i;
+// An INDEX.md as an earlier version wrote it. The generator writes no level any more, so a test that needs
+// such a file puts the words in by hand, at the start of the line that states the Standard and the version.
+const asWritten = (index, words) => index.replace(/^(?=.*Self-validating: )/m, `**Tier:** ${words}. `);
 const cli = (script, ...args) => {
   try { return { code: 0, out: execFileSync(process.execPath, [path.join(ROOT, "scripts", script), ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) }; }
   catch (e) { return { code: e.status, out: String(e.stdout) }; }
@@ -30,7 +33,7 @@ const messages = (dir, id) => runGate(dir).findings.filter((f) => f.reqId === id
 
 test("AC-4.3: a plugin marked advanced runs the core rules, passes, names no level, and is told how to keep the house rules", () => {
   withPlugin({ change: withTier("advanced"), reindex: true }, (dir) => {
-    for (const script of ["check.mjs", "evaluate.mjs", "tier-report.mjs"]) {
+    for (const script of ["check.mjs", "evaluate.mjs"]) {
       const { code, out } = cli(script, dir);
       assert.equal(code, 0, script);
       assert.match(out, /^Pass: 13 core rules\. 22 house rules not run\.$/m, script);
@@ -58,15 +61,21 @@ test("whatever the field holds, the result is the one the plugin gets without it
 test("an INDEX.md that names the tier stays valid when the tier changes or goes, and any other edit is still drift", () => {
   const g4 = (dir) => runGate(dir, undefined, { profile: "house" }).findings.filter((f) => f.reqId === "G4").length;
   withPlugin({ change: withTier("advanced"), reindex: true }, (dir) => {
-    const file = path.join(dir, "INDEX.md"), index = readFileSync(file, "utf8"), named = "**Tier:** Gold (advanced). ";
+    const file = path.join(dir, "INDEX.md"), made = readFileSync(file, "utf8"), named = "**Tier:** Gold (advanced). ";
+    assert.ok(!made.includes("**Tier:**"), "the generator writes no level");
+    const index = asWritten(made, "Gold (advanced)");
     assert.ok(index.includes(named), "the control: this file names the tier");
-    for (const tier of ["advanced", "universal", undefined]) {
+    for (const tier of ["advanced", "universal", "convergent", "banana", undefined]) {
       writeFileSync(path.join(dir, "library.json"), withTier(tier)["library.json"]);
-      assert.equal(g4(dir), 0, `tier ${tier}`);
+      for (const text of [made, ...["Bronze (universal)", "Silver (convergent)", "Gold (advanced)"].map((words) => asWritten(made, words))]) {
+        writeFileSync(file, text);
+        assert.equal(g4(dir), 0, `tier ${tier}: ${text.split("\n").find((l) => l.includes("Self-validating"))}`);
+      }
     }
     for (const [what, text] of Object.entries({
       "more words on the same line": index.replace(named, "**Tier:** Gold (advanced), the best. "),
       "a level that does not exist": index.replace(named, "**Tier:** Platinum (advanced). "),
+      "the name of one level with the value of another": index.replace(named, "**Tier:** Gold (universal). "),
       "the tier twice": index.replace(named, named + "\n" + named),
       "the same words in another place": index.replace(named, "").replace("## Components", named + "## Components"),
       "another version": index.replace(/Version \d+/, "Version 99"),
@@ -92,12 +101,11 @@ test("a warning about a setting reaches every report, because the result does no
       "check text": cli("check.mjs", dir).out, "check --json": cli("check.mjs", dir, "--json").out, "annotations": cli("check.mjs", dir, "--gha").out,
       "job summary": renderStepSummary(JSON.parse(cli("check.mjs", dir, "--json").out)),
       "evaluate text": cli("evaluate.mjs", dir).out, "Markdown report": renderMarkdown(report, date), "HTML report": renderHtml(report, date),
-      "tier-report text": cli("tier-report.mjs", dir).out, "tier-report --json": cli("tier-report.mjs", dir, "--json").out,
       "marketplace text": formatMarketplaceReport(market), "marketplace JSON": JSON.stringify(market),
       "marketplace Markdown": renderMarkdown(market, date), "marketplace HTML": renderHtml(market, date),
     };
     for (const [name, text] of Object.entries(surfaces)) assert.match(text, /unknown setting (?:'|&#39;|&apos;)profil(?:'|&#39;|&apos;)/, name);
-    assert.equal(cli("tier-report.mjs", dir).code, 0, "and it stays a warning");
+    assert.equal(cli("check.mjs", dir).code, 0, "and it stays a warning");
     assert.equal(market.members[0].warns, 0, "it is not a warning about the plugin");
   });
 });
@@ -117,17 +125,24 @@ test("a waiver written for v1.24.0 still matches when the plugin's own words nam
 
 test("an INDEX.md with the oldest layout keeps the message that v1.24.0 gave it", () => {
   // A waiver can quote either message, so a finding must not move from one to the other.
-  const legacy = (tier) => (dir) => { const ctx = loadPlugin(dir); return renderLegacyIndex({ ...ctx, library: { ...ctx.library, data: { ...ctx.library.data, tier } } }); };
-  const g4 = (index, standard) => withPlugin({ change: { "library.json": libraryWith((l) => { l.standard = standard; }) } }, (dir) => {
+  const legacy = (words) => (dir) => { const text = renderLegacyIndex(loadPlugin(dir)); return words ? asWritten(text, words) : text; };
+  const g4 = (index, standard, tier) => withPlugin({ change: { "library.json": libraryWith((l) => { l.standard = standard; if (tier !== undefined) l.tier = tier; }) } }, (dir) => {
     writeFileSync(path.join(dir, "INDEX.md"), index(dir));
     return runGate(dir, undefined, { profile: "house" }).findings.filter((f) => f.reqId === "G4").map((f) => [f.message.split(/ with library| rendering/)[0], f.effectiveSeverity]);
   });
-  // Up to Standard 0.13 both only warn, because our own generator wrote that layout. The second one is what is left
-  // when a plugin takes the tier out, as the migration page asks.
+  const exact = "INDEX.md matches the pre-v1.13.0", other = "INDEX.md is out of date";
+  // Up to Standard 0.13 both only warn, because our own generator wrote that layout.
   for (const [standard, severity] of [["0.13", "warn"], ["0.17", "error"]]) {
-    assert.deepEqual(g4(legacy(undefined), standard), [["INDEX.md matches the pre-v1.13.0", severity]]);
-    assert.deepEqual(g4(legacy("advanced"), standard), [["INDEX.md is out of date", severity]], "the file names a tier that the plugin does not have");
-    assert.deepEqual(g4((dir) => legacy("advanced")(dir) + "\n- a new line\n", standard), [["INDEX.md is out of date", "error"]], "any other edit is an error");
+    // The first message is for the file that names exactly what library.json declares.
+    assert.deepEqual(g4(legacy(), standard), [[exact, severity]]);
+    assert.deepEqual(g4(legacy(), standard, "banana"), [[exact, severity]], "a value that was never a level wrote no line");
+    assert.deepEqual(g4(legacy("Gold (advanced)"), standard, "advanced"), [[exact, severity]]);
+    // The second one is what is left when the two disagree, for example when a plugin takes the tier out, as the
+    // migration page asks.
+    assert.deepEqual(g4(legacy("Gold (advanced)"), standard), [[other, severity]], "the file names a tier that the plugin does not have");
+    assert.deepEqual(g4(legacy(), standard, "advanced"), [[other, severity]], "the plugin declares a tier that the file does not name");
+    assert.deepEqual(g4(legacy("Silver (convergent)"), standard, "advanced"), [[other, severity]], "the two name different tiers");
+    assert.deepEqual(g4((dir) => legacy("Gold (advanced)")(dir) + "\n- a new line\n", standard), [[other, "error"]], "any other edit is an error");
   }
 });
 
@@ -236,6 +251,32 @@ test("a plugin that chose its rules is not told to choose them, and one without 
   withPlugin({}, (dir) => assert.equal("tierRetirementNotice" in runGate(dir), false));
 });
 
+test("the line about the field is the same whatever the field holds, and quotes nothing back", () => {
+  const library = (data) => ({ data, parseError: null });
+  const line = tierRetirementNotice(library({ tier: "universal" }), configFrom({}));
+  assert.match(line, /^Tiers are retired/);
+  // Presence is the question, not nullishness: `null` and "" are fields somebody wrote.
+  for (const tier of ["advanced", "banana", "ADVANCED", "Gold", "", null, 3]) {
+    assert.equal(tierRetirementNotice(library({ tier }), configFrom({})), line, JSON.stringify(tier));
+  }
+  assert.equal(tierRetirementNotice(library({}), configFrom({})), "", "a MISSING field gets no line");
+});
+
+test("a declared tier holds no house rule back and asks for none, whether it is too low or too high", () => {
+  const gate = (fixture, opts) => {
+    const r = runGate(path.join(ROOT, "tests/fixtures", fixture), undefined, opts);
+    return { exitCode: r.exitCode, errors: r.findings.filter((f) => f.effectiveSeverity === "error").map((f) => f.reqId) };
+  };
+  // This one declares the lowest tier and has no agent-targets, prefix or components. That tier used to hold those back.
+  const low = gate("golden/minimal-skill", { profile: "house" });
+  for (const reqId of ["S1", "S2", "S3"]) assert.ok(low.errors.includes(reqId), `${reqId} expected`);
+  assert.equal(low.exitCode, 1);
+  assert.equal(gate("golden/minimal-skill").exitCode, 0, "and nobody who did not ask hears of them");
+  // This one declares the highest tier and fails U2, a house rule.
+  assert.ok(gate("anti/overclaim-advanced", { profile: "house" }).errors.includes("U2"));
+  assert.ok(!gate("anti/overclaim-advanced").errors.includes("U2"));
+});
+
 test("a run that stopped does not claim that it used the core rules, or tell the author to choose a profile", () => {
   // The rejected setting may be the very profile the author chose.
   for (const config of [{ profile: "hose" }, { rules: { S99: "error" } }, "{ nope"]) {
@@ -245,7 +286,7 @@ test("a run that stopped does not claim that it used the core rules, or tell the
       const report = evaluate(dir);
       assert.deepEqual([...new Set(report.checks.map((c) => c.outcome))], ["not-run"], "no rule has an outcome");
       for (const page of [renderMarkdown(report, {}), renderHtml(report, {})]) assert.doesNotMatch(page, /Nothing failed or warned|\d+ passed/, JSON.stringify(config));
-      for (const notice of [r.tierRetirementNotice, evaluate(dir).tierRetirementNotice, JSON.parse(cli("tier-report.mjs", dir, "--json").out).tierRetirementNotice]) {
+      for (const notice of [r.tierRetirementNotice, evaluate(dir).tierRetirementNotice, JSON.parse(cli("check.mjs", dir, "--json").out).tierRetirementNotice]) {
         assert.match(notice, /^Tiers are retired/);
         assert.doesNotMatch(notice, /This run used|"profile"/, JSON.stringify(config));
       }
@@ -368,7 +409,9 @@ test("a catalogue member with a tier is checked like any other member, and its l
     }, (root) => {
       const report = evaluateMarketplace(root);
       const [member] = report.members;
-      assert.deepEqual([member.result, member.declaredTier, member.earnedTier, member.noTier], ["pass", null, "none", true]);
+      assert.equal(member.result, "pass");
+      assert.deepEqual(["declaredTier", "earnedTier", "noTier"].filter((key) => key in member), []);
+      assert.equal(member.library.tier, "advanced", "the control: the field is still in the member's own file");
       assert.match(member.tierRetirementNotice, /^Tiers are retired/);
       assert.doesNotMatch(formatMarketplaceReport(report), LEVEL);
       for (const page of [formatMarketplaceReport(report), renderMarkdown(report, {}), renderHtml(report, {})]) assert.equal(page.split("Tiers are retired").length, 2, "once, for its one member");

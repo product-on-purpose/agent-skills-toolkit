@@ -9,7 +9,6 @@ import { CHECKS, provenanceByReq } from "../../scripts/lib/registry.mjs";
 import { describeRules, tierRetirementNotice } from "../../scripts/lib/run-result.mjs";
 import { configFrom } from "../../scripts/lib/config.mjs";
 import { renderMarkdown } from "../../scripts/lib/report-render.mjs";
-import { buildConditional } from "../../scripts/evaluate.mjs";
 import { edited, libraryWith, pluginFiles, ROOT, withFiles, withPlugin } from "./_tierless-plugin.mjs";
 
 // ADR 0067: what a plugin gets when it declares no tier. The criteria named here are in
@@ -49,13 +48,11 @@ function verdicts(dir) {
   const parse = (script, ...args) => JSON.parse(cli(script, dir, "--json", ...args).out);
   const check = parse("check.mjs");
   const report = evaluate(dir);
-  const tier = parse("tier-report.mjs");
   const member = withFiles({ ".claude-plugin/marketplace.json": JSON.stringify({ name: "c", plugins: [{ name: "notebook-tools", version: "1.2.0", source: "./m" }] }), "askit.marketplace.json": JSON.stringify({ members: { "notebook-tools": dir } }) },
     (root) => evaluateMarketplace(root).members[0]);
   return {
     "check (which the GitHub Action runs)": [check.result, check.verdict],
     evaluate: [report.result, report.verdict],
-    "tier-report": [tier.result, tier.verdict],
     // The marketplace report states a member's result and its rules in two columns instead of one sentence.
     marketplace: [member.result, check.verdict.includes(member.rules) ? check.verdict : `rules: ${member.rules}`],
   };
@@ -90,7 +87,7 @@ test("AC-1.9: every rule has exactly one outcome, and the counts a report shows 
       assert.equal(new Set(r.checks.map((c) => c.reqId)).size, 35);
       const counts = {};
       for (const c of r.checks) { counts[c.outcome] = (counts[c.outcome] ?? 0) + 1; seen.add(c.outcome); }
-      const md = renderMarkdown(r, { library: null, conditional: buildConditional(dir), date: "2026-12-25", exitCode: 0 });
+      const md = renderMarkdown(r, { library: null, date: "2026-12-25", exitCode: 0 });
       const stated = /^Of 35 rules: (.*)\.$/m.exec(md)[1].split(", ").map((part) => Number(part.split(" ")[0]));
       assert.equal(stated.reduce((a, b) => a + b, 0), 35);
       assert.deepEqual(stated.sort(), Object.values(counts).sort(), "each outcome that occurs is shown, and no other");
@@ -219,37 +216,36 @@ test("a Claude manifest with a byte order mark is read, as Claude Code reads it,
   });
 });
 
-test("tier-report runs the rules its --mode and --profile name, and refuses a name it does not know", () => {
+test("check runs the rules its --mode and --profile name, and refuses a name it does not know", () => {
   withPlugin({ change: { "AGENTS.md": null } }, (dir) => {
-    assert.equal(cli("tier-report.mjs", dir).code, 0, "the control: AGENTS.md is a house rule");
+    assert.equal(cli("check.mjs", dir).code, 0, "the control: AGENTS.md is a house rule");
     for (const flags of [["--profile", "house"], ["--profile=house"]]) {
-      const got = cli("tier-report.mjs", dir, ...flags);
+      const got = cli("check.mjs", dir, ...flags);
       assert.equal(got.code, 1, flags.join(" "));
       assert.match(got.out, /all 22 house rules this run chose/);
-      assert.equal(cli("check.mjs", dir, ...flags).code, 1);
     }
-    for (const flags of [["--profile", "hosue"], ["--mode", "publshed"]]) assert.equal(cli("tier-report.mjs", dir, ...flags).code, 2, flags.join(" "));
+    for (const flags of [["--profile", "hosue"], ["--mode", "publshed"]]) assert.equal(cli("check.mjs", dir, ...flags).code, 2, flags.join(" "));
   });
   withPlugin({ change: BROKEN_LINK, config: { rules: { U6: "off" } } }, (dir) => {
-    assert.equal(cli("tier-report.mjs", dir).code, 0);
-    assert.equal(cli("tier-report.mjs", dir, "--mode", "published-verdict").code, 1);
+    assert.equal(cli("check.mjs", dir).code, 0);
+    assert.equal(cli("check.mjs", dir, "--mode", "published-verdict").code, 1);
   });
 });
 
-test("tier-report says why it could not run, in both of its outputs", () => {
+test("check says why it could not run, in both of its outputs", () => {
   withFiles({ "notes.txt": "x" }, (empty) => {
-    const run = (...args) => spawnSync(process.execPath, [path.join(ROOT, "scripts/tier-report.mjs"), empty, ...args], { encoding: "utf8" });
+    const run = (...args) => spawnSync(process.execPath, [path.join(ROOT, "scripts/check.mjs"), empty, ...args], { encoding: "utf8" });
     const text = run(), json = run("--json");
     assert.deepEqual([text.status, json.status], [2, 2]);
     assert.equal(text.stdout.split("nothing to check").length, 2, "once");
-    assert.match(JSON.parse(json.stdout).operatorFindings[0].message, /nothing to check/);
+    assert.ok(JSON.parse(json.stdout).findings.some((f) => f.operator && /nothing to check/.test(f.message)));
     assert.match(json.stderr, /nothing to check/, "and where a person who pipes the JSON sees it");
   });
 });
 
-test("tier-report never checks the current folder in place of a path it was given", () => {
+test("check never checks the current folder in place of a path it was given", () => {
   withPlugin({}, (dir) => {
-    const here = (...args) => cliIn(dir, "tier-report.mjs", ...args);
+    const here = (...args) => cliIn(dir, "check.mjs", ...args);
     assert.equal(here().code, 0, "the control: this folder passes");
     for (const args of [["-x"], ["--profile", "core", "-x"], ["-x", "--json"], [""]]) {
       const got = here(...args);
@@ -260,26 +256,29 @@ test("tier-report never checks the current folder in place of a path it was give
   });
 });
 
-/** What tier-report printed, without the line about the retired field, and how many such lines there were. */
-const withoutNotice = ({ code, out }) => ({ code, out: out.replace(/^Tiers are retired .*\n/gm, ""), notices: out.match(/^Tiers are retired /gm)?.length ?? 0 });
+/**
+ * What check printed, without the line about the retired field, and how many such lines there were. The hint about other
+ * rules goes as well: only a plugin without the field gets it, because that line says the same thing.
+ */
+const withoutNotice = ({ code, out }) => ({ code, out: out.replace(/^Running the core rules, because nobody chose .*\n\n/m, "").replace(/^Tiers are retired .*\n/gm, ""), notices: out.match(/^Tiers are retired /gm)?.length ?? 0 });
 
-test("tier-report gives a plugin that declares a tier the result of the same plugin without one, plus one line, whatever the flags", () => {
+test("check gives a plugin that declares a tier the result of the same plugin without one, plus one line, whatever the flags", () => {
   const change = { "library.json": libraryWith((d) => { d.tier = "universal"; }), "AGENTS.md": null };
   withPlugin({ change: { "AGENTS.md": null } }, (without) => {
     withPlugin({ change }, (dir) => {
       for (const [flags, code] of [[[], 0], [["--profile", "core"], 0], [["--mode", "published-verdict"], 0], [["--profile", "house"], 1], [["--profile", "hosue"], 2]]) {
-        const plain = cli("tier-report.mjs", without, ...flags);
-        assert.equal(plain.code, code, flags.join(" "));
-        assert.deepEqual(withoutNotice(cli("tier-report.mjs", dir, ...flags)), { ...plain, notices: code === 2 ? 0 : 1 }, flags.join(" "));
+        const plain = withoutNotice(cli("check.mjs", without, ...flags));
+        assert.deepEqual([plain.code, plain.notices], [code, 0], flags.join(" "));
+        assert.deepEqual(withoutNotice(cli("check.mjs", dir, ...flags)), { ...plain, notices: code === 2 ? 0 : 1 }, flags.join(" "));
       }
     });
   });
 });
 
-test("tier-report started in a folder with a tier gives the result of the path it was given, and stops on a flag it cannot use", () => {
+test("check started in a folder with a tier gives the result of the path it was given, and stops on a flag it cannot use", () => {
   const tiered = libraryWith((d) => { d.tier = "universal"; });
   withPlugin({ change: { "library.json": tiered } }, (here) => {
-    const run = (...args) => cliIn(here, "tier-report.mjs", ...args);
+    const run = (...args) => cliIn(here, "check.mjs", ...args);
     assert.match(run().out, /^Pass: /m, "the control: the current folder has another result");
     withPlugin({ change: { ...BROKEN_LINK, "library.json": tiered } }, (there) => {
       for (const args of [[there], ["--profile", "core", there], [there, "--profile=core"]]) {
@@ -287,7 +286,7 @@ test("tier-report started in a folder with a tier gives the result of the path i
         assert.match(got.out, /^Fail: /m, args.join(" "));
         assert.equal(got.code, 1, args.join(" "));
       }
-      // A missing or misspelled value stops the run, as in check. The word after the flag can be a folder that exists.
+      // A missing or misspelled value stops the run. The word after the flag can be a folder that exists.
       for (const args of [["--profile", there], ["--mode", there], [there, "--profile"], [there, "--profile", "hosue"], ["--profile", "hosue", there], ["--profile", here, there]]) {
         const got = run(...args);
         assert.equal(got.code, 2, args.join(" "));
@@ -297,7 +296,7 @@ test("tier-report started in a folder with a tier gives the result of the path i
       assert.equal(run("").code, 2, "nor is an empty path");
     });
     withPlugin({}, (there) => {
-      assert.equal(run("--profile", there).code, 2, "a plugin without a tier: the missing value stops the run, as in check");
+      assert.equal(run("--profile", there).code, 2, "a plugin without a tier: the missing value stops the run");
       assert.equal(run("--profile", "hosue", there).code, 2, "and so does a misspelled one");
     });
   });
@@ -305,7 +304,7 @@ test("tier-report started in a folder with a tier gives the result of the path i
 
 test("--profile or --mode without a value stops a run instead of choosing the rules itself", () => {
   withPlugin({}, (dir) => {
-    for (const script of ["check.mjs", "evaluate.mjs", "tier-report.mjs"]) {
+    for (const script of ["check.mjs", "evaluate.mjs"]) {
       for (const flag of ["--profile", "--mode"]) {
         const { code, out } = cli(script, dir, flag);
         assert.equal(code, 2, `${script} ${flag}`);
@@ -425,15 +424,13 @@ test("a plugin that still declares a tier gets one line about it, and no error i
   assert.equal(tierRetirementNotice({ data: {} }, configFrom({})), "");
 });
 
-test("tier-report exits like check, whether or not the plugin declares a tier", () => {
-  const broken = edited("skills/nb-tidy/SKILL.md", "references/headings.md", "references/gone.md");
-  withPlugin({}, (dir) => assert.equal(cli("tier-report.mjs", dir, "--json").code, 0));
-  withPlugin({ change: broken }, (dir) => assert.equal(cli("tier-report.mjs", dir, "--json").code, 1));
-  withPlugin({ config: { profile: "hosue" } }, (dir) => assert.equal(cli("tier-report.mjs", dir).code, 2));
-  withPlugin({ change: { ...broken, "library.json": libraryWith((d) => { d.tier = "universal"; }) } }, (dir) => {
-    assert.equal(cli("tier-report.mjs", dir, "--json").code, 1);
-    assert.equal(cli("check.mjs", dir).code, 1);
-  });
+test("evaluate exits like check, whether or not the plugin declares a tier", () => {
+  const tiered = { "library.json": libraryWith((d) => { d.tier = "universal"; }) };
+  for (const [options, code] of [[{}, 0], [{ change: BROKEN_LINK }, 1], [{ config: { profile: "hosue" } }, 2], [{ change: { ...BROKEN_LINK, ...tiered } }, 1]]) {
+    withPlugin(options, (dir) => {
+      for (const script of ["check.mjs", "evaluate.mjs"]) assert.equal(cli(script, dir, "--json").code, code, `${script} ${JSON.stringify(options).slice(0, 80)}`);
+    });
+  }
 });
 
 test("a description U5 could not read is mentioned only where U5 ran", () => {

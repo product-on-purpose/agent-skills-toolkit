@@ -7,7 +7,7 @@
 //               is user-invoked. Measured across the reference family, commands run a median 172 words against a
 //               median 799 for skills, and not one of the fourteen exceeds the median skill - so the rule
 //               would have no subjects. Widening this is a change of subject, not a bug fix
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { relPath } from "../lib/fs-utils.mjs";
 

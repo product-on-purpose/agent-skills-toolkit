@@ -1,9 +1,10 @@
 // what-it-is:   the parts both evaluation-report renderers share
-// what-it-does: holds the escaping, the Markdown table, the page style and script, the section shell, the
-//               component inventory, and the health and advisory blocks
-// why:          a plugin without a tier has its own renderer (result-render.mjs, ADR 0067), and two copies of
-//               the escaping or of the page shell would drift apart
-// used-by:      scripts/lib/report-render.mjs and scripts/lib/result-render.mjs
+// what-it-does: holds the escaping, the Markdown table, the page style and script, the section shell, the seal that
+//               states a result, the component inventory, and the health and advisory blocks
+// why:          the report about a marketplace has its own renderer, and two copies of the escaping or of the page
+//               shell would drift apart
+// used-by:      scripts/lib/report-render.mjs and scripts/lib/result-render.mjs; the escaping also by
+//               scripts/gha-step-summary.mjs and scripts/gen-site-reports.mjs
 import { escapeMdCell } from "./md-escape.mjs";
 
 const effSev = (f) => f.effectiveSeverity ?? f.severity;
@@ -12,23 +13,19 @@ function escapeHtml(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-// Neutralize a Markdown table cell (a pipe adds a column, a newline ends the row) AND raw HTML (< >), so an
-// untrusted finding message, model name, or advisory field cannot inject markup when the Markdown is later
-// rendered to HTML. Applied to every interpolation of untrusted text, not only table cells.
+// The one escape for text that lands in Markdown, in a table cell or outside one. Nearly all of it comes from the plugin,
+// or from a model that read the plugin, so there is no weaker variant to pick by mistake.
 //
-// The BACKSLASH pass must come FIRST, and it is the whole point of the ordering (CodeQL
-// js/incomplete-sanitization, high). Escaping the pipe alone is self-defeating: an untrusted field
-// containing the two characters \| becomes \\| , where Markdown reads \\ as one literal backslash and
-// then meets a BARE pipe - so the payload walks straight out of the cell and opens a new column.
-// Escaping backslashes first makes the pipe pass idempotent-safe: \| becomes \\| then \\\| , which
-// renders as a literal backslash followed by a literal pipe. Order is load-bearing; do not reorder.
-function escapeMd(s) {
-  // The backslash-then-pipe core lives in escapeMdCell, the one place it is allowed to live. This
-  // layers the raw-HTML neutralization on top, which is this renderer's own extra requirement.
-  // Order still matters: the HTML pass runs BEFORE the cell escape so the entities it introduces
-  // (which contain no backslash or pipe) cannot be re-escaped.
-  return escapeMdCell(String(s ?? "").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
-}
+// It stops raw HTML (< >), an extra column (a pipe) and an extra line (a newline). An image or a link would still be
+// live Markdown after that, and a viewer loads an image without asking. Every form of either needs a "]" with "(", "["
+// or ":" right behind it, so that is what gets escaped, and at the end of the text too, where our own words follow.
+// Other brackets, such as a "[SAFE]" label, stay readable. A bare address may still become a link: it shows where it
+// goes, and it loads nothing.
+//
+// The order is load-bearing (CodeQL js/incomplete-sanitization, high). escapeMdCell doubles the backslashes before it
+// escapes a pipe, so the text cannot bring a backslash of its own to undo that, and the brackets come after it for the
+// same reason. The HTML pass comes before it, because the entities it writes hold no backslash and no pipe.
+const inert = (s) => escapeMdCell(String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")).replace(/\](?=[([:]|$)/g, "\\]");
 
 const basename = (p) => String(p ?? "").split(/[\\/]/).filter(Boolean).pop() ?? String(p ?? "");
 // The run writes down the name of its folder, because "." is the usual target and is no name for a report. Working it
@@ -36,18 +33,9 @@ const basename = (p) => String(p ?? "").split(/[\\/]/).filter(Boolean).pop() ?? 
 const folderOf = (report) => report.run?.folder ?? basename(report.target);
 
 function mdTable(headers, rows) {
-  const line = (cells) => "| " + cells.map((c) => escapeMd(c)).join(" | ") + " |";
+  const line = (cells) => "| " + cells.map(inert).join(" | ") + " |";
   return [line(headers), "| " + headers.map(() => "---").join(" | ") + " |", ...rows.map(line)].join("\n");
 }
-
-// For text that the plugin wrote, or a model that read the plugin. escapeMd stops raw HTML and extra table
-// columns, but an image or a link is still live Markdown after it, and a viewer loads an image without asking.
-// Every form of either needs a "]" with "(", "[" or ":" right behind it, so that is what gets escaped, and at the
-// end of the text too, where our own words follow. Other brackets, such as a "[SAFE]" label, stay readable. A
-// bare address may still become a link: it shows where it goes, and it loads nothing. escapeMd doubles the
-// backslashes first, so the text cannot bring its own to undo this.
-const inert = (s) => escapeMd(String(s ?? "").replace(/&/g, "&amp;")).replace(/\](?=[([:]|$)/g, "\\]");
-const inertTable = (head, rows) => [mdTable(head, []), ...rows.map((cells) => `| ${cells.map(inert).join(" | ")} |`)].join("\n");
 
 // ADR 0063 sec 3: "Currency has no band in this pass" - structurally, not just while uncalibrated. The
 // other four categories show "uncalibrated" in place of a band until a future calibration pass earns
@@ -73,7 +61,7 @@ function healthMeasurementText(c) {
   return `score ${c.measurement.score ?? "?"}/100 (${c.measurement.flaggedCount ?? 0} of ${c.componentCount} flagged)`;
 }
 
-// ADR 0063 sec 5: library.json's OWN components object (name/version/declared tier) is the inventory's
+// ADR 0063 sec 5: library.json's OWN components object (name and version) is the inventory's
 // identity half; the report object's new `components[]` array (ADR 0063 sec 5: "each component's
 // description text, size, instruction-budget use and emission targets") is the measured half. Merged
 // here, by `type:name`, so both renderers show one inventory rather than two that could disagree.
@@ -85,7 +73,10 @@ function componentInventory(components, details = []) {
   for (const [kind, list] of Object.entries(components)) {
     if (!Array.isArray(list)) continue;
     const type = kind.replace(/s$/, "");
-    for (const c of list) {
+    for (const entry of list) {
+      // Some plugins list a component as its bare name. Anything else that is no object has nothing to show.
+      const c = typeof entry === "string" && entry ? { name: entry } : entry;
+      if (!c || typeof c !== "object" || Array.isArray(c)) continue;
       const d = byKey.get(`${type}:${c.name}`);
       out.push({
         name: c.name ?? "(unnamed)", type, version: c.version ?? null,
@@ -101,12 +92,9 @@ function componentInventory(components, details = []) {
 const STYLE = `
   :root{
     --bg:#eef1f6; --surface:#fff; --surface-2:#f6f8fb; --surface-3:#eef2f7;
-    --ink:#0f1726; --ink-soft:#3d4759; --ink-faint:#6b7688; --ink-ghost:#9aa3b2;
+    --ink:#0f1726; --ink-soft:#3d4759; --ink-faint:#6b7688;
     --line:#e1e6ee; --line-2:#d3dae5; --line-3:#c2cad8;
     --brand:#5c7cfa; --brand-deep:#3f57c9; --brand-wash:#eef2ff;
-    --bronze:#a97142; --bronze-bg:#f7efe6; --bronze-line:#e6d3bd;
-    --silver:#6b7a84; --silver-bg:#eef1f4; --silver-line:#d4dde2;
-    --gold:#b8901f; --gold-bg:#fbf4dc; --gold-line:#ecdca2;
     --pass:#18794e; --pass-bg:#e6f4ec; --pass-line:#bce0cb;
     --fail:#b42318; --fail-bg:#fbeae7; --fail-line:#f1c6bd;
     --warn:#8a5a00; --warn-bg:#fbf1d8; --warn-line:#ecd8a0;
@@ -122,7 +110,7 @@ const STYLE = `
   h1,h2,h3,h4{font-family:var(--sans);font-weight:600;letter-spacing:0;text-wrap:balance}
   p{text-wrap:pretty;margin:0 0 13px}
   ul,ol{margin:0 0 14px;padding-left:20px} li{margin:4px 0}
-  code,.mono{font-family:var(--mono);font-size:.86em;background:var(--surface-3);padding:1px 5px;border-radius:4px;color:#28324a;overflow-wrap:anywhere}
+  code{font-family:var(--mono);font-size:.86em;background:var(--surface-3);padding:1px 5px;border-radius:4px;color:#28324a;overflow-wrap:anywhere}
   .shell{display:grid;grid-template-columns:var(--rail) minmax(0,1fr)}
   .rail{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;background:var(--ink-panel);color:#c9d2e3;border-right:1px solid #0a0f1c;padding:24px 18px 30px}
   .rail .mark{display:flex;align-items:center;gap:10px;margin-bottom:22px}
@@ -155,30 +143,19 @@ const STYLE = `
   .kpi{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.13);border-radius:12px;padding:14px 16px}
   .kpi .k{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#8b96b3;font-weight:500}
   .kpi .v{font-size:26px;font-weight:750;color:#fff;line-height:1.05;margin-top:6px;letter-spacing:-.01em;white-space:nowrap}
+  .kpi .v.words{font-size:19px;white-space:normal}
   .kpi .v small{font-size:14px;font-weight:600;color:#9fa9c4}
   .kpi .n{font-size:11.5px;color:#9aa4bd;margin-top:3px}
   .kpi.accent-pass .v{color:#8ce6ad} .kpi.accent-fail .v{color:#ff9f93} .kpi.accent-warn .v{color:#f4cf7a}
   .verdictcard{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:20px 22px;display:flex;flex-direction:column;gap:14px}
   .lockup{display:flex;align-items:center;gap:16px}
   .seal{width:74px;height:74px;border-radius:14px;flex:none;display:grid;place-items:center;text-align:center;background:linear-gradient(160deg,#8e9ba6,#5d6c77);color:#fff}
-  .seal.bronze{background:linear-gradient(160deg,#c79a6b,#9a6634)} .seal.silver{background:linear-gradient(160deg,#9aa6ad,#69767f)} .seal.gold{background:linear-gradient(160deg,#e0bb55,#b8901f)}
-  .seal .tier{font-size:19px;font-weight:760;line-height:1;letter-spacing:-.01em}
+  .seal.pass{background:linear-gradient(160deg,#3a9a68,#1f6f47)} .seal.warn{background:linear-gradient(160deg,#d3a034,#96690f)} .seal.fail{background:linear-gradient(160deg,#c4574f,#8d2b25)}
+  .seal .word{font-size:15px;font-weight:760;line-height:1;letter-spacing:-.01em}
   .seal .tlbl{font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;margin-top:4px;opacity:.92;font-weight:600}
   .lockup .vtext .ve{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#9fb0ff;font-weight:600}
   .lockup .vtext .vg{font-size:22px;font-weight:700;color:#fff;line-height:1.12}
   .lockup .vtext .vsub{font-size:13px;color:#b9c2d8;margin-top:2px}
-  .climb{font-size:13px;color:#cdd5e6;background:rgba(184,144,31,.16);border:1px solid rgba(184,144,31,.4);border-radius:9px;padding:10px 12px;line-height:1.45}
-  .climb b{color:#f4d77a}
-  .meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:4px 0 0}
-  .meter{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);border-radius:12px;padding:14px 16px}
-  .meter .mtop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
-  .meter .mname{font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:8px;color:#dfe5f1}
-  .meter .dotc{width:9px;height:9px;border-radius:50%}
-  .meter .dotc.bronze{background:var(--bronze)} .meter .dotc.silver{background:var(--silver)} .meter .dotc.gold{background:var(--gold)}
-  .meter .mfrac{font-family:var(--mono);font-size:12.5px;font-weight:650;white-space:nowrap;color:#dfe5f1}
-  .track{height:9px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
-  .fill{height:100%;border-radius:999px}
-  .fill.bronze{background:var(--bronze)} .fill.silver{background:var(--silver)} .fill.gold{background:var(--gold)}
   .matrixzone{background:var(--surface);border-bottom:1px solid var(--line);padding:26px 0 30px}
   .matrixzone .barhead{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:4px}
   .matrixzone h2{font-size:17px;margin:0;font-weight:650}
@@ -187,13 +164,9 @@ const STYLE = `
   .mx-legend span{display:inline-flex;align-items:center;gap:6px}
   .swatch{width:11px;height:11px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.08)}
   .sw-pass{background:var(--pass)} .sw-fail{background:var(--fail)} .sw-warn{background:var(--warn)} .sw-na{background:var(--na)}
-  .mx-tier{margin-top:16px}
-  .mx-tier .th{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap}
-  .mx-tier .th .badge-tier{font-family:var(--mono);font-size:11px;font-weight:650;letter-spacing:.04em;padding:3px 9px;border-radius:6px;text-transform:uppercase}
-  .badge-tier.bronze{color:var(--bronze);background:var(--bronze-bg);border:1px solid var(--bronze-line)}
-  .badge-tier.silver{color:var(--silver);background:var(--silver-bg);border:1px solid var(--silver-line)}
-  .badge-tier.gold{color:var(--gold);background:var(--gold-bg);border:1px solid var(--gold-line)}
-  .mx-tier .th .tname{font-size:13.5px;font-weight:600} .mx-tier .th .tcount{font-family:var(--mono);font-size:12px;color:var(--ink-faint)}
+  .mx-group{margin-top:16px}
+  .mx-group .th{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap}
+  .mx-group .th .tname{font-size:13.5px;font-weight:600} .mx-group .th .tcount{font-family:var(--mono);font-size:12px;color:var(--ink-faint)}
   .mx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
   .cell{border-radius:9px;padding:9px 12px 9px 14px;border:1px solid var(--line-2);background:var(--surface-2);display:flex;flex-direction:column;gap:3px;text-decoration:none;color:inherit;position:relative}
   .cell::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:9px 0 0 9px}
@@ -204,16 +177,8 @@ const STYLE = `
   .cell.s-fail{background:var(--fail-bg);border-color:var(--fail-line)} .cell.s-fail::before{background:var(--fail)} .cell.s-fail .cst{background:var(--fail)}
   .cell.s-warn{background:var(--warn-bg);border-color:var(--warn-line)} .cell.s-warn::before{background:var(--warn)} .cell.s-warn .cst{background:var(--warn)}
   .cell.s-na{background:var(--na-bg);border-color:var(--na-line)} .cell.s-na::before{background:var(--na)} .cell.s-na .cst{background:var(--na)}
-  .idstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 22px}
-  .idstrip .ic{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:11px 14px}
-  .idstrip .ick{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);font-weight:500}
-  .idstrip .icv{font-size:14.5px;font-weight:600;margin-top:4px;overflow-wrap:anywhere}
   .aside{background:var(--brand-wash);border:1px solid #d6ddff;border-left:4px solid var(--brand);border-radius:0 10px 10px 0;padding:14px 18px;margin:0 0 20px}
   .aside h4{color:var(--brand-deep);margin:0 0 6px;font-size:13.5px} .aside p{margin:0;font-size:14px;color:var(--ink-soft)}
-  .guarantees{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:6px 0 4px}
-  .gtile{border:1px solid var(--line);border-radius:11px;padding:14px 16px;background:var(--surface)}
-  .gtile.bronze{border-top:3px solid var(--bronze)} .gtile.silver{border-top:3px solid var(--silver)} .gtile.gold{border-top:3px solid var(--gold)}
-  .gtile .gt{font-size:13.5px;font-weight:650} .gtile p{font-size:13px;color:var(--ink-soft);margin:8px 0 0}
   .tablecard{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
   table{width:100%;border-collapse:collapse;font-size:14px}
   thead th{text-align:left;padding:11px 14px;background:var(--surface-2);border-bottom:1px solid var(--line-2);font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);font-weight:600}
@@ -226,11 +191,6 @@ const STYLE = `
   .b-warn{color:var(--warn);background:var(--warn-bg);border-color:var(--warn-line)}
   .b-na{color:var(--na);background:var(--na-bg);border-color:var(--na-line)}
   .dot{width:7px;height:7px;border-radius:50%} .dot.pass{background:var(--pass)} .dot.fail{background:var(--fail)} .dot.warn{background:var(--warn)} .dot.na{background:var(--na)}
-  .tierbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:26px 0 12px;padding:13px 16px;border-radius:11px;border:1px solid var(--line-2)}
-  .tierbar.bronze{background:var(--bronze-bg);border-color:var(--bronze-line)} .tierbar.silver{background:var(--silver-bg);border-color:var(--silver-line)} .tierbar.gold{background:var(--gold-bg);border-color:var(--gold-line)}
-  .tierbar .ts{font-size:16px;font-weight:700}
-  .tierbar.bronze .ts{color:var(--bronze)} .tierbar.silver .ts{color:var(--silver)} .tierbar.gold .ts{color:var(--gold)}
-  .tierbar .tv{font-size:14px;color:var(--ink-soft)} .tierbar .tfrac{margin-left:auto;font-family:var(--mono);font-size:13px;font-weight:650;color:var(--ink-soft);white-space:nowrap}
   .ledger{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);margin-bottom:10px}
   .lrow{display:grid;grid-template-columns:200px 1fr;border-bottom:1px solid var(--line)} .lrow:last-child{border-bottom:0}
   .lrow .lst{padding:13px 14px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:var(--surface-2)}
@@ -242,18 +202,11 @@ const STYLE = `
   .why{margin-top:9px;font-size:13px;padding:9px 12px;border-left:3px solid var(--fail);background:var(--surface-2);border-radius:0 7px 7px 0;color:var(--ink-soft);line-height:1.55}
   .why.warn{border-left-color:var(--warn)}
   .why b{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);display:block;margin-bottom:2px;font-weight:600}
-  .worklist{counter-reset:wl;display:grid;gap:12px}
-  .wlitem{display:grid;grid-template-columns:40px 1fr auto;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:14px 16px}
-  .wlitem .ord{counter-increment:wl;font-family:var(--mono);font-weight:750;font-size:16px;color:var(--brand-deep);width:34px;height:34px;border-radius:8px;background:var(--brand-wash);display:grid;place-items:center}
-  .wlitem .ord::before{content:counter(wl)}
-  .wlitem .wmeta h4{margin:0 0 3px;font-size:14.5px} .wlitem .wmeta .wd{font-size:13px;color:var(--ink-soft);line-height:1.55}
-  .wlitem .wmeta .wid{font-family:var(--mono);font-size:11px;color:var(--fail);background:var(--fail-bg);border:1px solid var(--fail-line);padding:1px 6px;border-radius:5px;margin-right:6px}
-  .wlitem .eff{font-family:var(--mono);font-size:12px;color:var(--ink-soft);text-align:right;white-space:nowrap} .wlitem .eff small{display:block;font-size:10px;color:var(--ink-ghost);text-transform:uppercase;letter-spacing:.08em}
   .imp{border:1px solid var(--line-2);border-radius:13px;padding:18px 20px;margin:0 0 16px;background:var(--surface)}
   .imp .top{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:9px}
   .imp h4{font-size:15.5px;flex:1 1 auto;font-weight:650;margin:0}
   .imp .rtag{font-family:var(--mono);font-size:11px;font-weight:650;padding:2px 7px;border-radius:5px}
-  .imp .rtag.gold{color:var(--gold);background:var(--gold-bg);border:1px solid var(--gold-line)} .imp .rtag.warn{color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-line)}
+  .imp .rtag.warn{color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-line)}
   .pill{font-family:var(--mono);font-size:10px;letter-spacing:.03em;text-transform:uppercase;padding:2px 8px;border-radius:6px;border:1px solid var(--line-2);color:var(--ink-soft);background:var(--surface-2);white-space:nowrap}
   .pill.p-high{color:var(--fail);border-color:var(--fail-line);background:var(--fail-bg)} .pill.p-med{color:var(--warn);border-color:var(--warn-line);background:var(--warn-bg)}
   .imp .ifgrid{font-size:13.5px;color:var(--ink-soft);margin:2px 0 13px;line-height:1.6} .imp .ifgrid b{color:var(--ink);font-weight:650}
@@ -263,7 +216,7 @@ const STYLE = `
   .copy:hover{background:var(--brand);border-color:var(--brand);color:#fff} .copy.ok{background:var(--pass);border-color:var(--pass);color:#fff}
   .insight{display:grid;grid-template-columns:34px 1fr;gap:13px;padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:0 10px 10px 0;margin:0 0 12px;background:var(--surface)}
   .insight .ic{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--brand-deep);background:var(--brand-wash);border-radius:8px;width:32px;height:32px;display:grid;place-items:center}
-  .insight h4{margin:0 0 3px;font-size:14.5px} .insight p{margin:0;font-size:13.5px;color:var(--ink-soft)}
+  .insight p{margin:0;font-size:13.5px;color:var(--ink-soft)}
   .refs{font-size:13.5px;list-style:none;padding:0;margin:0}
   .refs li{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)} .refs li:last-child{border-bottom:0}
   .refs .tag{font-family:var(--mono);font-size:11px;color:var(--ink-faint)} .refs .ck{font-family:var(--mono);color:var(--brand-deep);overflow-wrap:anywhere}
@@ -271,15 +224,14 @@ const STYLE = `
   .meta-grid div{padding:9px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:14px}
   .meta-grid .mk{color:var(--ink-faint)} .meta-grid .mv{font-weight:600;font-family:var(--mono);font-size:12.5px;text-align:right;overflow-wrap:anywhere}
   .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:18px}
-  .legend{display:flex;flex-wrap:wrap;gap:9px 18px;margin:14px 0;font-size:13px;color:var(--ink-soft)} .legend span{display:inline-flex;align-items:center;gap:7px}
   .toolbar{position:fixed;top:14px;right:18px;z-index:20;display:flex;gap:8px}
   .toolbar button{font-family:var(--mono);font-size:12px;background:var(--surface);border:1px solid var(--line-3);border-radius:8px;padding:8px 13px;cursor:pointer;color:var(--ink-soft);box-shadow:0 2px 8px rgba(15,23,38,.12);font-weight:600}
   .toolbar button:hover{border-color:var(--brand);color:var(--brand-deep)}
   .footnote{color:var(--ink-faint);font-size:12.5px;padding:30px 0 60px;line-height:1.6}
   @media (max-width:1080px){.mh-grid{grid-template-columns:1fr}}
-  @media (max-width:900px){.shell{grid-template-columns:1fr}.rail{position:static;height:auto;overflow:visible;border-right:0;border-bottom:1px solid #0a0f1c;padding:18px 20px}.rail nav{columns:2;column-gap:14px}.wrap{padding:0 22px}.lrow{grid-template-columns:1fr}.lrow .lst{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}.wlitem{grid-template-columns:36px 1fr}.toolbar{top:auto;bottom:14px;right:14px}.tablecard{overflow-x:auto;-webkit-overflow-scrolling:touch}.tablecard table{min-width:560px}}
-  @media (max-width:600px){.rail nav{columns:1}.wrap{padding:0 16px}.kpis,.meters,.idstrip,.guarantees,.meta-grid{grid-template-columns:1fr}section{padding:30px 0 4px}.glossary table{min-width:0}}
-  @media print{.rail,.toolbar,.copy{display:none!important}.shell{grid-template-columns:1fr}body{background:#fff;font-size:10.5pt}.wrap{max-width:none;padding:0 8mm}.masthead,.matrixzone{-webkit-print-color-adjust:exact;print-color-adjust:exact}.masthead{background:var(--ink-panel)!important}.prompt{background:#0c1322!important}section{break-inside:avoid}.imp,.lrow,.ledger,.wlitem,.cell,.kpi,.meter,.gtile{break-inside:avoid}a{color:var(--ink)}}
+  @media (max-width:900px){.shell{grid-template-columns:1fr}.rail{position:static;height:auto;overflow:visible;border-right:0;border-bottom:1px solid #0a0f1c;padding:18px 20px}.rail nav{columns:2;column-gap:14px}.wrap{padding:0 22px}.lrow{grid-template-columns:1fr}.lrow .lst{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}.toolbar{top:auto;bottom:14px;right:14px}.tablecard{overflow-x:auto;-webkit-overflow-scrolling:touch}.tablecard table{min-width:560px}}
+  @media (max-width:600px){.rail nav{columns:1}.wrap{padding:0 16px}.kpis,.meta-grid{grid-template-columns:1fr}section{padding:30px 0 4px}.glossary table{min-width:0}}
+  @media print{.rail,.toolbar,.copy{display:none!important}.shell{grid-template-columns:1fr}body{background:#fff;font-size:10.5pt}.wrap{max-width:none;padding:0 8mm}.masthead,.matrixzone{-webkit-print-color-adjust:exact;print-color-adjust:exact}.masthead{background:var(--ink-panel)!important}.prompt{background:#0c1322!important}section{break-inside:avoid}.imp,.lrow,.ledger,.cell,.kpi{break-inside:avoid}a{color:var(--ink)}}
 `;
 
 const SCRIPT = `
@@ -312,6 +264,12 @@ const SCRIPT = `
   })();
 `;
 
+/** The tone of a page: a pass, a pass with something to look at, and everything else, a run that could not happen included. */
+const toneOf = (word) => ({ Pass: "pass", "Pass with warnings": "warn" }[word] ?? "fail");
+
+/** The seal in the masthead, which states the result in words and in colour. */
+const htmlSeal = (word, label = "") => `<div class="seal ${toneOf(word)}"><div><div class="word">${escapeHtml(word)}</div>${label ? `<div class="tlbl">${escapeHtml(label)}</div>` : ""}</div></div>`;
+
 function htmlSection(id, num, title, lead, body) {
   return `<section id="${id}"><div class="seclabel"><span class="num">${num}</span><h2 class="sec">${escapeHtml(title)}</h2></div><p class="lead">${escapeHtml(lead)}</p>${body}</section>`;
 }
@@ -330,13 +288,12 @@ function htmlReleaseReadiness(m) {
 }
 
 // Advisory band (review / behavioral reports): the labeled, model-stamped judgment/evidence layer. The
-// deterministic grade in the masthead and ledger is the gate's and is never changed by this band.
-// `word` is what the layer never moves: the "grade" of a plugin with a tier, or the "result" of one without.
-function htmlAdvisoryBand(m, { word = "grade" } = {}) {
+// deterministic result in the masthead and in the rows is the gate's and is never changed by this band.
+function htmlAdvisoryBand(m) {
   if (m.reportType === "review" && m.review) {
     const rev = m.review;
     const rows = rev.findings.map((f) => `<tr><td>${escapeHtml(f.area)}</td><td><span class="badge ${f.severity === "major" ? "b-fail" : "b-warn"}">${escapeHtml(f.severity)}</span></td><td>${escapeHtml(f.provenance)}</td><td>${escapeHtml(f.message)}</td></tr>`).join("");
-    return `<section class="matrixzone" id="advisory"><div class="wrap"><div class="barhead"><h2>Review (advisory)</h2><span class="hint">Generated by ${escapeHtml(rev.model)} (effort ${escapeHtml(rev.effort)}, ${escapeHtml(rev.date)}). Judgment over sampled inputs, not a gate result: it never moves the ${word}.</span></div><div class="tablecard"><table><thead><tr><th>Area</th><th style="width:90px">Severity</th><th style="width:150px">Provenance</th><th>Finding</th></tr></thead><tbody>${rows}</tbody></table></div></div></section>`;
+    return `<section class="matrixzone" id="advisory"><div class="wrap"><div class="barhead"><h2>Review (advisory)</h2><span class="hint">Generated by ${escapeHtml(rev.model)} (effort ${escapeHtml(rev.effort)}, ${escapeHtml(rev.date)}). Judgment over sampled inputs, not a gate result: it never moves the result.</span></div><div class="tablecard"><table><thead><tr><th>Area</th><th style="width:90px">Severity</th><th style="width:150px">Provenance</th><th>Finding</th></tr></thead><tbody>${rows}</tbody></table></div></div></section>`;
   }
   if (m.reportType === "behavioral" && m.behavioral) {
     const bh = m.behavioral;
@@ -346,4 +303,4 @@ function htmlAdvisoryBand(m, { word = "grade" } = {}) {
   return "";
 }
 
-export { effSev, escapeHtml, escapeMd, inert, inertTable, folderOf, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand };
+export { effSev, escapeHtml, inert, folderOf, mdTable, healthBandText, healthMeasurementText, componentInventory, STYLE, SCRIPT, toneOf, htmlSeal, htmlSection, htmlReleaseReadiness, htmlAdvisoryBand };

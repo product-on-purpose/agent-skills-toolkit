@@ -12,7 +12,8 @@ test("plugin scope: the golden plugin's tier holds nothing back: it passes on th
   const golden = path.join(FIXTURES, "golden/minimal-skill");
   const r = evaluate(golden);
   assert.equal(r.scope, "plugin");
-  assert.equal(r.tier, "none");
+  assert.deepEqual(["tier", "satisfies", "blocked", "blockedFindings"].filter((key) => key in r), [], "format 2 has no field about tiers");
+  assert.equal(r.schemaVersion, 2);
   assert.equal(r.result, "pass");
   assert.equal(r.verdict, "Pass: 13 core rules. 22 house rules not run.");
   assert.equal(r.summary.errors, 0);
@@ -23,7 +24,6 @@ test("plugin scope: the golden plugin's tier holds nothing back: it passes on th
     assert.equal(house.byRule[id]?.[0].effectiveSeverity, "error", `${id} is a counted error`);
   }
   assert.ok(house.summary.errors >= 3);
-  assert.deepEqual(house.blockedFindings, []);
   assert.ok(typeof r.byRule === "object");
 });
 
@@ -55,7 +55,11 @@ test("neither plugin nor skill: returns an actionable error finding", () => {
   const empty = mkdtempSync(path.join(tmpdir(), "ev-"));
   const r = evaluate(empty);
   assert.equal(r.scope, "unknown");
-  assert.ok(r.summary.errors >= 1);
+  // The command named the wrong folder. No plugin has an error, so it is counted with the run and not with a plugin.
+  assert.deepEqual(r.summary, { errors: 0, warns: 0, operatorErrors: 1, operatorWarns: 0 });
+  assert.deepEqual([r.result, r.exitCode], ["could-not-run", 2]);
+  assert.match(formatReport(r), /^  \[error\] scope-detection: not a plugin or skill/m, "a person reads the same line as before");
+  assert.match(formatReport(r), /^1 error\(s\), 0 warning\(s\)\.$/m);
   assert.match(r.findings[0].message, /library\.json|SKILL\.md/);
 });
 

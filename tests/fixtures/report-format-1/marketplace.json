@@ -1,0 +1,376 @@
+{
+  "scope": "marketplace",
+  "target": "/repos/cat-saved",
+  "catalogue": {
+    "name": "cat-saved",
+    "version": "1.0.0",
+    "owner": "o",
+    "entryCount": 3
+  },
+  "verdict": "red",
+  "coverage": {
+    "graded": 2,
+    "total": 3,
+    "notGraded": 1,
+    "unresolvable": 0
+  },
+  "members": [
+    {
+      "name": "silver-fixture",
+      "index": 0,
+      "status": "resolved",
+      "dir": "/repos/silver-fixture",
+      "relDir": "../silver-fixture",
+      "reason": null,
+      "sourceKind": "url",
+      "pinSha": null,
+      "entryVersion": null,
+      "gradedSha": null,
+      "renames": [],
+      "identityConfirmed": null,
+      "entry": {
+        "index": 0,
+        "name": "silver-fixture",
+        "declaredVersion": null,
+        "description": null,
+        "renames": [],
+        "source": {
+          "kind": "url",
+          "url": "https://example.com/silver-fixture.git",
+          "sha": null,
+          "reason": null
+        },
+        "pinSha": null,
+        "raw": {
+          "name": "silver-fixture",
+          "source": {
+            "source": "url",
+            "url": "https://example.com/silver-fixture.git"
+          }
+        }
+      },
+      "library": {
+        "name": "silver-fixture",
+        "version": "0.1.0",
+        "description": "Silver-shaped fixture plugin used to prove the Convergent checks pass. Use it as the golden baseline for S1-S5.",
+        "standard": "0.8",
+        "tier": "convergent",
+        "prefix": "sf-",
+        "agent-targets": [
+          "claude",
+          "codex"
+        ],
+        "components": {
+          "skills": [
+            {
+              "name": "sf-do-thing",
+              "path": "skills/sf-do-thing/SKILL.md",
+              "version": "0.1.0",
+              "tier": "universal",
+              "status": "active"
+            }
+          ]
+        }
+      },
+      "advisoryLayer": "on",
+      "advisoryFindings": [
+        {
+          "check": "adv4-substance-body-length",
+          "severity": "warn",
+          "message": "SKILL.md body for \"sf-do-thing\" is 4 word(s), at or under the 20-word substance floor. A body this short is unlikely to tell an agent how to do the thing the skill claims to do.",
+          "file": "skills/sf-do-thing/SKILL.md",
+          "reqId": null,
+          "migration": null,
+          "line": null,
+          "key": null,
+          "advisoryId": "ADV4",
+          "provenance": "house"
+        }
+      ],
+      "health": {
+        "categories": {
+          "substance": {
+            "state": "scored",
+            "componentCount": 1,
+            "measurement": {
+              "underFloorCount": 1,
+              "placeholderCount": 0,
+              "duplicateDescriptionCount": 0,
+              "flaggedCount": 1,
+              "score": 0
+            },
+            "calibration": "uncalibrated"
+          },
+          "budget": {
+            "state": "scored",
+            "componentCount": 1,
+            "measurement": {
+              "skillsOverBudgetLines": 0,
+              "agentsOverPreloadCap": 0,
+              "flaggedCount": 0,
+              "score": 100
+            },
+            "calibration": "uncalibrated"
+          },
+          "portability": {
+            "state": "scored",
+            "componentCount": 1,
+            "measurement": {
+              "flaggedCount": 0,
+              "score": 100
+            },
+            "calibration": "uncalibrated"
+          },
+          "security": {
+            "state": "scored",
+            "componentCount": 1,
+            "measurement": {
+              "scannedFileCount": 1,
+              "flaggedFileCount": 0,
+              "score": 100
+            },
+            "calibration": "uncalibrated"
+          },
+          "currency": {
+            "state": "scored",
+            "componentCount": 1,
+            "measurement": {
+              "minorsBehind": 10,
+              "waivedCount": 1
+            }
+          }
+        }
+      },
+      "declaredTier": "convergent",
+      "earnedTier": "convergent",
+      "noTier": false,
+      "result": "pass",
+      "rules": "13 core rules, and all 22 house rules this plugin chose.",
+      "standardPin": "0.8",
+      "errors": 0,
+      "warns": 1,
+      "standardDebt": 1,
+      "exitCode": 0,
+      "failsOwnClaim": false,
+      "skills": [
+        {
+          "name": "sf-do-thing",
+          "dir": "/repos/silver-fixture/skills/sf-do-thing",
+          "skillMdPath": "/repos/silver-fixture/skills/sf-do-thing/SKILL.md",
+          "raw": "---\nname: sf-do-thing\ndescription: Converts CSV input into a formatted summary. Use when the user asks to summarize or tabulate spreadsheet data.\nmetadata:\n  version: 0.1.0\n---\n# sf-do-thing\nSteps.\n",
+          "frontmatter": {
+            "name": "sf-do-thing",
+            "description": "Converts CSV input into a formatted summary. Use when the user asks to summarize or tabulate spreadsheet data.",
+            "metadata": {
+              "version": "0.1.0"
+            }
+          },
+          "body": "# sf-do-thing\nSteps.\n",
+          "parseError": null
+        }
+      ],
+      "subagents": [],
+      "agentDocs": [],
+      "skillNames": [
+        "sf-do-thing"
+      ],
+      "commandNames": [],
+      "gradingError": null,
+      "diverged": false
+    },
+    {
+      "name": "bad",
+      "index": 1,
+      "status": "resolved",
+      "dir": "/repos/bad",
+      "relDir": "../bad",
+      "reason": null,
+      "sourceKind": "url",
+      "pinSha": null,
+      "entryVersion": null,
+      "gradedSha": null,
+      "renames": [],
+      "identityConfirmed": null,
+      "entry": {
+        "index": 1,
+        "name": "bad",
+        "declaredVersion": null,
+        "description": null,
+        "renames": [],
+        "source": {
+          "kind": "url",
+          "url": "https://example.com/bad.git",
+          "sha": null,
+          "reason": null
+        },
+        "pinSha": null,
+        "raw": {
+          "name": "bad",
+          "source": {
+            "source": "url",
+            "url": "https://example.com/bad.git"
+          }
+        }
+      },
+      "library": {
+        "name": "bad",
+        "version": "1.0.0",
+        "description": "A plugin with a dead link.",
+        "standard": "0.18"
+      },
+      "advisoryLayer": "on",
+      "advisoryFindings": [],
+      "health": {
+        "categories": {
+          "substance": {
+            "state": "off-by-profile",
+            "reason": "house-provenance signal off under this profile",
+            "componentCount": 1
+          },
+          "budget": {
+            "state": "scored",
+            "componentCount": 1,
+            "measurement": {
+              "skillsOverBudgetLines": 0,
+              "agentsOverPreloadCap": 0,
+              "flaggedCount": 0,
+              "score": 100
+            },
+            "calibration": "uncalibrated"
+          },
+          "portability": {
+            "state": "scored",
+            "componentCount": 1,
+            "measurement": {
+              "flaggedCount": 0,
+              "score": 100
+            },
+            "calibration": "uncalibrated"
+          },
+          "security": {
+            "state": "scored",
+            "componentCount": 1,
+            "measurement": {
+              "scannedFileCount": 1,
+              "flaggedFileCount": 0,
+              "score": 100
+            },
+            "calibration": "uncalibrated"
+          },
+          "currency": {
+            "state": "off-by-profile",
+            "reason": "house-provenance signal off under this profile",
+            "componentCount": 1
+          }
+        }
+      },
+      "declaredTier": null,
+      "earnedTier": "none",
+      "noTier": true,
+      "result": "fail",
+      "rules": "13 core rules. 22 house rules not run.",
+      "standardPin": "0.18",
+      "errors": 1,
+      "warns": 0,
+      "standardDebt": 0,
+      "exitCode": 1,
+      "failsOwnClaim": true,
+      "skills": [
+        {
+          "name": "ship",
+          "dir": "/repos/bad/skills/ship",
+          "skillMdPath": "/repos/bad/skills/ship/SKILL.md",
+          "raw": "---\nname: ship\ndescription: Ships a release. Use when a release is ready.\n---\n# Ship\n\nFollow [the steps](references/steps.md).\n",
+          "frontmatter": {
+            "name": "ship",
+            "description": "Ships a release. Use when a release is ready."
+          },
+          "body": "# Ship\n\nFollow [the steps](references/steps.md).\n",
+          "parseError": null
+        }
+      ],
+      "subagents": [],
+      "agentDocs": [],
+      "skillNames": [
+        "ship"
+      ],
+      "commandNames": [],
+      "gradingError": null,
+      "diverged": false
+    },
+    {
+      "name": "gone",
+      "index": 2,
+      "status": "not-graded",
+      "dir": null,
+      "relDir": null,
+      "reason": "no local checkout found for this member (looked in: gone); the entry is well-formed, so this is a gap in this machine, not in the catalogue.",
+      "sourceKind": "url",
+      "pinSha": null,
+      "entryVersion": null,
+      "gradedSha": null,
+      "renames": [],
+      "identityConfirmed": null,
+      "entry": {
+        "index": 2,
+        "name": "gone",
+        "declaredVersion": null,
+        "description": null,
+        "renames": [],
+        "source": {
+          "kind": "url",
+          "url": "https://example.com/gone.git",
+          "sha": null,
+          "reason": null
+        },
+        "pinSha": null,
+        "raw": {
+          "name": "gone",
+          "source": {
+            "source": "url",
+            "url": "https://example.com/gone.git"
+          }
+        }
+      },
+      "library": null,
+      "declaredTier": null,
+      "earnedTier": null,
+      "standardPin": null,
+      "errors": 0,
+      "warns": 0,
+      "standardDebt": 0,
+      "exitCode": 0,
+      "failsOwnClaim": false,
+      "skills": [],
+      "subagents": [],
+      "agentDocs": [],
+      "skillNames": [],
+      "commandNames": [],
+      "gradingError": null,
+      "diverged": false,
+      "advisoryLayer": null,
+      "advisoryFindings": null,
+      "health": null
+    }
+  ],
+  "findings": [],
+  "summary": {
+    "errors": 0,
+    "warns": 0,
+    "failingMembers": [
+      "bad"
+    ],
+    "tierDistribution": {
+      "convergent": 1,
+      "none": 1
+    }
+  },
+  "searchRoots": [
+    "/repos"
+  ],
+  "advisory": {
+    "triggerSurface": [],
+    "commandSkillDivergence": [],
+    "contentLineage": []
+  }
+}

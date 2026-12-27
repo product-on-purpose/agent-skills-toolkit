@@ -1,88 +1,36 @@
-// what-it-is:   report.v1.json schema validation, ADR 0063 sec 5
-// what-it-does: validates a REAL plugin report and a REAL component report (from evaluate()) against
-//               schemas/report.v1.json, using a small hand-rolled validator (this project ships zero
-//               test-framework / schema-library dependencies - package.json's own npm test comment)
-// why:          ADR 0063 sec 5: "the report object becomes versioned and additive", with a JSON Schema
-//               at schemas/report.v1.json covering the plugin/component shape scripts/evaluate.mjs emits
+// what-it-is:   the test of report format 1, which this toolkit no longer writes
+// what-it-does: validates saved reports of v1.24.0 against schemas/report.v1.json, and gives them to everything that
+//               prints a report
+// why:          reports of format 1 exist outside this repository. Their schema is a published contract that is never
+//               edited in place (ADR 0063 sec 5), and a caller may still hand a saved report to the renderer
 // used-by:      npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
-import { evaluate } from "../../scripts/evaluate.mjs";
+import { readdirSync, readFileSync } from "node:fs";
+import { evaluate, formatReport } from "../../scripts/evaluate.mjs";
+import { formatMarketplaceReport } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
+import { renderHtml, renderMarkdown } from "../../scripts/lib/report-render.mjs";
+import { validate } from "./_schema-validate.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SCHEMA = JSON.parse(readFileSync(path.join(REPO, "schemas/report.v1.json"), "utf8"));
-
+const FIXTURES = path.join(REPO, "tests/fixtures");
 /**
- * A small, deliberately partial JSON Schema (draft-07) validator - only the keywords
- * schemas/report.v1.json actually uses: type (string or array of strings, including "null"), const,
- * enum, required, properties, additionalProperties (ignored: true throughout this schema, so nothing
- * to enforce), items, oneOf, if/then/else (W6 finding 11: "advisoryLayer off implies advisoryFindings
- * and health are null"), and local $ref (resolved only against "#/definitions/<name>" in THIS
- * document). It is not a general-purpose validator and must never be imported outside this test file.
- * Returns an array of error strings; empty means valid.
+ * What `node <v1.24.0>/scripts/evaluate.mjs . --json` printed, run from the source of the tag v1.24.0 in the folder of
+ * the subject. Only the folder above the two catalogues was replaced, with /repos.
+ *
+ * - plugin.json: tests/fixtures/golden/minimal-skill without the `tier` in its library.json.
+ * - plugin-with-tier.json: the same plugin as it is, with `"tier": "universal"`.
+ * - component.json: tests/fixtures/golden/lone-skill.
+ * - marketplace.json: a catalogue with three entries. silver-fixture is the golden fixture and has a tier, bad has none
+ *   and has a dead link, and gone is not on the machine.
+ * - marketplace-not-checked.json: a catalogue whose only entry is gone.
+ *
+ * Make them again only with that version. The code after it has printed other fields under the same schemaVersion.
  */
-function validate(schema, data, path_ = "$") {
-  const errors = [];
-  const resolve = (s) => {
-    if (s.$ref) {
-      const name = s.$ref.replace("#/definitions/", "");
-      const target = SCHEMA.definitions[name];
-      if (!target) throw new Error(`unresolved $ref: ${s.$ref}`);
-      return target;
-    }
-    return s;
-  };
-  schema = resolve(schema);
-
-  if (schema.oneOf) {
-    const results = schema.oneOf.map((s) => validate(s, data, path_));
-    if (!results.some((r) => r.length === 0)) {
-      errors.push(`${path_}: matched none of ${schema.oneOf.length} oneOf branches (first branch errors: ${results[0].join("; ")})`);
-    }
-    return errors;
-  }
-
-  if (schema.if) {
-    const ifErrors = validate(schema.if, data, path_);
-    if (ifErrors.length === 0 && schema.then) errors.push(...validate(schema.then, data, path_));
-    else if (ifErrors.length > 0 && schema.else) errors.push(...validate(schema.else, data, path_));
-  }
-  if (schema.const !== undefined && data !== schema.const) {
-    errors.push(`${path_}: expected const ${JSON.stringify(schema.const)}, got ${JSON.stringify(data)}`);
-  }
-  if (schema.enum && !schema.enum.includes(data)) {
-    errors.push(`${path_}: ${JSON.stringify(data)} is not one of ${JSON.stringify(schema.enum)}`);
-  }
-  if (schema.type) {
-    const types = Array.isArray(schema.type) ? schema.type : [schema.type];
-    const actual = data === null ? "null" : Array.isArray(data) ? "array" : typeof data === "number" ? (Number.isInteger(data) ? "integer" : "number") : typeof data;
-    const ok = types.includes(actual) || (types.includes("number") && actual === "integer");
-    if (!ok) errors.push(`${path_}: expected type ${types.join("|")}, got ${actual}`);
-  }
-  if (schema.properties && data && typeof data === "object" && !Array.isArray(data)) {
-    for (const [key, subschema] of Object.entries(schema.properties)) {
-      if (data[key] !== undefined) errors.push(...validate(subschema, data[key], `${path_}.${key}`));
-    }
-  }
-  if (schema.required && data && typeof data === "object") {
-    for (const key of schema.required) {
-      if (!(key in data)) errors.push(`${path_}: missing required property "${key}"`);
-    }
-  }
-  if (schema.items && Array.isArray(data)) {
-    data.forEach((item, i) => errors.push(...validate(schema.items, item, `${path_}[${i}]`)));
-  }
-  return errors;
-}
-
-function assertValid(data, label) {
-  const errors = validate(SCHEMA, data);
-  assert.deepEqual(errors, [], `${label} failed report.v1.json validation:\n${errors.join("\n")}`);
-}
+const saved = (name) => JSON.parse(readFileSync(path.join(FIXTURES, "report-format-1", `${name}.json`), "utf8"));
 
 test("schemas/report.v1.json itself parses and declares the documented shape", () => {
   assert.equal(SCHEMA.title, "agent-skills-toolkit evaluation report, schema version 1");
@@ -90,84 +38,97 @@ test("schemas/report.v1.json itself parses and declares the documented shape", (
   assert.ok(SCHEMA.definitions.healthCategory, "the healthCategory definition must exist");
 });
 
-test("a REAL plugin report (potemkin-gold) validates against report.v1.json", () => {
-  // With the house profile, because the core rules switch the house advisory signals and two health categories off.
-  const r = evaluate(path.join(REPO, "tests/fixtures/audit-corpus/potemkin-gold"), { profile: "house" });
-  assert.ok(r.advisoryFindings.length > 0, "there are advisory findings to validate");
-  assert.deepEqual([r.health.categories.currency.state, r.health.categories.substance.state], ["scored", "scored"]);
-  assertValid(r, "potemkin-gold plugin report");
+test("the saved reports are what v1.24.0 wrote, with nothing of the machine left in them", () => {
+  const text = readdirSync(path.join(FIXTURES, "report-format-1")).map((name) => JSON.stringify(saved(path.basename(name, ".json")))).join("\n");
+  assert.doesNotMatch(text, /\b[A-Za-z]:(?:\\|\/(?!\/))|\bUsers\b|\/home\/|\/tmp\//);
+  for (const name of ["plugin", "plugin-with-tier", "component"]) assert.equal(saved(name).run.toolkitVersion, "1.24.0", name);
+  // That version wrote the sentence or the line about the tier, and never both. Its marketplace report had no `run`.
+  assert.deepEqual(["plugin", "plugin-with-tier"].map((name) => ["verdict" in saved(name), "tierRetirementNotice" in saved(name)]), [[true, false], [false, true]]);
+  for (const name of ["marketplace", "marketplace-not-checked"]) assert.equal("run" in saved(name), false, name);
 });
 
-test("a REAL plugin report with --no-advisory (health: null) validates against report.v1.json", () => {
-  const r = evaluate(path.join(REPO, "tests/fixtures/audit-corpus/potemkin-gold"), { noAdvisory: true });
-  assertValid(r, "potemkin-gold plugin report (--no-advisory)");
-});
-
-test("a REAL component report (golden/lone-skill) validates against report.v1.json", () => {
-  const r = evaluate(path.join(REPO, "tests/fixtures/golden/lone-skill"));
-  assert.equal(r.scope, "component");
-  assertValid(r, "lone-skill component report");
-});
-
-test("a REAL plugin report under --profile plain-plugin (off-by-profile categories) validates against report.v1.json", () => {
-  const r = evaluate(path.join(REPO, "tests/fixtures/audit-corpus/potemkin-gold"), { profile: "plain-plugin" });
-  assertValid(r, "potemkin-gold plugin report (plain-plugin profile)");
-});
-
-test("validation CAN fail: a report missing a required top-level field is rejected", () => {
-  const r = evaluate(path.join(REPO, "tests/fixtures/golden/lone-skill"));
-  const broken = { ...r };
-  delete broken.health;
-  const errors = validate(SCHEMA, broken);
-  assert.ok(errors.length > 0, "a report missing `health` must fail validation - a guard that cannot fail is not a guard");
-});
-
-// W6 finding 11: the schema's if/then enforces "advisoryLayer off implies advisoryFindings and health
-// are null". The positive case is already covered by "a REAL plugin report with --no-advisory" above
-// (health/advisoryFindings really ARE both null there, and that report must still validate). This is
-// the negative case a guard needs to be shown failing: a report that says the layer is off but still
-// carries health data must be rejected.
-test("validation CAN fail: advisoryLayer 'off' beside a non-null health is rejected", () => {
-  const r = evaluate(path.join(REPO, "tests/fixtures/golden/lone-skill"));
-  const broken = { ...r, advisoryLayer: "off", advisoryFindings: null }; // health stays whatever the real report had - non-null
-  const errors = validate(SCHEMA, broken);
-  assert.ok(errors.some((e) => e.includes("health")), `expected a health error, got:\n${errors.join("\n")}`);
-});
-
-test("validation CAN fail: an invalid checks[] outcome is rejected", () => {
-  const r = evaluate(path.join(REPO, "tests/fixtures/golden/lone-skill"));
-  const broken = { ...r, checks: [{ ...r.checks[0], outcome: "maybe" }] };
-  const errors = validate(SCHEMA, broken);
-  assert.ok(errors.some((e) => e.includes("outcome")), `expected an outcome error, got:\n${errors.join("\n")}`);
-});
-
-function mdFiles(dir, out = []) {
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name);
-    if (e.isDirectory()) mdFiles(p, out);
-    else if (e.name.endsWith(".md")) out.push(p);
+test("the saved plugin reports and the saved component report validate against report.v1.json", () => {
+  for (const [name, scope] of [["plugin", "plugin"], ["plugin-with-tier", "plugin"], ["component", "component"]]) {
+    const report = saved(name);
+    assert.deepEqual([report.scope, report.schemaVersion], [scope, 1]);
+    assert.deepEqual(validate(SCHEMA, report), []);
+    const { health, ...broken } = report;
+    assert.deepEqual(validate(SCHEMA, broken), ['$: missing required property "health"'], "the control: validation can fail");
   }
-  return out;
-}
+});
 
-// W6, found by CI on Linux 2026-10-31: components[].sizeBytes measured raw bytes on disk, so a
-// Windows checkout with core.autocrlf reported 206 B where CI's LF checkout reported 198 B for the
-// same SKILL.md, and every golden report snapshot drifted between the two. Standard sec 4.4 requires
-// identical results locally and in CI, so the same tree written once with LF and once with CRLF line
-// endings must report the same sizes.
-test("components[].sizeBytes does not depend on the checkout's line endings", () => {
-  const src = path.join(REPO, "tests/fixtures/golden/silver-fixture");
-  const sizesWith = (eol) => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), "askit-eol-"));
-    try {
-      cpSync(src, dir, { recursive: true });
-      for (const f of mdFiles(dir)) writeFileSync(f, readFileSync(f, "utf8").replace(/\r\n/g, "\n").replace(/\n/g, eol));
-      return evaluate(dir).components.map((c) => [c.name, c.sizeBytes]);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
+test("a report of format 2 does not pass for format 1", () => {
+  const errors = validate(SCHEMA, evaluate(path.join(FIXTURES, "golden/lone-skill")));
+  for (const expected of ["$.schemaVersion: expected 1, got 2", '$: missing required property "blockedFindings"', '$.checks[0]: missing required property "tier"']) assert.ok(errors.includes(expected), expected);
+});
+
+test("a saved report of a plugin without a tier, and of a skill, still prints in every format, with the result it had", () => {
+  for (const scope of ["plugin", "component"]) {
+    const report = saved(scope);
+    const md = renderMarkdown(report, { library: null, date: "2026-12-25", exitCode: 0 });
+    assert.ok(md.includes(`**${report.verdict}**`), scope);
+    assert.ok(renderHtml(report, {}).includes(report.verdict), scope);
+    const text = formatReport(report);
+    assert.ok(text.includes(`\n${report.verdict}\n`), scope);
+    // Its totals already count what is wrong with the run, and it has no numbers of their own for that.
+    assert.match(text, new RegExp(`^${report.summary.errors} error\\(s\\), ${report.summary.warns} warning\\(s\\)\\.$`, "m"), scope);
+  }
+  assert.equal(saved("component").summary.warns, 1, "the control: one of the two has something to count");
+});
+
+test("a saved report of a plugin with a tier is refused, and the message says to run evaluate again", () => {
+  const report = saved("plugin-with-tier");
+  assert.equal(report.result, "pass", "the control: a page could have called it a pass");
+  for (const render of [renderMarkdown, renderHtml]) assert.throws(() => render(report, {}), /has no verdict, so it cannot be rendered\. .*Run evaluate again on the same folder\./);
+  assert.match(formatReport(report), /^No result in this report\. Run evaluate again on the same folder\.$/m, "the text says so where the result belongs");
+});
+
+/** The word for the result in each of the three formats that print a marketplace report. */
+const wordsOf = (report) => [
+  formatMarketplaceReport(report).match(/^Collection verdict: (.+?) - graded /m)[1],
+  renderMarkdown(report, {}).match(/\*\*Collection verdict: (.+?)\. Graded /)[1],
+  renderHtml(report, {}).match(/Collection verdict<\/div><div class="v words">(.+?)<\/div>/)[1],
+];
+
+test("a saved marketplace report of format 1 prints in every format, and a red one never reads as a pass", () => {
+  // Its verdict was a colour, and its members had fields about tiers beside their result.
+  const failed = saved("marketplace"), notChecked = saved("marketplace-not-checked");
+  assert.deepEqual([failed, notChecked].map((r) => [r.verdict, "result" in r, "exitCode" in r]), [["red", false, false], ["unknown", false, false]], "the control: this is the older shape");
+  const md = renderMarkdown(failed, {});
+  assert.match(md, /Graded 2 of 3 .*Exit code 1\.\*\*/);
+  assert.match(md, /^\| bad \| FAILS \| Fail \|/m);
+  assert.match(md, /^\| silver-fixture \| OK \| Pass with warnings \|/m);
+  assert.match(md, /^\| gone \| NOT GRADED \| - \|/m);
+  assert.match(formatMarketplaceReport(failed), /^ {2}\[FAILS\] bad: Fail: 13 core rules\./m);
+  assert.match(formatMarketplaceReport(notChecked), /This is not a pass\./);
+  assert.match(renderMarkdown(notChecked, {}), /Exit code 2\.\*\*/, "that run exited with 1, and its report does not say so");
+  const word = (report, expected) => assert.deepEqual(wordsOf(report), [expected, expected, expected]);
+  word(failed, "Fail");
+  word(notChecked, "Could not run");
+  word({ ...failed, verdict: "green" }, "Pass");
+  word({ ...failed, verdict: undefined }, "Could not run");
+});
+
+test("a result that no version ever wrote does not read as a pass", () => {
+  const failed = saved("marketplace");
+  for (const [change, word] of [[{ result: "red" }, "Fail"], [{ result: "unknown" }, "Fail"], [{ result: "green", verdict: "a sentence" }, "Could not run"], [{ verdict: "constructor" }, "Could not run"]]) {
+    const report = { ...failed, ...change };
+    assert.deepEqual(wordsOf(report), [word, word, word], JSON.stringify(change));
+    for (const format of [formatMarketplaceReport, renderHtml]) assert.equal(/This is not a pass\./.test(format(report)), word === "Could not run", "with the note that belongs to the word");
+    for (const format of [formatMarketplaceReport, renderMarkdown, renderHtml]) {
+      assert.equal(format(report).includes("This report states no result that this version knows."), word === "Could not run");
+      assert.doesNotMatch(format(report), /none of them could be graded|no member could be graded/i, "two of its members were graded");
     }
-  };
-  const lf = sizesWith("\n");
-  assert.ok(lf.length > 0 && lf.every(([, n]) => Number.isInteger(n) && n > 0), "the fixture must report real sizes, or this test compares nothing");
-  assert.deepEqual(sizesWith("\r\n"), lf);
+  }
+  const odd = { ...failed, members: failed.members.map((m) => (m.result === "fail" ? { ...m, result: "maybe" } : m)) };
+  assert.match(formatMarketplaceReport(odd), /^ {2}\[FAILS\] bad: Could not run: /m);
+});
+
+test("a member without a result, as versions before 1.24.0 wrote it, does not read as a pass", () => {
+  const report = saved("marketplace");
+  const older = { ...report, members: report.members.map(({ result, rules, noTier, ...m }) => m) };
+  const text = formatMarketplaceReport(older);
+  assert.match(text, /^ {2}\[ok\] silver-fixture: no result in this report; 0 error\(s\), 1 warning\(s\)/m);
+  assert.match(text, /^ {2}\[FAILS\] bad: no result in this report; 1 error\(s\)/m);
+  assert.match(renderMarkdown(older, {}), /^\| silver-fixture \| OK \| - \| 0 \| 1 \|/m);
 });

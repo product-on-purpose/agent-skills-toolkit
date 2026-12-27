@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { evaluate } from "../../scripts/evaluate.mjs";
 import { evaluateMarketplace } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
@@ -183,9 +183,9 @@ test("CLI check.mjs rejects an unknown --profile with exit 2", () => {
   assert.match(stderr, /invalid --profile/);
 });
 
-test("CLI check.mjs and tier-report.mjs: --profile plain-plugin overrides a plugin that chose the house rules", () => {
+test("CLI check.mjs and evaluate.mjs: --profile plain-plugin overrides a plugin that chose the house rules", () => {
   choosingHouse(SF, (dir) => {
-    for (const script of ["scripts/check.mjs", "scripts/tier-report.mjs"]) {
+    for (const script of ["scripts/check.mjs", "scripts/evaluate.mjs"]) {
       assert.equal(runCli(script, [dir]).code, 1, `the control: ${script} fails it on its own choice`);
       assert.equal(runCli(script, [dir, "--profile", "plain-plugin"]).code, 0, script);
       assert.equal(runCli(script, [dir, "--profile=core"]).code, 0, script);
@@ -194,29 +194,23 @@ test("CLI check.mjs and tier-report.mjs: --profile plain-plugin overrides a plug
   assert.equal(runCli("scripts/check.mjs", [SF, "--profile", "house"]).code, 1, "house reaches the gate CLI too");
 });
 
-test("CLI tier-report.mjs takes --strict and refuses an unknown flag, exactly as check.mjs does", () => {
+test("CLI check.mjs takes --strict, refuses an unknown flag, and reads an odd command line one way", () => {
   // The pin of this fixture holds its one error back, so only --strict makes it fail.
   const held = path.join(ROOT, "tests/fixtures/anti/chain-string-orphan-rules-error");
   for (const [args, code] of [[[held], 0], [[held, "--strict"], 1], [[held, "--stict"], 2], [[SF, "--proflie=house"], 2], [[SF, "--no-advisory"], 0], [[SF, "--json"], 0]]) {
-    for (const script of ["scripts/check.mjs", "scripts/tier-report.mjs"]) assert.equal(runCli(script, args).code, code, `${script} ${args.slice(1).join(" ")}`);
+    assert.equal(runCli("scripts/check.mjs", args).code, code, args.slice(1).join(" "));
   }
-  // Command lines that a second parser read in another way than check's.
-  for (const args of [["--profile", held], [held, "--mode"], [path.join(SF, "gone")], [path.join(SF, "library.json")], [""], ["-x"], [held, "--strict", "--profile=core"], [held, SF, "--strict"]]) {
-    const [check, tier] = ["scripts/check.mjs", "scripts/tier-report.mjs"].map((script) => runCli(script, args));
-    assert.equal(tier.code, check.code, args.slice(1).join(" "));
+  // A value that is missing, a path that is no folder, and two folders, of which the first one counts.
+  for (const [args, code] of [[["--profile", held], 2], [[held, "--mode"], 2], [[path.join(SF, "gone")], 2], [[path.join(SF, "library.json")], 2], [[""], 2], [["-x"], 2], [[held, "--strict", "--profile=core"], 1], [[held, SF, "--strict"], 1], [[SF, held, "--strict"], 0]]) {
+    assert.equal(runCli("scripts/check.mjs", args).code, code, args.join(" "));
   }
-  assert.match(runCli("scripts/tier-report.mjs", [SF, "--proflie=house"]).stderr, /unknown flag '--proflie=house'/);
-  for (const flag of ["--sarif", "--gha"]) {
-    const { code, stderr } = runCli("scripts/tier-report.mjs", [SF, flag]);
-    assert.equal(code, 2, flag);
-    assert.match(stderr, /For --sarif and --gha, use check/, "it prints no such document, and says who does");
-  }
+  assert.match(runCli("scripts/check.mjs", [SF, "--proflie=house"]).stderr, /unknown flag '--proflie=house'/);
 });
 
-test("a flag without its value is refused in all three commands, even when the flag follows again", () => {
+test("a flag without its value is refused in both commands, even when the flag follows again", () => {
   // The first flag took the next word: here the folder to check, or --strict. The run then answered another question.
   const bad = path.join(ROOT, "tests/fixtures/anti/bad-frontmatter"), house = path.join(ROOT, "tests/fixtures/golden/silver-fixture");
-  for (const script of ["scripts/check.mjs", "scripts/tier-report.mjs", "scripts/evaluate.mjs"]) {
+  for (const script of ["scripts/check.mjs", "scripts/evaluate.mjs"]) {
     assert.equal(runCli(script, [bad, "--profile", "core"]).code, 1, `${script}: the control`);
     for (const args of [["--profile", bad, "--profile", "core"], ["--mode", bad, "--mode=local"], [bad, "--profile=", "--profile", "core"]]) {
       assert.equal(runCli(script, args).code, 2, `${script} ${args.length} words, first ${args[0]}`);
@@ -227,22 +221,12 @@ test("a flag without its value is refused in all three commands, even when the f
   assert.equal(runCli("scripts/check.mjs", [house, "--mode", "--strict", "--mode", "local"]).code, 2);
 });
 
-test("of two good modes the last one decides, in all three commands", () => {
+test("of two good modes the last one decides, in both commands", () => {
   // In its own check this plugin passes, because it waives its one problem. A published verdict ignores that waiver.
   withPlugin({ change: edited("skills/nb-tidy/SKILL.md", "references/headings.md", "references/gone.md"), config: { suppressions: [{ reqId: "U6", reason: "not now" }] } }, (dir) => {
-    for (const script of ["scripts/check.mjs", "scripts/tier-report.mjs", "scripts/evaluate.mjs"]) {
+    for (const script of ["scripts/check.mjs", "scripts/evaluate.mjs"]) {
       assert.equal(runCli(script, [dir, "--mode", "local", "--mode", "published-verdict"]).code, 1, script);
       assert.equal(runCli(script, [dir, "--mode=published-verdict", "--mode", "local"]).code, 0, script);
     }
   });
-});
-
-test("importing tier-report runs nothing, whatever the importing script is called", () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "askit-import-"));
-  try {
-    // The guard in check.mjs accepts any file name that ends in "check.mjs", so importing it here would start a check.
-    const script = path.join(dir, "release-check.mjs");
-    writeFileSync(script, `import { computeTierReport } from ${JSON.stringify(pathToFileURL(path.join(ROOT, "scripts/tier-report.mjs")).href)};\nconsole.log(computeTierReport().tier);\n`);
-    assert.equal(execFileSync(process.execPath, [script, "--own-flag"], { encoding: "utf8", cwd: dir }).trim(), "none");
-  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

@@ -11,9 +11,9 @@
 // used-by:      npm test; the release gate in docs/internal/release-plans/plan_v1.13.0/RELEASE-PLAN.md
 //
 // SCOPE, stated rather than implied. Every row asserts effectiveSeverity, suppressed, whether the
-// finding GATES, the ceiling object, configReduced and the notices. Earned tier and the blocked-tier
-// list are NOT re-asserted per row: both are pure functions of the gating set and the reqId's tier, and
-// they have their own coverage in tier-report tests. What this file owns is the resolution, which is
+// finding GATES, the ceiling object, configReduced and the notices. The result and the exit code
+// are NOT re-asserted per row: both are pure functions of the gating set, and
+// they have their own coverage in tierless-result.test.mjs. What this file owns is the resolution, which is
 // where every defect the review found actually lived.
 import test from "node:test";
 import assert from "node:assert/strict";

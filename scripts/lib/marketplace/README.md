@@ -16,11 +16,11 @@ an unpicking exercise.
 
 ## What the scope decides, in one paragraph
 
-Every member is graded **at its own declared tier and its own Standard pin**, exactly as it would be
-graded alone, and the collection is red if any member fails **its own** claim (self-consistency
-worst-member). No collection-level tier expectation is invented for anybody, and there is no threshold to
-tune. Two failures both wear the word "unresolved" and only one of them is a red: a **broken catalogue
-entry** is a defect and reds, while a member **absent from this machine** is an environment gap, reported
+Every member is checked **with the core rules and the house rules it chose, at its own Standard pin**, exactly
+as it would be checked alone, and the collection fails if any member fails **its own** check (self-consistency
+worst-member). No collection-level expectation is invented for anybody, and there is no threshold to
+tune. Two failures both wear the word "unresolved" and only one of them fails the collection: a **broken catalogue
+entry** is a defect and does, while a member **absent from this machine** is an environment gap, reported
 `not-graded`, with the coverage count carried unconditionally on the verdict line.
 
 ## Inventory

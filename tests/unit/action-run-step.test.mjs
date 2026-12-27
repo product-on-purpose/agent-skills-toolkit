@@ -109,17 +109,17 @@ function runGateStep({ failOnError, sarif, annotations = "false", advisory = "tr
 
   const outputs = parseGithubOutput(readFileSync(githubOutput, "utf8"));
 
-  // action.yml's gate step writes tier/errors/warnings to GITHUB_OUTPUT unconditionally, before any
+  // action.yml's gate step writes result/errors/warnings to GITHUB_OUTPUT unconditionally, before any
   // conditional branch (see the "Run the gate" step, the `gha-action-outputs.mjs` line runs before any
-  // `if`) - so outputs.tier is ALWAYS set once the shell script itself ran to completion, whether the
+  // `if`) - so outputs.result is ALWAYS set once the shell script itself ran to completion, whether the
   // gate passed or genuinely failed. If it is undefined here, the script died before reaching that
   // line: a shell/environment problem, not a grading disagreement, and the plain `expected 'none', got
   // undefined` an assertion would otherwise produce sends a reader chasing the wrong bug entirely (this
   // is exactly how the original defect was first misdiagnosed). Fail here instead, with the evidence.
-  if (outputs.tier === undefined) {
+  if (outputs.result === undefined) {
     cleanup({ workDir, runnerTemp });
     throw new Error(
-      "gate step produced no parseable GITHUB_OUTPUT (outputs.tier is undefined): the shell script " +
+      "gate step produced no parseable GITHUB_OUTPUT (outputs.result is undefined): the shell script " +
         "itself failed before it could reach node, not a grading disagreement.\n" +
         `  bash used: ${BASH}\n` +
         `  exit status: ${status}\n` +
@@ -145,10 +145,11 @@ for (const failOnError of ["true", "false"]) {
       try {
         const { status, outputs } = result;
 
-        // tier/errors/warnings must always be set, regardless of fail-on-error or sarif - the bridge
+        // result/errors/warnings must always be set, regardless of fail-on-error or sarif - the bridge
         // ran and the fixture really does fail the gate.
         assert.equal(outputs.result, "fail", "the output a workflow should branch on");
-        assert.equal(outputs.tier, "none", "the bad-plugin-json fixture earns no tier");
+        assert.equal(outputs.result, "fail", "the bad-plugin-json fixture breaks a core rule");
+        assert.equal("tier" in outputs, false, "the retired output is not written");
         assert.ok(Number(outputs.errors) >= 1, "errors output must reflect the real gate failure");
 
         if (failOnError === "true") {
@@ -253,6 +254,7 @@ function buildAmbiguousExitCodeActionPath() {
 const argv = process.argv.slice(2);
 if (argv.includes("--json")) {
   const report = {
+    schemaVersion: 2,
     findings: [],
     errorCount: 1,
     warnCount: 0,
@@ -263,7 +265,6 @@ if (argv.includes("--json")) {
     exitCode: 1,
     result: "fail",
     config: {},
-    tierReport: { tier: "none", satisfies: [], blocked: {}, declaredTier: null },
     // ADR 0063: the outputs bridge also fail-closes on a missing/mismatched advisoryLayer. The stub
     // mirrors the real buildJsonReport shape here too, same reasoning as operatorErrorCount above.
     advisoryLayer: "on",
@@ -303,7 +304,7 @@ test("THE FINDING: SARIF exits 1 without producing valid JSON (coincidentally ma
     );
     // The JSON gate side is unaffected: the bridge still ran against a real, valid, schema-complete
     // report (errorCount: 1), proving the failure is specifically about the SARIF artifact.
-    assert.equal(outputs.tier, "none");
+    assert.equal(outputs.result, "fail");
     assert.equal(outputs.errors, "1");
   } finally {
     cleanup(result);

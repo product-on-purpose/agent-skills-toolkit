@@ -56,7 +56,6 @@ test("renderStepSummary on a FAILING report headlines the fail verdict and repor
 // aside as informational; it now gets the result any plugin gets.
 test("renderStepSummary on a plugin that declares a tier states the plain result and nothing about a next tier", () => {
   const report = gateReport(WARNING_FIXTURE);
-  assert.deepEqual(report.tierReport.blocked, {});
   const md = renderStepSummary(report);
   assert.match(md, /^\*\*Pass: 13 core rules\. 22 house rules not run\.\*\*$/m);
   assert.doesNotMatch(md, /next tier|### Blocking|declared tier/);
@@ -81,7 +80,7 @@ test("renderStepSummary counts and lists a tiered plugin's Gold errors like any 
 
 test("renderStepSummary reports an operator error in the headline without affecting the verdict wording", () => {
   const report = {
-    tierReport: { tier: "advanced", blocked: {} },
+    schemaVersion: 2,
     errorCount: 0,
     warnCount: 0,
     operatorErrorCount: 1,
@@ -122,7 +121,7 @@ test("renderStepSummary caps the top-findings list and states how many requireme
     findings.push({ reqId: `U${i}`, severity: "warn", effectiveSeverity: "warn", message: `finding ${i}`, suppressed: false });
   }
   const report = {
-    tierReport: { tier: "convergent", blocked: {} },
+    schemaVersion: 2,
     errorCount: 0,
     warnCount: 5,
     operatorErrorCount: 0,
@@ -150,7 +149,7 @@ function findingsOf(n) {
   return findings;
 }
 function reportWith(findings) {
-  return { tierReport: { tier: "convergent", blocked: {} }, errorCount: 0, warnCount: findings.length, operatorErrorCount: 0, exitCode: 0, result: "pass", verdict: "Pass.", findings, advisoryLayer: "on", advisoryFindings: [] };
+  return { schemaVersion: 2, errorCount: 0, warnCount: findings.length, operatorErrorCount: 0, exitCode: 0, result: "pass", verdict: "Pass.", findings, advisoryLayer: "on", advisoryFindings: [] };
 }
 
 test("renderStepSummary at cap-1 (4 groups, maxFindings 5) shows everything with no omission line", () => {
@@ -178,7 +177,7 @@ test("renderStepSummary at cap+1 (6 groups, maxFindings 5) shows the cap and a s
 
 test("renderStepSummary with no findings says so explicitly rather than printing an empty section", () => {
   const report = {
-    tierReport: { tier: "advanced", blocked: {} },
+    schemaVersion: 2,
     errorCount: 0,
     warnCount: 0,
     operatorErrorCount: 0,
@@ -197,18 +196,18 @@ test("renderStepSummary with no findings says so explicitly rather than printing
 
 test("validateReport accepts a fully valid report", () => {
   assert.deepEqual(
-    validateReport({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", verdict: "Pass.", operatorErrorCount: 0, findings: [], advisoryLayer: "on", advisoryFindings: [] }),
+    validateReport({ schemaVersion: 2, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", verdict: "Pass.", operatorErrorCount: 0, findings: [], advisoryLayer: "on", advisoryFindings: [] }),
     []
   );
 });
 
 test("validateReport rejects a report with no findings array, naming the field", () => {
-  const problems = validateReport({ tierReport: { tier: "advanced" }, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0 });
+  const problems = validateReport({ schemaVersion: 2, errorCount: 0, warnCount: 0, exitCode: 0, result: "pass", operatorErrorCount: 0 });
   assert.ok(problems.some((p) => p.includes("findings")), "must name the missing findings field");
 });
 
 test("renderStepSummary throws (does not render a quiet summary) when the report fails schema validation", () => {
-  assert.throws(() => renderStepSummary({ errorCount: 0 }), /tierReport\.tier/);
+  assert.throws(() => renderStepSummary({ errorCount: 0 }), /schemaVersion/);
 });
 
 // --- CLI: GITHUB_STEP_SUMMARY handling ---
@@ -278,7 +277,7 @@ test("CLI gha-step-summary.mjs renders an operator-error report (exit 2 from che
   const dir = mkdtempSync(path.join(tmpdir(), "askit-step-summary-operator-"));
   try {
     const report = {
-      tierReport: { tier: "none", blocked: {} },
+      schemaVersion: 2,
       errorCount: 0,
       warnCount: 0,
       operatorErrorCount: 1,
@@ -333,7 +332,7 @@ test("CLI gha-step-summary.mjs exits 1 naming the missing fields on a schema-inc
       assert.fail("must exit non-zero on a schema-incomplete report");
     } catch (e) {
       assert.equal(e.status, 1);
-      assert.match(String(e.stderr), /tierReport\.tier/);
+      assert.match(String(e.stderr), /schemaVersion/);
       assert.match(String(e.stderr), /findings/);
     }
   } finally {

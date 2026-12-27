@@ -1,0 +1,346 @@
+{
+  "schemaVersion": 1,
+  "scope": "component",
+  "target": ".",
+  "findings": [
+    {
+      "check": "name-matches-dir",
+      "severity": "error",
+      "message": "frontmatter name \"lone-skill\" must equal the directory name \".\" (Standard sec 3.1).",
+      "file": "SKILL.md",
+      "reqId": "U4",
+      "migration": null,
+      "line": null,
+      "key": null,
+      "provenance": "vendor-cited",
+      "effectiveSeverity": "warn",
+      "downgradedFrom": "error",
+      "suppressed": false,
+      "suppressionReason": null,
+      "clampNotice": null,
+      "configReduced": true,
+      "trustNotice": null,
+      "trust": null,
+      "migrationNotice": null,
+      "ceiling": null
+    }
+  ],
+  "byRule": {
+    "U4": [
+      {
+        "check": "name-matches-dir",
+        "severity": "error",
+        "message": "frontmatter name \"lone-skill\" must equal the directory name \".\" (Standard sec 3.1).",
+        "file": "SKILL.md",
+        "reqId": "U4",
+        "migration": null,
+        "line": null,
+        "key": null,
+        "provenance": "vendor-cited",
+        "effectiveSeverity": "warn",
+        "downgradedFrom": "error",
+        "suppressed": false,
+        "suppressionReason": null,
+        "clampNotice": null,
+        "configReduced": true,
+        "trustNotice": null,
+        "trust": null,
+        "migrationNotice": null,
+        "ceiling": null
+      }
+    ]
+  },
+  "summary": {
+    "errors": 0,
+    "warns": 1
+  },
+  "advisoryLayer": "on",
+  "advisoryFindings": [],
+  "health": {
+    "categories": {
+      "substance": {
+        "state": "off-by-profile",
+        "reason": "house-provenance signal off under this profile",
+        "componentCount": 1
+      },
+      "budget": {
+        "state": "scored",
+        "componentCount": 1,
+        "measurement": {
+          "skillsOverBudgetLines": 0,
+          "agentsOverPreloadCap": 0,
+          "flaggedCount": 0,
+          "score": 100
+        },
+        "calibration": "uncalibrated"
+      },
+      "portability": {
+        "state": "scored",
+        "componentCount": 1,
+        "measurement": {
+          "flaggedCount": 0,
+          "score": 100
+        },
+        "calibration": "uncalibrated"
+      },
+      "security": {
+        "state": "scored",
+        "componentCount": 1,
+        "measurement": {
+          "scannedFileCount": 1,
+          "flaggedFileCount": 0,
+          "score": 100
+        },
+        "calibration": "uncalibrated"
+      },
+      "currency": {
+        "state": "off-by-profile",
+        "reason": "house-provenance signal off under this profile",
+        "componentCount": 1
+      }
+    }
+  },
+  "run": {
+    "startedAt": "2026-12-26T21:14:59.925Z",
+    "durationMs": 11,
+    "toolkitVersion": "1.24.0",
+    "nodeVersion": "v22.23.5",
+    "invocation": {
+      "target": ".",
+      "profile": "plain-plugin",
+      "mode": "local",
+      "noAdvisory": false
+    }
+  },
+  "checks": [
+    {
+      "reqId": "U1",
+      "id": "library-json",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "U2",
+      "id": "anatomy",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "U3",
+      "id": "frontmatter-valid",
+      "tier": "universal",
+      "outcome": "pass"
+    },
+    {
+      "reqId": "U4",
+      "id": "name-matches-dir",
+      "tier": "universal",
+      "outcome": "warn"
+    },
+    {
+      "reqId": "U5",
+      "id": "description-score",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "U6",
+      "id": "reference-links",
+      "tier": "universal",
+      "outcome": "pass"
+    },
+    {
+      "reqId": "U7",
+      "id": "instruction-budget",
+      "tier": "universal",
+      "outcome": "pass"
+    },
+    {
+      "reqId": "U8",
+      "id": "manifest-drift",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "S1",
+      "id": "agent-targets",
+      "tier": "convergent",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "S2",
+      "id": "prefix",
+      "tier": "convergent",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "S3",
+      "id": "components-index",
+      "tier": "convergent",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "S8",
+      "id": "components-mirror",
+      "tier": "convergent",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "S4",
+      "id": "chain-contract",
+      "tier": "convergent",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "S7",
+      "id": "command-contract",
+      "tier": "convergent",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "S5",
+      "id": "workflow-skills",
+      "tier": "convergent",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "S6",
+      "id": "per-target-presence",
+      "tier": "convergent",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "U9",
+      "id": "version-match",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "U12",
+      "id": "mermaid-valid",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "U11",
+      "id": "mcp-valid",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "U13",
+      "id": "skill-registration",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "U14",
+      "id": "agent-restricted-fields",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "U15",
+      "id": "agents-dir-registerable",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "U16",
+      "id": "metadata-placement",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "U17",
+      "id": "catalogue-manifest-shape",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "U18",
+      "id": "command-size-cap",
+      "tier": "universal",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "G3",
+      "id": "library-regression",
+      "tier": "advanced",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "G6",
+      "id": "deprecation",
+      "tier": "advanced",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "G1",
+      "id": "hook-documentation",
+      "tier": "advanced",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "G2",
+      "id": "self-hosting",
+      "tier": "advanced",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "G5",
+      "id": "release-notes",
+      "tier": "advanced",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "G4",
+      "id": "index-drift",
+      "tier": "advanced",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "G7",
+      "id": "docs-frontmatter",
+      "tier": "advanced",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "G8",
+      "id": "folder-readme",
+      "tier": "advanced",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "G9",
+      "id": "source-doc",
+      "tier": "advanced",
+      "outcome": "not-run"
+    },
+    {
+      "reqId": "G10",
+      "id": "docs-presence",
+      "tier": "advanced",
+      "outcome": "not-run"
+    }
+  ],
+  "components": [
+    {
+      "name": ".",
+      "type": "skill",
+      "description": "Converts a list of tasks into a prioritized plan. Use when the user asks to order, rank, or sequence work items by priority.",
+      "sizeBytes": 228,
+      "instructionBudget": {
+        "lines": 2,
+        "max": 500,
+        "overBudget": false
+      },
+      "emissionTargets": null
+    }
+  ],
+  "blockedFindings": [],
+  "profile": "plain-plugin",
+  "mode": "local",
+  "result": "pass",
+  "verdict": "Pass with warnings: 4 core rules for a single skill. 1 house rule not run. No Standard edition claimed."
+}

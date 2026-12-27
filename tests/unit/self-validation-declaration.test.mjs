@@ -169,7 +169,9 @@ test("G4 caps the EXACT legacy rendering at warn until 0.14, and lifts at 0.14",
   // verdict - which is precisely why the v1.12.0 attempt was reverted.
   withPlugin((dir) => writeLib(dir), (dir) => {
     const ctx = loadPlugin(dir);
-    writeFileSync(path.join(dir, "INDEX.md"), renderLegacyIndex(ctx));
+    // As a version before v1.13.0 wrote it for this library.json, which declares a tier. The generator writes
+    // no level any more, so the old words are put in by hand.
+    writeFileSync(path.join(dir, "INDEX.md"), renderLegacyIndex(ctx).replace(/^(?=.*Self-validating: )/m, "**Tier:** Bronze (universal). "));
     const [f] = indexDrift(loadPlugin(dir));
     assert.ok(f, "the legacy rendering is still drift");
     assert.equal(f.reqId, "G4");

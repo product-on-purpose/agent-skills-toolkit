@@ -13,7 +13,6 @@ import {
   formatGithubAnnotations,
   hintsFor,
 } from "../../scripts/check.mjs";
-import { computeTierReport } from "../../scripts/tier-report.mjs";
 import { loadConfig, CONFIG_FILENAME, configFrom, ORIGIN, withGraderOptions } from "../../scripts/lib/config.mjs";
 import { isOperatorFinding } from "../../scripts/lib/findings.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
@@ -132,10 +131,6 @@ function runGateWarnCountWithoutConfig(dir) {
   return withMinimalPlugin((clean) => runGate(clean).warnCount);
 }
 
-test("F-011: the tier block that report format 1 still carries names no tier and blocks nothing", () => {
-  assert.deepEqual(computeTierReport(), { tier: "none", satisfies: [], blocked: {}, declaredTier: null, declaredTierValid: true });
-});
-
 test("F-011: the operator block prints first, in its own vocabulary, and the finding sections exclude it", () => {
   withMinimalPlugin((dir) => {
     writeFileSync(path.join(dir, CONFIG_FILENAME), BROKEN_JSON);
@@ -184,7 +179,7 @@ test("F-011: --json keeps stdout one document and keeps the operator finding in 
     assert.equal(doc.exitCode, 2, "the document's own exit code must equal the process's");
     assert.equal(doc.errorCount, 0);
     assert.equal(doc.operatorErrorCount, 1);
-    assert.equal(doc.tierReport.tier, "none");
+    assert.equal(doc.result, "could-not-run");
     assert.ok(doc.findings.some((f) => f.operator === true), "the finding is partitioned, never dropped");
     assert.match(out.stderr, /YOUR GRADER CONFIGURATION/, "and it is still said out loud, on stderr");
   });
@@ -245,7 +240,7 @@ test("F-011: evaluate.mjs returns the SAME exit code as check.mjs for the same d
     const broken = { check: runCliScript("scripts/check.mjs", [dir]).code, evaluate: runCliScript("scripts/evaluate.mjs", [dir]).code };
     // Two CLIs describing one directory in contradictory terms is the defect ADR 0036 / F-032 exists to
     // prevent. Leaving the operator finding in evaluate's gate filter produced it outright: evaluate
-    // printed "Tier: universal" (its tier comes through the fixed computeTierReport) beside exit 1, with
+    // printed "Tier: universal" (its tier came from another function, already fixed) beside exit 1, with
     // no universal conformance error in its own list to justify that exit.
     assert.deepEqual(broken, { check: 2, evaluate: 2 }, "a broken rubric is an operator error in BOTH");
   });
@@ -268,15 +263,14 @@ test("F-011: the release report's own gateExit agrees with the process exit", ()
     writeFileSync(path.join(dir, CONFIG_FILENAME), BROKEN_JSON);
     const proc = runCliScript("scripts/evaluate.mjs", [dir, "--report=release", "--format=json"]);
     const doc = JSON.parse(proc.stdout);
-    // Delete the exit-2 override in scripts/lib/release-report.mjs and this is 1 while `proc.code` is 2:
+    // Count the exit code a second time in scripts/lib/release-report.mjs and this is 1 while `proc.code` is 2:
     // the release card read "Gate exit code | 1 (fails)" in the same document whose masthead chip, KPI
     // and metadata table all read 2 (measured on this fixture, md and html).
     assert.equal(doc.release.gateExit, 2, "release.gateExit is the number the release card prints");
     assert.equal(proc.code, 2, "and the process exit it claims to be");
-    // CONTROLS, not guards: neither moves on the reversion this test names. The tier block is the
-    // same for every plugin, and this fixture is no-go on its missing release notes
-    // alone. They are here so a future change that DID move them is caught beside the number above.
-    assert.equal(doc.tier, "none", "control: the report names no tier");
+    assert.equal(doc.exitCode, 2, "and the document's own exit code");
+    // A CONTROL, not a guard: it does not move on the reversion this test names, because this fixture is no-go on
+    // its missing release notes alone. It is here so a future change that DID move it is caught beside the number above.
     assert.equal(doc.release.goNoGo, "no-go", "control: the verdict a reader sees beside the exit code");
 
     // The rendered surfaces, because gateExit is a number a reader only ever meets through them.
@@ -304,7 +298,7 @@ test("F-011: the Action's own pipeline survives a broken rubric and reports it a
     writeFileSync(reportFile, gate.stdout, "utf8");
 
     // The bridge validates fail-closed and USED to reject exit 2 outright ("exitCode: expected 0 or 1,
-    // got 2"). Under action.yml that line runs with `set -e`, so the step died there, leaving tier,
+    // got 2"). Under action.yml that line runs with `set -e`, so the step died there, leaving result,
     // errors, warnings and sarif-path unset for the rest of the job and printing a message that reads
     // as a toolkit bug rather than "your askit.config.json does not parse".
     const bridge = runCliScript("scripts/gha-action-outputs.mjs", [reportFile]);
@@ -312,7 +306,7 @@ test("F-011: the Action's own pipeline survives a broken rubric and reports it a
     const lines = bridge.stdout.trim().split("\n");
     // advisory-count=1: ADV4 (W6) fires on golden/minimal-skill's own deliberately short skill body - a
     // real substance signal, orthogonal to the operator-error path this test is actually about.
-    assert.deepEqual(lines, ["result=could-not-run", "tier=none", "errors=6", "warnings=1", "operator-errors=1", "advisory-count=1"]);
+    assert.deepEqual(lines, ["result=could-not-run", "errors=6", "warnings=1", "operator-errors=1", "advisory-count=1"]);
     // The six are the house errors that the fixture's declared tier used to hold back.
 
     // As action.yml runs it, on the core rules: `errors=0` is true and `operator-errors=1` is what stops it
@@ -320,7 +314,7 @@ test("F-011: the Action's own pipeline survives a broken rubric and reports it a
     // falsehood this effort removed, in the one place a machine reads it.
     writeFileSync(reportFile, runCliScript("scripts/check.mjs", [dir, "--json"]).stdout, "utf8");
     const core = runCliScript("scripts/gha-action-outputs.mjs", [reportFile]).stdout.trim().split("\n");
-    assert.deepEqual(core, ["result=could-not-run", "tier=none", "errors=0", "warnings=0", "operator-errors=1", "advisory-count=0"]);
+    assert.deepEqual(core, ["result=could-not-run", "errors=0", "warnings=0", "operator-errors=1", "advisory-count=0"]);
     const sarif = runCliScript("scripts/check.mjs", [dir, "--sarif", "--profile", "house"]);
     assert.equal(sarif.code, 2, "both check.mjs invocations compute the identical runGate exit code");
     const sarifFile = path.join(dir, "gate.sarif");

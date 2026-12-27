@@ -3,7 +3,7 @@
 //               artifact in the tree that nothing compared against its source
 // what-it-does: re-derives manifest.generated.json from library.json plus on-disk component frontmatter
 //               using the shipped generator, and requires the committed file to equal it. Reports the
-//               four spine fields (name, version, tier, standard) against library.json DIRECTLY first,
+//               three spine fields (name, version, standard) against library.json DIRECTLY first,
 //               because those are the ones a release reads, then the first line where the committed
 //               file and the re-derived one diverge.
 // why:          measured on main at 3ee7170 on 2026-09-19. Setting manifest.generated.json's `version`
@@ -72,7 +72,7 @@ export const RESOLVED_MANIFEST = "manifest.generated.json";
  * library.json rather than only through the generator, so the measured hole is closed by a comparison
  * a reader can verify by eye against two files, with no generator in the path.
  */
-export const SPINE_FIELDS = ["name", "version", "tier", "standard"];
+export const SPINE_FIELDS = ["name", "version", "standard"];
 
 /**
  * This repository is stored CRLF; the generator emits LF. Measured 2026-09-19 at 3ee7170: the committed
@@ -112,7 +112,7 @@ function lineLabel(lines, i) {
 /**
  * Spine fields of the committed manifest that disagree with library.json. Pure over two parsed objects
  * so a test can drive it without a tree. A field MISSING from the manifest is a disagreement, not a
- * skip: the generator always emits all four (it writes null when library.json has no value), so an
+ * skip: the generator always emits all three (it writes null when library.json has no value), so an
  * absent key means the file was hand-edited.
  */
 export function spineDisagreements(manifest, library) {

@@ -130,7 +130,7 @@ function fingerprintFinding(f) {
 function buildRules() {
   return CHECKS.map((m) => {
     const reqId = m.meta.reqId;
-    const why = metaFor(reqId, { noTier: true }).why;
+    const why = metaFor(reqId).why;
     return {
       id: reqId,
       name: m.meta.id,

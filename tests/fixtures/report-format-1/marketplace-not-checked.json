@@ -1,0 +1,88 @@
+{
+  "scope": "marketplace",
+  "target": "/repos/cat-not-checked",
+  "catalogue": {
+    "name": "cat-not-checked",
+    "version": "1.0.0",
+    "owner": "o",
+    "entryCount": 1
+  },
+  "verdict": "unknown",
+  "coverage": {
+    "graded": 0,
+    "total": 1,
+    "notGraded": 1,
+    "unresolvable": 0
+  },
+  "members": [
+    {
+      "name": "gone",
+      "index": 0,
+      "status": "not-graded",
+      "dir": null,
+      "relDir": null,
+      "reason": "no local checkout found for this member (looked in: gone); the entry is well-formed, so this is a gap in this machine, not in the catalogue.",
+      "sourceKind": "url",
+      "pinSha": null,
+      "entryVersion": null,
+      "gradedSha": null,
+      "renames": [],
+      "identityConfirmed": null,
+      "entry": {
+        "index": 0,
+        "name": "gone",
+        "declaredVersion": null,
+        "description": null,
+        "renames": [],
+        "source": {
+          "kind": "url",
+          "url": "https://example.com/gone.git",
+          "sha": null,
+          "reason": null
+        },
+        "pinSha": null,
+        "raw": {
+          "name": "gone",
+          "source": {
+            "source": "url",
+            "url": "https://example.com/gone.git"
+          }
+        }
+      },
+      "library": null,
+      "declaredTier": null,
+      "earnedTier": null,
+      "standardPin": null,
+      "errors": 0,
+      "warns": 0,
+      "standardDebt": 0,
+      "exitCode": 0,
+      "failsOwnClaim": false,
+      "skills": [],
+      "subagents": [],
+      "agentDocs": [],
+      "skillNames": [],
+      "commandNames": [],
+      "gradingError": null,
+      "diverged": false,
+      "advisoryLayer": null,
+      "advisoryFindings": null,
+      "health": null
+    }
+  ],
+  "findings": [],
+  "summary": {
+    "errors": 0,
+    "warns": 0,
+    "failingMembers": [],
+    "tierDistribution": {}
+  },
+  "searchRoots": [
+    "/repos"
+  ],
+  "advisory": {
+    "triggerSurface": [],
+    "commandSkillDivergence": [],
+    "contentLineage": []
+  }
+}

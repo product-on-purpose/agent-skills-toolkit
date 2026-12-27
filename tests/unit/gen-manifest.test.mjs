@@ -7,6 +7,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 
 import { tmpdir } from "node:os";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { renderManifest, renderClaudeNativeManifest, renderCodexNativeManifest, fieldLosses, NATIVE_LIB_KEY_MAP } from "../../scripts/generators/gen-manifest.mjs";
+import { runGate } from "../../scripts/check.mjs";
+import { withPlugin } from "./_tierless-plugin.mjs";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -16,9 +18,29 @@ test("renderManifest projects library.json + skills into a resolved index", () =
   const ctx = loadPlugin(path.join(FIXTURES, "golden/minimal-skill"));
   const m = JSON.parse(renderManifest(ctx));
   assert.equal(m.name, "minimal-skill");
-  assert.equal(m.tier, "universal");
+  assert.ok(!("tier" in m), "library.json has a tier, and it is not copied (ADR 0067)");
   assert.ok(Array.isArray(m.skills));
   assert.equal(m.skills[0].name, "do-thing");
+});
+
+test("renderManifest writes no tier key, whatever library.json holds there", () => {
+  for (const tier of ["universal", "convergent", "advanced", "banana", null]) {
+    const obj = JSON.parse(renderManifest({ library: { data: { name: "x", version: "1.0.0", tier, standard: "0.17" } }, skills: [] }));
+    assert.deepEqual(Object.keys(obj), ["name", "version", "standard", "skills", "commands"], `tier ${JSON.stringify(tier)}`);
+  }
+});
+
+test("an older manifest.generated.json that names a tier fails no rule", () => {
+  // Every repository that generated this file before v2.0 holds the key until it generates the file again.
+  const run = (change) => withPlugin({ change }, (dir) => {
+    const r = runGate(dir, undefined, { profile: "house" });
+    return [r.exitCode, r.errorCount, r.warnCount, r.findings.map((f) => f.message)];
+  });
+  const made = withPlugin({}, (dir) => JSON.parse(readFileSync(path.join(dir, "manifest.generated.json"), "utf8")));
+  assert.ok(!("tier" in made), "the control: the new file has no tier");
+  const without = run({});
+  assert.equal(without[0], 0, "the control: the plugin passes all the rules");
+  assert.deepEqual(run({ "manifest.generated.json": JSON.stringify({ ...made, tier: "advanced" }, null, 2) + "\n" }), without);
 });
 
 const LIB_CTX = {

@@ -55,7 +55,7 @@ test("parseArgs recognizes --json, --sarif, --gha as independent booleans, defau
 
 // --- buildJsonReport: the pure function behind --json ---
 
-test("buildJsonReport serializes runGate's own return value plus the tier report - nothing more", () => {
+test("buildJsonReport serializes runGate's own return value in report format 2, and no tier", () => {
   const ctx = loadPlugin(SF);
   // ADV4 is a house signal, and the adv4Measurement assertion below needs it to have run.
   const r = runGate(SF, ctx, { profile: "house" });
@@ -65,15 +65,16 @@ test("buildJsonReport serializes runGate's own return value plus the tier report
   assert.equal(j.exitCode, r.exitCode);
   assert.deepEqual(j.findings, r.findings);
   assert.deepEqual(j.config, r.config);
-  assert.ok(j.tierReport, "must carry the tier report the CLI already computes");
-  assert.equal(typeof j.tierReport.tier, "string");
+  assert.equal(j.schemaVersion, 2);
+  assert.equal(j.result, r.result);
+  assert.equal("tierReport" in j, false, "format 1 said here that there is no tier");
   // The gate-only shape, deliberately NOT evaluate.mjs's report: byRule and dispositions are
   // evaluate-specific analysis the gate does not compute (already-settled reasoning, see the effort brief).
   assert.equal(j.byRule, undefined);
   assert.equal(j.dispositions, undefined);
   // W6 finding 8/5 regression: runGate() now also returns `adv4Measurement` (ADR 0063 sec 3) so a
   // caller computing health never reruns ADV4's own scan. It is raw internal measurement data, never a
-  // public report field (absent from schemas/report.v1.json), and `details.duplicatePairs` carries
+  // public report field (absent from schemas/report.v2.json), and `details.duplicatePairs` carries
   // full skill objects - O(n^2) in plugin size. Spreading `r` into this function's return value without
   // excluding it would leak that object into --json's public contract; on a large enough plugin
   // (tests/unit/cli-stdout-drain.test.mjs's 400-skill fixture) it balloons the document past 64MB and
@@ -101,7 +102,7 @@ test("CLI check.mjs --json emits ONLY parseable JSON on stdout (no human banner,
   let parsed;
   assert.doesNotThrow(() => { parsed = JSON.parse(stdout); }, `stdout must be nothing but JSON, got:\n${stdout}`);
   assert.ok(Array.isArray(parsed.findings));
-  assert.ok(parsed.tierReport);
+  assert.equal(parsed.schemaVersion, 2);
   assert.equal(code, parsed.exitCode, "the process exit code must equal the JSON's own exitCode");
 });
 

@@ -6,7 +6,7 @@
 //               (a command is a SKILL whose invocation is user-controlled, per ADR 0048 as amended - not a
 //               different kind of artifact); whether link resolution should apply to every markdown component
 //               the plugin ships is a different question with a different answer
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { statSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

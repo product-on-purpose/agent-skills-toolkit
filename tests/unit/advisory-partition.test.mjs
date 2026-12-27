@@ -12,14 +12,12 @@ import {
 import { resultOf } from "../../scripts/lib/run-result.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { gatingFindings } from "../../scripts/lib/resolve-config.mjs";
-import { evaluate, dispositions, buildConditional } from "../../scripts/evaluate.mjs";
+import { evaluate, dispositions } from "../../scripts/evaluate.mjs";
 import { releaseReport } from "../../scripts/lib/release-report.mjs";
-import { migrateReport } from "../../scripts/lib/migrate-report.mjs";
-import { evaluateMarketplace, marketplaceExitCode } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
+import { evaluateMarketplace } from "../../scripts/lib/marketplace/evaluate-marketplace.mjs";
 import { renderSarif } from "../../scripts/lib/sarif-render.mjs";
 import { renderMarkdown } from "../../scripts/lib/report-render.mjs";
 import { deriveResultModel } from "../../scripts/lib/result-render.mjs";
-import { CHECKS } from "../../scripts/lib/registry.mjs";
 import { runAdvisoryModules } from "../../scripts/lib/advisory-registry.mjs";
 
 // ADR 0063 sec 1 and "What was considered and refused": advisory findings are never placed in
@@ -56,8 +54,7 @@ import { runAdvisoryModules } from "../../scripts/lib/advisory-registry.mjs";
 //   Mutant 1 - scripts/evaluate.mjs baseReport(): `findings: [...findings, ...(advisory.advisoryFindings
 //   ?? [])]`. Run against this file (18 tests at the time): BEFORE 18/18 pass; AFTER 16/18 pass, 2 fail -
 //   "pipeline: an error-severity stub advisory finding changes NO evaluate()-derived verdict path" and
-//   "pipeline: releaseReport() and migrateReport() inherit evaluate()'s advisory fields and verdict,
-//   unaffected by the stub". The marketplace tests (17, 18) stayed green under THIS mutant, because
+//   "pipeline: releaseReport() inherits evaluate()'s advisory fields and verdict, unaffected by the stub". The marketplace tests (17, 18) stayed green under THIS mutant, because
 //   gradeMember() goes through runGate(), not evaluate() - proving the two pipelines are genuinely
 //   independent seams, not one guard covering both by accident.
 //
@@ -270,13 +267,13 @@ test("scripts/evaluate.mjs --help prints usage naming --no-advisory and --adviso
 
 // =====================================================================================================
 // W5a stage B: the EVALUATE.MJS-side pipelines. ADR 0063's Implementation sites names evaluate(),
-// evaluateComponent(), release-report.mjs's releaseReport(), migrate-report.mjs's migrateReport() and
+// evaluateComponent(), release-report.mjs's releaseReport() and
 // marketplace/evaluate-marketplace.mjs's gradeMember()/evaluateMarketplace() as verdict paths. None of
 // these take a runGate() result as input (Stage A's handoff flagged this as the stage B structural
 // limit) - each builds its own pipeline, so each needs its OWN injection seam. evaluate() and
 // evaluateComponent() both accept `advisoryModules` in their `opts` bag (threaded to the shared
-// computeAdvisoryLayer() in scripts/check.mjs); releaseReport()/migrateReport() forward `opts` straight
-// into evaluate() unchanged, so the same seam reaches them for free; evaluateMarketplace() forwards
+// computeAdvisoryLayer() in scripts/check.mjs); releaseReport() forwards `opts` straight
+// into evaluate() unchanged, so the same seam reaches it for free; evaluateMarketplace() forwards
 // `opts` into gradeMember(), which forwards it into runGate() exactly as a plugin graded alone would.
 // =====================================================================================================
 
@@ -327,15 +324,11 @@ test("pipeline GUARD CAN FAIL: merging evaluate()'s advisoryFindings into findin
   assert.notEqual(after.profileConformance, before.profileConformance);
 });
 
-test("pipeline: releaseReport() and migrateReport() inherit evaluate()'s advisory fields and verdict, unaffected by the stub", () => {
+test("pipeline: releaseReport() inherits evaluate()'s advisory fields and verdict, unaffected by the stub", () => {
   const relWithout = releaseReport(FIXTURE, { advisoryModules: [] });
   const relWith = releaseReport(FIXTURE, { advisoryModules: [PIPELINE_STUB] });
   assert.deepEqual(relWith.release, relWithout.release, "release.goNoGo/gateExit must be unchanged by the stub");
   assert.equal(relWith.advisoryFindings.length, 1, "releaseReport() still carries the advisory field through, inherited from evaluate()");
-
-  const migWithout = migrateReport(FIXTURE, { advisoryModules: [], targetTier: "advanced" });
-  const migWith = migrateReport(FIXTURE, { advisoryModules: [PIPELINE_STUB], targetTier: "advanced" });
-  assert.deepEqual(migWith.migration, migWithout.migration, "migration.stages/blockers must be unchanged by the stub");
 });
 
 // --- marketplace scope: gradeMember() runs the stub through the SAME runGate() a plugin graded alone
@@ -372,10 +365,8 @@ test("pipeline: marketplace scope - gradeMember() carries the stub's advisoryFin
     assert.equal(withStub.members[0].failsOwnClaim, without.members[0].failsOwnClaim);
     assert.equal(without.members[0].result, "pass");
     assert.equal(withStub.members[0].result, without.members[0].result);
-    // marketplaceExitCode(report) IS the collection's exit code (scripts/lib/marketplace/evaluate-
-    // marketplace.mjs) and is named explicitly in ADR 0063's Implementation sites; `verdict` equality
-    // above does not exercise the function itself.
-    assert.equal(marketplaceExitCode(withStub), marketplaceExitCode(without));
+    // What the command exits with. ADR 0063's Implementation sites name it, and equal sentences do not prove it.
+    assert.deepEqual([without.exitCode, withStub.exitCode], [0, 0]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -399,7 +390,7 @@ test("pipeline GUARD CAN FAIL: leaking a member's advisoryFindings into its own 
 
 // =====================================================================================================
 // FIX ROUND (adversarial review of feat/advisory-engine): the SARIF conformance path, component scope,
-// deriveModel()/renderMarkdown, and marketplaceExitCode (added above) had no partition coverage, each
+// deriveResultModel()/renderMarkdown, and the exit code of a marketplace (added above) had no partition coverage, each
 // named by ADR 0063's Implementation sites. Each gap was verified with a reverted production mutant
 // exactly like the ones this file's own header documents, run and reverted once per gap:
 //
@@ -486,11 +477,10 @@ test("component scope: an error-severity stub advisory finding changes NO evalua
   for (const f of withStub.findings) assert.equal(f.advisoryId, undefined, "no element of component-scope findings[] may carry advisoryId");
 });
 
-// --- deriveModel()/renderMarkdown: the Markdown/HTML rendering model built from an evaluate() report ---
+// --- deriveResultModel()/renderMarkdown: the Markdown/HTML rendering model built from an evaluate() report ---
 
 test("deriveResultModel()/renderMarkdown: the rendered rows and counts are unaffected by the stub (plugin scope)", () => {
-  const SPINE = CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.meta.tier }));
-  const opts = { library: JSON.parse(readFileSync(path.join(FIXTURE, "library.json"), "utf8")), spine: SPINE, conditional: buildConditional(FIXTURE), date: "2026-01-01", exitCode: 0, reportType: "conformance" };
+  const opts = { library: JSON.parse(readFileSync(path.join(FIXTURE, "library.json"), "utf8")), date: "2026-01-01", exitCode: 0, reportType: "conformance" };
   const without = evaluateWith(false);
   const withStub = evaluateWith(true);
   // Strip the one field the stub is SUPPOSED to change (a plain data pass-through with no verdict semantics), and

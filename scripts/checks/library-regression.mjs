@@ -1,7 +1,7 @@
 // what-it-is:   the library-regression check (G3)
 // what-it-does: asserts each chain edge and hook event carries at least one eval/regression case under evals/ (the deterministic regression signal)
 // why:          enforces the Standard requirement G3 deterministically, one module per reqId, so the gate stays model-free
-// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and tier-report.mjs
+// used-by:      registered in scripts/lib/registry.mjs; run by scripts/check.mjs and evaluate.mjs
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -91,10 +91,6 @@ const renderEdge = (caller, callee) => `${caller} -> ${callee}`;
  * case - the regression signal that a component changed and a consumer's eval dangles. Malformed
  * eval JSON is ALWAYS reported, independent of whether a contract or hooks exist, so eval hygiene
  * is never silently suppressed by an absent or emptied contract.
- *
- * Advanced tier: a plugin that declares universal or convergent sees these findings as a Gold
- * burndown item rather than a gate failure (the milestone-validity ceiling); a plugin that
- * declares advanced gates on them. (A missing or invalid declared tier is failed by U1 first.)
  */
 export function check(ctx) {
   const root = ctx.root;

@@ -1,7 +1,7 @@
 // what-it-is:   the check registry
 // what-it-does: imports every check module and exposes the ordered CHECKS array plus runAllChecks(ctx)
 // why:          one ordered registry is the single place a check is turned on, keeping the spine explicit and tier-grouped
-// used-by:      imported by scripts/check.mjs, tier-report.mjs, and the registry-sync test
+// used-by:      imported by scripts/check.mjs, scripts/evaluate.mjs, lib/run-result.mjs, and the registry-sync test
 import * as libraryJson from "../checks/library-json.mjs";
 import * as anatomy from "../checks/anatomy.mjs";
 import * as frontmatterValid from "../checks/frontmatter-valid.mjs";
@@ -38,7 +38,7 @@ import * as folderReadme from "../checks/folder-readme.mjs";
 import * as sourceDoc from "../checks/source-doc.mjs";
 import * as docsPresence from "../checks/docs-presence.mjs";
 import { withoutLevelNames } from "./suppressions.mjs";
-import { declaresNoTier } from "./tier.mjs";
+import { declaresNoTier } from "./retired-tier.mjs";
 
 /** Ordered checks. Each exports { meta:{id,tier,reqId}, check(ctx)->Finding[] }. */
 export const CHECKS = [
@@ -70,3 +70,10 @@ export const REQ_IDS = new Set(CHECKS.map((m) => m.meta.reqId).filter((r) => r !
 export function provenanceByReq() {
   return new Map(CHECKS.filter((m) => m.meta.reqId != null).map((m) => [m.meta.reqId, m.meta.provenance ?? "objective"]));
 }
+
+/**
+ * The two kinds of rule of ADR 0067: a rule with provenance "house" is a house rule, and every other rule is a
+ * core rule. Every place that sorts rules into the two kinds asks here, so they cannot disagree about one rule.
+ * @returns {"core"|"house"}
+ */
+export const ruleKind = (reqId, provenance = provenanceByReq()) => (provenance.get(reqId) === "house" ? "house" : "core");

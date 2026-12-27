@@ -7,12 +7,9 @@
 <style>
   :root{
     --bg:#eef1f6; --surface:#fff; --surface-2:#f6f8fb; --surface-3:#eef2f7;
-    --ink:#0f1726; --ink-soft:#3d4759; --ink-faint:#6b7688; --ink-ghost:#9aa3b2;
+    --ink:#0f1726; --ink-soft:#3d4759; --ink-faint:#6b7688;
     --line:#e1e6ee; --line-2:#d3dae5; --line-3:#c2cad8;
     --brand:#5c7cfa; --brand-deep:#3f57c9; --brand-wash:#eef2ff;
-    --bronze:#a97142; --bronze-bg:#f7efe6; --bronze-line:#e6d3bd;
-    --silver:#6b7a84; --silver-bg:#eef1f4; --silver-line:#d4dde2;
-    --gold:#b8901f; --gold-bg:#fbf4dc; --gold-line:#ecdca2;
     --pass:#18794e; --pass-bg:#e6f4ec; --pass-line:#bce0cb;
     --fail:#b42318; --fail-bg:#fbeae7; --fail-line:#f1c6bd;
     --warn:#8a5a00; --warn-bg:#fbf1d8; --warn-line:#ecd8a0;
@@ -28,7 +25,7 @@
   h1,h2,h3,h4{font-family:var(--sans);font-weight:600;letter-spacing:0;text-wrap:balance}
   p{text-wrap:pretty;margin:0 0 13px}
   ul,ol{margin:0 0 14px;padding-left:20px} li{margin:4px 0}
-  code,.mono{font-family:var(--mono);font-size:.86em;background:var(--surface-3);padding:1px 5px;border-radius:4px;color:#28324a;overflow-wrap:anywhere}
+  code{font-family:var(--mono);font-size:.86em;background:var(--surface-3);padding:1px 5px;border-radius:4px;color:#28324a;overflow-wrap:anywhere}
   .shell{display:grid;grid-template-columns:var(--rail) minmax(0,1fr)}
   .rail{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;background:var(--ink-panel);color:#c9d2e3;border-right:1px solid #0a0f1c;padding:24px 18px 30px}
   .rail .mark{display:flex;align-items:center;gap:10px;margin-bottom:22px}
@@ -61,30 +58,19 @@
   .kpi{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.13);border-radius:12px;padding:14px 16px}
   .kpi .k{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#8b96b3;font-weight:500}
   .kpi .v{font-size:26px;font-weight:750;color:#fff;line-height:1.05;margin-top:6px;letter-spacing:-.01em;white-space:nowrap}
+  .kpi .v.words{font-size:19px;white-space:normal}
   .kpi .v small{font-size:14px;font-weight:600;color:#9fa9c4}
   .kpi .n{font-size:11.5px;color:#9aa4bd;margin-top:3px}
   .kpi.accent-pass .v{color:#8ce6ad} .kpi.accent-fail .v{color:#ff9f93} .kpi.accent-warn .v{color:#f4cf7a}
   .verdictcard{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:20px 22px;display:flex;flex-direction:column;gap:14px}
   .lockup{display:flex;align-items:center;gap:16px}
   .seal{width:74px;height:74px;border-radius:14px;flex:none;display:grid;place-items:center;text-align:center;background:linear-gradient(160deg,#8e9ba6,#5d6c77);color:#fff}
-  .seal.bronze{background:linear-gradient(160deg,#c79a6b,#9a6634)} .seal.silver{background:linear-gradient(160deg,#9aa6ad,#69767f)} .seal.gold{background:linear-gradient(160deg,#e0bb55,#b8901f)}
-  .seal .tier{font-size:19px;font-weight:760;line-height:1;letter-spacing:-.01em}
+  .seal.pass{background:linear-gradient(160deg,#3a9a68,#1f6f47)} .seal.warn{background:linear-gradient(160deg,#d3a034,#96690f)} .seal.fail{background:linear-gradient(160deg,#c4574f,#8d2b25)}
+  .seal .word{font-size:15px;font-weight:760;line-height:1;letter-spacing:-.01em}
   .seal .tlbl{font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;margin-top:4px;opacity:.92;font-weight:600}
   .lockup .vtext .ve{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#9fb0ff;font-weight:600}
   .lockup .vtext .vg{font-size:22px;font-weight:700;color:#fff;line-height:1.12}
   .lockup .vtext .vsub{font-size:13px;color:#b9c2d8;margin-top:2px}
-  .climb{font-size:13px;color:#cdd5e6;background:rgba(184,144,31,.16);border:1px solid rgba(184,144,31,.4);border-radius:9px;padding:10px 12px;line-height:1.45}
-  .climb b{color:#f4d77a}
-  .meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:4px 0 0}
-  .meter{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);border-radius:12px;padding:14px 16px}
-  .meter .mtop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
-  .meter .mname{font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:8px;color:#dfe5f1}
-  .meter .dotc{width:9px;height:9px;border-radius:50%}
-  .meter .dotc.bronze{background:var(--bronze)} .meter .dotc.silver{background:var(--silver)} .meter .dotc.gold{background:var(--gold)}
-  .meter .mfrac{font-family:var(--mono);font-size:12.5px;font-weight:650;white-space:nowrap;color:#dfe5f1}
-  .track{height:9px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
-  .fill{height:100%;border-radius:999px}
-  .fill.bronze{background:var(--bronze)} .fill.silver{background:var(--silver)} .fill.gold{background:var(--gold)}
   .matrixzone{background:var(--surface);border-bottom:1px solid var(--line);padding:26px 0 30px}
   .matrixzone .barhead{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:4px}
   .matrixzone h2{font-size:17px;margin:0;font-weight:650}
@@ -93,13 +79,9 @@
   .mx-legend span{display:inline-flex;align-items:center;gap:6px}
   .swatch{width:11px;height:11px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.08)}
   .sw-pass{background:var(--pass)} .sw-fail{background:var(--fail)} .sw-warn{background:var(--warn)} .sw-na{background:var(--na)}
-  .mx-tier{margin-top:16px}
-  .mx-tier .th{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap}
-  .mx-tier .th .badge-tier{font-family:var(--mono);font-size:11px;font-weight:650;letter-spacing:.04em;padding:3px 9px;border-radius:6px;text-transform:uppercase}
-  .badge-tier.bronze{color:var(--bronze);background:var(--bronze-bg);border:1px solid var(--bronze-line)}
-  .badge-tier.silver{color:var(--silver);background:var(--silver-bg);border:1px solid var(--silver-line)}
-  .badge-tier.gold{color:var(--gold);background:var(--gold-bg);border:1px solid var(--gold-line)}
-  .mx-tier .th .tname{font-size:13.5px;font-weight:600} .mx-tier .th .tcount{font-family:var(--mono);font-size:12px;color:var(--ink-faint)}
+  .mx-group{margin-top:16px}
+  .mx-group .th{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap}
+  .mx-group .th .tname{font-size:13.5px;font-weight:600} .mx-group .th .tcount{font-family:var(--mono);font-size:12px;color:var(--ink-faint)}
   .mx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
   .cell{border-radius:9px;padding:9px 12px 9px 14px;border:1px solid var(--line-2);background:var(--surface-2);display:flex;flex-direction:column;gap:3px;text-decoration:none;color:inherit;position:relative}
   .cell::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:9px 0 0 9px}
@@ -110,16 +92,8 @@
   .cell.s-fail{background:var(--fail-bg);border-color:var(--fail-line)} .cell.s-fail::before{background:var(--fail)} .cell.s-fail .cst{background:var(--fail)}
   .cell.s-warn{background:var(--warn-bg);border-color:var(--warn-line)} .cell.s-warn::before{background:var(--warn)} .cell.s-warn .cst{background:var(--warn)}
   .cell.s-na{background:var(--na-bg);border-color:var(--na-line)} .cell.s-na::before{background:var(--na)} .cell.s-na .cst{background:var(--na)}
-  .idstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 22px}
-  .idstrip .ic{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:11px 14px}
-  .idstrip .ick{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);font-weight:500}
-  .idstrip .icv{font-size:14.5px;font-weight:600;margin-top:4px;overflow-wrap:anywhere}
   .aside{background:var(--brand-wash);border:1px solid #d6ddff;border-left:4px solid var(--brand);border-radius:0 10px 10px 0;padding:14px 18px;margin:0 0 20px}
   .aside h4{color:var(--brand-deep);margin:0 0 6px;font-size:13.5px} .aside p{margin:0;font-size:14px;color:var(--ink-soft)}
-  .guarantees{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:6px 0 4px}
-  .gtile{border:1px solid var(--line);border-radius:11px;padding:14px 16px;background:var(--surface)}
-  .gtile.bronze{border-top:3px solid var(--bronze)} .gtile.silver{border-top:3px solid var(--silver)} .gtile.gold{border-top:3px solid var(--gold)}
-  .gtile .gt{font-size:13.5px;font-weight:650} .gtile p{font-size:13px;color:var(--ink-soft);margin:8px 0 0}
   .tablecard{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
   table{width:100%;border-collapse:collapse;font-size:14px}
   thead th{text-align:left;padding:11px 14px;background:var(--surface-2);border-bottom:1px solid var(--line-2);font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);font-weight:600}
@@ -132,11 +106,6 @@
   .b-warn{color:var(--warn);background:var(--warn-bg);border-color:var(--warn-line)}
   .b-na{color:var(--na);background:var(--na-bg);border-color:var(--na-line)}
   .dot{width:7px;height:7px;border-radius:50%} .dot.pass{background:var(--pass)} .dot.fail{background:var(--fail)} .dot.warn{background:var(--warn)} .dot.na{background:var(--na)}
-  .tierbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:26px 0 12px;padding:13px 16px;border-radius:11px;border:1px solid var(--line-2)}
-  .tierbar.bronze{background:var(--bronze-bg);border-color:var(--bronze-line)} .tierbar.silver{background:var(--silver-bg);border-color:var(--silver-line)} .tierbar.gold{background:var(--gold-bg);border-color:var(--gold-line)}
-  .tierbar .ts{font-size:16px;font-weight:700}
-  .tierbar.bronze .ts{color:var(--bronze)} .tierbar.silver .ts{color:var(--silver)} .tierbar.gold .ts{color:var(--gold)}
-  .tierbar .tv{font-size:14px;color:var(--ink-soft)} .tierbar .tfrac{margin-left:auto;font-family:var(--mono);font-size:13px;font-weight:650;color:var(--ink-soft);white-space:nowrap}
   .ledger{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);margin-bottom:10px}
   .lrow{display:grid;grid-template-columns:200px 1fr;border-bottom:1px solid var(--line)} .lrow:last-child{border-bottom:0}
   .lrow .lst{padding:13px 14px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:var(--surface-2)}
@@ -148,18 +117,11 @@
   .why{margin-top:9px;font-size:13px;padding:9px 12px;border-left:3px solid var(--fail);background:var(--surface-2);border-radius:0 7px 7px 0;color:var(--ink-soft);line-height:1.55}
   .why.warn{border-left-color:var(--warn)}
   .why b{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);display:block;margin-bottom:2px;font-weight:600}
-  .worklist{counter-reset:wl;display:grid;gap:12px}
-  .wlitem{display:grid;grid-template-columns:40px 1fr auto;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:14px 16px}
-  .wlitem .ord{counter-increment:wl;font-family:var(--mono);font-weight:750;font-size:16px;color:var(--brand-deep);width:34px;height:34px;border-radius:8px;background:var(--brand-wash);display:grid;place-items:center}
-  .wlitem .ord::before{content:counter(wl)}
-  .wlitem .wmeta h4{margin:0 0 3px;font-size:14.5px} .wlitem .wmeta .wd{font-size:13px;color:var(--ink-soft);line-height:1.55}
-  .wlitem .wmeta .wid{font-family:var(--mono);font-size:11px;color:var(--fail);background:var(--fail-bg);border:1px solid var(--fail-line);padding:1px 6px;border-radius:5px;margin-right:6px}
-  .wlitem .eff{font-family:var(--mono);font-size:12px;color:var(--ink-soft);text-align:right;white-space:nowrap} .wlitem .eff small{display:block;font-size:10px;color:var(--ink-ghost);text-transform:uppercase;letter-spacing:.08em}
   .imp{border:1px solid var(--line-2);border-radius:13px;padding:18px 20px;margin:0 0 16px;background:var(--surface)}
   .imp .top{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:9px}
   .imp h4{font-size:15.5px;flex:1 1 auto;font-weight:650;margin:0}
   .imp .rtag{font-family:var(--mono);font-size:11px;font-weight:650;padding:2px 7px;border-radius:5px}
-  .imp .rtag.gold{color:var(--gold);background:var(--gold-bg);border:1px solid var(--gold-line)} .imp .rtag.warn{color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-line)}
+  .imp .rtag.warn{color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-line)}
   .pill{font-family:var(--mono);font-size:10px;letter-spacing:.03em;text-transform:uppercase;padding:2px 8px;border-radius:6px;border:1px solid var(--line-2);color:var(--ink-soft);background:var(--surface-2);white-space:nowrap}
   .pill.p-high{color:var(--fail);border-color:var(--fail-line);background:var(--fail-bg)} .pill.p-med{color:var(--warn);border-color:var(--warn-line);background:var(--warn-bg)}
   .imp .ifgrid{font-size:13.5px;color:var(--ink-soft);margin:2px 0 13px;line-height:1.6} .imp .ifgrid b{color:var(--ink);font-weight:650}
@@ -169,7 +131,7 @@
   .copy:hover{background:var(--brand);border-color:var(--brand);color:#fff} .copy.ok{background:var(--pass);border-color:var(--pass);color:#fff}
   .insight{display:grid;grid-template-columns:34px 1fr;gap:13px;padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:0 10px 10px 0;margin:0 0 12px;background:var(--surface)}
   .insight .ic{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--brand-deep);background:var(--brand-wash);border-radius:8px;width:32px;height:32px;display:grid;place-items:center}
-  .insight h4{margin:0 0 3px;font-size:14.5px} .insight p{margin:0;font-size:13.5px;color:var(--ink-soft)}
+  .insight p{margin:0;font-size:13.5px;color:var(--ink-soft)}
   .refs{font-size:13.5px;list-style:none;padding:0;margin:0}
   .refs li{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)} .refs li:last-child{border-bottom:0}
   .refs .tag{font-family:var(--mono);font-size:11px;color:var(--ink-faint)} .refs .ck{font-family:var(--mono);color:var(--brand-deep);overflow-wrap:anywhere}
@@ -177,15 +139,14 @@
   .meta-grid div{padding:9px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:14px}
   .meta-grid .mk{color:var(--ink-faint)} .meta-grid .mv{font-weight:600;font-family:var(--mono);font-size:12.5px;text-align:right;overflow-wrap:anywhere}
   .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:18px}
-  .legend{display:flex;flex-wrap:wrap;gap:9px 18px;margin:14px 0;font-size:13px;color:var(--ink-soft)} .legend span{display:inline-flex;align-items:center;gap:7px}
   .toolbar{position:fixed;top:14px;right:18px;z-index:20;display:flex;gap:8px}
   .toolbar button{font-family:var(--mono);font-size:12px;background:var(--surface);border:1px solid var(--line-3);border-radius:8px;padding:8px 13px;cursor:pointer;color:var(--ink-soft);box-shadow:0 2px 8px rgba(15,23,38,.12);font-weight:600}
   .toolbar button:hover{border-color:var(--brand);color:var(--brand-deep)}
   .footnote{color:var(--ink-faint);font-size:12.5px;padding:30px 0 60px;line-height:1.6}
   @media (max-width:1080px){.mh-grid{grid-template-columns:1fr}}
-  @media (max-width:900px){.shell{grid-template-columns:1fr}.rail{position:static;height:auto;overflow:visible;border-right:0;border-bottom:1px solid #0a0f1c;padding:18px 20px}.rail nav{columns:2;column-gap:14px}.wrap{padding:0 22px}.lrow{grid-template-columns:1fr}.lrow .lst{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}.wlitem{grid-template-columns:36px 1fr}.toolbar{top:auto;bottom:14px;right:14px}.tablecard{overflow-x:auto;-webkit-overflow-scrolling:touch}.tablecard table{min-width:560px}}
-  @media (max-width:600px){.rail nav{columns:1}.wrap{padding:0 16px}.kpis,.meters,.idstrip,.guarantees,.meta-grid{grid-template-columns:1fr}section{padding:30px 0 4px}.glossary table{min-width:0}}
-  @media print{.rail,.toolbar,.copy{display:none!important}.shell{grid-template-columns:1fr}body{background:#fff;font-size:10.5pt}.wrap{max-width:none;padding:0 8mm}.masthead,.matrixzone{-webkit-print-color-adjust:exact;print-color-adjust:exact}.masthead{background:var(--ink-panel)!important}.prompt{background:#0c1322!important}section{break-inside:avoid}.imp,.lrow,.ledger,.wlitem,.cell,.kpi,.meter,.gtile{break-inside:avoid}a{color:var(--ink)}}
+  @media (max-width:900px){.shell{grid-template-columns:1fr}.rail{position:static;height:auto;overflow:visible;border-right:0;border-bottom:1px solid #0a0f1c;padding:18px 20px}.rail nav{columns:2;column-gap:14px}.wrap{padding:0 22px}.lrow{grid-template-columns:1fr}.lrow .lst{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}.toolbar{top:auto;bottom:14px;right:14px}.tablecard{overflow-x:auto;-webkit-overflow-scrolling:touch}.tablecard table{min-width:560px}}
+  @media (max-width:600px){.rail nav{columns:1}.wrap{padding:0 16px}.kpis,.meta-grid{grid-template-columns:1fr}section{padding:30px 0 4px}.glossary table{min-width:0}}
+  @media print{.rail,.toolbar,.copy{display:none!important}.shell{grid-template-columns:1fr}body{background:#fff;font-size:10.5pt}.wrap{max-width:none;padding:0 8mm}.masthead,.matrixzone{-webkit-print-color-adjust:exact;print-color-adjust:exact}.masthead{background:var(--ink-panel)!important}.prompt{background:#0c1322!important}section{break-inside:avoid}.imp,.lrow,.ledger,.cell,.kpi{break-inside:avoid}a{color:var(--ink)}}
 </style>
 </head>
 <body>
@@ -212,15 +173,15 @@
 <span class="chip ">Exit 1</span></div>
     <div class="mh-grid">
       <div class="mh-id"><h1>example-catalogue</h1><div class="vv">catalogue version 3.4.0 &nbsp;/&nbsp; Example Org</div>
-      <p class="desc">Marketplace-scope evaluation. Every member is checked with the core rules and the house rules it chose, at its own Standard pin; the collection is red if any member fails, or if the catalogue itself is undeliverable.</p><div class="kpis">
-    <div class="kpi accent-fail"><div class="k">Collection verdict</div><div class="v">RED</div><div class="n">self-consistency worst-member</div></div>
+      <p class="desc">Marketplace-scope evaluation. Every member is checked with the core rules and the house rules it chose, at its own Standard pin; the collection fails if any member fails, or if the catalogue itself is undeliverable.</p><div class="kpis">
+    <div class="kpi accent-fail"><div class="k">Collection verdict</div><div class="v words">Fail</div><div class="n">self-consistency worst-member</div></div>
     <div class="kpi"><div class="k">Coverage</div><div class="v">3<small>/5</small></div><div class="n">members graded</div></div>
     <div class="kpi accent-fail"><div class="k">Members that fail</div><div class="v">1</div><div class="n">beta</div></div>
-    <div class="kpi accent-warn"><div class="k">Collection findings</div><div class="v">3</div><div class="n">2 error, 1 warn</div></div>
+    <div class="kpi accent-warn"><div class="k">Collection findings</div><div class="v">3</div><div class="n">1 error, 2 warn</div></div>
     <div class="kpi"><div class="k">Unresolvable entries</div><div class="v">1</div><div class="n">broken catalogue entries</div></div>
   </div></div>
       <div class="verdictcard">
-    <div class="lockup"><div class="seal "><div><div class="tier" style="font-size:15px">RED</div><div class="tlbl">collection</div></div></div>
+    <div class="lockup"><div class="seal fail"><div><div class="word">Fail</div><div class="tlbl">collection</div></div></div>
     <div class="vtext"><div class="ve">Verdict</div><div class="vg">At least one member fails, or the catalogue is broken</div>
     <div class="vsub">Graded 3 of 5 member(s); 1 not graded (absent locally or remote-only source); 1 unresolvable entry.</div></div></div></div>
     </div></div></header>
@@ -244,8 +205,8 @@
       <td><span class="badge b-fail">FAILS</span></td>
       <td>Fail</td>
       <td>1</td>
-      <td>128</td>
-      <td>121</td>
+      <td>1</td>
+      <td>1</td>
       <td>0.9.0</td>
       <td><code>2222222</code></td>
       <td><code>3333333</code></td>
@@ -284,13 +245,13 @@
       <td><code>-</code></td>
       <td>-</td>
     </tr></tbody></table></div>
-    <div class="aside" style="margin-top:14px"><h4>What the columns mean</h4><p><b>Standard debt</b> counts findings held below their severity by that member's own Standard pin, whether the check postdates the pin or a tightening has not reached it yet: green-by-an-old-pin, made visible. <b>Pin</b> is what the catalogue advertises; <b>Graded</b> is the checkout this run actually read. They are shown for every member, including the ones where they agree.</p></div></section>
-      <section id="s03"><div class="seclabel"><span class="num">03</span><h2 class="sec">Not graded, and why</h2></div><p class="lead">The difference between a broken artifact and an incomplete workstation.</p><div class="aside"><h4>Two failures wear the word "unresolved", and only one is a red</h4><p>An <b>unresolvable</b> entry is a defect in the catalogue: an installer following it receives nothing, so it reds the collection. A member <b>not graded</b> is a gap in this machine rather than in the artifact, and never reds.</p></div>
-       <ul class="refs"><li><span class="tag">NOT GRADED</span><span><span class="ck">delta</span> - no local checkout found for this member (looked in: delta); the entry is well-formed, so this is a gap in this machine, not in the catalogue</span></li><li><span class="tag">UNRESOLVABLE</span><span><span class="ck">epsilon</span> - local source &quot;./members/epsilon&quot; does not exist under /repos/example-catalogue; an installer following this entry gets nothing</span></li></ul></section>
-      <section id="s04"><div class="seclabel"><span class="num">04</span><h2 class="sec">Collection findings</h2></div><p class="lead">Defects that exist only between members; no member&#39;s own gate reports these.</p><div class="tablecard"><table><thead><tr><th style="width:90px">Severity</th><th style="width:260px">Class</th><th>Finding</th></tr></thead><tbody><tr><td><span class="badge b-fail">error</span></td><td><span class="ck">marketplace-entry-resolvability</span></td><td>catalogue entry &quot;epsilon&quot; does not resolve to a member: local source &quot;./members/epsilon&quot; does not exist</td></tr><tr><td><span class="badge b-fail">error</span></td><td><span class="ck">marketplace-skill-collision</span></td><td>2 members ship the skill directory &quot;review&quot; (alpha, beta); on any agent that does not namespace components by plugin they occupy one name in a shared pool, and which one wins is undefined</td></tr><tr><td><span class="badge b-warn">warn</span></td><td><span class="ck">marketplace-agent-restricted-fields</span></td><td>beta: agent &quot;runner&quot; declares `hooks`, which Claude Code does not support on a plugin-shipped agent</td></tr></tbody></table></div></section>
+    <div class="aside" style="margin-top:14px"><h4>What the columns mean</h4><p><b>Standard debt</b> counts findings held below their severity by that member's own Standard pin, whether the check postdates the pin or a tightening has not reached it yet: a pass that rests on an old pin, made visible. <b>Pin</b> is what the catalogue advertises; <b>Graded</b> is the checkout this run actually read. They are shown for every member, including the ones where they agree.</p></div></section>
+      <section id="s03"><div class="seclabel"><span class="num">03</span><h2 class="sec">Not graded, and why</h2></div><p class="lead">The difference between a broken artifact and an incomplete workstation.</p><div class="aside"><h4>Two failures wear the word "unresolved", and only one fails the collection</h4><p>An <b>unresolvable</b> entry is a defect in the catalogue: an installer following it receives nothing, so it fails the collection. A member <b>not graded</b> is a gap in this machine rather than in the artifact, and never fails it.</p></div>
+       <ul class="refs"><li><span class="tag">NOT GRADED</span><span><span class="ck">delta</span> - no local checkout found for this member (looked in: delta); the entry is well-formed, so this is a gap in this machine, not in the catalogue.</span></li><li><span class="tag">UNRESOLVABLE</span><span><span class="ck">epsilon</span> - local source &quot;./members/epsilon&quot; does not exist under /repos/example-catalogue; an installer following this entry gets nothing</span></li></ul></section>
+      <section id="s04"><div class="seclabel"><span class="num">04</span><h2 class="sec">Collection findings</h2></div><p class="lead">Defects that exist only between members; no member&#39;s own gate reports these.</p><div class="tablecard"><table><thead><tr><th style="width:90px">Severity</th><th style="width:260px">Class</th><th>Finding</th></tr></thead><tbody><tr><td><span class="badge b-fail">error</span></td><td><span class="ck">marketplace-entry-resolvability</span></td><td>catalogue entry &quot;epsilon&quot; does not resolve to a member: local source &quot;./members/epsilon&quot; does not exist under /repos/example-catalogue; an installer following this entry gets nothing</td></tr><tr><td><span class="badge b-warn">warn</span></td><td><span class="ck">marketplace-skill-collision</span></td><td>2 members ship the skill directory &quot;review&quot; (alpha, beta); a consumer who installs both cannot use the bare name - Claude Code 2.1.275 refuses it and requires the plugin-qualified name (measured 2026-09-17, ADR 0060). Resolution on Codex is unmeasured</td></tr><tr><td><span class="badge b-warn">warn</span></td><td><span class="ck">marketplace-agent-restricted-fields</span></td><td>beta: agent &quot;runner&quot; declares `hooks`, which Claude Code does not support on a plugin-shipped agent (&quot;For security reasons, plugin subagents don&#39;t support the hooks, mcpServers, or permissionMode frontmatter fields.&quot; - https://code.claude.com/docs/en/sub-agents (Choose the subagent scope; read 2026-10-23)). The author has configured something the runtime refuses. Supported fields: name, description, model, effort, maxTurns, autoCompactWindow, tools, disallowedTools, skills, memory, background, omitClaudeMd, isolation, color, experimental.cacheTtl.</td></tr></tbody></table></div></section>
       <section id="s05"><div class="seclabel"><span class="num">05</span><h2 class="sec">Advisory</h2></div><p class="lead">Deterministic, and structurally unable to move the verdict.</p><div class="aside"><h4>Advisory, and structurally unable to change the verdict</h4><p>These analyses are deterministic - they are string comparisons, not judgments - but they are not conformance facts, so they are namespaced away from the findings the verdict reads.</p></div>
     <ul class="refs">
-      <li><span class="tag">TRIGGER</span><span>Cross-member trigger-surface overlap: <span class="ck">alpha/review</span> / <span class="ck">beta/review</span> (0.812)</span></li>
+      <li><span class="tag">TRIGGER</span><span>Cross-member trigger-surface overlap: <span class="ck">alpha/review</span> / <span class="ck">beta/review</span> (1)</span></li>
       <li><span class="tag">SHAPE</span><span>Command-versus-skill divergence: <span class="ck">beta: ship</span></span></li>
       <li><span class="tag">LINEAGE</span><span>Content lineage between members: <span class="ck">alpha/review = beta/review</span></span></li>
     </ul></section>

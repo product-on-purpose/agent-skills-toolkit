@@ -12,13 +12,12 @@ import { existsSync, statSync } from "node:fs";
 import { loadPlugin } from "../load-plugin.mjs";
 import { listCommandFiles } from "../fs-utils.mjs";
 import { runGate, formatAdvisorySection } from "../../check.mjs";
-import { computeTierReport } from "../../tier-report.mjs";
 // W6 finding 5 (pre-merge adversarial review): ADR 0063 sec 1 says each catalogue member's
 // "advisory findings and health sit in that member's entry" - gradeMember() carried advisoryFindings
 // already but never health. Reuses the SAME computeHealth() every other scope calls, fed from this
 // member's own runGate() result (gate.advisoryFindings / gate.adv4Measurement), never recomputed.
 import { computeHealth } from "../health-score.mjs";
-import { repeatCommand, RESULT, resultWord, rulesSentence } from "../run-result.mjs";
+import { catalogueText, collectionResultOf, exitCodeOf, noKnownResult, repeatCommand, REPORT_SCHEMA_VERSION, RESULT, resultWord, rulesSentence, stoppedMembersNote } from "../run-result.mjs";
 import { shippedStandardEdition } from "../shipped-standard.mjs";
 import { finding, isOperatorFinding, SEVERITY } from "../findings.mjs";
 import { readMarketplaceManifest, looksLikeMarketplaceOfSkills, MANIFEST_REL } from "./manifest.mjs";
@@ -153,10 +152,6 @@ function gradeMember(resolution, opts) {
       advisoryLayer: gate.advisoryLayer,
       advisoryFindings: gate.advisoryFindings,
       health,
-      // ADR 0067: no member has a tier. The three fields stay for readers of report format 1.
-      declaredTier: null,
-      earnedTier: computeTierReport().tier,
-      noTier: true,
       ...(gate.tierRetirementNotice ? { tierRetirementNotice: gate.tierRetirementNotice } : {}),
       result: gate.result,
       rules: rulesSentence(gate.described),
@@ -172,7 +167,7 @@ function gradeMember(resolution, opts) {
       // Standard debt: findings held below their resolved severity by this member's pin - an introduction
       // (the check postdates the pin) or a tightening that has not reached it yet, which are one ceiling
       // since Standard 0.13 and so are counted together. ADR 0039
-      // requires it per member, because it is what makes "green by an old pin" visible rather than
+      // requires it per member, because it is what makes a pass that rests on an old pin visible rather than
       // flattering - the collection-level analogue of the trust calibration ADR 0036 shipped.
       standardDebt: live.filter((f) => f.ceiling != null).length,
       exitCode: gate.exitCode,
@@ -199,7 +194,8 @@ function gradeMember(resolution, opts) {
     };
   } catch (e) {
     return {
-      library: null, declaredTier: null, earnedTier: null, standardPin: null,
+      // No result at all, and not "could not run": that one is the member's own fault, with a reason to correct.
+      library: null, result: null, standardPin: null,
       errors: 0, warns: 0, standardDebt: 0, exitCode: 0, failsOwnClaim: false,
       skills: [], subagents: [], agentDocs: [], skillNames: [], commandNames: [],
       gradingError: e?.message ?? String(e),
@@ -255,7 +251,7 @@ export function evaluateMarketplace(target, opts = {}) {
     if (r.status !== "resolved") {
       // W6 finding 5: health follows advisoryLayer/advisoryFindings here too - nothing graded, so
       // nothing to compute health FROM, same as gradeMember()'s own catch branch below.
-      return { ...base, library: null, declaredTier: null, earnedTier: null, standardPin: null, errors: 0, warns: 0, standardDebt: 0, exitCode: 0, failsOwnClaim: false, skills: [], subagents: [], agentDocs: [], skillNames: [], commandNames: [], gradingError: null, diverged: false, advisoryLayer: null, advisoryFindings: null, health: null };
+      return { ...base, library: null, result: null, standardPin: null, errors: 0, warns: 0, standardDebt: 0, exitCode: 0, failsOwnClaim: false, skills: [], subagents: [], agentDocs: [], skillNames: [], commandNames: [], gradingError: null, diverged: false, advisoryLayer: null, advisoryFindings: null, health: null };
     }
     const graded = { ...base, ...gradeMember(r, opts) };
     return { ...graded, diverged: Boolean(graded.pinSha && graded.gradedSha && graded.pinSha !== graded.gradedSha) };
@@ -264,7 +260,7 @@ export function evaluateMarketplace(target, opts = {}) {
   for (const m of members) {
     if (m.status === "unresolvable") {
       // Question 2, ratified: an entry the run cannot resolve is UNDELIVERABLE, and warning would let a
-      // catalogue with a dead entry exit zero while every member that did resolve grades green.
+      // catalogue with a dead entry exit zero while every member that did resolve passes.
       findings.push(mkFinding(
         MARKETPLACE_CHECKS.RESOLVABILITY, SEVERITY.ERROR,
         `catalogue entry ${m.name ? `"${m.name}"` : `plugins[${m.index}]`} does not resolve to a member: ${m.reason}`,
@@ -279,8 +275,8 @@ export function evaluateMarketplace(target, opts = {}) {
       ));
     }
     // A member found by NAME whose identity could not be checked against its declared source is graded,
-    // but never silently: a green resting on "we assume this directory is the right one" is the
-    // false-green the identity check exists to prevent, and a warning is how it stays visible without
+    // but never silently: a pass resting on "we assume this directory is the right one" is the
+    // false pass the identity check exists to prevent, and a warning is how it stays visible without
     // refusing to grade legitimate non-git checkouts (a vendored copy, an extracted tarball).
     if (m.status === "resolved" && m.identityConfirmed === false) {
       findings.push(mkFinding(
@@ -304,36 +300,34 @@ export function evaluateMarketplace(target, opts = {}) {
   const notGraded = members.filter((m) => m.status === "not-graded");
   const unresolvable = members.filter((m) => m.status === "unresolvable");
   const failingMembers = graded.filter((m) => m.failsOwnClaim);
+  // Found, and then stopped by its own configuration. It fails the collection like any other member that does not pass,
+  // and only the sentence of the verdict tells the two apart: no rule was applied to it, so it was not checked.
+  const stopped = graded.filter((m) => m.result === RESULT.COULD_NOT_RUN).length;
   const collectionErrors = findings.filter((f) => f.severity === SEVERITY.ERROR).length;
   const collectionWarns = findings.filter((f) => f.severity === SEVERITY.WARN).length;
 
-  // Self-consistency worst-member: red if any collection-level error exists OR any graded member fails
+  // Self-consistency worst-member: a failure if any collection-level error exists OR any graded member fails
   // its OWN claim. Deliberately not a threshold and deliberately not a uniform tier demand.
   //
   // THIRD state, added after pre-release adversarial review: a catalogue with entries but ZERO graded
-  // members is "unknown", never green. ADR 0039 settled that a member absent from this machine does not
-  // red - a maintainer with three of five cloned has a working catalogue and an incomplete workstation.
+  // members could not be checked, and that is never a pass. ADR 0039 settled that a member absent from this machine does not
+  // fail the collection - a maintainer with three of five cloned has a working catalogue and an incomplete workstation.
   // That reasoning is about PARTIAL coverage and does not extend to none: a catalogue whose every entry
-  // points at a repository that no longer exists would otherwise report GREEN at coverage 0 of N, which
+  // points at a repository that no longer exists would otherwise pass at coverage 0 of N, which
   // is a pass asserted from no evidence at all. This is not a reversal of question 2 (an absent member
-  // still does not red); it is the observation that a verdict computed over an empty set is not a
+  // still does not fail it); it is the observation that a verdict computed over an empty set is not a
   // verdict. Recorded here as a derived decision, in the same spirit as ADR 0039's own derived split
   // between an unresolvable entry and an absent member.
-  // Precedence: RED outranks UNKNOWN. "Unknown" means the absence of evidence, and a collection error
+  // Precedence: a failure outranks "could not run", the other way round than for one plugin. Here "could not
+  // run" means the absence of evidence, and a collection error
   // (a broken entry, a malformed manifest, a name collision) IS evidence - a catalogue with a dead entry
-  // and no local checkouts is definitely broken, not merely unmeasured, and saying "unknown" there would
-  // withhold a diagnosis the run actually made. Both exit 1, so this is about telling the truth in the
-  // label rather than about the gate.
+  // and no local checkouts is definitely broken, not merely unmeasured, and saying "could not run" there would
+  // withhold a diagnosis the run actually made.
   const noEvidence = manifest.entries.length > 0 && graded.length === 0;
-  const verdict = collectionErrors > 0 || failingMembers.length > 0 ? "red" : noEvidence ? "unknown" : "green";
-
-  const tierDistribution = {};
-  for (const m of graded) {
-    const key = m.earnedTier ?? "none";
-    tierDistribution[key] = (tierDistribution[key] ?? 0) + 1;
-  }
+  const result = collectionErrors > 0 || failingMembers.length > 0 ? RESULT.FAIL : noEvidence ? RESULT.COULD_NOT_RUN : RESULT.PASS;
 
   return {
+    schemaVersion: REPORT_SCHEMA_VERSION,
     scope: "marketplace",
     target: root,
     // Where the members were looked for is shown further down in the report, so the command names no folder.
@@ -344,7 +338,13 @@ export function evaluateMarketplace(target, opts = {}) {
       owner: manifest.data?.owner?.name ?? null,
       entryCount: manifest.entries.length,
     },
-    verdict,
+    result,
+    // The exit code follows the result (ADR 0039, question 2), like in every other scope. Only a pass exits 0: a catalogue
+    // with entries and no member that could be checked exits 2, because a run that saw no evidence has not established
+    // anything. The cost is an operator who is told to clone something or to supply a mapping, against a dead catalogue
+    // that exits 0 in someone's CI. It exited 1 before report format 2.
+    exitCode: exitCodeOf(result),
+    verdict: collectionVerdict({ result, checked: graded.length - stopped, total: manifest.entries.length, failing: failingMembers.length - stopped, stopped, errors: collectionErrors, warns: collectionWarns }),
     // Coverage is UNCONDITIONAL on the verdict line for the same reason the pin columns are: a report
     // that mentions coverage only when it is partial teaches a reader to assume completeness from
     // silence (ADR 0039, question 2's derived decision).
@@ -360,7 +360,6 @@ export function evaluateMarketplace(target, opts = {}) {
       errors: collectionErrors,
       warns: collectionWarns,
       failingMembers: failingMembers.map((m) => m.name),
-      tierDistribution,
     },
     searchRoots,
     profile: opts.profile,
@@ -376,21 +375,32 @@ export function evaluateMarketplace(target, opts = {}) {
 }
 
 /**
- * The collection exit code follows the collection verdict (ADR 0039, question 2). Only "green" exits 0:
- * "unknown" (a catalogue with entries and zero graded members) is not a pass, because a run that saw no
- * evidence has not established anything. Failing there is the conservative direction - the cost is an
- * operator being told to clone something or supply a mapping, against the alternative of a dead
- * catalogue exiting 0 in someone's CI.
+ * The result of a catalogue as one sentence, like the verdict of every other scope. How many members were checked is
+ * always in it, for the reason the coverage is (see above). A collection error or warning can be about a member, so the
+ * sentence does not say where the problem is, and uses the words of the text and Markdown reports.
  */
-export function marketplaceExitCode(report) {
-  return report.verdict === "green" ? 0 : 1;
+function collectionVerdict({ result, checked, total, failing, stopped, errors, warns }) {
+  const members = `${total} member${total === 1 ? "" : "s"}`;
+  if (result === RESULT.COULD_NOT_RUN) return `Could not run: this catalogue lists ${members}, and none of them could be checked.`;
+  const found = [
+    failing > 0 ? `${failing} of them ${failing === 1 ? "does" : "do"} not pass` : "",
+    stopped > 0 ? `${stopped} member${stopped === 1 ? "" : "s"} could not run` : "",
+    errors > 0 ? `${errors} collection error${errors === 1 ? "" : "s"}` : "",
+    warns > 0 ? `${warns} collection warning${warns === 1 ? "" : "s"}` : "",
+  ].filter(Boolean);
+  return `${resultWord(result, warns)}: ${checked} of ${members} checked${found.map((f) => `, ${f}`).join("")}.`;
 }
 
-/** Terminal rendering. The designed Markdown/HTML forms live in scripts/lib/report-render.mjs. */
+/**
+ * Terminal rendering. The designed Markdown/HTML forms live in scripts/lib/report-render.mjs. Like those, it also takes a
+ * saved report of format 1, so the result comes from collectionResultOf() and never straight from the report.
+ */
 export function formatMarketplaceReport(r) {
   const lines = [];
+  const result = collectionResultOf(r);
+  const { name, version } = catalogueText(r);
   lines.push(`Evaluating (marketplace): ${r.target}`);
-  lines.push(`Catalogue: ${r.catalogue.name ?? "(unnamed)"}${r.catalogue.version ? ` v${r.catalogue.version}` : ""}, ${r.catalogue.entryCount} entr${r.catalogue.entryCount === 1 ? "y" : "ies"}`);
+  lines.push(`Catalogue: ${name ?? "(unnamed)"}${version ? ` v${version}` : ""}, ${r.catalogue.entryCount} entr${r.catalogue.entryCount === 1 ? "y" : "ies"}`);
   lines.push("");
   for (const m of r.members) {
     const label = m.name ?? `plugins[${m.index}]`;
@@ -398,8 +408,9 @@ export function formatMarketplaceReport(r) {
       lines.push(`  [${m.status}] ${label} (${m.sourceKind ?? "unknown source"}): ${m.reason}`);
       continue;
     }
-    // A member whose check threw has no result. The collection findings below say why.
-    const claim = m.gradingError ? "no result" : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause.replace(/\.$/, "")}` : `${resultWord(m.result, m.warns)}: ${m.rules.replace(/\.$/, "")}`;
+    // A member whose check threw has no result, and the collection findings below say why. In a report that an older version
+    // wrote, a member can lack one too.
+    const claim = m.gradingError ? "no result" : !m.result ? "no result in this report" : m.couldNotRunBecause ? `Could not run: ${m.couldNotRunBecause.replace(/\.$/, "")}` : `${resultWord(m.result, m.warns)}${m.rules ? `: ${m.rules.replace(/\.$/, "")}` : ""}`;
     lines.push(
       `  [${m.gradingError ? "not checked" : m.failsOwnClaim ? "FAILS" : "ok"}] ${label}: ${claim}${m.gradingError ? "" : `; ${m.errors} error(s), ${m.warns} warning(s), Standard debt ${m.standardDebt}`}` +
       ` | pin ${short(m.pinSha)} entry ${m.entryVersion ?? "-"} graded ${short(m.gradedSha)}${m.diverged ? " DIVERGED" : ""}`
@@ -420,12 +431,14 @@ export function formatMarketplaceReport(r) {
     for (const f of r.findings) lines.push(`    [${f.severity}] ${f.check}: ${f.message}`);
   }
   lines.push("");
-  if (r.verdict === "unknown") {
-    lines.push("Collection verdict: UNKNOWN - this catalogue lists members but NONE of them could be graded, so there is no");
-    lines.push("evidence to pass or fail on. This is not a green. Clone the members, pass --members <dir>, or map them in");
+  if (result === RESULT.COULD_NOT_RUN && noKnownResult(r)) {
+    lines.push(`${noKnownResult(r)} This is not a pass.`);
+  } else if (result === RESULT.COULD_NOT_RUN) {
+    lines.push("Collection verdict: Could not run - this catalogue lists members but NONE of them could be graded, so there is no");
+    lines.push("evidence to pass or fail on. This is not a pass. Clone the members, pass --members <dir>, or map them in");
     lines.push(`${MEMBER_MAP_FILENAME} at the catalogue root. If every entry is genuinely unreachable, the catalogue is undeliverable.`);
   }
-  lines.push(`Collection verdict: ${r.verdict.toUpperCase()} - graded ${r.coverage.graded} of ${r.coverage.total} member(s)` +
+  lines.push(`Collection verdict: ${resultWord(result, r.summary.warns)} - graded ${r.coverage.graded} of ${r.coverage.total} member(s)${stoppedMembersNote(r.members)}` +
     `${r.coverage.notGraded ? `, ${r.coverage.notGraded} not graded (absent locally or remote-only source)` : ""}` +
     `${r.coverage.unresolvable ? `, ${r.coverage.unresolvable} unresolvable entr${r.coverage.unresolvable === 1 ? "y" : "ies"}` : ""}.`);
   lines.push(`${r.summary.errors} collection error(s), ${r.summary.warns} collection warning(s).`);

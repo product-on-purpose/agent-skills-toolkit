@@ -19,9 +19,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { resolveFindings } from "../../scripts/lib/resolve-config.mjs";
 import { configFrom } from "../../scripts/lib/config.mjs";
-import { provenanceByReq, CHECKS } from "../../scripts/lib/registry.mjs";
+import { provenanceByReq } from "../../scripts/lib/registry.mjs";
 import { format, standardDebtLine, gateExitFromFindings } from "../../scripts/check.mjs";
-import { dispositions, formatReport, evaluate, buildConditional } from "../../scripts/evaluate.mjs";
+import { dispositions, formatReport, evaluate } from "../../scripts/evaluate.mjs";
 import { renderMarkdown, renderHtml } from "../../scripts/lib/report-render.mjs";
 import { check as indexDrift } from "../../scripts/checks/index-drift.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
@@ -32,7 +32,6 @@ import { formatGithubAnnotations } from "../../scripts/check.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PROV = provenanceByReq();
-const SPINE = CHECKS.map((m) => ({ reqId: m.meta.reqId, id: m.meta.id, tier: m.meta.tier }));
 const f = (severity, reqId, extra = {}) => ({ check: reqId, severity, message: "m", file: "a.md", reqId, migration: null, line: null, ...extra });
 
 /** Resolve one finding under published-verdict with a subject-owned config. */
@@ -143,7 +142,7 @@ test("the Markdown and HTML reports render the trust action, escaped", () => {
       assert.ok(acted.length > 0, "the fixture must actually produce a trust action for this test to mean anything");
       const library = JSON.parse(readFileSync(path.join(dir, "library.json"), "utf8"));
       const forGate = r.findings.filter((x) => !x.suppressed).map((x) => ({ ...x, severity: x.effectiveSeverity ?? x.severity }));
-      const opts = { library, spine: SPINE, conditional: buildConditional(dir), date: "2026-01-01", exitCode: gateExitFromFindings(forGate, library.tier).exitCode, reportType: "conformance" };
+      const opts = { library, date: "2026-01-01", exitCode: gateExitFromFindings(forGate, library.tier).exitCode, reportType: "conformance" };
 
       const md = renderMarkdown(r, opts);
       assert.match(md, /Published-verdict trust action/, "the Markdown report shows it");
@@ -308,8 +307,10 @@ test("index-drift: missing, legacy-match, and other-drift are three distinct out
       assert.equal(missing.migration, null, "a missing index is not the E35 migration");
       assert.match(missing.message, /npx agent-skills-toolkit gen-index/, "and names an owned command");
 
-      writeFileSync(path.join(dir, "INDEX.md"), renderLegacyIndex(loadPlugin(dir)));
+      // As a version before v1.13.0 wrote it: with the level line, which the generator writes no more.
+      writeFileSync(path.join(dir, "INDEX.md"), renderLegacyIndex(loadPlugin(dir)).replace(/^(?=.*Self-validating: )/m, "**Tier:** Gold (advanced). "));
       const legacy = indexDrift(loadPlugin(dir))[0];
+      assert.match(legacy.message, /matches the pre-v1\.13\.0 rendering/);
       assert.equal(legacy.migration?.until, "0.14", "the legacy rendering earns the cap");
 
       writeFileSync(path.join(dir, "INDEX.md"), renderIndex(loadPlugin(dir)) + "\n\n## Hand written\n");
@@ -535,18 +536,19 @@ test("the help's exit-code contract is checked against what the subcommands actu
       writeFileSync(path.join(dir, "askit.config.json"), JSON.stringify({ profile: "house" }));
     },
     (dir) => {
-      const ran = spawnSync(process.execPath, [path.join(REPO, "scripts", "tier-report.mjs"), dir], { encoding: "utf8" });
-      assert.match(ran.stdout, /^Fail:/, `the fixture must actually fail, got: ${ran.stdout.slice(0, 200)}`);
-      assert.equal(ran.status, 1, "tier-report exits the way check does");
+      for (const script of ["check.mjs", "evaluate.mjs"]) {
+        const ran = spawnSync(process.execPath, [path.join(REPO, "scripts", script), dir], { encoding: "utf8" });
+        assert.match(ran.stdout, /^Fail:/m, `the fixture must actually fail, got: ${ran.stdout.slice(0, 200)}`);
+        assert.equal(ran.status, 1, `${script}: a plugin that fails exits 1`);
+      }
 
       const help = spawnSync(process.execPath, [path.join(REPO, "bin", "agent-skills-toolkit.mjs"), "--help"], { encoding: "utf8" }).stdout;
-      assert.match(help, /tier-report exits the same way/, "and the help says exactly that");
-      assert.match(help, /gen-index and gen-manifest NEVER CHECK A PLUGIN/, "while the generators are not grouped with it");
+      assert.match(help.replace(/\s+/g, " "), /For the default, check and evaluate: 0 means Pass, with or without warnings, 1 means Fail,/, "and the help says exactly that");
+      assert.match(help, /gen-index and gen-manifest NEVER CHECK A PLUGIN/, "while the generators are not grouped with them");
 
-      // The other half of the claim, verified rather than assumed: check really does return the same
-      // code on the same fixture.
-      const gate = spawnSync(process.execPath, [path.join(REPO, "scripts", "check.mjs"), dir], { encoding: "utf8" });
-      assert.equal(gate.status, 1, "check returns the gate exit on a plugin that fails");
+      // The other half of the claim, verified rather than assumed: a generator exits 0 on the same fixture.
+      const generated = spawnSync(process.execPath, [path.join(REPO, "scripts", "generators", "gen-index.mjs"), dir], { encoding: "utf8" });
+      assert.equal(generated.status, 0, "a generator says nothing about a plugin that fails");
     }
   );
 });
