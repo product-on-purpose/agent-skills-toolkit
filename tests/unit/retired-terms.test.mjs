@@ -85,14 +85,26 @@ test("ordinary words are no finding: grade, golden, frontier, advanced users, an
     "A pin advanced by a tool.", "Conforms to the Advanced Skill Library Standard.", "the Advanced Skill\nLibrary Standard's conformance gate", "Core rules, then house rules.\n\nAdvanced\n\nChecks run on every push."]) assert.deepEqual(termsIn(text), [], text);
 });
 
+/** Every file that the scan reads for terms, each with one more paragraph. In the two files with old sections it stands on top. */
+const readWith = (line) => files.filter(({ file, text }) => text && !GUARD_FILES.includes(file) && !(file.startsWith("docs/internal/") && !LIVING_INTERNAL.includes(file)) && !/package-lock\.json$/.test(file))
+  .map(({ file, text }) => ({ file, text: /^(?:CHANGELOG|RELEASE-NOTES)\.md$/.test(file) ? `${line}\n\n${text}` : `${text}\n\n${line}\n` }));
+/** How many findings a file has, and how many of them are one word. */
+const count = (findings) => (file, word) => findings.filter((f) => f.file === file && (!word || f.word === word)).length;
+
 test("RED: no entry of the allowlist opens a whole file. A medal and a level name are found in every file that is read", () => {
   const LINE = "This plugin reached Silver, and it passes the Convergent checks.";
-  const deaf = files.filter(({ file, text }) => text && !GUARD_FILES.includes(file) && !(file.startsWith("docs/internal/") && !LIVING_INTERNAL.includes(file)) && !/package-lock\.json$/.test(file))
-    .map(({ file, text }) => ({ file, text: /^(?:CHANGELOG|RELEASE-NOTES)\.md$/.test(file) ? `${LINE}\n\n${text}` : `${text}\n\n${LINE}\n` }));
-  const heard = new Map();
-  for (const [findings, step] of [[scan(deaf).findings, 1], [base.findings, -1]]) for (const f of findings) heard.set(`${f.file} ${f.word}`, (heard.get(`${f.file} ${f.word}`) ?? 0) + step);
-  assert.ok(deaf.length > 700, `only ${deaf.length} files were tried`);
-  assert.deepEqual(deaf.map((f) => f.file).filter((f) => heard.get(`${f} Silver`) !== 1 || heard.get(`${f} Convergent`) !== 1), []);
+  const tried = readWith(LINE), heard = count(scan(tried).findings), before = count(base.findings);
+  assert.ok(tried.length > 700, `only ${tried.length} files were tried`);
+  assert.deepEqual(tried.map((f) => f.file).filter((f) => ["Silver", "Convergent"].some((w) => heard(f, w) !== before(f, w) + 1)), []);
+});
+
+test("RED: the word tier is found in every file but the ones that the allowlist names one by one for it", () => {
+  const LINE = "It raises the next tier.";
+  const heard = count(scan(readWith(LINE)).findings), before = count(base.findings);
+  const deaf = readWith(LINE).map((f) => f.file).filter((f) => heard(f) === before(f));
+  assert.deepEqual(deaf.filter((f) => !f.startsWith("tests/")), ["CHANGELOG.md", "RELEASE-NOTES.md", "docs/how-to/drop-the-tier.md"]);
+  const named = new Set(ALLOW.flatMap((e) => list(e.file)).filter((f) => typeof f === "string"));
+  assert.deepEqual(deaf.filter((f) => !named.has(f)), []);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -160,7 +172,7 @@ test("RED: a marker that is not closed, not opened, nested or misspelled fails, 
   assert.match(nested.what, /inside the one that line 3 opens.*no marker opens/, "nested");
   assert.equal(nested.hidden, false, "nested: the text between the two is read");
   assert.match(explain({ findings: [], markers: [{ file: page, line: 3, what: "x" }] }), /Write `<!-- dated record: YYYY-MM-DD -->` on a line of its own/);
-  for (const comment of ["<!-- superseded 2026-08-20, kept for the record of what was true before -->", "<!-- askit:generated start -->", "The dated record of a survey."]) assert.equal(read(`# x\n\n${comment}\n`).what, "", comment);
+  for (const comment of ["<!-- superseded 2026-08-20, kept for the record of what was true before -->", "<!-- askit:generated start -->", "The dated record of a survey.", `Write \`${OPEN}\` before the record and \`${CLOSE}\` after it.`]) assert.equal(read(`# x\n\n${comment}\n`).what, "", comment);
 });
 
 test("RED: a marker in any other file fails, and it hides nothing there", () => {

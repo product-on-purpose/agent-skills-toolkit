@@ -118,8 +118,10 @@ function distance(a, b) {
 /**
  * A line that was meant as a marker and is not one: a slip in a word, a space too few, a missing sign, a wrong date,
  * other text on the same line. The words are compared without signs and digits, so that no slip hides in those.
+ * A page may explain the markers: what stands between backticks marks nothing and is left alone.
  */
-function isBrokenMarker(line) {
+function isBrokenMarker(source) {
+  const line = source.replace(/`[^`]*`/g, "");
   if (!/<!|<-|-->|->/.test(line)) return false;
   if (/dated[\s_-]*record/i.test(line)) return true;
   if (!/^[ \t]*<[!-]/.test(line)) return false; // an arrow in a diagram ends in the same sign
