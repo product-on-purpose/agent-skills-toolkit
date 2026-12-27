@@ -39,8 +39,9 @@ instruction budget, portability, security, and Standard currency - and never gat
 across categories, and never changes the result above it. It exists because a result alone cannot
 distinguish a real plugin from a structurally sound one with nothing inside it
 (`tests/fixtures/audit-corpus/potemkin-gold/` reads Pass with every house rule on, with 0 errors and
-0 warnings, and scores 0/100 on substance). Substance and currency are measured only when the house
-rules are on. See
+0 warnings, and scores 0/100 on substance). Substance and currency are measured only under the
+profile `house` or `house-style`, from `--profile` or from `askit.config.json`. Single house rules under
+`rules` do not switch them on. See
 [`docs/reference/health-score.md`](../reference/health-score.md) for the categories, the pre-registered
 cut points, and why every category still reports `uncalibrated` on this ship.
 

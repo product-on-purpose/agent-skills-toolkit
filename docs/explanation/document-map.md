@@ -14,7 +14,7 @@ routes you by **what you want to know**: find your question, go to the one docum
 answers it.
 
 If you are looking for a *component* rather than a document, the generated
-[`INDEX.md`](../../INDEX.md) lists every skill, subagent, hook, and command the plugin
+[`INDEX.md`](../../INDEX.md) lists every skill, subagent, and command the plugin
 ships, with a one-line description each.
 
 ## The five kinds of document

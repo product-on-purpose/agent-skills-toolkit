@@ -55,7 +55,12 @@ const detail = (r) => `#### ${heading(r)}
 - **Came in with:** ${cameIn(r.since)}.
 - **Code:** \`scripts/checks/${r.id}.mjs\``;
 
-/** The whole page. Pure: the same registry and profiles always give the same text. */
+/**
+ * The whole page. Pure: the same registry and profiles always give the same text.
+ *
+ * `sidebar: hidden` keeps the page out of the "Reference" group, which the site fills by itself. The page has its own
+ * entry under "The Standard". Listed twice, it broke the order of the Previous and Next links of the group.
+ */
 export function renderRules(records = ruleRecords()) {
   const core = records.filter((r) => !r.house).sort(order);
   const house = records.filter((r) => r.house).sort(order);
@@ -64,6 +69,8 @@ title: "The rules"
 description: "The ${core.length} core rules that run by default, the ${house.length} house rules you can switch on, and what each result means."
 audience: both
 level: beginner
+sidebar:
+  hidden: true
 ---
 
 # Reference: the rules

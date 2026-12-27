@@ -42,7 +42,7 @@ If a component declares `metadata.chain` as a **string**, the resulting chain-co
 
 ### 3. `U14` - plugin-shipped agents may not declare `hooks`, `mcpServers` or `permissionMode`
 
-`U14` (refused agent fields) is a core rule. Claude Code refuses these three fields on an agent shipped inside a plugin, **for security reasons**, in the vendor's own words. The field is refused rather than ignored, and nothing tells the author - so an agent carrying one has configured something that is simply not in effect.
+`U14` (refused agent fields) is a core rule. Claude Code refuses these three fields on an agent shipped inside a plugin, **for security reasons**, in the vendor's own words. The runtime ignores the field when it loads the agent, and nothing tells the author - so an agent carrying one has configured something that is simply not in effect.
 
 **Cost:** remove the field from the agent's frontmatter under `agents/`. If you genuinely need the behaviour, move it to a surface the runtime supports for plugins - a hook file, an MCP server declaration, or the consuming project's own settings - rather than the agent.
 

@@ -98,8 +98,9 @@ Because Codex realizes a command as its backing skill (Standard sec 3.2), no Cod
 artifact exists for the command itself. The Codex form is the backing skill, in the folder
 that `.codex-plugin/plugin.json` points to. `askit-build-command` never calls `gen-manifest.mjs` for the
 command; the plugin-level manifests (`.claude-plugin/` and `.codex-plugin/`) are
-unaffected. Run `gen-manifest.mjs --target=all` only when the backing skill itself
-changes, not when you add a command.
+unaffected. Run `npx agent-skills-toolkit gen-manifest . --write --target=all` only when the backing skill
+itself changes, not when you add a command. Before you run it, read
+[what `library.json` needs first](emit-for-multiple-agents.md#2-generate-the-native-manifests).
 
 ## See also
 

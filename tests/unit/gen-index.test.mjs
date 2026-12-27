@@ -49,8 +49,8 @@ test("the self-validation line is CONDITIONAL now, and the reason it was not is 
   // The line named `node scripts/check.mjs` even for a plugin that has no such path - a command nothing
   // installs for a consumer, emitted into their own repository over their signature. The one-line
   // conditional fix was written and tested inside the v1.12.0 cut and then REVERTED: measuring it rather
-  // than reasoning about it showed it moved a live verdict (product-lifecycle-templates, green at
-  // Advanced 0/0, took a G4 error the moment the expected INDEX changed), and v1.12.0's governing
+  // than reasoning about it showed it moved a live verdict (product-lifecycle-templates, green with
+  // 0 errors and 0 warnings, took a G4 error the moment the expected INDEX changed), and v1.12.0's governing
   // invariant is that no existing verdict moves. This release schedules the migration that makes it
   // safe: G4 caps the exact legacy rendering at warn until Standard 0.14.
   const dir = mkdtempSync(path.join(tmpdir(), "genidx-selfvalidate-"));

@@ -14,7 +14,7 @@ The user asked:
 | Command name (kebab-case)? | `askit-build-docs` (produces `/askit-build-docs`) |
 | Backing skill? | `askit-build-docs` (exists at `skills/askit-build-docs/SKILL.md`) |
 | Optional arguments? | `[doc-type] [path-or-skill-name]` |
-| Description (what + when)? | Creates or improves a plugin's documentation; use when authoring tutorials, how-to guides, reference pages, or explanation pages |
+| Description (what it does)? | Creates or improves a plugin's documentation; use when authoring tutorials, how-to guides, reference pages, or explanation pages |
 | Claude-native only? | Yes - commands are Claude-native; Codex realizes the backing skill directly (sec 3.2 parity) |
 
 ## Output
@@ -42,7 +42,7 @@ Invoke the `askit-build-docs` skill to create or improve documentation: $ARGUMEN
 ## Why this is golden
 
 - **S7 contract satisfied** (S7, `authoring-commands.md`, `scripts/checks/command-contract.mjs`): both `description` and `maps-to` are present and non-empty. The check errors on either being absent. The `maps-to` value resolves to an on-disk skill (`skills/askit-build-docs/SKILL.md`); a value naming a non-existent skill is also an S7 error.
-- **Description is what + when** (sec 8.1; U5, description score): the description states the concrete action ("Creates or improves") AND the trigger condition ("Use when authoring..."), so it scores at least 0.7. The filename is the command name - there is no `name` key in the frontmatter (the reference doc states this explicitly).
+- **The description says what the command does** (sec 3.2): it is the label a caller sees beside the command ("Creates or improves"). The "Use when" part is allowed and not needed, because U5 (description score) reads skills and no commands. The filename is the command name - there is no `name` key in the frontmatter (the reference doc states this explicitly).
 - **One-to-many caveat respected** (sec 3.2, S7): the `maps-to` field points to exactly one skill. The S7 check does not support a list; a command mapping to multiple targets would be a design error and is not possible in the schema.
 - **Codex parity declared implicitly** (sec 3.2): the command emits no Codex artifact because on Codex the backing skill (`askit-build-docs`) is the invocable form. The builder notes this rather than silently emitting nothing - aligning with the F-06 expectation-setting principle.
 - **Thin body** (`authoring-commands.md`): the body is one line that delegates entirely to the backing skill via `$ARGUMENTS`. Commands are wrappers, not reimplementations.
@@ -77,11 +77,4 @@ $ node -e "import('./scripts/lib/frontmatter.mjs').then(m=>{const fs=require('fs
 }
 ```
 
-Measure the description score (U5 applies to SKILL.md descriptions, but the same rubric confirms quality here):
-
-```
-$ node -e "import('./scripts/checks/description-score.mjs').then(m=>console.log(m.scoreDescription(\"Creates or improves a plugin's documentation. Use when authoring tutorials, how-to guides, reference pages, or explanation pages, or when the docs tree needs refreshing against the component index.\")))"
-0.9999999999999999
-```
-
-Score is 1.0 (displayed as floating-point); well above the 0.7 threshold.
+The description has no score to measure, because U5 reads no commands.

@@ -49,15 +49,21 @@ pages that are actually on disk under [`docs/how-to/`](../../docs/how-to/README.
    harness that can dispatch it; otherwise perform the walk inline with `Glob`/`Grep`/`Read`. Either
    way, the question is the same: does a `library.json` exist, which component types are present and
    where, which `agent-targets` are declared, and which house rules does `askit.config.json` name.
-3. Run `npx agent-skills-toolkit check <repo>` to get the result and the findings rather than
-   re-deriving them. This works without a `library.json`. If the result is "Could not run", read the
-   message. If it says that nothing was found, an empty repo goes to `askit-init-plugin`, and a repo
-   with skills in other folders goes to `askit-migrate`. If it names a setting in `askit.config.json`,
-   tell the adopter which one to correct. This skill reads that state, it does not write the fix.
-4. Report: the result line as written, which house rules are switched on (none is a normal answer), the
-   component inventory, and which capability-map regions (per `askit-capability-advisor` /
-   `askit-capability-gap-analysis`, if already run) the adopter has and has not touched.
-   This is the read-only survey; it produces no file.
+3. Run `npx agent-skills-toolkit check <repo> --mode published-verdict` to get the result and the
+   findings rather than re-deriving them. This works without a `library.json`. The mode reads the core
+   rules without what the plugin switched off, lowered or waived for itself, so it can fail where a
+   plain `check` passes. The plugin passes the core rules when no line starts with `[error/objective]`
+   or `[error/vendor-cited]`. A line with `[error/house]` is about a house rule the plugin chose.
+   If the result is "Could not run", read the message. If it says that nothing was found, an empty repo
+   goes to `askit-init-plugin`, and a repo with skills in other folders goes to `askit-migrate`. If it
+   says that the only `SKILL.md` is at the root of the folder, the repo is a single skill: run
+   `npx agent-skills-toolkit evaluate <repo>` and report that result. If it names a setting in
+   `askit.config.json`, tell the adopter which one to correct. This skill reads that state, it does not
+   write the fix.
+4. Report: the result line as written, each core rule that `askit.config.json` switches off, lowers or
+   waives, which house rules are switched on (none is a normal answer), the component inventory, and which
+   capability-map regions (per `askit-capability-advisor` / `askit-capability-gap-analysis`, if already
+   run) the adopter has and has not touched. This is the read-only survey; it produces no file.
 
 ## plan mode
 1. Run (or reuse a fresh) `assess`, so the plan is grounded in the adopter's actual state rather than a
@@ -68,13 +74,12 @@ pages that are actually on disk under [`docs/how-to/`](../../docs/how-to/README.
    [references/routing-map.md](references/routing-map.md) sound relevant. Skip questions whose answers
    are already in context.
 3. Pick the matching doors and sequence them into an ordered roadmap. If there is no plugin yet, the
-   first step is `askit-init-plugin`. If the plugin does not pass the core rules, passing them is the
-   first step. The choice of house rules is a step of its own and comes
-   after it: `askit-migrate` (plan mode) helps to choose, and choosing none completes the step. New
-   components and house rules for them come last. For each step, name the skill or
-   docs page that does it (never this skill), a one-line reason it is next, and what "done" looks like
-   for that step (reusing the done-condition style `docs/internal/roadmap.md` uses for its own open
-   items).
+   first step is `askit-init-plugin`. If the run in `assess` printed an error of a core rule, passing the
+   core rules is the first step, even if the plugin waived that error. The choice of house rules is a step
+   of its own and comes after it: `askit-migrate` (plan mode) helps to choose, and choosing none completes
+   the step. New components and house rules for them come last. For each step, name the skill or docs page
+   that does it (never this skill), a one-line reason it is next, and what "done" looks like for that
+   step (reusing the done-condition style `docs/internal/roadmap.md` uses for its own open items).
 4. Show the adopter the roadmap and ask them to confirm before anything is written. **Only on
    confirmation**, write it to `.askit/onboarding-roadmap.md` in the adopter's own repository, in the
    shape [references/roadmap-format.md](references/roadmap-format.md) defines, so `next` mode can read
@@ -84,9 +89,10 @@ pages that are actually on disk under [`docs/how-to/`](../../docs/how-to/README.
 1. Read `.askit/onboarding-roadmap.md` from the adopter's repository. If it does not exist, say so and
    suggest `plan` mode instead; `next` has nothing to re-enter without a roadmap.
 2. Find the first step not yet marked done. If the roadmap's own "done" condition for that step is
-   something this skill can check mechanically (a file now exists, the check now passes, its result line
-   names the number of house rules the adopter chose), check it and mark completed steps along the way;
-   otherwise ask the adopter to confirm.
+   something this skill can check mechanically (a file now exists, the check prints no error of a core
+   rule any more, its result line names the number of house rules the adopter chose), check it and mark
+   completed steps along the way; otherwise ask the adopter to confirm. For the core rules, use the
+   command and the condition of `assess` step 3, also when an older roadmap names a plain `check`.
 3. Name exactly one next step - the skill or docs page to go to, and why it is next - rather than
    re-presenting the whole roadmap. Offer to re-run `plan` mode if the adopter's goals have changed
    enough that the roadmap itself should be redone, rather than silently rewriting it here.

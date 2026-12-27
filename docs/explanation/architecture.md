@@ -132,7 +132,7 @@ The validators run anywhere Node 22.12+ runs, with a YAML parser as their only r
 
 ### The check-module contract, at the conceptual level
 
-The modules are pure functions over a loaded plugin; they do no I/O of their own beyond reading what the loader already gathered.
+The modules are synchronous functions over a loaded plugin. Most read only what the loader already gathered. Some also read a file of the plugin that the loader does not load, such as the chain contract. None of them writes a file, uses the network or calls a model.
 
 ### The spine, and what is not in it
 

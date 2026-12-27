@@ -149,7 +149,7 @@ copying `[claude, codex]` from the template.
 
 ## Validate
 
-    npx agent-skills-toolkit evaluate . --json --profile house
+    npx agent-skills-toolkit check . --json --profile house
 
 Resolve `S5` (a step naming a skill not on disk: fix the name or create the skill) and `S4` (an orphan:
 add the `caller: [callee]` line; a phantom: correct or remove the entry). Iterate until neither names

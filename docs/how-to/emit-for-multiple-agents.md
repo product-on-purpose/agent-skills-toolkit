@@ -122,7 +122,11 @@ Two ways through:
 2. **Pass `--allow-field-loss`** when the loss is deliberate, for example a
    license you are intentionally dropping, or when the field has no
    `library.json` home at all. This writes through and overwrites the field,
-   so use it only after reading the refusal's field list.
+   so use it only after reading the refusal's field list. The flag covers every file of the run.
+   A field with no home in `library.json` is gone after that. With an inline `mcpServers` object, the
+   servers stop loading. With a custom `skills` directory, the skills in it are no longer found. In these
+   two cases, move the configuration first: the servers into `.mcp.json`, and the skills into `skills/`.
+   If you cannot move it, keep the hand-written manifest.
 
 A value `library.json` already supplies is never refused, even when it
 differs from what is on disk. That is a deliberate regeneration, not a loss.

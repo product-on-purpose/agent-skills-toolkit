@@ -130,7 +130,7 @@ For an opinion, ask the `askit-evaluate` skill for a review. A model then reads 
 The settings of a run apply in a fixed order:
 
 1. The profile chooses the rules. A setting for one rule, under `rules` in `askit.config.json`, comes on top of it.
-2. The waivers apply. A **waiver** is an entry under `suppressions` that hides one known finding and gives the reason.
+2. The waivers apply. A **waiver** is an entry under `suppressions` that hides findings of one rule and gives the reason. It hides the findings that fit its `file` and its `message`. With neither a `file` nor a `message`, it hides every finding of that rule, also a later one.
 3. In `published-verdict` mode, some of these settings are taken back, as the next section describes.
 4. The pinned edition comes last.
 
@@ -140,7 +140,7 @@ Because the pin comes last, no setting can make a rule stricter than your editio
 
 A maintainer may waive a core rule for their own build. That is fair, because the result is for them. It is not fair in a result that others will read, because a plugin could then hide its own defects.
 
-The mode `published-verdict` closes that gap. It ignores every setting in the plugin's own files that lowers or waives a core rule. The plugin's house rules stay its own choice. The same plugin with one waived link reads Pass in its own run and Fail in this mode.
+The mode `published-verdict` closes that gap. It ignores every setting in the plugin's own `askit.config.json` that lowers or waives a core rule. The pinned edition in `library.json` still counts, and the output names the findings that it holds back. The plugin's house rules stay its own choice. The same plugin with one waived link reads Pass in its own run and Fail in this mode.
 
 See [Published-verdict mode](../reference/gate-config.md#published-verdict-mode) for the details.
 

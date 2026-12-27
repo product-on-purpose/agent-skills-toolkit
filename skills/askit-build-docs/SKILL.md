@@ -20,7 +20,7 @@ When authoring or refreshing a plugin's docs, standing up a docs site, or aligni
 3. Cross-link: every relative link must resolve. U6 (links resolve) reads the files of a skill and no docs page, so follow each link yourself.
 
 ## improve mode
-1. Run `npx agent-skills-toolkit evaluate . --json --profile house` and take the findings about docs: G7 (docs headers), G8 (folder READMEs) and G10 (docs sections). They are house rules, so fix them only where the plugin wants these conventions. Then read the docs for drift against the component index (a renamed or removed component leaves a dangling reference). No rule finds that.
+1. Run `npx agent-skills-toolkit check . --json --profile house` and take the findings about docs: G7 (docs headers), G8 (folder READMEs) and G10 (docs sections). They are house rules, so fix them only where the plugin wants these conventions. Then read the docs for drift against the component index (a renamed or removed component leaves a dangling reference). No rule finds that.
 2. Fix each gap; keep prose tight (the ETH-Zurich finding: verbose context files lower agent task success).
 
 ## site mode

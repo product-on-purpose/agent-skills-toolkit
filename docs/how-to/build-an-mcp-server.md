@@ -21,7 +21,7 @@ Add the server to `library.json` `components.mcpServers` as `{ name, version, st
 
     npx agent-skills-toolkit gen-manifest . --write --target=all
 
-Each native manifest gains `"mcpServers": "./.mcp.json"`. If this is the first time you generate the manifests, read [what `library.json` needs first](emit-for-multiple-agents.md#2-generate-the-native-manifests).
+Each native manifest gains `"mcpServers": "./.mcp.json"`. Before you run it, read [what `library.json` needs first](emit-for-multiple-agents.md#2-generate-the-native-manifests). For a plugin that supports one agent, use `--target=claude` or `--target=codex`.
 
 ## 4. Validate
 

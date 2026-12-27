@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { rewriteTarget, emittedDirs, transform } from "../../site/scripts/gen-docs-site.mjs";
+import { rewriteTarget, emittedDirs, sitePage, transform } from "../../site/scripts/gen-docs-site.mjs";
 
 // Proves the Pattern S generator's link rewriting (site/scripts/gen-docs-site.mjs, ADR 0024 D2):
 // a link to another published docs/ page becomes a base-absolute site route (so it resolves in the
@@ -106,6 +107,35 @@ test("a ~~~ line does not close a ``` fence, and links inside the fence are not 
   assert.ok(out.includes(`${BASE}/reference/gate-config/).`), "post-fence link rewritten");
   // The example link INSIDE the fence is left verbatim (the inner ~~~ did not close the ``` fence).
   assert.ok(out.includes("[b](../reference/gate-config.md)"), "in-fence link untouched");
+});
+
+test("a link inside inline code is an example and stays as written, and a link beside it is rewritten", () => {
+  const link = "[real](../reference/rules.md)", rewritten = `[real](${BASE}/reference/rules/)`;
+  for (const [text, want] of [
+    [`Write \`[text](path)\`, as in ${link}.`, `Write \`[text](path)\`, as in ${rewritten}.`],
+    [`Write \`\`[a](b) and a \` sign\`\`, as in ${link}.`, `Write \`\`[a](b) and a \` sign\`\`, as in ${rewritten}.`],
+    [`[the \`code\` page](../reference/rules.md)`, `[the \`code\` page](${BASE}/reference/rules/)`],
+    [`A sign \` alone, and ${link}.`, `A sign \` alone, and ${rewritten}.`],
+    [`An escaped \\\` sign, ${link}, and \\\` again.`, `An escaped \\\` sign, ${rewritten}, and \\\` again.`],
+    // A code span may go over a line end. Read line by line, the second line would look like code from "`" to "`".
+    [`Run \`one\ntwo\` first, then ${link}, then \`three\`.`, `Run \`one\ntwo\` first, then ${rewritten}, then \`three\`.`],
+    [`A sign \` alone.\n\nThen ${link}, and a \` again.`, `A sign \` alone.\n\nThen ${rewritten}, and a \` again.`],
+  ]) {
+    assert.equal(transform(text, SRC), want);
+    assert.equal(transform(text.replaceAll("\n", "\r\n"), SRC), want, "with the line ends of Windows");
+  }
+});
+
+test("the 'Edit page' link of a generated page leads to the source file in docs/, which is in the repository", () => {
+  for (const eol of ["\n", "\r\n"]) {
+    const page = sitePage(["---", 'title: "X"', "---", "", "Text.", ""].join(eol), SRC);
+    assert.deepEqual(page.split(/\r?\n/).slice(0, 4), ["---", "editUrl: https://github.com/product-on-purpose/agent-skills-toolkit/edit/main/docs/how-to/build-a-hook.md", 'title: "X"', "---"]);
+  }
+  // The generator writes sitePage(), and every page it reads has a header to put the address in.
+  assert.match(readFileSync(path.join(REPO_ROOT, "site/scripts/gen-docs-site.mjs"), "utf8"), /writeFileSync\(dest, sitePage\(/);
+  for (const dir of emittedDirs()) for (const f of readdirSync(path.join(REPO_ROOT, "docs", dir)).filter((n) => n.endsWith(".md") && n !== "README.md")) {
+    assert.match(readFileSync(path.join(REPO_ROOT, "docs", dir, f), "utf8"), /^---\r?\n/, `docs/${dir}/${f}`);
+  }
 });
 
 test("CRLF source: an info-string fence opener and bare closer are detected, links after are rewritten", () => {

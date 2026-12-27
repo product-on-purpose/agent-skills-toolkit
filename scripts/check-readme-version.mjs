@@ -155,6 +155,8 @@ if (typeof libStandard === "string") {
   }
 }
 
+const RULES_LABEL = /(?:(?:\*\*|__)[ \t]*rules[ \t]*:?[ \t]*(?:\*\*|__)|^[ \t]*[-*+][ \t]+rules(?=[ \t]*[-:\u2013\u2014]))[ \t]*[-:\u2013\u2014]?[ \t]*([^.\n]*)/gim;
+
 // 2. The Status section must state the rules that run on this repository, once and with the right counts.
 //
 // The counts come from the configuration this repository is really checked with, and not from the registry
@@ -167,7 +169,9 @@ if (lib?.name === "agent-skills-toolkit") {
   const { core, house } = describeRules(loadConfig(dir).config);
   const running = core.on.length + house.on.length;
   const want = `${running === CHECKS.length ? "all " : ""}${running}: ${core.on.length} core rules and ${house.on.length} house rules`;
-  const claims = [...statusBody.matchAll(/\*\*Rules\*\*\s*-\s*([^.\n]+)/g)].map((m) => m[1].trim());
+  // Every label that a reader takes for this one counts, whatever its case and whatever separates it from the claim.
+  // A second claim with a colon in place of the hyphen would otherwise stand beside the right one unseen.
+  const claims = [...statusBody.matchAll(RULES_LABEL)].map((m) => m[1].trim());
   if (claims.length !== 1 || claims[0] !== want) {
     failures.push(
       `README.md  "## Status" has to state the rules once, as "**Rules** - ${want}." ` +
@@ -407,7 +411,8 @@ if (failures.length > 0) {
   process.stderr.write(
     `check-readme-version: front-door claim drift detected\n` +
     failures.map((f) => `  ${f}\n`).join("") +
-    `  Update the file named on each line so its claims match the repository.\n`
+    `  Update the file named on each line so its claims match the repository.\n` +
+    (failures.some((f) => /claims "[^"]* rules/.test(f)) ? `  A number that counts only a part of the rules is no such claim: name the part, as in "3 house rules".\n` : "")
   );
   process.exit(1);
 }

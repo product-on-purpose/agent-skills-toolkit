@@ -26,7 +26,7 @@ askit-build-skill:
 
     npx agent-skills-toolkit evaluate . --json --profile house
 
-S4 (agent chains) is a house rule, so the command adds `--profile house`. That flag runs all house rules, so ignore the findings about other parts of the plugin. S4 reports two kinds of problem:
+S4 (agent chains) is a house rule, so the command adds `--profile house`. That flag runs every house rule that your `askit.config.json` does not set to `off`, so ignore the findings about other parts of the plugin. S4 reports two kinds of problem:
 
 - An **orphan** is a `chain:` invocation that the contract does not permit. Add the callee to the list of its caller.
 - A **phantom** is an entry that names a missing component. Fix the name, remove the entry, or create the component.

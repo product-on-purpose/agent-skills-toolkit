@@ -49,7 +49,8 @@ The create-mode interview (step 1):
 ### `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` (generated, for S6 (manifest per agent))
 
 Both native manifests gain the same literal pointer. Never hand-edit them; regenerate with
-`npx agent-skills-toolkit gen-manifest . --write --target=all`.
+`npx agent-skills-toolkit gen-manifest . --write --target=all`. This needs `author`, `homepage` and
+`repository` in `library.json`, because the command writes `null` for each one that is missing.
 
 ```json
 "mcpServers": "./.mcp.json"

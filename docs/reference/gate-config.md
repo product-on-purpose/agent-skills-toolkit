@@ -8,7 +8,7 @@ tags: [gate, config, profiles, suppressions, provenance]
 
 # Gate configuration (`askit.config.json`)
 
-> **For a plugin with a `tier`, this page describes the version after 1.24.0, which is not released yet.** In 1.24.0 the `tier` still switches house rules on. For a plugin without one, this page describes 1.24.0 too, except that 1.24.0 crashes on a few odd values, such as a list as the `file` of a suppression.
+> **For a plugin with a `tier`, this page describes the version after 1.24.0, which is not released yet.** In 1.24.0 the `tier` still switches house rules on. For a plugin without one, this page describes 1.24.0 too, with two exceptions. 1.24.0 crashes on a few odd values, such as a list as the `file` of a suppression. And its `evaluate --json` still counts operator errors in `summary.errors` and has no `summary.operatorErrors`.
 
 By default the check runs the 13 core rules, and none of the 22 house rules ([the rules](rules.md) lists both). An **optional** `askit.config.json` at the plugin root changes that without editing source: switch a house rule on, turn a rule down or off, or durably waive a known finding. A `tier` in `library.json` switches no rule on or off: tiers are retired, and version 1.24.0 was the last one that chose rules by the field ([Drop the tier](../how-to/drop-the-tier.md)). It has one effect left, on some mistakes in this file, and the next major version removes that too ([Schema](#schema)). The configuration is consumer-side and is NOT part of the plugin contract (STANDARD.md sec 7.7): a plugin conforms or not, however the person running the check sets it up.
 
@@ -70,9 +70,9 @@ Every check declares a `provenance`, so the report can separate portable, defens
 
 - **`objective`**: a defect true regardless of any standard (a dead reference link, manifest drift, malformed JSON, a structurally broken diagram).
 - **`vendor-cited`**: backed by an external authority (Claude Code, Codex, agentskills.io), for example the `SKILL.md` frontmatter validity and instruction-budget rules.
-- **`house`**: a convention of this Standard with no external mandate (the library manifest, the root `AGENTS.md` anatomy and the description scorer, the `S` rules, and the `G` rules; see ADR 0029 (U2 and U5 became house rules) for the reclassification).
+- **`house`**: a convention of this Standard with no external mandate (the library manifest, the root `AGENTS.md` anatomy, the description scorer, the placement of metadata, the `S` rules, and the `G` rules; see ADR 0029 (U2 and U5 became house rules) for the reclassification).
 
-The text output counts errors from core rules apart from errors from house rules. The JSON report of `evaluate` also has `dispositions.realIssues` (objective and vendor-cited errors that are still errors). It has `dispositions.profileConformance` (house errors, and every finding that a profile or a rule setting lowered or switched off).
+The text output of `evaluate` counts errors from core rules apart from errors from house rules. `check` prints one total, and names the kind of rule on each finding (`house`, `objective` or `vendor-cited`). The JSON report of `evaluate` also has `dispositions.realIssues` (objective and vendor-cited errors that are still errors). It has `dispositions.profileConformance` (house errors, and every finding that a profile or a rule setting lowered or switched off).
 
 ## Profiles
 
@@ -94,7 +94,7 @@ When nobody has chosen any rules, `check.mjs` prints one line ahead of the findi
 
 ## Suppressions
 
-A suppression durably waives a known finding so a team accepts it once instead of re-triaging every run. Each entry needs a `reqId` and a human `reason`; it may narrow by a `file` glob (`**` for any, `*` for any non-slash segment) and an optional case-sensitive `message` substring.
+A suppression durably waives a known finding so a team accepts it once instead of re-triaging every run. Each entry needs a `reqId` and a human `reason`; it may narrow by a `file` glob (`**` for any, `*` for any non-slash segment) and an optional case-sensitive `message` substring. An entry with neither a `file` nor a `message` waives every finding of its rule, also a later one.
 
 ```json
 { "reqId": "U11", "file": ".mcp.json", "message": "bearer_token", "reason": "false positive on an allowlisted field" }

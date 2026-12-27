@@ -52,7 +52,7 @@ docblock for exactly which function reads which raw signal.
 - `ahead` - currency only: the pin is ahead of this toolkit's shipped Standard edition.
 - `not-applicable` - nothing of the kind this category measures exists on the subject (e.g. substance
   with no parseable skill; currency with no pin, an unparseable pin, or the `0.x` baseline sentinel).
-- `off-by-profile` - the active profile turns off house-provenance signals. Today that is `plain-plugin`, also called `core`, which runs when nobody chooses a profile. A default run therefore shows substance and currency as off. Add `--profile house` to measure them.
+- `off-by-profile` - the active profile turns off house-provenance signals. Today that is `plain-plugin`, also called `core`, which runs when nobody chooses a profile. A default run therefore shows substance and currency as off. Add `--profile house` to measure them. Single house rules under `rules` do not switch them on.
   ADR 0063 sec 1 groups substance and currency together here: substance because ADV4 is house,
   currency because it reads `library.json`, the file `U1` (also house) covers.
 
@@ -97,7 +97,7 @@ ADR 0063 sec 4 names two tests, both importing the cut points above rather than 
    the 20-point "lowest" ceiling. Its `placeholderCount` is 0: the generic catalogue does not special-
    case this fixture's words, so the floor-and-duplicate signals alone carry the result, exactly as sec
    4 requires ("the test must still pass with the placeholder-body signal removed").
-2. `tests/fixtures/audit-corpus/pin-abuse/` (pinned `"standard": "0.9"`) must show currency debt when the house rules are on.
+2. `tests/fixtures/audit-corpus/pin-abuse/` (pinned `"standard": "0.9"`) must show currency debt under the profile `house` or `house-style`.
    Measured: `minorsBehind` = (this toolkit's shipped minor) minus 9, and `waivedCount` = 11 - the same
    11 warnings `tests/fixtures/audit-corpus/README.md` already documents as "every warning a downgrade
    bought by the pin".

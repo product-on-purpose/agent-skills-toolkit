@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { renderSarif } from "../../scripts/lib/sarif-render.mjs";
-import { RULES_URL } from "../../scripts/lib/run-result.mjs";
+import { LIMITATIONS_URL, RULES_URL } from "../../scripts/lib/run-result.mjs";
 import { runGate } from "../../scripts/check.mjs";
 import { loadPlugin } from "../../scripts/lib/load-plugin.mjs";
 import { CHECKS } from "../../scripts/lib/registry.mjs";
@@ -113,6 +113,10 @@ test("renderSarif's rule catalog covers every registered check, deduplicated by 
       assert.equal(rule.helpUri, RULES_URL, `${m.meta.reqId} rule must link what each rule checks`);
     }
   });
+});
+
+test("the page that every advisory rule links to is the page about the limits", () => {
+  assert.equal(LIMITATIONS_URL, "https://product-on-purpose.github.io/agent-skills-toolkit/explanation/limitations/");
 });
 
 test("renderSarif maps effectiveSeverity to level: error -> error, warn -> warning", () => {

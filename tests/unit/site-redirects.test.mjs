@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { astroRedirects, BASE, REDIRECTS } from "../../site/scripts/redirects.mjs";
-import { redirectProblems, RETIRED } from "../../site/scripts/check-redirects.mjs";
+import { redirectProblems, refreshOf, RETIRED } from "../../site/scripts/check-redirects.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (file) => readFileSync(path.join(REPO, file), "utf8");
@@ -127,6 +127,8 @@ const MISTAKES = [
   ["a file takes the address without the slash", put("tiers.html", "<h1>Tiers</h1>"), /^\/tiers: a real page/],
   ["a target is not built", remove("how-to/add-house-rules/index.html"), /^\/tutorials\/climb-to-gold\/: its page .* is not built/],
   ["a target is a redirect too", put("reference/rules/index.html", redirectPage(`${BASE}/the-standard/`)), /^\/tiers\/: its page .* is a redirect too/],
+  ["a target leads back, in another spelling", put("reference/rules/index.html", `<meta http-equiv="refresh" content="0; url=${BASE}/tiers/"><h2 id="house-rules">House rules</h2>`), /^\/tiers\/: its page .* is a redirect too/],
+  ["a redirect waits", rewrite("tiers/index.html", 'content="0;', 'content="5;'), /^\/tiers\/: it waits 5 second/],
   ["a heading is renamed", put("reference/rules/index.html", '<h2 id="house">House</h2>'), /^\/reference\/gold-checks\/: its page has no heading "house-rules"/],
   ["the anchor is on something else than a heading", put("reference/rules/index.html", '<div id="house-rules"></div>'), /no heading "house-rules"/],
   ["the sitemap lists an old address", put("sitemap-0.xml", sitemap([...PAGES, "/tiers/"])), /^\/tiers\/: the sitemap lists it/],
@@ -144,6 +146,27 @@ test("a right site has no problem, and each kind of mistake gives one", (t) => {
   }
   const added = redirectProblems(builtSite(t), { redirects: { ...REDIRECTS, "/extra/": "/reference/rules/" } });
   assert.deepEqual(added, ["/extra/: redirects.mjs redirects it, and RETIRED in check-redirects.mjs does not name it"]);
+});
+
+test("a refresh is read in every spelling that a browser follows, and text that only looks like one is not", () => {
+  const to = `${BASE}/reference/rules/`;
+  for (const tag of [
+    `<meta http-equiv="refresh" content="0;url=${to}">`,
+    `<meta http-equiv="refresh" content="0; url=${to}">`,
+    `<meta http-equiv="refresh" content=" 0 ; URL = ${to} ">`,
+    `<META CONTENT="0;URL='${to}'" HTTP-EQUIV="Refresh" />`,
+    `<meta content='0;url="${to}"' http-equiv='refresh'>`,
+    `<meta http-equiv=refresh content=0;url=${to}>`,
+    `<meta\n  http-equiv = "refresh"\n  content = "0,url=${to}"\n>`,
+    `<meta http-equiv="refresh" content="0 ${to}">`,
+    `<meta http-equiv="refresh" content="0.5;${to}">`,
+    `<meta http-equiv="refresh" content="0;url=${to.replaceAll("/", "&#x2F;")}">`,
+    `<meta charset="utf-8"><meta data-x="a > b" http-equiv="refresh" content="0;url=${to}">`,
+  ]) assert.deepEqual(refreshOf(`<!doctype html><title>x</title>${tag}<body></body>`), { delay: 0, url: to }, tag);
+  assert.deepEqual(refreshOf('<meta http-equiv="refresh" content="30">'), { delay: 30, url: "" }, "the page loads itself again");
+  for (const html of ["<h1>Rules</h1>", '<meta name="refresh" content="0;url=/x/">', '<meta http-equiv="refresh">', '<meta http-equiv="refresh" content="soon;url=/x/">', '<meta http-equiv="refresh" content="0x;url=/x/">',
+    '<!-- <meta http-equiv="refresh" content="0;url=/x/"> -->', "<script>const t = '<meta http-equiv=\"refresh\" content=\"0;url=/x/\">';</script>", '<code>&lt;meta http-equiv="refresh" content="0;url=/x/"&gt;</code>',
+    '<metadata http-equiv="refresh" content="0;url=/x/">']) assert.equal(refreshOf(html), null, html);
 });
 
 test("the command that CI runs ends with 0 on a right site and with 1 on a wrong one", (t) => {

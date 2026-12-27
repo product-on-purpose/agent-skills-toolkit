@@ -61,13 +61,13 @@ Commands run from the worktree root:
 **Deny case - target under `.claude-plugin/`:**
 ```
 $ echo '{"tool_name":"Write","tool_input":{"file_path":".claude-plugin/plugin.json","content":"{}"}}' | node skills/askit-build-hook/examples/golden-1-generated-file-guard.mjs; echo "exit: $?"
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked: '.claude-plugin/plugin.json' is inside .claude-plugin, which is generator output. Do not edit it by hand: the next generate run will overwrite your changes silently. To update, edit the source and regenerate: node scripts/generators/gen-manifest.mjs ."}}exit: 0
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked: '.claude-plugin/plugin.json' is inside .claude-plugin, which is generator output. Do not edit it by hand: the next generate run will overwrite your changes silently. To update, edit the source and regenerate: npx agent-skills-toolkit gen-manifest . --write --target=all"}}exit: 0
 ```
 
 **Deny case - `INDEX.md` by basename:**
 ```
 $ echo '{"tool_name":"Write","tool_input":{"file_path":"some/path/INDEX.md","content":"# Index\n"}}' | node skills/askit-build-hook/examples/golden-1-generated-file-guard.mjs; echo "exit: $?"
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked: 'some/path/INDEX.md' is inside INDEX.md, which is generator output. Do not edit it by hand: the next generate run will overwrite your changes silently. To update, edit the source and regenerate: node scripts/generators/gen-index.mjs ."}}exit: 0
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Blocked: 'some/path/INDEX.md' is inside INDEX.md, which is generator output. Do not edit it by hand: the next generate run will overwrite your changes silently. To update, edit the source and regenerate: npx agent-skills-toolkit gen-index . --write"}}exit: 0
 ```
 
 **Allow case - a normal source file:**

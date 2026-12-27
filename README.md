@@ -91,7 +91,7 @@ npm install --save-dev agent-skills-toolkit     # or add it to your own toolchai
 
 There is no `askit` bin alias. That name belongs to an unrelated package already on the npm registry.
 
-**The npm package ships the gate and `STANDARD.md` only** - not the `askit-*` authoring skills, and not the maintainer-only eval-run tooling. [Install and run via npm](docs/how-to/install-and-run-via-npm.md) has the full command reference and exactly what is and is not included.
+**The npm package ships the gate, the two generators (`gen-index`, `gen-manifest`), the report schemas and `STANDARD.md`** - not the `askit-*` authoring skills, and not the maintainer-only eval-run tooling. [Install and run via npm](docs/how-to/install-and-run-via-npm.md) has the full command reference and exactly what is and is not included.
 
 <div align="right">(<a href="#readme-top">back to top</a>)</div>
 
@@ -141,7 +141,7 @@ No setup. Install the plugin and drive it through skills:
 - **Check a plugin** - invoke **`askit-evaluate`** (or `/askit-evaluate`, or just ask "check this plugin against the Standard"). You get a result, the rules that ran, and what to fix.
 - **Start, build, adopt, govern** - `askit-init-plugin` scaffolds a new plugin, the `askit-build-*` family adds any component conformant by construction, `askit-migrate` brings an existing repo into line with the Standard, and `askit-backlog` / `askit-decision` / `askit-release` / `askit-deprecate` run it over its lifetime.
 
-The result can be trusted because it is deterministic: every skill runs the same model-free gate that also runs in CI, so a plugin proves itself instead of taking an agent's word for it (see [What makes it different](#what-makes-it-different)).
+The result can be trusted because it is deterministic: it comes from the same model-free gate that also runs in CI, so a plugin proves itself instead of taking an agent's word for it (see [What makes it different](#what-makes-it-different)).
 
 The loop the skills drive is always the same: create a component conformant by construction, check it against the Standard, fix what the findings name, and check again.
 
@@ -171,7 +171,7 @@ reports the result, and marks each finding on the file that caused it.
 
 That is the whole thing. The job fails if the check finds an error or cannot run, and passes
 otherwise. Set `fail-on-error: false` to report without blocking, and `sarif: true`
-to publish findings to your repository's **Security tab** - every rule links to a page that explains it.
+to write a SARIF file, which an upload step (`github/codeql-action/upload-sarif`) publishes to your repository's **Security tab** - every rule links to a page that explains it.
 
 The Action does **not** install this package from npm. `uses:` checks out this repository at the ref
 you pinned and runs the scripts committed there, so the version you pin is exactly the version that
@@ -295,15 +295,17 @@ Authoring documentation and the sample/eval sets that prove a skill behaves and 
 - **askit-build-docs** - author or refresh docs across modes (readme, tutorial, reference, faq, and more) and stand up an Astro Starlight docs site.
 - **askit-build-samples** - create and validate a skill's golden examples, anti-examples, and triggering cases, and detect drift against current behavior.
 
-### Governance and lifecycle (6)
+### Governance and lifecycle (8)
 
-Managing backlogs, decisions, releases, deprecations, templates, and the upstream spec this Standard tracks over a plugin's lifetime.
+Managing backlogs, decisions, releases, deprecations, templates, the upstream spec this Standard tracks, and what the agent platforms ship, over a plugin's lifetime.
 
 - **askit-backlog** - capture new-component proposals through the why-gate, prioritize backlog items, and prune stale or completed enhancements.
 - **askit-decision** - record MADR architecture decision records and RFCs in `docs/internal`, plus the TL;DR companion for long decision docs.
 - **askit-release** - cut a release: compute the version, promote the changelog, curate release notes, and run the readiness gate.
 - **askit-deprecate** - record a component's deprecation (status, replacement, removal target) and keep it validating until removal.
 - **askit-template-manager** - add or update the global templates directory and keep templates in sync with the shapes the scaffolders produce.
+- **askit-capability-whats-new** - survey what the agent platforms shipped since this repository last looked, and write a dated record without deciding anything.
+- **askit-capability-gap-analysis** - assess a new agent capability against the capability matrix, the Standard and the components, and propose a matrix update, a backlog entry or an ADR draft.
 - **askit-standards-watch** - check whether the pinned agentskills.io upstream spec has moved, map each change to the rules it lands on, and draft the proposal ADR (it proposes; it never amends a check or the Standard).
 
 ### Onboarding and adoption (5)

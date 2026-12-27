@@ -80,7 +80,7 @@ done
 Two things to get right:
 
 - **Use version 1.10.1 or newer on Windows.** Before that version, a path with backslashes made the check read an empty directory and print a clean pass.
-- **Pick the profile deliberately.** By default a plugin runs the 13 core rules, plus the house rules in its own `askit.config.json`. Add `--profile house` to run this toolkit's 22 house rules as well. For a plugin that you do not own, keep the default. The same tree can show few errors under the core rules and very many under `house`.
+- **Pick the profile deliberately.** By default a plugin runs the 13 core rules, plus the house rules in its own `askit.config.json`. Add `--profile house` to run this toolkit's 22 house rules as well. A rule that a member sets to `off` under `rules` stays off. For a plugin that you do not own, keep the default. The same tree can show few errors under the core rules and very many under `house`.
 
 For a report in a file, use `evaluate`:
 
@@ -97,9 +97,9 @@ A loop checks each member **in isolation**, so it is blind to everything that on
 | Two members ship the same skill directory name | sees nothing | warns |
 | Two members ship the same command name | sees nothing | warns |
 | A local entry points at a folder that does not exist | sees nothing | fails |
-| Two skills in different members answer the same request | sees nothing | sees nothing |
+| Two skills in different members answer the same request | sees nothing | lists pairs with similar descriptions, only in a report made with `--format=md`, `html` or `json`; the result does not change |
 
-The last row stays manual. Read the descriptions of all skills side by side, and ask which skill a user's sentence would start. Keeping the pinned version of each member up to date is manual too.
+The last row stays partly manual, because the report compares only the words of the descriptions. Read the descriptions of all skills side by side, and ask which skill a user's sentence would start. Keeping the pinned version of each member up to date is manual too.
 
 ## The prefix rule exists for exactly this
 

@@ -39,7 +39,7 @@ import { runAdvisoryModules } from "../../scripts/lib/advisory-registry.mjs";
 //   BEFORE (correct code): 12 tests, 12 pass, 0 fail.
 //   AFTER  (mutant):       12 tests,  9 pass, 3 fail -
 //     "partition: an error-severity stub advisory finding changes NO verdict path" (computeTierReport
-//       went universal -> none, because tierForReq(null) buckets the leaked finding as Universal);
+//       went universal -> none, because tierForReq(null) buckets the leaked finding with the U rules);
 //     "partition: no element of findings[] carries an advisoryId, with the stub registered" (found
 //       "ADV-STUB" where it expected undefined);
 //     "partition GUARD CAN FAIL: merging the stub's finding into findings[] visibly changes the

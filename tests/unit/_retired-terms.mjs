@@ -26,7 +26,8 @@ const CONVERGENT = new RegExp(word("convergent", ""), "g");
 // "universal" and "advanced" are ordinary words too, so they count only beside a word that makes a level of them.
 // "Advanced Skill Library Standard" is the name of the Standard.
 const LEVEL = new RegExp(`(?:${word("universal", "")}|${word("advanced", "")})(?!\\s+Skill Library)`, "g");
-const NEAR = "[ \\t*_`\"'()+-]{0,4}"; // what may stand between two words of one term in prose, in a link and in a name
+// What may stand between two words of one term in prose, in a link and in a name. A line end becomes a run of spaces.
+const NEAR = "(?:[ \\t]*[*_`\"'()+-]){0,4}[ \\t]*";
 const RATED = "(?:tiers?|graded?|conform[a-z]*)";
 const LEVEL_AFTER = [
   new RegExp(`^${NEAR}(?:[a-z]+[ \\t-])?(?:tiers?|levels?|grade[sd]?|checks?|rules?|errors?|findings?|requirements?|blockers?|badges?|gates?|plugins?)(?![a-z])`, "i"),
@@ -35,8 +36,26 @@ const LEVEL_AFTER = [
 ];
 const LEVEL_BEFORE = new RegExp(`(?<![a-z])${RATED}(?![a-z])[^.\\n]{0,40}$`, "i");
 const CLAIM_BEFORE = new RegExp(`(?<![a-z])(?:at|declar(?:es?|ed|ing)|earn(?:s|ed|ing)?|reach(?:es|ed|ing)?|claim(?:s|ed|ing)?|gate)${NEAR}$`, "i");
+// Two levels in one breath: "from Universal to Advanced", "Universal, Convergent". In lower case only a step from one to
+// the other counts, because "universal and advanced" is ordinary English.
+const NAMES = "(?:universal|convergent|advanced|bronze|silver|gold)(?![a-z])";
+const STEP = "(?:to|->|into)", JOIN = `(?:${STEP}|,|/|and|or|through)`;
+const pair = (join) => [new RegExp(`^${NEAR}${join}${NEAR}${NAMES}`, "i"), new RegExp(`(?<![a-z])${NAMES}${NEAR}${join}${NEAR}$`, "i")];
+const [STEP_AFTER, STEP_BEFORE] = pair(STEP), [PAIR_AFTER, PAIR_BEFORE] = pair(JOIN);
+const OR_HIGHER = new RegExp(`^${NEAR}(?:or|and)[ \\t]+(?:higher|lower|above|below|up)(?![a-z])`, "i");
+// A capital letter inside a sentence, in brackets or in quotes makes a name of the word. "Universal" is a name there
+// unless it begins a longer one, such as "Universal Windows Platform". "Advanced" is also the label of a tab, a menu or a
+// section in many programs. So it is a level only where the word stands alone, as in "(Advanced)", "is Advanced." and
+// "Advanced 0/0", or before a word that the old pages used with it. After "open" or "click" it is a label.
+const MID_SENTENCE = /(?:[a-z0-9,;:/][ \t]+[*_`"'(]{0,3}|[("/])$/;
+const LONGER_NAME = /^[ \t]+(?!(?:SHOULD|MUST|MAY)(?![A-Za-z]))[A-Z]/;
+const ALONE = /^[*_`"']{0,3}(?:$|[.,;:)\]|/]|[ \t]+(?:[(|\d]|-[ \t]|(?:set|band|floor|bar|rung|ladder|requirements?|capabilit(?:y|ies)|hooks?|components?|SHOULD|MUST)(?![a-z])))/;
+const LABEL_BEFORE = /(?<![a-z])(?:open|click|choose|select|press|tap|see|expand|under|tab|menu|panel|section|heading|button)[ \t]+[*_`"'(]{0,3}$/i;
+const namesLevel = (w, before, after) => MID_SENTENCE.test(before) && !LABEL_BEFORE.test(before) && (/^u/i.test(w) ? !LONGER_NAME.test(after) : ALONE.test(after));
+const isCell = (before, after) => /\|[ \t]*$/.test(before) && /^[ \t]*\|/.test(after);
 const isLevel = (w, before, after) =>
-  LEVEL_AFTER.some((re) => re.test(after)) || LEVEL_BEFORE.test(before) || (/^[A-Z]/.test(w) && (CLAIM_BEFORE.test(before) || (/\|[ \t]*$/.test(before) && /^[ \t]*\|/.test(after)))); // the last one is a cell of a table
+  LEVEL_AFTER.some((re) => re.test(after)) || LEVEL_BEFORE.test(before) || STEP_AFTER.test(after) || STEP_BEFORE.test(before) || (/^u/i.test(w) && OR_HIGHER.test(after)) ||
+  (/^[A-Z]/.test(w) && (CLAIM_BEFORE.test(before) || PAIR_AFTER.test(after) || PAIR_BEFORE.test(before) || namesLevel(w, before, after) || isCell(before, after)));
 
 /**
  * The same text with the same length, in which a line end inside a paragraph is a space, and so is the comment sign
@@ -92,6 +111,17 @@ function oldSections(lines) {
     const newer = v[0] - LAST_WITH_TIERS[0] || v[1] - LAST_WITH_TIERS[1] || v[2] - LAST_WITH_TIERS[2];
     return newer > 0 ? [] : [[from, heads[n + 1] ?? lines.length]];
   });
+}
+
+/**
+ * The section about the version that retires the tiers, as [first line, line after the last], or null when the file has
+ * none yet. It is the lowest one that is not about a version 0 or 1. So it is found while it has no number, after the
+ * release has given it one, and when later versions stand above it.
+ */
+function retiringSection(lines) {
+  const heads = lines.flatMap((line, i) => (/^## /.test(line) ? [i] : []));
+  const n = heads.findLastIndex((i) => !/^## \[?[01]\.\d/.test(lines[i]));
+  return n === -1 ? null : [heads[n], heads[n + 1] ?? lines.length];
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -163,9 +193,12 @@ const asPattern = (t) => (t instanceof RegExp ? new RegExp(t.source, `${t.flags.
  *   markers   what is wrong with a marker: { file, line, what }
  *   idle      each part of an entry that allows nothing: a file, or a text
  * An entry allows a term only where the term stands inside the allowed text. A second one on the same line counts.
+ * An entry with `only: RETIRING` allows it in one section of the file, the one about the version that retires the tiers.
+ * In a file that has no such section yet, that entry is not idle: it waits for the release.
  */
 export function scan(files, allow = ALLOW) {
   const entries = allow.map((e) => ({
+    only: e.only,
     files: list(e.file).map((f) => ({ f, used: false })),
     texts: list(e.text).map((t) => ({ t, re: asPattern(t), used: false })),
   }));
@@ -176,14 +209,19 @@ export function scan(files, allow = ALLOW) {
     if (MARKED_PAGES.includes(file)) markers.push(...problems.map((p) => ({ file, ...p })));
     else for (const [i, line] of text.split(/\r?\n/).entries()) if (OPEN.test(line) || line === CLOSE || isBrokenMarker(line)) markers.push({ file, line: i + 1, what: `a marker of a dated record works only in ${MARKED_PAGES.join(", ")}` });
     if (isRecord(file)) continue;
-    const mine = entries.flatMap((e) => { const f = e.files.find((x) => (x.f instanceof RegExp ? x.f.test(file) : x.f === file)); return f ? [{ f, texts: e.texts }] : []; });
+    const mine = entries.flatMap((e) => { const f = e.files.find((x) => (x.f instanceof RegExp ? x.f.test(file) : x.f === file)); return f ? [{ f, texts: e.texts, only: e.only }] : []; });
     const lines = text.split("\n");
     const current = MARKED_PAGES.includes(file) ? without(lines, blocks) : BY_VERSION.includes(file) ? without(lines, oldSections(lines)) : text;
+    const section = mine.some((e) => e.only) ? retiringSection(lines) : null;
+    if (!section) for (const e of mine) if (e.only) e.f.used = true;
     for (const [part, first] of [[file, 0], [current, 1]]) {
       const hits = termsIn(part);
       if (!hits.length) continue;
       const flat = flow(part);
-      const allowed = mine.flatMap(({ f, texts }) => texts.flatMap((t) => [...flat.matchAll(t.re)].map((m) => ({ f, t, from: m.index, to: m.index + m[0].length }))));
+      const starts = [0]; // where each line begins, to turn the section into positions
+      for (const line of part.split("\n")) starts.push(starts.at(-1) + line.length + 1);
+      const inside = (only, m) => !only || (first === 1 && section !== null && m.index >= starts[section[0]] && m.index < starts[section[1]]);
+      const allowed = mine.flatMap(({ f, texts, only }) => texts.flatMap((t) => [...flat.matchAll(t.re)].filter((m) => inside(only, m)).map((m) => ({ f, t, from: m.index, to: m.index + m[0].length }))));
       for (const h of hits) {
         const by = allowed.filter((a) => a.from <= h.index && a.to >= h.end);
         for (const a of by) a.f.used = a.t.used = true;
@@ -236,6 +274,9 @@ export function explain({ findings, markers = [], idle = [] }) {
 // How to add an entry: name the file, the smallest text that has to stay, and the reason. A text allows only the
 // term inside it, so a second term on the same line still fails. An entry is wide in its files or loose in its text,
 // and never both: a folder as the file goes with one fixed form of words. A part that allows nothing fails the test.
+// CHANGELOG.md and RELEASE-NOTES.md grow with each version. A loose text there gets `only: RETIRING`, so that it holds for
+// one section. A later version that has to name the old field, for example to remove `tierRetirementNotice`, gets an entry
+// of its own with the exact text.
 
 const ADR_0043 = "0043-bronze-scaffold-defaults-a-minimal-native-manifest.md";
 const ADR_0063 = "0063-an-advisory-layer-beside-the-tier-and-a-health-number-that-never-enters-it.md";
@@ -248,6 +289,8 @@ const OLD_ADDRESS = "an old address or an old command that other repositories st
 const OTHER_MEANING = "another meaning of the word";
 const FIXTURE_NAME = "the name of a test fixture";
 const OLD_REPORT = "the format of the reports up to 1.24.0, which is frozen";
+/** The value of `only`: the entry holds in the section about the version that retires the tiers, and in no other. */
+export const RETIRING = "the version that retires the tiers";
 /** The field with a value, as a library.json, a component header or a test writes it. */
 const FIELD = /\\?["']?\btier\\?["']?: ?(?:\\?["'](?:[a-z]*|ADVANCED|Gold)\\?["']|(?:universal|convergent|advanced|none|null)\b)/;
 /** The word itself, for a file whose subject is the leftover field. The medals and the level names still fail there. */
@@ -279,15 +322,15 @@ export const ALLOW = [
   { file: "STANDARD.md", text: ["Gold (Advanced) requirement set frozen", "the tiers are retired, and Section 2.6", "a blanket Convergent MUST", "(v1 reports the tier, does not brand it)", "which rules ran, and no tier"], why: "the dated decisions of Appendix A" },
   { file: "STANDARD.md", text: ["A `tier` that is still in `library.json`", "**A leftover `tier`.**", "could have a `tier`. Tiers are retired"], why: THE_MOVE },
 
-  // --- the changelog and the release notes, from the version that retires the tiers on ---
-  { file: "CHANGELOG.md", text: TIER_WORD, why: "the entry for the version that retires them says what went and what to do" },
-  { file: "CHANGELOG.md", text: ["asks for less than Bronze did", "asked for all three from Silver up", "names Bronze or Silver", "- Advanced (Gold)\"", "\"tier universal\"", "**Tier:** Gold (advanced).", "/reference/universal-checks/", "/reference/silver-checks/", "/reference/gold-checks/", "/how-to/climb-from-bronze-to-silver/", "/tutorials/climb-to-gold/", "/tutorials/start-a-plugin-and-reach-bronze/"], why: "the same entry, where it names an old level or an old address" },
-  { file: "RELEASE-NOTES.md", text: /\btiers?\b/, why: "the header says that older notes speak of tiers, and the note for the version that retires them has to name them" },
+  // --- the changelog and the release notes: the one version that retires the tiers ---
+  { file: ["CHANGELOG.md", "RELEASE-NOTES.md"], only: RETIRING, text: TIER_WORD, why: "the section about the version that retires them says what went and what to do" },
+  { file: ["CHANGELOG.md", "RELEASE-NOTES.md"], only: RETIRING, text: ["asks for less than Bronze did", "asked for all three from Silver up", "names Bronze or Silver", "- Advanced (Gold)\"", "\"tier universal\"", "**Tier:** Gold (advanced).", "/reference/universal-checks/", "/reference/silver-checks/", "/reference/gold-checks/", "/how-to/climb-from-bronze-to-silver/", "/tutorials/climb-to-gold/", "/tutorials/start-a-plugin-and-reach-bronze/"], why: "the same section, where it names an old level or an old address" },
+  { file: "RELEASE-NOTES.md", text: "Entries for 1.24.0 and earlier speak of tiers, which are retired", why: "the header says how to read the older notes" },
 
   // --- pages that tell a reader what to do with a leftover field ---
   { file: "docs/how-to/drop-the-tier.md", text: TIER_WORD, why: "the page about the move" },
   { file: "docs/how-to/drop-the-tier.md", text: "from a Bronze, Silver or Gold tier", why: "a search for the old words has to find the page about the move" },
-  { file: ["README.md", "QUICKSTART.md", "docs/explanation/core-and-house-rules.md", "docs/explanation/document-map.md", "docs/how-to/README.md", "docs/how-to/add-house-rules.md", "docs/how-to/adopt-a-foreign-repo.md", "docs/how-to/run-the-gate-in-github-actions.md", "docs/reference/gate-config.md", "docs/reference/rules.md", "docs/tutorials/start-a-plugin.md", "scripts/gen-rules.mjs", "scripts/lib/run-result.mjs", "skills/askit-migrate/SKILL.md", "site/scripts/route-manifest.txt"], text: ["drop-the-tier", "[Drop the tier]", "[drop the tier]"], why: "the link to the page about the move" },
+  { file: ["README.md", "QUICKSTART.md", "docs/explanation/core-and-house-rules.md", "docs/explanation/document-map.md", "docs/how-to/README.md", "docs/how-to/add-house-rules.md", "docs/how-to/adopt-a-foreign-repo.md", "docs/how-to/run-the-gate-in-github-actions.md", "docs/reference/gate-config.md", "docs/reference/rules.md", "docs/tutorials/start-a-plugin.md", "scripts/gen-rules.mjs", "scripts/lib/run-result.mjs", "skills/askit-evaluate/SKILL.md", "skills/askit-migrate/SKILL.md", "site/scripts/route-manifest.txt"], text: ["drop-the-tier", "[Drop the tier]", "[drop the tier]"], why: "the link to the page about the move" },
   { file: "README.md", text: "Does your `library.json` still have a `tier`?", why: THE_MOVE },
   { file: "QUICKSTART.md", text: "A `library.json` that still has a `tier` changes nothing", why: THE_MOVE },
   { file: "docs/explanation/core-and-house-rules.md", text: ["sorted its rules into three tiers", "A tier read like a quality award", "still has a `tier`, it chooses no rules any more"], why: "the section on why they went" },
@@ -299,6 +342,7 @@ export const ALLOW = [
   { file: ["docs/reference/rules.md", "scripts/gen-rules.mjs"], text: [/`library\.json\\?` still has a \\?`tier\\?`/, "Plugins that still declare a tier", "Tiers (Bronze, Silver and Gold) are retired", /checks a plugin against its \\?`tier\\?`/], why: THE_MOVE },
   { file: "docs/tutorials/start-a-plugin.md", text: ["You may see a `tier` field in older plugins", "The tiers are retired, so leave it out"], why: THE_MOVE },
   { file: "skills/askit-migrate/SKILL.md", text: "If the file has a `tier` field, it has no effect any more", why: THE_MOVE },
+  { file: ["skills/askit-evaluate/SKILL.md", "agents/askit-evaluator.md", "skills/askit-evaluate/references/report-format.md"], text: ["`tierRetirementNotice`", "`library.json` still has a `tier`", "the tier switches no"], why: THE_MOVE },
 
   // --- pages with a dated table, an old example or another meaning ---
   { file: "docs/reference/family-registry.md", text: [/\| (?:Universal|Convergent|Advanced) \| (?:Universal|Convergent|Advanced) \| \d+ \| \d+ \| \d+ \| \d/, "Tier distribution across graded members: Advanced 2, Convergent 2, Universal 1, none 1.", "declares Advanced (Gold) and earns Convergent (Silver) at its pinned sha", "declares no tier at all", "with no tier ceiling"], why: "the dated run of 2026-09-01 and the text about it" },
@@ -360,7 +404,8 @@ export const ALLOW = [
     text: TIER_WORD, why: "tests that a leftover field, an old caller or an old command changes nothing, or that no output names a tier",
   },
   { file: /^tests\/unit\/[^/]+\.mjs$/, text: /(?<=["'])(?:universal|convergent|advanced)(?=["'])/, why: "input: a value that the old field could hold, alone between quotes" },
-  { file: /^tests\//, text: /(?:\*\*Tier:\*\* )?\b(?:Bronze \(universal\)|Silver \(convergent\)|Gold \(advanced\))/, why: "input: the level line of an INDEX.md that an older version wrote" },
+  { file: /^tests\//, text: /\*\*Tier:\*\* (?:Bronze \(universal\)|Silver \(convergent\)|Gold \(advanced\))/, why: "input: the level line of an INDEX.md that an older version wrote" },
+  { file: ["tests/unit/gen-index.test.mjs", "tests/unit/tier-field-ignored.test.mjs"], text: /(?<=")(?:Bronze \(universal\)|Silver \(convergent\)|Gold \(advanced\))(?=")/, why: "input: the level line of an INDEX.md that an older version wrote" },
   { file: ["tests/unit/tier-field-ignored.test.mjs", /^tests\/fixtures\/report-format-1\//], text: ["REQUIRED at Convergent+", "Gold requires"], why: "a message as 1.24.0 printed it, which an old waiver may quote" },
   { file: "tests/unit/tier-field-ignored.test.mjs", text: ["(bronze|silver|gold|convergent|universal|advanced)", "Gold (universal)", "took \" at Gold\" out", "Guide at Gold.md", "Guide at Silver.md", "A Bronze plugin", "\"ADVANCED\", \"Gold\", \"\", null", "**Tier:** Platinum (advanced)", "at Gold - G3", "an error at Gold,", "at Gold it is generated"], why: "the words that a leftover field once put into a message or into a file" },
   { file: ["tests/unit/site-redirects.test.mjs", "tests/unit/route-parity-guard.test.mjs"], text: /(?<![\w-])\/?(?:tiers(?:\/|\.html|\.md)|\\\/tiers(?:\\\/|:)|<h1>Tiers<\/h1>)/, why: OLD_ADDRESS },
@@ -399,5 +444,5 @@ export const ALLOW = [
   { file: "tests/fixtures/seeded-defect-keys/privacy-notice-toolkit.key.1.1.0.json", text: "standard.{0,10}tier", why: "a frozen answer key for a measurement" },
   { file: "tests/fixtures/audit-corpus/README.md", text: "(the tier certifies file shape)", why: IS_A_RECORD },
   { file: "tests/fixtures/audit-corpus-labelled/inventory.json", text: ["Clean Bronze plugin plus an unparseable", "Tier-computation edge case (one Convergent error)", "Tier-computation edge case (one Universal error)", "Tier-computation edge case (one Gold error)", "Missing HISTORY.md at Silver"], why: "labels that were fixed before the measurement" },
-  { file: "tests/fixtures/claim-citations/pre-fix/foundation/synthesis/captured-phantom-citations.md", text: "foundation/synthesis/tier-basis.md:74", why: "a captured line, kept as it was" },
+  { file: "tests/fixtures/claim-citations/pre-fix/foundation/synthesis/captured-phantom-citations.md", text: ["foundation/synthesis/tier-basis.md:74", "Hook | 3.5 (Advanced)"], why: "a captured line, kept as it was" },
 ];

@@ -24,6 +24,14 @@ test("AC-1.5: the committed page is what the code generates today", () => {
   assert.equal(read(PAGE), renderRules(), "regenerate it: node scripts/gen-rules.mjs . --write");
 });
 
+test("the site lists the page once: by its own entry, and not in the group that is filled from the folder", () => {
+  // Listed twice, the page sent a reader who pages through "Reference" out of that group.
+  const config = read("site/astro.config.mjs");
+  assert.match(config, /\{ slug: 'reference\/rules' \}/);
+  assert.match(config, /autogenerate: \{ directory: 'reference' \}/);
+  assert.match(renderRules().split("\n---\n")[0], /\nsidebar:\n {2}hidden: true$/);
+});
+
 test("the two tables are the two sets the toolkit really runs", () => {
   const page = read(PAGE);
   const run = describeRules(configFrom({ profile: "core" }));

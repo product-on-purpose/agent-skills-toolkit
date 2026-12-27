@@ -27,6 +27,8 @@ Run all of them once:
 npx agent-skills-toolkit check . --profile house
 ```
 
+If your plugin already has an `askit.config.json`, an entry under its `rules` beats the profile, also a profile from `--profile`. So a house rule that is set to `off` there does not run, and the result line counts fewer than 22 house rules.
+
 This changes nothing in your plugin. The result is usually `Fail`, and that does not mean that the plugin is broken. The example plugin gets seven errors, and the last lines are:
 
 ```text
@@ -40,6 +42,8 @@ This is not a list of things to repair. Use it to see what each rule would ask o
 ## 2. Choose the ones that help
 
 A house rule helps when your plugin contains the thing that the rule protects. A rule that finds nothing to look at passes without a word.
+
+It is also fine to choose none. If your `askit.config.json` already switches house rules on, [step 3](#3-try-them-as-warnings) says how to take them out.
 
 | If your plugin has | Consider |
 | --- | --- |
@@ -68,7 +72,7 @@ The example plugin will support Claude Code and Codex. Its author also wants a c
 
 ## 3. Try them as warnings
 
-Create `askit.config.json` next to `library.json`, and give each rule the value `"warn"`:
+Create `askit.config.json` next to `library.json`, and give each rule that you chose the value `"warn"`:
 
 ```json
 {
@@ -76,6 +80,8 @@ Create `askit.config.json` next to `library.json`, and give each rule the value 
   "rules": { "S1": "warn", "S3": "warn", "S6": "warn", "G4": "warn", "U5": "warn" }
 }
 ```
+
+If you have the file already, edit it instead. Set `profile` to `core`, because the profile `house` runs every house rule. Remove each entry under `rules` that switches on a house rule that you did not choose. Keep your entries for core rules.
 
 Run the check without a flag. It reads the file by itself:
 
@@ -93,7 +99,7 @@ Pass with warnings: 13 core rules, and 5 house rules this plugin chose. 17 house
 0 error(s), 3 warning(s).
 ```
 
-The exit code is 0, so a CI job that runs the check still passes. Look at the number of house rules in the result line. It has to be the number you chose.
+The exit code is 0, so a CI job that runs the check still passes. Look at the number of house rules in the result line. It has to be the number you chose. If it is higher, an older entry or the profile still switches a rule on.
 
 If a rule turns out to be no help, delete it from the file now.
 

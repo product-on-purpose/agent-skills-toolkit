@@ -13,6 +13,8 @@ A marketplace is a distribution index of plugins. The entry shape is the same ac
 
 Each entry catalogs one plugin: its `name`, its `source` (a path or repository the agent can install from), and its `version`. The catalog is keyed/listed so a user can browse and install. Keep the catalog separate from any single plugin's `library.json` or native `plugin.json` - a marketplace lists plugins; it is not itself a plugin (the separation rule, and the anti-pattern is folding a marketplace into a plugin manifest).
 
+At the top, the Claude Code file needs a `name` for the marketplace and an `owner` object with a `name`. `claude plugin validate <catalogue-root>` fails without them. A `description` and a `metadata.version` are recommended. That command warns about a missing description, and `evaluate` warns about a missing version.
+
 ### Source kinds
 
 `source` is either a bare string (a path relative to the catalogue root) or an object whose `source` field names its kind:

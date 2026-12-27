@@ -19,13 +19,13 @@ When the user asks to create, scaffold, or improve a slash command for a skill.
 2. Copy [`templates/command.md`](../../templates/command.md) into `commands/<name>.md`.
 3. Fill the frontmatter: `description` (the caller-facing label: what invoking it does, non-empty; Standard sec 3.2 - NOT the sec 8.1 skill bar, which does not apply to commands); `maps-to` equal to the backing skill or workflow name; optional `argument-hint`/`allowed-tools`/`model`; `metadata.version`. The filename is the command name (no `name` key). Write a body that invokes the backing skill, passing `$ARGUMENTS`.
 4. Verify the `maps-to` target exists (a skill in `skills/` or a workflow in `_workflows/`).
-5. Register the command in `library.json` `components.commands` as `{ name, path, version, status }`.
-6. Assess with `npx agent-skills-toolkit evaluate . --json --profile house` and iterate until no finding names the new command. S3 (component list) and S7 (command mapping) look at it. Without `--profile house` the run covers only the core rules and the house rules this plugin chose, so it would not check the registration.
+5. Register the command in `library.json` `components.commands` as `{ name, path, version, status }`. If `library.json` has no `components` yet, leave this step out, unless the plugin switched on S3 (component list). In that case list every component that the plugin has, and not only this one. Do not create a `library.json` for this step.
+6. Assess with `npx agent-skills-toolkit check . --json --profile house` and iterate until no finding names the new command. S3 (component list) and S7 (command mapping) look at it. Without `--profile house` the run covers only the core rules and the house rules this plugin chose, so it would not check the registration.
 
 ## improve mode
-1. Run `npx agent-skills-toolkit evaluate . --json --profile house` and read the report.
+1. Run `npx agent-skills-toolkit check . --json --profile house` and read the report.
 2. For each finding: an S3 error -> declare/undeclare the command in `components.commands` to match disk; an S7 error -> add the missing `maps-to`, fix a `maps-to` that does not resolve, or add a missing `description`. For another finding that names the command, apply the fix its message states. Leave the findings about the rest of the plugin alone: a house rule is the plugin's own choice.
-3. Re-run evaluate to confirm.
+3. Run the check again to confirm.
 
 ## Scope
 Claude-native: a command is `commands/<name>.md`. Codex realizes a command as its backing skill (Standard sec 3.2), so there is no Codex artifact to generate; the backing skill is the invocable form on Codex. A command MUST map to exactly one skill or workflow.

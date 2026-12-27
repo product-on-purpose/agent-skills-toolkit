@@ -177,7 +177,8 @@ nothing.
   spaces; the repo's own registration quotes it for exactly that reason.
 - `G1` requires every action to carry a `type` from `command`, `http`, `mcp_tool`, `prompt`, `agent`,
   and treats an entry with no actions, or a bare non-object entry, as an error.
-- Declare the hook in `library.json` `components.hooks` as `{ name, version, status }`.
+- Declare the hook in `library.json` `components.hooks` as `{ name, version, status }`, if that file has a
+  `components` object. No rule asks for the entry.
 - Claude also supports registration in `settings.json` and in component frontmatter; a **plugin**
   should use `hooks/hooks.json` so the hook travels with the install.
 
@@ -217,11 +218,13 @@ so a hook bug cannot wedge the session" is a complete failure statement. "Blocks
 The house rule `G3` (chain tests) requires each registered hook **event** to carry at least one eval under
 `evals/` at the root of the plugin, declaring `"covers": { "hook": "<event>" }`. If the plugin switches
 `G3` on, adding a hook adds that obligation, so plan the eval with the hook. A third house rule, `G9`
-(source headers), then asks for four header lines in every script under `hooks/`.
+(source headers), then asks for four header lines in every script under `hooks/`. A fourth, `G8` (folder
+READMEs), asks for a `hooks/README.md` with a `title` in its header and an `## Inventory` list of the files
+in that folder.
 
 ## Validate
 
-    npx agent-skills-toolkit evaluate . --json --profile house
+    npx agent-skills-toolkit check . --json --profile house
 
 Hook documentation is checked by the house rule `G1`, and `G1` checks the registration's structure
 only. The four documented facts, the actionable message, idempotency, and the crash behavior are yours

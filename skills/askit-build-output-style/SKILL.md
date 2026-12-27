@@ -18,7 +18,7 @@ When the user asks to create, scaffold, write, or improve a Claude Code output s
 1. Brief interview: the style's purpose (when Claude should use it), the response shape it enforces (structure, tone, length), and any required elements. Skip if in context.
 2. Scaffold `output-styles/<name>.md` (copy [`templates/output-style.md`](../../templates/output-style.md)): a name, a description of when it applies, and the response-formatting instructions.
 3. Declare `agent-targets: [claude]` (Claude-only) and state the asymmetry plainly; do not emit a Codex artifact.
-4. Register it in `library.json` `components.outputStyles` as `{ name, version, status }`.
+4. Register it in `library.json` `components.outputStyles` as `{ name, version, status }`. If `library.json` has no `components` yet, leave this step out, because no rule asks for the entry. Do not create a `library.json` for this step.
 5. Run `npx agent-skills-toolkit check .` to see that the plugin still passes. No rule reads an output style, so compare the file yourself with the required elements in the reference.
 
 ## improve mode

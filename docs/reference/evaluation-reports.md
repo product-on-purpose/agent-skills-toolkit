@@ -58,7 +58,7 @@ The review and behavioral reports add the model-judgment layer, so the renderer 
 - The advisory content renders in a clearly-labeled block, and the methodology section is stamped with the generating model, effort, and date so a reader knows it is judgment, not a reproducible gate result.
 - Review findings carry a `provenance` tag (objective / vendor-cited / house-preference), echoing the gate's own [provenance taxonomy](gate-config.md#provenance), so a reader knows which findings survive a re-run.
 
-Because the advisory content is model-produced, it is supplied to the renderer rather than computed by it. The `askit-reviewer` and `askit-quality-grader` skills produce an advisory JSON block, and the CLI merges it onto the conformance object:
+Because the advisory content is model-produced, it is supplied to the renderer rather than computed by it. The `askit-reviewer` and `askit-quality-grader` subagents produce an advisory JSON block, and the CLI merges it onto the conformance object:
 
 ```
 npx agent-skills-toolkit evaluate <path> --report=review --advisory review.json --format=html --out review.html

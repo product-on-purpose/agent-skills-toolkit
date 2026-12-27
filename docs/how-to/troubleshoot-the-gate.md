@@ -58,7 +58,7 @@ U1 (library manifest), U2 (root agent guide), U5 (description score) and U16 (he
 ### U5 (description score) - weak description (warn)
 
 - **Symptom:** `description scores 0.NN (< 0.7)...`.
-- **Cause:** the description does not clearly state **what** the component does and **when** to use it, or it leans on anti-pattern verbs ("helps with", "handles"), or it uses first person, angle brackets, or ALL-CAPS (Standard sec 8.1). The score runs from 0 to 1, and below `0.7` the rule warns. It never fails the check on its own, because the quality of a description is a matter of judgment. The score reads English only. It leaves out a description in another language, and sometimes a very short English one. A line with `NOT SCORED` says how many it left out.
+- **Cause:** the description does not clearly state **what** the component does and **when** to use it, or it leans on anti-pattern verbs ("helps with", "handles"), or it uses first person or angle brackets (Standard sec 8.1), or it still contains a placeholder such as `TODO`. The score runs from 0 to 1, and below `0.7` the rule warns. It never fails the check on its own, because the quality of a description is a matter of judgment. The score reads English only. It leaves out a description in another language, and sometimes a very short English one. A line with `NOT SCORED` says how many it left out.
 - **Fix:** rewrite to lead with an action verb (creates, validates, generates...), add an explicit trigger ("use when..."), and include concrete keywords a user would actually say. `askit-build-skill` includes a description pass.
 
 ### U6 (links resolve) - reference link does not resolve
@@ -77,7 +77,7 @@ U1 (library manifest), U2 (root agent guide), U5 (description score) and U16 (he
 
 - **Symptom:** `.claude-plugin/plugin.json <field> "<x>" differs from library.json "<y>"...`.
 - **Cause:** a generated native manifest (`.claude-plugin/plugin.json` or `.codex-plugin/plugin.json`) has a `name` or `version` that no longer matches `library.json`, which is the single source of truth those files are generated from (Standard sec 5). This usually means someone hand-edited a generated file, or bumped `library.json` without regenerating. A different version is an error, and a different name is a warning. The rule also reports a manifest or a `library.json` that is not valid JSON.
-- **Fix:** correct the JSON by hand if it is not valid. Otherwise regenerate the manifest, and do not edit it by hand:
+- **Fix:** correct the JSON by hand if it is not valid. If `.claude-plugin/plugin.json` is the small file that came with the scaffold, correct the value there. If the manifest was generated, generate it again, and do not edit it by hand. Read [what `library.json` needs first](emit-for-multiple-agents.md#2-generate-the-native-manifests), so that Claude Code accepts the result. For a plugin that supports one agent, use `--target=claude` or `--target=codex`.
 
 ```
 npx agent-skills-toolkit gen-manifest . --write --target=all
@@ -141,7 +141,7 @@ All the `S` rules are house rules. Each one runs only when you switch it on, und
 
 - **Symptom:** `library.json declares agent-target "<x>" but its native manifest <file> is missing on disk`, or `plugin ships MCP servers (.mcp.json) but <file> does not carry "mcpServers"...`.
 - **Cause:** you declared `claude` and/or `codex` but the matching `.claude-plugin/plugin.json` / `.codex-plugin/plugin.json` is absent (Standard sec 5.1, 10.1). Or the plugin has an `.mcp.json`, and a manifest does not point to it.
-- **Fix:** generate the manifests. Read [what `library.json` needs first](emit-for-multiple-agents.md#2-generate-the-native-manifests), so that Claude Code accepts the result:
+- **Fix:** generate the manifests. Read [what `library.json` needs first](emit-for-multiple-agents.md#2-generate-the-native-manifests), so that Claude Code accepts the result. For a plugin that supports one agent, use `--target=claude` or `--target=codex`.
 
 ```
 npx agent-skills-toolkit gen-manifest . --write --target=all
@@ -172,7 +172,7 @@ All the `G` rules are house rules, and each one runs only when you switch it on.
 ### G4 (index current) - INDEX drift
 
 - **Symptom:** `INDEX.md is out of date with library.json + component frontmatter (a hand-edited generated file is an error, Standard sec 2.6 G4)`.
-- **Cause:** `INDEX.md` is generated, never authored. The check regenerates it from `library.json` plus component frontmatter and compares. Any difference is reported. There are two ways to get one: someone edited `INDEX.md` by hand, or **the generator changed underneath a correct index**, which is what a toolkit upgrade can do.
+- **Cause:** `INDEX.md` is generated, never authored. The check regenerates it from `library.json` plus component frontmatter and compares. Any difference is reported. There are three ways to get one: a component or `library.json` changed and nobody generated the index again, someone edited `INDEX.md` by hand, or **the generator changed underneath a correct index**, which is what a toolkit upgrade can do.
 - **Fix:** regenerate, then commit the result. Edit the source frontmatter or `library.json`, never `INDEX.md` itself.
 
 ```bash

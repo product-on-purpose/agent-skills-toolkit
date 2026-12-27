@@ -21,5 +21,5 @@ A bounded, read-only review delegate. Forms a judgment a deterministic check can
 
 ## Steps
 1. Read the change in context (`git diff`) and the affected components.
-2. Run `npx agent-skills-toolkit evaluate <target> --json` for the deterministic baseline scoped to what is under review (it detects whether the target is one skill or a whole plugin; the `check` command always checks a whole plugin). Leave out findings whose `effectiveSeverity` is `off`. Then review what the checks cannot judge: correctness, altitude, naming, and whether the component is warranted.
+2. Run `npx agent-skills-toolkit evaluate <target> --json` for the deterministic baseline scoped to what is under review (it detects whether the target is one skill or a whole plugin; the `check` command always checks a whole plugin). For a plugin that has no `library.json`, no `AGENTS.md` and no `skills/` folder, run `check` in place of `evaluate`. Leave out findings whose `effectiveSeverity` is `off` and findings with `suppressed: true`. Then review what the checks cannot judge: correctness, altitude, naming, and whether the component is warranted.
 3. Report findings grouped by severity, each with its file and a concrete remediation.

@@ -135,6 +135,10 @@ found an error, **2** means the run was misconfigured. Read the `result` output 
 tell them apart in a workflow. With `fail-on-error: false` neither fails the build, which is why
 `operator-errors` exists as an output.
 
+Two mistakes are an exception: a `profile` that the check does not know, and a `path` that is not a folder.
+The check then writes no report, so the outputs stay empty and the step fails even with `fail-on-error: false`.
+The log names the mistake.
+
 Branch on them like any other step output:
 
 ```yaml

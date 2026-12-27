@@ -88,7 +88,7 @@ Input: the plugin root.
 
 Output: a report: the result, which rules ran, the error and warning counts, and remediation per finding.
 
-Exit criterion: the result is Pass or Pass with warnings (`"result": "pass"` in the JSON report). Record any warnings, so that someone decides about each one.
+Exit criterion: the result is Pass or Pass with warnings (`"result": "pass"` in the JSON report), and no core rule is switched off or waived. Record any warnings, so that someone decides about each one.
 
 Failure: if the report shows errors, read the rule ID and the file it names. Route back to the step that owns that file: a skill routes back to step 2, the README to step 3, and a manifest (`U8`, manifests agree, or `U9`, package version) to step 1. Re-run the owning step and re-run step 4.
 

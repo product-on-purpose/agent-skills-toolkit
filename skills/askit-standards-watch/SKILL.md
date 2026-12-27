@@ -55,9 +55,9 @@ Two outputs deserve attention:
 
 ### 4. Draft the ADR, and stop
 
-    npm run standards-watch -- --adr-draft --adr-number NNNN > docs/internal/decisions/NNNN-<slug>.md
+    npm run --silent standards-watch -- --adr-draft --adr-number NNNN > docs/internal/decisions/NNNN-<slug>.md
 
-Pick `NNNN` as the next free number in `docs/internal/decisions/`. The skeleton fills the evidence (artifacts, blob SHAs, the delta table, the burndown policy) and leaves every judgment section marked `TO BE COMPLETED`. Complete those, following [askit-decision](../askit-decision/SKILL.md) conventions: MADR structure, a `## TL;DR` immediately under the title, because G10 (docs sections) looks for that heading, `Status: Proposed`.
+Pick `NNNN` as the next free number in `docs/internal/decisions/`. The option `--silent` keeps npm's own lines out of the file. The skeleton fills the evidence (artifacts, blob SHAs, the delta table, the burndown policy) and leaves every judgment section marked `TO BE COMPLETED`. Complete those, following [askit-decision](../askit-decision/SKILL.md) conventions: MADR structure, a `## TL;DR` immediately under the title, because G10 (docs sections) looks for that heading, `Status: Proposed`.
 
 Per delta, the ADR must say which of three outcomes applies:
 

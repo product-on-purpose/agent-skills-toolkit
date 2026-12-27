@@ -82,7 +82,7 @@ Under `askit-build-skill` its findings are partitioned by `scripts/lib/craft-rev
 
 ## askit-skill-author
 
-**Purpose.** The delegated authoring role behind `askit-build-skill`. Scaffolds `skills/<name>/` from the skill template, writes a conformant `SKILL.md` (frontmatter and body), emits native manifests for the declared agent targets (`gen-manifest --write --target=all`), and iterates to zero gate errors. Delegates conformance assessment to `askit-evaluator`. The one subagent in this set that has both read and write access plus Bash (needed for scaffolding and manifest generation).
+**Purpose.** The delegated authoring role behind `askit-build-skill`. Scaffolds `skills/<name>/` from the skill template, writes a conformant `SKILL.md` (frontmatter and body), emits native manifests for the declared agent targets (`gen-manifest --write`, with `--target=all`, `--target=claude` or `--target=codex`), and iterates to zero gate errors. `library.json` needs `author`, `homepage` and `repository` before that command, because it writes `null` for each one that is missing, and `claude plugin validate` then fails. Delegates conformance assessment to `askit-evaluator`. The one subagent in this set that has both read and write access plus Bash (needed for scaffolding and manifest generation).
 
 **Parent skill.** `askit-build-skill`.
 

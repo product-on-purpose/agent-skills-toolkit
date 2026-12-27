@@ -135,7 +135,7 @@ showed them only on disagreement would teach a reader to assume agreement from s
 | Verdict | the result, the coverage count (graded N of M), collection error and warning counts, exit code |
 | Member ledger | one row per entry: status, result, errors, warns, Standard debt, entry version, pin, graded sha, divergence |
 | Not graded, and why | the unresolvable-versus-absent split, per member, with the reason |
-| Collection findings | the cross-member defects; no member's own gate reports any of these |
+| Collection findings | the defects of the catalogue and between its members. One class repeats what a member's own check says: `marketplace-agent-restricted-fields` reports the same fields as `U14` (refused agent fields) |
 | Advisory | deterministic analyses that can never move the verdict |
 | Metadata | catalogue identity, member search roots, grading profile, verdict mode, aggregation rule, date, exit code |
 

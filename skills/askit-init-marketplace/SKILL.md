@@ -16,10 +16,11 @@ When standing up a marketplace, adding a plugin to one, or validating marketplac
 
 ## create mode
 1. Read the target agents and the plugin roster to catalog.
-2. Scaffold the index per target: Claude Code `.claude-plugin/marketplace.json`; Codex `.agents/plugins/marketplace.json` (Standard sec 12). Each entry names the plugin, its source or path, and its version.
+2. Scaffold the index per target: Claude Code `.claude-plugin/marketplace.json`; Codex `.agents/plugins/marketplace.json` (Standard sec 12). Each entry names the plugin, its source or path, and its version. The Claude Code file also needs a `name` and an `owner` with a `name` of its own at the top. Without them Claude Code rejects it.
 3. Pick the source kind that matches how the plugin is actually distributed: a bare path, `url`/`github` (with a `sha` to pin it), `npm`, `archive` (which requires a `sha256`), or `git-subdir`. The full table is in the reference.
 4. If an entry has shipped under a previous name, record it in `renames` so consumers following the old name can be redirected.
 5. Keep the catalog separate from any single plugin's manifest (a marketplace catalogs plugins; it is not itself a plugin).
+6. Check what you wrote: run `claude plugin validate <catalogue-root>` for the Claude Code file, and then `validate` mode. Correct each error in the index before you hand it over.
 
 ## validate mode
 1. Each entry resolves to a real plugin: its source or path exists, and it holds a manifest or components. A `library.json` is not required.

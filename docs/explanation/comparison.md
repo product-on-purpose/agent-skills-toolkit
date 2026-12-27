@@ -32,7 +32,7 @@ A few dimensions outside this table are worth naming because they cut both ways:
 
 - **Output formats.** `skill-check` and `skills-check` emit **SARIF** and GitHub annotations; askit emits human, HTML, Markdown, JSON, **SARIF and GitHub annotations** (corrected 2026-09-09 - this line said askit had no SARIF, which stopped being true when SARIF shipped).
 - **Security.** `skills-validator` and `skills-check` scan for pipe-to-shell installers (`curl | bash`) and dangerous commands. askit screens for both in its advisory layer, so they are reported beside the result and never fail it. Its core rule `U11` (MCP servers) fails a secret in an MCP server definition.
-- **Versioning.** `skills-check` verifies a declared version bump against the actual content diff (deterministically); askit enforces semver but does not yet check the bump against the diff.
+- **Versioning.** `skills-check` verifies a declared version bump against the actual content diff (deterministically); askit checks that the version is semver, with the house rule `U1` (library manifest), and does not yet check the bump against the diff.
 
 askit recorded each of these as a concrete enhancement to adopt, rather than claiming a lead it did not have. The first two have shipped since then, and the third has not.
 

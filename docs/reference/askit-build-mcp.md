@@ -10,7 +10,7 @@ level: intermediate
 Authors a plugin's MCP servers as one portable `.mcp.json` and wires the per-target `mcpServers` manifest pointer.
 
 ## Modes
-- `create`: interview (name, transport, command/args or url, env-var names), author or extend `.mcp.json`, register in `library.json` `components.mcpServers`, run `gen-manifest --write --target=all`, evaluate to 0 errors.
+- `create`: interview (name, transport, command/args or url, env-var names), author or extend `.mcp.json`, register in `library.json` `components.mcpServers`, run `gen-manifest --write --target=all`, evaluate to 0 errors. Set `author`, `homepage` and `repository` in `library.json` before `gen-manifest`. The command writes `null` for each one that is missing, and `claude plugin validate` then fails.
 - `improve`: consume evaluate findings (malformed server, committed secret, missing pointer, undeclared server) and fix each.
 
 ## Checks it must satisfy

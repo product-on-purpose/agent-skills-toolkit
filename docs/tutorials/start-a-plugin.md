@@ -150,7 +150,7 @@ Pass: 13 core rules. 22 house rules not run.
 0 error(s), 0 warning(s).
 ```
 
-`Pass` means that no rule that ran found anything. The rest of the line says which rules ran, so you always know what the result covers. The script also exits with code `0`, which is what lets it gate a commit or a CI run later.
+`Pass` means that no rule that ran reports an error or a warning. A finding that you waived in `askit.config.json` does not count ([Suppressions](../reference/gate-config.md#suppressions) explains how to waive one). The rest of the line says which rules ran, so you always know what the result covers. The script also exits with code `0`, which is what lets it gate a commit or a CI run later.
 
 If you want the same result as structured data for tooling, ask for JSON:
 
@@ -158,7 +158,7 @@ If you want the same result as structured data for tooling, ask for JSON:
 npx agent-skills-toolkit evaluate . --json
 ```
 
-In it, `result` is `"pass"`, `"fail"` or `"could-not-run"`, and `verdict` is the line you just read. The list `findings` also holds what the house rules found that did not run. Those entries have `"effectiveSeverity": "off"`, and they do not count.
+In it, `result` is `"pass"`, `"fail"` or `"could-not-run"`, and `verdict` is the line you just read. The list `findings` also holds findings that do not count. A finding of a house rule that did not run has `"effectiveSeverity": "off"`. A waived finding has `"suppressed": true`.
 
 ## Step 7 - Read and clear any findings
 

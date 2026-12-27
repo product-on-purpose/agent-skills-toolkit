@@ -35,7 +35,7 @@ The prefix, `agent-targets`, the `components` index and the native manifests com
 npx agent-skills-toolkit check .
 ```
 
-The result line says how many house rules ran. That number has to be the number you chose. From there, work through the plan, and run the check after each step.
+The result line says how many house rules ran. That number has to be the number you chose. If it is not, look in `askit.config.json` for an older entry under `rules`, because such an entry beats the profile. From there, work through the plan, and run the check after each step.
 
 ## See also
 

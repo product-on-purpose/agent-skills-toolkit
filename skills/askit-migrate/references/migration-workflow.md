@@ -50,23 +50,26 @@ Inventory first, then map. A foreign repo rarely uses the Standard's folder name
 | MCP server config | MCP | `.mcp.json` |
 | `AGENTS.md` / `CLAUDE.md` | instructions | root |
 
-Then run `npx agent-skills-toolkit check <repo>`. What it can read depends on what is there:
+Then run `npx agent-skills-toolkit check <repo> --mode published-verdict`. This mode reads the core rules without what the plugin switched off, lowered or waived for itself in `askit.config.json`. A plain `check` passes in those cases, although the core rules are not met. An error of a core rule starts with `[error/objective]` or `[error/vendor-cited]`. One that starts with `[error/house]` belongs to a house rule that the plugin chose.
+
+What the check can read depends on what is there:
 
 | The repo has | What the check does |
 |---|---|
 | Components in the standard folders, with or without a manifest | Runs the core rules on them. Without `library.json`, the result line adds "No Standard edition claimed." |
 | Only a native manifest | Runs, but has little to look at. A pass says little here |
+| One `SKILL.md` at the root, and no `library.json` | "Could not run", exit code 2. The repo is a single skill, so run `npx agent-skills-toolkit evaluate <repo>` |
 | Components in other folders only | "Could not run", exit code 2: "found nothing to check" |
 
 In the last case, check one skill at a time with `npx agent-skills-toolkit evaluate <folder of the skill>`, which works for a skill in any folder.
 
-To see what the house rules would say, add `--profile house`. Read that list as information. Its result will usually be "Fail", which says nothing about whether the plugin works. Before a `library.json` exists the list is incomplete. Rules that read a setting in that file stay silent without it, such as S1 (agent targets), S2 (name prefix) and S3 (component list).
+To see what the house rules would say, add `--profile house`. Read that list as information. Its result will usually be "Fail", which says nothing about whether the plugin works. A house rule that the plugin's own `askit.config.json` sets to `"off"` stays off in this run too, and the result line then counts fewer than 22. Before a `library.json` exists the list is incomplete. Rules that read a setting in that file stay silent without it, such as S1 (agent targets), S2 (name prefix) and S3 (component list).
 
 ## plan
 
 Stage the work so that the repo can be released after each stage:
 
-1. **The core rules.** Fix the errors: headers, links, manifests that disagree. Move components that live outside the standard folders. Decide about the warnings. Run the check after every step until it passes.
+1. **The core rules.** Fix the errors: headers, links, manifests that disagree. Move components that live outside the standard folders. Decide about the warnings. After every step, run the check with `--mode published-verdict`, until it prints no error of a core rule.
 2. **Adoption, and the house rules you chose.** Run `adopt`. Then make each chosen rule pass, one at a time, and change it from `"warn"` to `"error"` in `askit.config.json` when it does.
 3. **More than one agent, if wanted.** Declare `agent-targets`, then emit the native manifests (see below). Add a chain contract only if components call each other.
 4. **Optional parts.** Hooks, workflows, a docs site, samples.
@@ -79,7 +82,7 @@ Three files at most:
 
 - **`library.json`**, with exactly four fields (sec 5.1): `name`, `version`, `description` and `standard`. The last one says which edition of the Standard the plugin adopts. The current edition stands at the top of [STANDARD.md](../../../STANDARD.md). If a plugin names an older one, an error of a rule that came in later is only a warning. The fields for several agents (`agent-targets`, `prefix`, a `components` index) come later, and only if the plan needs them.
 - **`AGENTS.md`** at the root, if there is none and the maintainer wants one.
-- **`askit.config.json`**, if the maintainer chose house rules. If the file exists already, keep its other settings:
+- **`askit.config.json`**, if the maintainer chose house rules, or if the file exists already and switches on other ones than those chosen:
 
 ```json
 {
@@ -90,15 +93,23 @@ Three files at most:
 
 Here two rules already block, and the third only warns until its step in the plan is done. A rule ID that does not exist stops the run with exit code 2, so a misspelled choice cannot go unnoticed.
 
-Run `npx agent-skills-toolkit check <repo>` and compare the result line with the choice. For the example above it ends in "13 core rules, and 3 house rules this plugin chose. 19 house rules not run."
+If the file exists already, three settings in it can defeat the choice:
+
+- `"profile": "house"` runs all house rules. Set it to `"core"`.
+- A line under `rules` for a house rule that nobody chose runs that rule. Delete the line, also when the choice is "none".
+- A line with `"off"` for a rule that was chosen keeps the rule off, whatever the profile says. Change it.
+
+Show the maintainer these changes first. Keep the other settings, such as the waivers.
+
+Run `npx agent-skills-toolkit check <repo>` and compare the result line with the choice. For the example above it ends in "13 core rules, and 3 house rules this plugin chose. 19 house rules not run." The number alone does not say which rules ran, so compare the lines under `rules` with the choice too.
 
 To keep the result from then on, run the same check in CI. The [how-to for GitHub Actions](../../../docs/how-to/run-the-gate-in-github-actions.md) shows the workflow.
 
 ### Emit native manifests
 
-`npx agent-skills-toolkit gen-manifest . --write --target=all` writes `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` from `library.json`, and the combined `manifest.generated.json`. Declare `agent-targets` first. The command does not read that list: for a plugin that supports one agent, use `--target=claude` or `--target=codex`.
+`npx agent-skills-toolkit gen-manifest . --write --target=all` writes `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` from `library.json`, and the combined `manifest.generated.json`. Declare `agent-targets` first. The command does not read that list: for a plugin that supports one agent, use `--target=claude` or `--target=codex`. Commit before you run it, so that each file can be restored.
 
-Put `author`, `homepage` and `repository` into `library.json` before you run it. For each one that is missing, the command writes `null` into the Claude manifest, and `claude plugin validate` reports that as an error.
+Put `author`, `homepage` and `repository` into `library.json` before you run it. For each one that is missing, the command writes `null` into the native manifests, and `claude plugin validate` reports that as an error.
 
 The repo may already have native manifests that somebody wrote by hand. Copy their fields into `library.json` before you run the command:
 
@@ -107,9 +118,18 @@ The repo may already have native manifests that somebody wrote by hand. Copy the
 | `homepage`, `repository`, `license`, `author`, `keywords` | the same key, at the top |
 | Codex `interface.displayName` and `interface.category` | `displayName` and `category`, at the top and not in an `interface` object |
 | Every other Codex `interface` field, such as `shortDescription`, `websiteURL` or `brandColor` | the `codex.interface` object, which is passed through as written |
-| An inline `mcpServers` object, or a custom `skills` directory | nowhere |
+| An inline `mcpServers` object, a `skills` field with a folder of its own, or any other field | nowhere |
 
-`gen-manifest` refuses to write when the new file would drop, empty or replace a field that `library.json` does not supply. This is E72 (adopting a plugin can wipe its hand-written manifest fields). The refusal names each field, its file, and the key to set when that differs. Add the field and run it again. Use `--allow-field-loss` only for a loss you want, or for a field that has no place in `library.json`.
+`gen-manifest` refuses to write when the new file would drop, empty or replace a field that `library.json` does not supply. This is E72 (adopting a plugin can wipe its hand-written manifest fields). The refusal names each field, its file, and the key to set when that differs. Add the field and run it again.
+
+If the refusal says that no `library.json` field carries a value, stop. The generated file cannot hold it, and the plugin would lose what the field switches on, such as an MCP server or its skills. There are two safe ways:
+
+- **Move what the field describes, and generate then.** Put inline MCP servers into a `.mcp.json` at the root, and skills from another folder into `skills/`. Then delete the field from the native manifest by hand and run the command again. It adds the pointer to `.mcp.json` by itself.
+- **Keep the native manifest that somebody wrote by hand.** Do not run the command for that agent. Change the name and the version there by hand whenever `library.json` changes. U8 (manifests agree) reports a difference in either.
+
+The option `--allow-field-loss` drops all fields that the refusal names, in every manifest of that run, and not only one of them. Use it only after the maintainer has seen that list and agreed to lose each field on it.
+
+Check the result every time. Run `claude plugin validate .`, and read its last line, "Validation passed" or "Validation failed". What it says about the plugin directory does not change the result. If it rejects a `null`, add that field to `library.json` and generate again. If the plugin has no such address, delete the `null` line from the generated file. The next run writes the line again. Look for `null` in the Codex manifest yourself, because the command does not read that file.
 
 ## Handing off
 

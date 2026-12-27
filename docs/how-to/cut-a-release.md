@@ -11,7 +11,7 @@ Promote the changelog, curate notes, compute the version, and check readiness (S
 
 ## 1. Compute the version
 
-Invoke `askit-release` (version mode). It takes the max component bump since the last release (MAJOR beats MINOR beats PATCH, sec 7.4), and applies it to `library.json`, and to `package.json` if there is one. U9 (package version) fails the check when the two differ. Then it generates the native manifests again with `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`.
+Invoke `askit-release` (version mode). It takes the max component bump since the last release (MAJOR beats MINOR beats PATCH, sec 7.4), and applies it to `library.json`, and to `package.json` if there is one. U9 (package version) fails the check when the two differ. Then it generates the native manifests again with `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`. Before that command runs, make sure that `library.json` has `author`, `homepage` and `repository`. The command writes `null` for each one that is missing, and `claude plugin validate` then fails. If your only native manifest is the small `.claude-plugin/plugin.json` that came with the scaffold, you can change its `version` by hand instead.
 
 ## 2. Promote the changelog and curate notes
 

@@ -321,6 +321,18 @@ test("an advisory file that holds only null, or rows that are no objects, still 
   }));
 });
 
+test("a value in an advisory file that cannot be turned into text is left out, and the rest of its row stays", () => {
+  const odd = { toString: 1 };
+  const row = { area: odd, severity: [odd], provenance: "judgment", message: "a real row", kind: odd, id: "a real case", expected: odd, observed: [odd], verdict: "pass" };
+  const about = { model: odd, effort: odd, date: odd };
+  withPlugin({}, (dir) => {
+    for (const [type, block, shown] of [["review", { ...about, findings: [row] }, "a real row"], ["behavioral", { ...about, summary: { fired: odd }, cases: [row] }, "a real case"]]) {
+      const report = applyAdvisory(evaluate(dir), type, { [type]: block, insights: [odd, "a real insight"] });
+      for (const render of [renderMarkdown, renderHtml]) assert.ok(render(report, { ...opts(dir), reportType: type }).includes(shown), type);
+    }
+  });
+});
+
 test("an advisory file that is missing or is no JSON stops the run with a message, and not with a stack trace", () => {
   withPlugin({}, (plugin) => withFiles({ "broken.json": "{", "lines.json": "{\n\"a\": x\n}\n" }, (dir) => {
     for (const type of ["review", "behavioral"]) for (const file of ["broken.json", "lines.json", "missing.json"]) {

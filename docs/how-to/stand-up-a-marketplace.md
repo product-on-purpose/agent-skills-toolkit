@@ -15,7 +15,7 @@ Invoke `askit-init-marketplace` (create mode) with the target agents and the plu
 
 ## Validate
 
-Invoke `askit-init-marketplace` (validate mode) to confirm every entry resolves to a real plugin (its source carries a `library.json`), versions match, and there are no orphan or duplicate entries.
+Invoke `askit-init-marketplace` (validate mode) to confirm every entry resolves to a real plugin (its source exists and holds a plugin; a `library.json` is not required), versions match, and there are no orphan or duplicate entries.
 
 You can also run the check on the folder that holds the catalogue:
 

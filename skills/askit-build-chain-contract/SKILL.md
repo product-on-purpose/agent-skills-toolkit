@@ -18,10 +18,10 @@ When a skill or subagent declares a `chain:` to another component and you need t
 1. Scan components for `chain:` declarations (which caller invokes which callees). Skip the contract entirely if nothing chains (the conditional MUST). One exception: as soon as the plugin has a workflow, S4 asks for the file even if no component calls another. A file with only `{}` then satisfies it.
 2. Author `agents/_chain-permitted.yaml`: one entry per caller, listing the components it may invoke. Copy [`templates/chain-permitted.yaml`](../../templates/chain-permitted.yaml) if none exists.
 3. Optionally author `agents/_pairing.yaml` for recommended (not required) skill plus subagent pairings.
-4. Evaluate (`npx agent-skills-toolkit evaluate . --json --profile house`) until S4 is clean: every `chain:` invocation is permitted (no orphan) and every contract entry names an on-disk component (no phantom).
+4. Run the check (`npx agent-skills-toolkit check . --json --profile house`) until S4 is clean: every `chain:` invocation is permitted (no orphan) and every contract entry names an on-disk component (no phantom).
 
 ## improve mode
-1. Run `npx agent-skills-toolkit evaluate . --json --profile house` and read the S4 findings.
+1. Run `npx agent-skills-toolkit check . --json --profile house` and read the S4 findings.
 2. For an orphan, add the missing `caller: [callee]` permission. For a phantom, fix the misspelled name, remove the stale entry, or create the missing component.
 3. Re-run to confirm S4 is clean.
 

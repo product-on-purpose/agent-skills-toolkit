@@ -29,7 +29,37 @@ export const RETIRED = Object.freeze({
   '/tutorials/start-a-plugin-and-reach-bronze/': '/tutorials/start-a-plugin/',
 });
 
-const REFRESH = /<meta http-equiv="refresh" content="0;url=([^"]+)"/;
+// A <meta> tag, or a part of a page in which something that looks like one is only text.
+const META = /<!--[\s\S]*?-->|<(script|style|title|textarea|template)\b[\s\S]*?<\/\1\s*>|<meta(?=[\s/])((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
+const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+const SIGNS = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', sol: '/', colon: ':', semi: ';', equals: '=', num: '#', period: '.' };
+const plain = (value) => value.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (m, hex, dec, name) => (name ? SIGNS[name] ?? m : String.fromCodePoint(parseInt(hex ?? dec, hex ? 16 : 10))));
+
+/** The attributes of one tag. Their order and the case of their names do not matter, and the first of two counts. */
+function attributes(source) {
+  const out = {};
+  for (const [, name, double, single, bare] of source.matchAll(ATTRIBUTE)) out[name.toLowerCase()] ??= plain(double ?? single ?? bare ?? '');
+  return out;
+}
+
+/**
+ * Where a page sends a browser by itself: { delay, url }, or null for a page that stays. It reads a refresh the way the
+ * HTML standard does. So "0;url=/x/", "0; URL='/x/'" and "0 /x/" say the same, and an empty url loads the page again.
+ */
+export function refreshOf(html) {
+  for (const [, , source] of html.matchAll(META)) {
+    if (source === undefined) continue;
+    const meta = attributes(source);
+    if (meta['http-equiv']?.toLowerCase() !== 'refresh') continue;
+    const parts = /^\s*(\d+|(?=\.))[\d.]*(?:$|(?=[\s;,])\s*[;,]?\s*([\s\S]*)$)/.exec(meta.content ?? '');
+    if (!parts) continue;
+    const rest = (parts[2] ?? '').replace(/^url\s*=\s*/i, '');
+    const quote = /^["']/.exec(rest)?.[0];
+    return { delay: Number(parts[1]), url: (quote ? rest.slice(1).split(quote)[0] : rest).trim() };
+  }
+  return null;
+}
+
 const isFile = (file) => fs.existsSync(file) && fs.statSync(file).isFile();
 
 /** What the host does with a path below the base: it sends a file, or moves to the folder, or has nothing. */
@@ -52,9 +82,11 @@ function pageAt(dist, route) {
 function addressProblem(dist, address, to) {
   const html = pageAt(dist, address);
   if (html === null) return 'nothing is built at this address';
-  const target = REFRESH.exec(html)?.[1];
-  if (target === undefined) return 'a real page is built here, not a redirect';
+  const refresh = refreshOf(html);
+  if (refresh === null) return 'a real page is built here, not a redirect';
+  const target = refresh.url;
   if (target !== BASE + to) return `it leads to ${target}, not to ${BASE + to}`;
+  if (refresh.delay > 0) return `it waits ${refresh.delay} second(s) before it leads on`;
   if (!html.includes(`<a href="${target}"`)) return 'it has no link for a reader whose browser does not move on';
   if (!html.includes('<meta name="robots" content="noindex"')) return 'it does not tell search engines to leave it out';
   return null;
@@ -64,7 +96,7 @@ function targetProblem(dist, to) {
   const [route, id] = to.split('#');
   const html = pageAt(dist, route);
   if (html === null) return `its page ${to} is not built`;
-  if (REFRESH.test(html)) return `its page ${to} is a redirect too`;
+  if (refreshOf(html)) return `its page ${to} is a redirect too`;
   if (id && !new RegExp(`<h[1-6][^>]*\\sid="${id}"`).test(html)) return `its page has no heading "${id}"`;
   return null;
 }

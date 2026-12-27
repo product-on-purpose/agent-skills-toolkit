@@ -8,8 +8,9 @@
 //   browser-broken internal links: a link to another published doc becomes a base-absolute site
 //   route; a link to a published directory becomes a GitHub tree URL; a link to anything else
 //   (STANDARD.md, skills/**, scripts/**, library.json, docs/internal) becomes an absolute GitHub blob
-//   URL (which the link guard skips). Frontmatter and fenced code are passed through verbatim. The
-//   generated quadrants are wiped and rewritten on every run.
+//   URL (which the link guard skips). Code, fenced or inline, is passed through verbatim, and so is the
+//   frontmatter, which only gets the address of the source file for the "Edit page" link. The generated
+//   quadrants are wiped and rewritten on every run.
 // WHY IT MATTERS: the public docs are authored once and rendered two ways - relative links work for
 //   GitHub repo browsing, the rewritten copies work on the web. Generated (never committed) output
 //   means no drift surface: the site can never disagree with docs/ because it is rebuilt from it.
@@ -35,6 +36,7 @@ const OUT = path.join(SITE, 'src', 'content', 'docs'); // Starlight content coll
 const BASE = '/agent-skills-toolkit';
 const GH_BLOB = 'https://github.com/product-on-purpose/agent-skills-toolkit/blob/main';
 const GH_TREE = 'https://github.com/product-on-purpose/agent-skills-toolkit/tree/main';
+const GH_EDIT = 'https://github.com/product-on-purpose/agent-skills-toolkit/edit/main';
 
 // docs/internal/ is the governance/public split: it is the repository's own internal tree and is
 // never built into the site (ADR 0024 D2, R-SITE-3). Every other subdir of docs/ is a public quadrant.
@@ -120,42 +122,55 @@ function fenceRun(line) {
   return { char: m[1][0], len: m[1].length, info: m[2] };
 }
 
-/** Rewrite links in a markdown body, leaving fenced code blocks untouched. */
+// What the rewriter looks at in one block of text: an escaped backtick, a code span, and the target of an inline link or
+// image. A code span closes with a run of backticks as long as the one that opens it, and it may go over a line end.
+const SPAN_OR_LINK = /\\`|(?<!`)(`+)(?!`)[\s\S]*?[^`]\1(?!`)|(\]\()([^)\n]+)(\))/g;
+
+/** The links of one block, which is a run of lines without a blank line or a fence in it. */
+function rewriteBlock(text, srcFileAbs) {
+  return text
+    // inline links and images: [text](target) / ![alt](target "title"). Inline code is shown as written, so a link that is
+    // an example inside a code span stays as it is.
+    .replace(SPAN_OR_LINK, (m, ticks, open, inner, close) => {
+      const mm = open && inner.match(/^(\S+)(\s.*)?$/);
+      if (!mm) return m;
+      return open + rewriteTarget(mm[1], srcFileAbs) + (mm[2] || '') + close;
+    })
+    // reference-style definitions: [label]: target "title"?
+    .replace(/^([ \t]*\[[^\]\n]+\]:[ \t]+)(\S+)(.*)$/gm, (m, p, url, rest) => p + rewriteTarget(url, srcFileAbs) + rest);
+}
+
+/** Rewrite links in a markdown body, leaving fenced code blocks and inline code untouched. */
 function rewriteBodyLinks(body, srcFileAbs) {
   // Split on CRLF or LF (rejoined with LF below). A bare body.split('\n') leaves a trailing \r on
   // every line of a CRLF checkout, which the reference-style-definition regex below cannot consume
   // (`.` excludes \r and `$` without /m will not match before it), silently leaving those links
   // un-rewritten. Same CRLF bug class as the fence-run trim; the docs are authored on Windows.
   const lines = body.split(/\r?\n/);
+  const out = [];
+  let block = []; // the lines of the block that is being read
+  const endBlock = () => {
+    if (block.length) out.push(rewriteBlock(block.join('\n'), srcFileAbs));
+    block = [];
+  };
   let fence = null; // { char, len } when inside a fenced block
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const run = fenceRun(line);
-    if (run) {
-      if (!fence) {
-        fence = { char: run.char, len: run.len }; // opening fence (info string allowed)
-        continue;
-      }
-      // inside a fence: close only on a matching, long-enough, bare closing fence
-      if (run.char === fence.char && run.len >= fence.len && run.info.trim() === '') {
-        fence = null;
-        continue;
-      }
-      // a non-closing fence line inside the block: leave verbatim
+    if (!run && !fence && line.trim() !== '') {
+      block.push(line);
       continue;
     }
-    if (fence) continue;
-    lines[i] = line
-      // inline links and images: [text](target) / ![alt](target "title")
-      .replace(/(\]\()([^)]+)(\))/g, (m, open, inner, close) => {
-        const mm = inner.match(/^(\S+)(\s.*)?$/);
-        if (!mm) return m;
-        return open + rewriteTarget(mm[1], srcFileAbs) + (mm[2] || '') + close;
-      })
-      // reference-style definitions: [label]: target "title"?
-      .replace(/^(\s*\[[^\]]+\]:\s+)(\S+)(.*)$/, (m, p, url, rest) => p + rewriteTarget(url, srcFileAbs) + rest);
+    // A blank line, a fence or a line inside a fence: it ends the block and stays as it is.
+    endBlock();
+    out.push(line);
+    if (!run) continue;
+    if (!fence) fence = { char: run.char, len: run.len }; // opening fence (info string allowed)
+    // inside a fence: close only on a matching, long-enough, bare closing fence
+    else if (run.char === fence.char && run.len >= fence.len && run.info.trim() === '') fence = null;
   }
-  return lines.join('\n');
+  endBlock();
+  return out.join('\n');
 }
 
 /** Split leading YAML frontmatter (preserved verbatim) from the body (links rewritten). Exported for tests. */
@@ -174,6 +189,15 @@ export function transform(content, srcFileAbs) {
     // No closing delimiter found: treat the whole file as body (defensive; never lose content).
   }
   return rewriteBodyLinks(content, srcFileAbs);
+}
+
+/**
+ * The page of the site for one file of docs/. "Edit page" has to lead to that file: the copy below site/ is not in the
+ * repository, so the address that Starlight makes from the copy does not exist on GitHub. Exported for tests.
+ */
+export function sitePage(content, srcFileAbs) {
+  const source = path.relative(REPO, srcFileAbs).split(path.sep).join('/');
+  return transform(content, srcFileAbs).replace(/^---\r?\n/, (open) => `${open}editUrl: ${GH_EDIT}/${source}\n`);
 }
 
 function rmrf(dir) {
@@ -195,7 +219,7 @@ export function generate() {
       const rel = path.relative(srcDir, file);
       const dest = path.join(outDir, rel);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, transform(fs.readFileSync(file, 'utf8'), file), 'utf8');
+      fs.writeFileSync(dest, sitePage(fs.readFileSync(file, 'utf8'), file), 'utf8');
       pages++;
     }
   }

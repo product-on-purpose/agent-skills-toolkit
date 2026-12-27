@@ -3,8 +3,8 @@
 // what-it-does: reads the tool call on stdin, extracts the target file path, and denies the call
 //               when the path is under .claude-plugin/ or .codex-plugin/, or is INDEX.md; exits 0
 //               on a malformed payload so a hook bug cannot wedge the session.
-// why:          .claude-plugin/, .codex-plugin/, and INDEX.md are generator output (gen-manifest.mjs
-//               and gen-index.mjs); an edit by hand is lost, because the next generate run
+// why:          .claude-plugin/, .codex-plugin/, and INDEX.md are generator output (gen-manifest
+//               and gen-index); an edit by hand is lost, because the next generate run
 //               overwrites the file silently, discarding any manual changes without warning.
 // used-by:      hooks/hooks.json (PreToolUse, matcher Write|Edit|NotebookEdit); documented in hooks/README.md.
 
@@ -28,7 +28,7 @@ function generatorFor(filePath) {
   ) {
     return {
       dir: ".claude-plugin",
-      generator: "node scripts/generators/gen-manifest.mjs .",
+      generator: "npx agent-skills-toolkit gen-manifest . --write --target=all",
     };
   }
   if (
@@ -38,14 +38,14 @@ function generatorFor(filePath) {
   ) {
     return {
       dir: ".codex-plugin",
-      generator: "node scripts/generators/gen-manifest.mjs .",
+      generator: "npx agent-skills-toolkit gen-manifest . --write --target=all",
     };
   }
   const base = norm.split("/").pop();
   if (base === "INDEX.md") {
     return {
       dir: "INDEX.md",
-      generator: "node scripts/generators/gen-index.mjs .",
+      generator: "npx agent-skills-toolkit gen-index . --write",
     };
   }
   return null;

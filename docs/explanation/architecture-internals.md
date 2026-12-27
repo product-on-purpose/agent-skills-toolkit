@@ -130,7 +130,7 @@ export function runAllChecks(ctx) {
 }
 ```
 
-Adding a check is three edits. Write the module under `scripts/checks/`, register it here, and describe the rule in `scripts/lib/rule-text.mjs`, from which [the rules](../reference/rules.md) page is generated. `registry-sync.test.mjs` then validates that the new module satisfies the synchronous-array contract.
+Adding a check is three edits, and four for a house rule. Write the module under `scripts/checks/`, register it here, and describe the rule in `scripts/lib/rule-text.mjs`, from which [the rules](../reference/rules.md) page is generated. For a house rule, also add its ID to `HOUSE_REQIDS` in `scripts/lib/profiles.mjs`. Without that, the rule runs for every plugin, and `house-provenance.test.mjs` fails. `registry-sync.test.mjs` then validates that the new module satisfies the synchronous-array contract.
 
 The registry order is the order findings appear in output. It has no effect on pass or fail, because every check runs and the results are flattened.
 

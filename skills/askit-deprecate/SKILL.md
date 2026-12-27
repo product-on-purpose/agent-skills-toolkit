@@ -15,9 +15,10 @@ Manage a component's end-of-life cleanly. Two modes: `deprecate` marks a compone
 When deprecating a component, recording its replacement, or checking that deprecated components still validate before their removal version.
 
 ## deprecate mode
-1. Set the component's `status` to `deprecated` in `library.json` (and the component frontmatter `metadata.status`).
+1. Set the component's `status` to `deprecated` in its entry in `library.json` (and the component frontmatter `metadata.status`). If the component has no entry there yet, add one under `components`. If `components.skills` does not exist yet, the new list has to name every skill of the plugin. U13 (skills registered), a core rule, fails the plugin for each skill that such a list leaves out.
 2. Record `deprecated-by` (the replacement component) and `remove-in` (the target plugin version for removal) in the same entry of `library.json`.
 3. Point users at the replacement in the component's description or body; do not delete it yet.
+4. Run `npx agent-skills-toolkit check .` and compare the result with the one before the change. If a new error appears, correct the entry in `library.json` before you go on.
 
 ## check mode
 1. Run `npx agent-skills-toolkit check . --profile house` and read the findings of G6. A plain run leaves G6 out unless the plugin switched it on. No finding means that every `deprecated` component declares `deprecated-by` and `remove-in`, and that no component carries an invalid status. S8 (status agrees) reports a header whose status differs from `library.json`.

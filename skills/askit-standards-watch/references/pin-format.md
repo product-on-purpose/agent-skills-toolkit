@@ -69,7 +69,7 @@ upstream concept genuinely lands on nothing yet. That line is the gap list.
    `structural` (almost always `false` for anything that is not the specification), `touches`, and a
    `notes` sentence saying why it is normative.
 2. Set `blobSha` to any 40 hex characters as a placeholder; the next step overwrites it.
-3. Run `npm run standards-watch -- --emit-pin --by "<name>"`, review the printed document, and save it.
+3. Run `npm run --silent standards-watch -- --emit-pin --by "<name>"`, review the printed document, and save it.
 4. Commit the pin change on its own or with the ADR that motivated it.
 
 Removing an artifact is the same in reverse, and deserves a sentence in the commit message: a watched

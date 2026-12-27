@@ -33,7 +33,7 @@ Every term below is defined in one sentence, and the sections run roughly in the
 
 **Result** - what a run states about the rules that ran, which is Pass, Pass with warnings, Fail or Could not run.
 
-**Waiver** - an entry under `suppressions` in `askit.config.json` that hides one known finding and gives the reason.
+**Waiver** - an entry under `suppressions` in `askit.config.json` that hides findings of one rule and gives the reason. It hides the findings that fit its `file` and its `message`. With neither a `file` nor a `message`, it hides every finding of that rule, also a later one.
 
 ## The checking machinery
 

@@ -273,6 +273,20 @@ for (const [word, exit, plugin] of STATES) {
 
 // --- the page style ---
 
+test("a name or a version in library.json that is no text does not stop a report, and a number stays visible", () => {
+  // An object like this one cannot be turned into text. The Markdown and the HTML report ended with a stack trace.
+  const odd = { toString: 1 };
+  const library = { name: odd, version: odd, prefix: odd, components: { skills: [{ name: odd, version: odd }, { name: [odd] }, { name: 7, version: 2 }, { name: "tfs-hello", version: "1.0.0" }] } };
+  const r = evaluate(SF);
+  const md = renderMarkdown(r, { ...optsFor(r, SF), library }), html = renderHtml(r, { ...optsFor(r, SF), library });
+  assert.match(md, /^# silver-fixture - /m, "the name of the folder stands in");
+  assert.equal(md.split("\n").filter((l) => l.startsWith("| (unnamed) | skill |  |")).length, 2, "each odd component keeps its row");
+  assert.match(md, /^\| 7 \| skill \| 2 \|/m);
+  assert.match(md, /^\| tfs-hello \| skill \| 1\.0\.0 \|/m);
+  assert.equal(html.split("(unnamed)").length - 1, 2);
+  assert.match(html, /<h1>silver-fixture</);
+});
+
 test("the page style has no rule, no variable and no name that the reports do not use, and none for a level", () => {
   const pages = [];
   const page = (report, type, extra) => pages.push(renderHtml({ ...report, reportType: type, ...extra }, { reportType: type }));

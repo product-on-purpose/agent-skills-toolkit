@@ -189,7 +189,23 @@ they are **generated**, never hand-edited:
 
     npx agent-skills-toolkit gen-manifest <plugin> --write --target=all
 
-`--target=claude` or `--target=codex` writes just one. Three checks hold this together, and it is
+`--target=claude` or `--target=codex` writes just one.
+
+Set `author`, `homepage` and `repository` in `library.json` before you run it. The command writes `null`
+for each one that is missing. No rule reports that, and Claude Code rejects the file. So look at the result
+every time:
+
+- Run `claude plugin validate <plugin>`. The line that counts is the last one, "Validation passed" or
+  "Validation failed". What the output says about the plugin directory does not change it. The command reads
+  the Claude Code manifest only, so look for `null` in `.codex-plugin/plugin.json` yourself.
+- If a field is `null`, add it to `library.json` and generate again. If the plugin has no such address, delete
+  the `null` line from the generated file. The next run writes the line again, so repeat this after each run.
+- If the command refuses to write, it names the fields that the file on disk has and `library.json` does not.
+  Add them there. Some fields have no place in `library.json`;
+  [Emit native manifests](../../askit-migrate/references/migration-workflow.md#emit-native-manifests) says
+  what to do with those.
+
+Three checks hold this together, and it is
 worth knowing which one is talking to you: `S6` (manifest per agent) requires each declared target to have its native
 manifest on disk; `U8` (manifests agree) requires each manifest's `name` and `version` to match `library.json`, with
 version drift an **error** because it is the exact invariant the release tag guard enforces; and
@@ -204,8 +220,9 @@ undeliverable and nobody would ever file a bug about it (sensor reading 12, now 
 ## The exit test
 
 1. `npx agent-skills-toolkit evaluate skills/<name> --json --profile house` until it reports 0 errors, and
-   `npx agent-skills-toolkit check .` once for the whole plugin, because only that run sees `U13`. That
-   closes conformance.
+   `npx agent-skills-toolkit check . --mode published-verdict` once for the whole plugin, because only that
+   run sees `U13`. The mode also shows the errors of core rules that the plugin switched off or waived for
+   itself. That closes conformance.
 2. Then, and only then, the craft review: the five dimensions in
    [skill-craft-rubric.md](skill-craft-rubric.md), offered as improve-mode phase 2 by
    [the skill itself](../SKILL.md). It is advisory and cannot change the result.

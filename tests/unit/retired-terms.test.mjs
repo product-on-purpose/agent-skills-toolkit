@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALLOW, explain, GUARD_FILES, LIVING_INTERNAL, MARKED_PAGES, markersIn, readFiles, scan, termsIn } from "./_retired-terms.mjs";
+import { ALLOW, explain, GUARD_FILES, LIVING_INTERNAL, MARKED_PAGES, markersIn, readFiles, RETIRING, scan, termsIn } from "./_retired-terms.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const files = readFiles(ROOT);
@@ -74,10 +74,36 @@ test("RED: a term is found when a line end splits it, in a name, in an anchor, i
     ["<img alt=\"Silver badge\" src=\"badge.png\">", ["Silver"]],
     ["<text x=\"4\">BRONZE</text>", ["BRONZE"]],
     ["isTierValid, next_tier, multi-tiered", ["Tier", "tier", "tiered"]],
+    ["Universal (`U1-U9`)", ["Universal"]],
+    ["the plugin was green at\n      // Advanced and then failed", ["Advanced"]],
   ]) assert.deepEqual(termsIn(text).map((t) => t.word), words, text);
   const [byName] = scan([{ file: "docs/tutorials/climb-to-gold.md", text: "# Add house rules\n" }]).findings;
   assert.deepEqual([byName.word, byName.line], ["gold", 0]);
   assert.match(explain({ findings: [byName] }), /climb-to-gold\.md: "gold" in the name of the file/);
+});
+
+test("RED: a level name with a capital letter is found in the forms that the old pages gave it", () => {
+  for (const [text, words] of [
+    ["The full Universal set is documented.", ["Universal"]],
+    ["| Skill | 3.1 (Universal) | yes |", ["Universal"]],
+    ["| Output style | 2.3 (Advanced) | yes |", ["Advanced"]],
+    ["Documentation is Universal (markdown is portable on both agents).", ["Universal"]],
+    ["Output styles are an Advanced, agent-specific capability.", ["Advanced"]],
+    ["It moves the result from \"Advanced, 0 errors\" to a failure.", ["Advanced"]],
+    ["The toolkit stays unchanged: Advanced 0/0.", ["Advanced"]],
+    ["The Bronze/Universal/Advanced words.", ["Bronze", "Universal", "Advanced"]],
+    ["A triggering eval set is a Universal SHOULD.", ["Universal"]],
+    ["Upgrade this plugin from Universal to Advanced.", ["Universal", "Advanced"]],
+    ["Move from `universal` to `advanced`.", ["universal", "advanced"]],
+    ["Universal, then the rest. Universal and Advanced both.", ["Universal", "Advanced"]],
+    ["It needs `universal` or higher.", ["universal"]],
+  ]) assert.deepEqual(termsIn(text).map((t) => t.word), words, text);
+});
+
+test("a capital letter alone makes no level: a label, a longer name and the start of a sentence are no finding", () => {
+  for (const text of ["See the Advanced section of the settings page.", "Open the Advanced tab, then save.", "Click **Advanced**, then \"Save\".", "Choose Advanced (at the bottom).", "The \"Advanced\" button is grey.", "Under Advanced, name the folder.",
+    "A Universal Windows Platform app.", "It reads Universal Analytics data.", "Advanced users write their own rules.", "Universal support is not a goal.", "**Advanced:** pass a second folder.", "- Advanced usage",
+    "Useful to a beginner and to an advanced author.", "The advice is universal and advanced.", "From the basics to advanced topics."]) assert.deepEqual(termsIn(text), [], text);
 });
 
 test("ordinary words are no finding: grade, golden, frontier, advanced users, and the name of the Standard", () => {
@@ -85,7 +111,7 @@ test("ordinary words are no finding: grade, golden, frontier, advanced users, an
     "A pin advanced by a tool.", "Conforms to the Advanced Skill Library Standard.", "the Advanced Skill\nLibrary Standard's conformance gate", "Core rules, then house rules.\n\nAdvanced\n\nChecks run on every push."]) assert.deepEqual(termsIn(text), [], text);
 });
 
-/** Every file that the scan reads for terms, each with one more paragraph. In the two files with old sections it stands on top. */
+/** Every file that the scan reads for terms, each with one more paragraph. In the two files with old sections it stands on top, outside each section. */
 const readWith = (line) => files.filter(({ file, text }) => text && !GUARD_FILES.includes(file) && !(file.startsWith("docs/internal/") && !LIVING_INTERNAL.includes(file)) && !/package-lock\.json$/.test(file))
   .map(({ file, text }) => ({ file, text: /^(?:CHANGELOG|RELEASE-NOTES)\.md$/.test(file) ? `${line}\n\n${text}` : `${text}\n\n${line}\n` }));
 /** How many findings a file has, and how many of them are one word. */
@@ -102,7 +128,7 @@ test("RED: the word tier is found in every file but the ones that the allowlist 
   const LINE = "It raises the next tier.";
   const heard = count(scan(readWith(LINE)).findings), before = count(base.findings);
   const deaf = readWith(LINE).map((f) => f.file).filter((f) => heard(f) === before(f));
-  assert.deepEqual(deaf.filter((f) => !f.startsWith("tests/")), ["CHANGELOG.md", "RELEASE-NOTES.md", "docs/how-to/drop-the-tier.md"]);
+  assert.deepEqual(deaf.filter((f) => !f.startsWith("tests/")), ["docs/how-to/drop-the-tier.md"]);
   const named = new Set(ALLOW.flatMap((e) => list(e.file)).filter((f) => typeof f === "string"));
   assert.deepEqual(deaf.filter((f) => !named.has(f)), []);
 });
@@ -125,10 +151,54 @@ test("in the changelog and the release notes, a section about 1.24.0 or older is
     assert.deepEqual(found(file, text.replace("NEW", LEFTOVER)), ["Silver"], file);
     for (const heading of ["## [1.24.1] - 2027-01-01", "## 1.25.0", "## 2.0.0"]) assert.deepEqual(found(file, text.replace("## [Unreleased]", heading).replace("NEW", LEFTOVER)), ["Silver"], `${file}, ${heading}`);
   }
-  // A release gives the first section a number. That alone must not make an entry of the allowlist idle.
-  const released = files.map((f) => (f.file === "CHANGELOG.md" ? { ...f, text: f.text.replace("## [Unreleased]", "## [Unreleased]\n\n## [2.0.0] - 2027-01-01") } : f));
-  assert.deepEqual(scan(released).idle, base.idle);
-  assert.equal(scan(released).findings.length, base.findings.length);
+});
+
+const NOTES_2 = "## 2.0.0 - 2027-01-01\n\nThe tiers are gone, and so is `computeTierReport`. The page /reference/gold-checks/ leads to the rules.\n\n";
+/** The real files as a release leaves them: `change` gets the changelog, and the notes get a section for 2.0.0 while they have none. */
+const released = (change) => files.map((f) => (f.file === "CHANGELOG.md" ? { ...f, text: change(f.text.replaceAll("\r\n", "\n")) } : f.file === "RELEASE-NOTES.md" && !/^## 2\.0\.0 /m.test(f.text) ? { ...f, text: f.text.replaceAll("\r\n", "\n").replace("\n## ", `\n${NOTES_2}## `) } : f));
+
+test("a release changes the headings, and that alone gives no finding and makes no entry idle", () => {
+  const at = /^## \[(?:Unreleased|2\.0\.0)\].*$/m, later = "## [2.1.0] - 2027-06-01\n\n- A new option.\n\n";
+  for (const [name, change] of [
+    ["the section gets its number", (t) => t.replace(at, "## [2.0.0] - 2027-01-01")],
+    ["and an empty section stands above it", (t) => t.replace(at, "## [Unreleased]\n\n## [2.0.0] - 2027-01-01")],
+    ["and later versions do", (t) => t.replace(at, `## [Unreleased]\n\n${later}## [2.0.1] - 2027-02-01\n\n- A fix.\n\n## [2.0.0] - 2027-01-01`)],
+  ]) {
+    const after = scan(released(change));
+    assert.deepEqual([after.findings, after.idle], [base.findings, base.idle], name);
+  }
+});
+
+test("RED: the changelog and the notes may speak of tiers in the section about the version that retires them, and in no other", () => {
+  const SAYS = "A plugin can raise its `tier` again.";
+  const page = (...sections) => ["# x", "", "HEAD", "", ...sections.flatMap((s) => [s, "", "TEXT", ""])].join("\n");
+  for (const file of ["CHANGELOG.md", "RELEASE-NOTES.md"]) for (const eol of ["\n", "\r\n"]) for (const [sections, open] of [
+    [["## [Unreleased]", "## [1.24.0] - 2026-12-25"], "## [Unreleased]"],
+    [["## [2.0.0] - 2027-01-01", "## [1.24.0] - 2026-12-25"], "## [2.0.0] - 2027-01-01"],
+    [["## [Unreleased]", "## 3.1.0", "## 2.0.1", "## 2.0.0", "## 1.24.1", "## 1.24.0"], "## 2.0.0"],
+  ]) {
+    const text = page(...sections);
+    // 1.24.0 is history. Every other place but one is read, and a tier there is found.
+    const places = ["HEAD", ...sections.filter((s) => !/1\.24\.0/.test(s))];
+    for (const place of places) {
+      const planted = (place === "HEAD" ? text.replace("HEAD", SAYS) : text.replace(`${place}\n\nTEXT`, `${place}\n\n${SAYS}`)).replaceAll("\n", eol);
+      assert.ok(planted.includes(SAYS));
+      assert.deepEqual(found(file, planted), place === open ? [] : ["tier"], `${file}, ${place} of ${sections.join(", ")}`);
+      assert.deepEqual(found(file, planted.replace(SAYS, LEFTOVER)), ["Silver"], `a medal is found in each of them: ${place}`);
+    }
+  }
+  // An entry with the exact text still works in a later section: the next major version has to name what it removes.
+  const text = page("## 3.0.0", "## 2.0.0").replace("TEXT", "`tierRetirementNotice` is gone.");
+  const exact = { file: "CHANGELOG.md", text: "`tierRetirementNotice` is gone", why: "x" };
+  assert.deepEqual([scan([{ file: "CHANGELOG.md", text }], []).findings.length, scan([{ file: "CHANGELOG.md", text }], [exact]).findings.length], [1, 0]);
+});
+
+test("an entry for that one section waits until a file has it, and is idle when the section has nothing to allow", () => {
+  const entry = { file: "RELEASE-NOTES.md", only: RETIRING, text: /tier/, why: "x" };
+  const idle = (text) => scan([{ file: "RELEASE-NOTES.md", text }], [entry, { file: "a.md", text: "tier", why: "x" }]).idle.filter((i) => i.startsWith("the file RELEASE-NOTES.md")).length;
+  assert.equal(idle("# x\n\n## 1.24.0\n\nA tier.\n"), 0, "no such section yet");
+  assert.equal(idle("# x\n\n## 2.0.0\n\nA tier.\n\n## 1.24.0\n"), 0, "the section uses it");
+  assert.equal(idle("# x\n\n## 2.0.0\n\nNothing.\n\n## 1.24.0\n\nA tier.\n"), 1, "the section does not");
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -191,13 +261,20 @@ test("RED: a marker in any other file fails, and it hides nothing there", () => 
 test("each entry names a file, a text and a reason, and none is wide in its files and loose in its text", () => {
   for (const entry of ALLOW) {
     const name = `${list(entry.file)[0]}: ${list(entry.text)[0]}`;
-    assert.deepEqual(Object.keys(entry).sort(), ["file", "text", "why"], name);
+    assert.deepEqual(Object.keys(entry).filter((k) => k !== "only").sort(), ["file", "text", "why"], name);
+    if ("only" in entry) assert.deepEqual([entry.only, list(entry.file)], [RETIRING, ["CHANGELOG.md", "RELEASE-NOTES.md"]], name);
     assert.ok(entry.why.length > 10, name);
     // A text that allows a bare word goes with files that are named one by one.
     if (list(entry.file).some((f) => f instanceof RegExp)) for (const text of list(entry.text)) for (const bare of ["the tier", "Silver", "Convergent checks", "a Gold plugin"]) {
       assert.notEqual(scan([{ file: "a.md", text: bare }], [{ file: "a.md", text, why: "" }]).findings.length, 0, `${name} allows "${bare}" in a whole folder`);
     }
   }
+});
+
+test("RED: the level line of an old INDEX.md opens the tests for itself alone, and not for a sentence with the same words", () => {
+  const file = "tests/unit/check-runner.test.mjs";
+  assert.deepEqual(planted(file, "const old = \"**Tier:** Gold (advanced).\";"), []);
+  assert.deepEqual(planted(file, "// A plugin earns Gold (advanced) if every rule passes."), ["Gold"]);
 });
 
 test("RED: an entry allows only its own text, and a part that allows nothing is reported", () => {

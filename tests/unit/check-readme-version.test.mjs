@@ -236,6 +236,36 @@ test("exits 1 when the Status section states the rules twice, also when the firs
   }
 });
 
+test("exits 1 when a second rules claim stands beside the right one in another spelling", () => {
+  for (const second of ["- **Rules**: Only the core rules run in CI.", "- **rules** - Only the core rules run in CI.", "- **RULES:** Only the core rules run in CI.", "* __Rules__ - Only the core rules run in CI.",
+    "- Rules: Only the core rules run in CI.", "- **Rules** \u2013 Only the core rules run in CI.", "- **Rules** Only the core rules run in CI."]) {
+    const { status, out } = guard(mkToolkit({ extraStatus: `${second}\n` }));
+    assert.equal(status, 1, second);
+    assert.ok(out.includes(`(found: "${RULES_CLAIM}", "Only the core rules run in CI")`), out);
+  }
+  // A sentence about rules is no claim of this kind.
+  const other = guard(mkToolkit({ extraStatus: "- **Rules you choose.** A house rule runs when you ask for it.\n- The rules: see the reference.\n" }));
+  assert.equal(other.status, 0, other.out);
+});
+
+test("the pin of the Standard, a number written as a word and the number in a badge are compared too", () => {
+  const pinned = mkToolkit({ extraStatus: "- **Standard** - Standard 0.1.\n" });
+  const lib = path.join(pinned, "library.json");
+  writeFileSync(lib, JSON.stringify({ ...JSON.parse(readFileSync(lib, "utf8")), standard: "0.19" }), "utf8");
+  assert.match(guard(pinned).out, /"## Status" claims Standard 0\.1 \(library\.json pins 0\.19\)/);
+  assert.match(guard(mkToolkit({ page: "It is one check of thirty." })).out, /spells a spine count as a word/);
+  assert.match(guard(mkToolkit({ page: "badge/checks-1-blue" })).out, /claims "badge\/checks-1-"; the registry has/);
+});
+
+test("the message says what to do with a number that counts only a part of the rules", () => {
+  const all = guard(mkToolkit({ page: `The spine is ${SPINE_SIZE} checks. A profile with 3 rules switched off still runs.` }));
+  assert.equal(all.status, 1);
+  assert.match(all.out, /claims "with 3 rules"/);
+  assert.match(all.out, /name the part, as in "3 house rules"/);
+  const part = guard(mkToolkit({ page: `The spine is ${SPINE_SIZE} checks. A profile with 3 house rules switched off still runs.` }));
+  assert.equal(part.status, 0, part.out);
+});
+
 test("exits 1 when the README says that all rules run and askit.config.json does not ask for all of them", () => {
   // The claim is about what CI runs here, so the number of rules in the registry is not enough to make it true.
   const none = guard(mkToolkit({ config: null }));

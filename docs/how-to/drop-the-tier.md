@@ -30,13 +30,13 @@ Your tier used to switch on a group of house rules. Most plugins need only a few
 
 [The table in Add house rules](add-house-rules.md#2-choose-the-ones-that-help) names the rules that fit each kind of plugin. For example, a plugin with a generated `INDEX.md` and a component list keeps G4 (index current) and S3 (component list).
 
-To see which house rules your plugin passes today, run `npx agent-skills-toolkit check . --profile house`. A rule without a finding passes, or has nothing to look at.
+To see which house rules your plugin passes today, run `npx agent-skills-toolkit check . --profile house`. A rule without a finding passes, or has nothing to look at. A rule that your `askit.config.json` sets to `off` does not run, even with this flag.
 
 Keeping none is a normal choice too.
 
 ## 2. Write `askit.config.json`
 
-Put it at the root of the plugin. This example keeps the generated index and the component list:
+Put it at the root of the plugin. If you have the file already and you do not want every house rule, edit it. Set `profile` to `core`, and remove each entry under `rules` that switches on a house rule that you do not want to keep. This example keeps the generated index and the component list:
 
 ```json
 {
@@ -84,7 +84,7 @@ Pass: 13 core rules, and 2 house rules this plugin chose. 20 house rules not run
 0 error(s), 0 warning(s).
 ```
 
-Check that the number of house rules is the number you chose. If a rule ID or a setting is misspelled, the run stops with exit code 2 and names it.
+Check that the number of house rules is the number you chose. If it is higher, an older entry under `rules` or the profile still switches a rule on. If a rule ID or a setting is misspelled, the run stops with exit code 2 and names it.
 
 ## In CI
 

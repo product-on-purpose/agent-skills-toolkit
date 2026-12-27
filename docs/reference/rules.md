@@ -3,6 +3,8 @@ title: "The rules"
 description: "The 13 core rules that run by default, the 22 house rules you can switch on, and what each result means."
 audience: both
 level: beginner
+sidebar:
+  hidden: true
 ---
 
 # Reference: the rules

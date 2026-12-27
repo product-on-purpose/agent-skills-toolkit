@@ -147,7 +147,10 @@ which satisfies the other two:
 
     npx agent-skills-toolkit gen-manifest . --write --target=all
 
-For a plugin that supports one agent, use `--target=claude` or `--target=codex`. `library.json` is the
+For a plugin that supports one agent, use `--target=claude` or `--target=codex`. `library.json` needs
+`author`, `homepage` and `repository` first. The command writes `null` for each one that is missing, and
+`claude plugin validate` then rejects the manifest. A plugin without these fields keeps its small manifest
+by hand, and gets the pointer line by hand too. For the others, `library.json` is the
 authored source of truth; the native manifests are output. No rule notices every edit by hand: `U8` sees
 a changed name or version, and `S6` a changed pointer. The next regeneration overwrites the rest.
 
@@ -190,7 +193,7 @@ the server offers, put that in the plugin's docs or the server's own README.
 
 ## Validate
 
-    npx agent-skills-toolkit evaluate . --json --profile house
+    npx agent-skills-toolkit check . --json --profile house
 
 Then, because the gate cannot: launch the server by hand from outside the plugin root and confirm it
 starts.

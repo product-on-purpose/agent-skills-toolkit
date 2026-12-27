@@ -36,7 +36,9 @@ commits produces the same numbers.
 ## What the columns mean, for a non-engineer
 
 - **Status** says how the member fared. `OK` means that no rule that ran reports an error. `FAILS`
-  means that one does. `NOT GRADED` means that no copy could be read.
+  means that one does, or that the check of the member could not run. `NOT GRADED` means that no copy could
+  be found or confirmed on this machine, or that the source of the member is remote only. `UNRESOLVABLE`
+  means that the catalogue entry is broken, and `NOT CHECKED` means that the check of the member crashed.
 - **Result** is Pass, Pass with warnings, Fail or Could not run, for the rules that ran.
 - A member is checked with the core rules and the house rules **it chose itself**, never its siblings'.
 - **Pin** is the commit the catalogue advertises. **Graded** is the commit on this machine that was

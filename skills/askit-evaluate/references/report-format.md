@@ -7,6 +7,7 @@
 - `target`: the evaluated path
 - `result`: "pass" | "fail" | "could-not-run"
 - `verdict`: the result as one sentence, with the rules that ran and how many did not
+- `tierRetirementNotice`: a sentence when `library.json` still has a `tier`, and empty or missing otherwise. It says that the tier switches no rule on any more, and what to do
 - `exitCode`: 0 for a pass, with or without warnings; 1 for a fail; 2 when the check could not run
 - `summary`: `{ errors, warns, operatorErrors, operatorWarns }`. An operator error is a mistake in the settings, not in the plugin
 - `checks`: one entry per rule, `{ reqId, id, kind, outcome }`. `kind` is "core" or "house". `outcome` is "pass", "warn", "fail", "not-applicable", "not-run" or "waived-by-pin"
@@ -15,9 +16,21 @@
 - `profile`, `mode`: which settings applied. The report uses the older names: `plain-plugin` for the profile `core`, and `askit-library` for `house`. A run that finds nothing to check has neither field
 - `health`, `advisoryFindings`: information beside the result, which never changes it
 
-**Read `effectiveSeverity`, not `severity`.** The list also contains what a house rule found although nobody asked for that rule. Such a finding has the `effectiveSeverity` "off". It is not part of the result, so do not report it as a defect. An `effectiveSeverity` of "error" fails the check, and "warn" is shown and does not fail it. A finding with `suppressed: true` was waived. A finding with `operator: true` names a mistake in the command, the folder or the settings. When the result is "could-not-run", its message says what to correct.
+**Read `effectiveSeverity`, not `severity`.** The list also contains what a rule found that is switched off, such as a house rule that nobody asked for. Such a finding has the `effectiveSeverity` "off". It is not part of the result, so do not report it as a defect. An `effectiveSeverity` of "error" fails the check, and "warn" is shown and does not fail it. A finding with `suppressed: true` was waived, so it does not count either, even if its `effectiveSeverity` is "error". A finding with `operator: true` names a mistake in the command, the folder or the settings. When the result is "could-not-run", its message says what to correct.
 
 A single skill has no `library.json`, so only the core rules for a single skill run, plus the ones that the command asks for.
+
+## Does the plugin meet the core rules?
+
+A pass does not always answer that. In its own `askit.config.json`, a plugin can switch a core rule off, lower it to a warning, or waive what it found. The run then passes. The `verdict` shows only a rule that is switched off: "12 of 13 core rules (this plugin switched off U6)". A waived error leaves no trace in it.
+
+One command answers the question for every plugin:
+
+```
+npx agent-skills-toolkit check <path> --mode published-verdict
+```
+
+This mode reads the core rules as if the plugin had not changed them for itself. The plugin meets the core rules when the run prints no error of a core rule. Such a line starts with `[error/objective]` or `[error/vendor-cited]`. A line that starts with `[error/house]` belongs to a house rule that the plugin chose, and says nothing about the core rules.
 
 ## Designed report formats (--format)
 
@@ -39,7 +52,7 @@ The renderer adds no finding, runs no model, and never changes the result or the
 `npx agent-skills-toolkit evaluate <path> --report=<conformance|release>` selects what the chosen format renders:
 
 - `conformance` (default): the report above.
-- `release`: the same report, with a deterministic go / no-go for a release on top. It says go only when three things are true. The check passes. `library.json`, `package.json`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` all exist and carry the same version. A `RELEASE-NOTES.md` is present. So a plugin without one of the four files always gets a no-go, even if it never needed that file.
+- `release`: the same report, with a deterministic go / no-go for a release on top. It says go only when three things are true. The check passes. `library.json`, `package.json`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` all exist and carry the same version. A `RELEASE-NOTES.md` is present. So a plugin without one of the four files always gets a no-go, even if it never needed that file. The text format does not show the go / no-go, and the exit code does not change with it. Add `--format=md`, `html` or `json`, and read `release.goNoGo` in the JSON.
 
 Combine with `--format` and `--out`, for example `--report=release --format=html --out release.html`.
 
