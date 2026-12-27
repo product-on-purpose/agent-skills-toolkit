@@ -362,7 +362,7 @@ export const ALLOW = [
   // --- old addresses, old files and the retired command ---
   { file: ".github/workflows/deploy-pages.yml", text: ["badges/tier.json", "address until tiers were retired"], why: OLD_ADDRESS },
   { file: ["scripts/README.md", "scripts/gen-site-reports.mjs"], text: "tier-report.json", why: OLD_ADDRESS },
-  { file: ["scripts/README.md", "scripts/tier-report.mjs", "bin/agent-skills-toolkit.mjs", "package.json", "docs/how-to/install-and-run-via-npm.md"], text: /tier-report(?:\.mjs)?(?!\.json)/, why: OLD_ADDRESS },
+  { file: ["scripts/README.md", "scripts/tier-report.mjs", "bin/agent-skills-toolkit.mjs", "package.json", "docs/how-to/install-and-run-via-npm.md", "scripts/checks/self-hosting.mjs", "tests/unit/self-hosting-invocation.test.mjs"], text: /tier-report(?:\.mjs)?(?!\.json)/, why: OLD_ADDRESS },
   { file: "scripts/tier-report.mjs", text: ["tiers are retired (ADR 0067)", "plugins no longer have a tier (ADR 0067)"], why: OLD_ADDRESS },
   { file: ["site/scripts/redirects.mjs", "site/scripts/check-redirects.mjs", "site/scripts/route-manifest.txt"], text: ["/tiers/", "/explanation/conformance-and-tiers/", "/how-to/climb-from-bronze-to-silver/", "/reference/universal-checks/", "/reference/silver-checks/", "/reference/gold-checks/", "/tutorials/climb-to-gold/", "/tutorials/start-a-plugin-and-reach-bronze/"], why: OLD_ADDRESS },
 

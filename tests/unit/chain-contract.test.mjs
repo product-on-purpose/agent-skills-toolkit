@@ -10,6 +10,9 @@ import { provenanceByReq } from "../../scripts/lib/registry.mjs";
 const PROV = provenanceByReq();
 import { check, meta } from "../../scripts/checks/chain-contract.mjs";
 import { SEVERITY } from "../../scripts/lib/findings.mjs";
+import { check as checkCommandMapping } from "../../scripts/checks/command-contract.mjs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 
@@ -232,4 +235,68 @@ test("ADR 0041 round 2: an array-shaped orphan finding carries NO migration meta
   const f = r.find((f) => f.reqId === "S4" && /orphan/.test(f.message));
   assert.ok(f);
   assert.equal(f.migration, null, "the array path is completely untouched by the migration cap");
+});
+
+// --- The contract may name a command or a workflow -----------------------------------------------------
+// S4 knew skills and subagents only, so it reported a workflow or a command that stands in the contract as
+// missing, although the file is on disk.
+
+/** S4 on an in-memory plugin: these component names, and this contract text on disk. */
+function s4(t, contract, { skills = [], subagents = [], commands = [], workflows = [] }) {
+  const root = mkdtempSync(path.join(tmpdir(), "ast-s4-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, "agents"));
+  writeFileSync(path.join(root, "agents", "_chain-permitted.yaml"), contract);
+  const as = (list) => list.map((c) => (typeof c === "string" ? { name: c, frontmatter: {} } : c));
+  return check({ root, skills: as(skills), subagents: as(subagents), commands: as(commands), workflows: as(workflows) }).map((f) => f.message);
+}
+
+test("a workflow or a command on disk is a known name in the contract, as caller and as callee", (t) => {
+  assert.deepEqual(s4(t, "release: [alpha]\nalpha: [release]\n", { skills: ["alpha"], workflows: ["release"] }), []);
+  assert.deepEqual(s4(t, "go: [alpha]\nalpha: [go]\n", { skills: ["alpha"], commands: ["go"] }), []);
+});
+
+test("a name that matches nothing is still reported in a plugin with commands and workflows", (t) => {
+  const r = s4(t, "alpha: [nothing]\nnobody: [alpha]\n", { skills: ["alpha"], commands: ["go"], workflows: ["release"] });
+  assert.equal(r.length, 2);
+  assert.match(r[0], /"alpha" -> "nothing" points at a missing component/);
+  assert.match(r[1], /names caller "nobody" but no on-disk component/);
+});
+
+test("a workflow or command as caller still has to map to a list", (t) => {
+  assert.match(s4(t, "go: alpha\n", { skills: ["alpha"], commands: ["go"] }).join(), /"go" must map to a list/);
+});
+
+// They are known NAMES and nothing more. Their own `chain:` key has never been read, and reading it now
+// would be a new error for a plugin that passes.
+test("a chain: key in a command or a workflow is still not read, so it makes no orphan", (t) => {
+  const c = (name) => ({ name, frontmatter: { chain: ["alpha"], metadata: { chain: ["alpha"] } } });
+  assert.deepEqual(s4(t, "{}\n", { skills: ["alpha"], commands: [c("go")], workflows: [c("release")] }), []);
+});
+
+// ACCEPTED COST. /deploy maps to the skill deploy, and somebody deletes the skill. S4 used to report the name
+// in the contract, by accident. S7 (command mapping) reports the command, which is where the fault is.
+test("a command that outlives the skill of the same name is for S7 to report, not for S4", (t) => {
+  const command = { name: "deploy", file: "deploy.md", frontmatter: { description: "Deploys", "maps-to": "deploy" } };
+  assert.deepEqual(s4(t, "alpha: [deploy]\n", { skills: ["alpha"], commands: [command] }), []);
+  const s7 = checkCommandMapping({ root: ".", skills: [{ name: "alpha" }], subagents: [], workflows: [], commands: [command] });
+  assert.match(s7.map((f) => f.message).join(), /maps-to "deploy"/);
+});
+
+// A list member that is no text is skipped. With a skill as the caller it always was. With a command as the caller,
+// the entry used to be reported, and it must not become silent.
+test("a list with a member that is no text keeps the old finding when a command or workflow is the caller", (t) => {
+  for (const bad of ["[{ name: missing }]", "[false]", "[7]", "[alpha, null]"]) {
+    const on = { skills: ["alpha"], commands: ["go"], workflows: ["release"] };
+    assert.match(s4(t, `go: ${bad}\n`, on).join(), /names caller "go" but no on-disk component/, bad);
+    assert.match(s4(t, `release: ${bad}\n`, on).join(), /names caller "release" but no on-disk component/, bad);
+    assert.deepEqual(s4(t, `alpha: ${bad}\n`, on), [], `${bad}: a skill as the caller passed before`);
+  }
+  assert.deepEqual(s4(t, "go: [{ name: missing }]\n", { skills: ["go"], commands: ["go"] }), [], "a skill of the same name passed before");
+  for (const callee of ["go", "release"]) {
+    const on = { skills: ["alpha"], commands: ["go"], workflows: ["release"] };
+    assert.match(s4(t, `alpha: [${callee}, { name: missing }]\n`, on).join(), new RegExp(`"alpha" -> "${callee}" points at a missing`));
+    assert.deepEqual(s4(t, `alpha: [${callee}]\n`, on), []);
+  }
+  assert.deepEqual(s4(t, "go:\nrelease: []\n", { skills: [], commands: ["go"], workflows: ["release"] }), []);
 });

@@ -150,10 +150,18 @@ export function check(ctx) {
     return out;
   }
 
-  const known = new Set(components.map((c) => c.name));
+  // A contract may name any component on disk, and a command and a workflow are components too (Standard sec
+  // 3.4, 3.6). They are known NAMES only. Do not add them to `components`: their `chain:` keys would then be
+  // read for the first time, and a plugin that passes could get an orphan error.
+  const known = new Set([...components, ...(ctx.commands || []), ...(ctx.workflows || [])].map((c) => c.name));
+  // A list member that is not a text is skipped further down, without a finding of its own. So an entry with such a
+  // member knows skills and subagents only, as before: otherwise its last finding could go, and the fault would pass.
+  const componentNames = new Set(components.map((c) => c.name));
+  const knownIn = (callees) => (Array.isArray(callees) && callees.some((callee) => typeof callee !== "string") ? componentNames : known);
   // Phantom detection: contract names that match no on-disk component.
   for (const [caller, callees] of Object.entries(contract)) {
-    if (!known.has(caller)) {
+    const names = knownIn(callees);
+    if (!names.has(caller)) {
       out.push(finding(meta.id, SEVERITY.ERROR, `chain-permitted contract names caller "${caller}" but no on-disk component is known by that name (phantom; Standard sec 3.6).`, { file: "agents/_chain-permitted.yaml", reqId: meta.reqId }));
     }
     // The value MUST be a YAML sequence (the list of components the caller may invoke, sec 3.6).
@@ -164,7 +172,7 @@ export function check(ctx) {
     }
     if (Array.isArray(callees)) {
       for (const callee of callees) {
-        if (typeof callee === "string" && !known.has(callee)) {
+        if (typeof callee === "string" && !names.has(callee)) {
           out.push(finding(meta.id, SEVERITY.ERROR, `chain-permitted contract entry "${caller}" -> "${callee}" points at a missing component (phantom; Standard sec 3.6).`, { file: "agents/_chain-permitted.yaml", reqId: meta.reqId }));
         }
       }

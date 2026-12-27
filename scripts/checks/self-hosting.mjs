@@ -6,6 +6,7 @@
 import { finding, SEVERITY } from "../lib/findings.mjs";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { parse as parseYaml } from "yaml";
 import { readJsonSafe } from "../lib/fs-utils.mjs";
 
 export const meta = { id: "self-hosting", reqId: "G2", since: "0.x", provenance: "house" };
@@ -37,8 +38,13 @@ const GATE_PATH = /scripts\/check\.mjs(?![\w.])/;
 const NPX_GATE = /\bnpx\s+(?:-{1,2}[\w][\w-]*(?:=\S+| [^\s-]\S*)?\s+|--\s+)*agent-skills-toolkit(?:@[\w.^~><=+-]+)?(?![\w-])/;
 const ACTION_GATE = /\buses:\s*["']?[\w.-]+\/agent-skills-toolkit@/;
 // The installed bin invoked directly, but only where a `run:` key hands it the whole command, so the
-// bare package name appearing inside an install line cannot match.
-const BIN_GATE = /(?:^|[\r\n])\s*-?\s*run:\s*["'|>]?\s*agent-skills-toolkit(?![\w-])/;
+// bare package name appearing inside an install line cannot match. The indentation excludes line breaks, and no two
+// runs of whitespace stand side by side, so that many empty lines take no more than linear time.
+const BIN_GATE = /(?:^|[\r\n])[^\S\r\n]*(?:-\s*)?run:\s*(?:["'|>]\s*)?agent-skills-toolkit(?![\w-])/;
+// The words with which `agent-skills-toolkit` checks no plugin. The generators, a retired report and the two short
+// options count only directly after it. `check . -v` checks the plugin, while `--help` never does.
+const CHECKS_NOTHING = /^(?:gen-.*|tier-report|-h|-v)$/;
+const PRINTS_ONLY = new Set(["--help", "--version"]);
 
 /** Every spelling of "this workflow runs the conformance gate". */
 const invokesGate = (text) =>
@@ -127,11 +133,127 @@ const G2_MENTION_MIGRATION = Object.freeze({
   until: "0.17",
   reason: "G2 credits an executed gate rather than a mention from Standard 0.16, and gates at 0.17",
 });
-/** npm-script names whose package.json definition resolves to the gate (one level of indirection). */
-function gateNpmScripts(root) {
+/**
+ * The commands of a shell script, each as the list of its words: quotes, escapes and comments are read, and a
+ * connector ends a command only where it stands outside them. The lines of a heredoc are data and no commands. It is
+ * not a shell parser: a substitution and a bash list are read as commands of their own, and a variable stays as written.
+ */
+export function commandsOf(script) {
+  const commands = [];
+  let words = [];
+  let word = null; // null between two words
+  let heredoc = null; // the word that ends the heredoc whose lines begin after this one
+  const endWord = () => { if (word !== null) words.push(word); word = null; };
+  const endCommand = () => { endWord(); if (words.length > 0) commands.push(words); words = []; };
+  for (let i = 0; i < script.length; i++) {
+    const c = script[i];
+    if (c === "\\") {
+      const next = /^\r?\n/.exec(script.slice(i + 1, i + 3));
+      if (next) i += next[0].length; // a line that goes on
+      else word = (word ?? "") + (script[++i] ?? "");
+    } else if (c === "'" || c === '"') {
+      word ??= "";
+      for (i++; i < script.length && script[i] !== c; i++) {
+        if (c === '"' && script[i] === "\\" && '"\\$`'.includes(script[i + 1] ?? " ")) i++;
+        word += script[i];
+      }
+    } else if (c === "#" && word === null) {
+      while (i + 1 < script.length && script[i + 1] !== "\n") i++;
+    } else if (c === "<" && /^<<-?[ \t]*["']?[\w.-]/.test(script.slice(i, i + 80)) && script[i - 1] !== "<") {
+      endWord();
+      const [all, , end] = /^<<-?[ \t]*(["']?)([\w.-]+)\1/.exec(script.slice(i, i + 200)) ?? ["<<", "", null];
+      heredoc = end ?? heredoc;
+      i += all.length - 1;
+    } else if (c === "<" || c === ">") {
+      endWord();
+      words.push(c);
+    } else if (c === "\n" && heredoc !== null) {
+      endCommand();
+      const last = new RegExp(`^\\t*${escapeRe(heredoc)}\\r?$`, "m");
+      const at = script.slice(i + 1).search(last);
+      if (at < 0) return commands;
+      i = script.indexOf("\n", i + 1 + at);
+      if (i < 0) return commands;
+      heredoc = null;
+    } else if (";|()\r\n".includes(c) || (c === "&" && script[i - 1] !== ">")) {
+      endCommand();
+    } else if (/\s/.test(c)) {
+      endWord();
+    } else {
+      word = (word ?? "") + c;
+    }
+  }
+  endCommand();
+  return commands;
+}
+
+// What can stand in front of a command without changing which one runs: a variable, or a word of the shell itself.
+const BEFORE_A_COMMAND = /^(?:\w+=.*|[!{]|if|then|else|elif|do|time)$/s;
+const commandIn = (words) => words.slice(words.findIndex((word) => !BEFORE_A_COMMAND.test(word)));
+
+/** Is this command the installed bin, called so that it checks a plugin? */
+const isInstalledCheck = ([first, ...rest]) =>
+  first === "agent-skills-toolkit" && !CHECKS_NOTHING.test(rest[0] ?? "") && !rest.some((word) => PRINTS_ONLY.has(word));
+const runsInstalledBin = (script) => commandsOf(script).map(commandIn).some(isInstalledCheck);
+
+/** The script that this command starts through npm or pnpm, with the words that npm adds at its end, or "". */
+function startedScript([first, verb, ...rest], scripts) {
+  if (first !== "npm" && first !== "pnpm") return "";
+  const [name, ...added] = verb === "run" ? rest : verb === "test" ? [verb, ...rest] : [];
+  if (!scripts.has(name)) return "";
+  return [scripts.get(name), ...added.filter((word) => word !== "--").map((word) => JSON.stringify(word))].join(" ");
+}
+
+/** The npm scripts that run the gate: in a form that always counted, and by the installed bin. */
+function npmScriptsThatCheck(root) {
   const pkg = readJsonSafe(path.join(root, "package.json")).data;
-  const scripts = pkg && typeof pkg.scripts === "object" && pkg.scripts !== null ? pkg.scripts : {};
-  return new Set(Object.entries(scripts).filter(([, cmd]) => typeof cmd === "string" && invokesGate(cmd)).map(([name]) => name));
+  const scripts = pkg && typeof pkg.scripts === "object" && pkg.scripts !== null ? Object.entries(pkg.scripts) : [];
+  const gate = [], installed = new Map();
+  for (const [name, script] of scripts) {
+    if (typeof script !== "string") continue;
+    if (invokesGate(script)) gate.push(name);
+    else if (runsInstalledBin(script)) installed.set(name, script);
+  }
+  return { gate, installed };
+}
+
+/**
+ * The older search for "this workflow runs an npm script that runs the gate" (one level of indirection). It is loose:
+ * it reads the whole text, also the name of a step, and accepts `npm run check:lint` for a script named `check`. A
+ * plugin can pass because of that, and it must not start to fail.
+ */
+function looseNpmPattern(names) {
+  const patterns = names.map((name) => `npm\\s+run\\s+${escapeRe(name)}\\b`);
+  if (names.includes("test")) patterns.push("npm\\s+test\\b");
+  return patterns.length > 0 ? new RegExp(patterns.join("|")) : null;
+}
+
+/** The `run:` texts of the steps of a workflow, or none when it is not YAML. */
+function runTexts(text) {
+  let jobs;
+  try {
+    jobs = parseYaml(text, { logLevel: "error" })?.jobs;
+  } catch {
+    return [];
+  }
+  if (jobs === null || typeof jobs !== "object") return [];
+  return Object.values(jobs)
+    .flatMap((job) => (Array.isArray(job?.steps) ? job.steps : []))
+    .map((step) => step?.run)
+    .filter((run) => typeof run === "string");
+}
+
+/**
+ * Does a step of this workflow run the installed bin, or start one of these npm scripts by its exact name? BIN_GATE
+ * sees the bin only directly behind `run:`, and not in a block of several lines. YAML can repeat one text many times,
+ * so each text is read once.
+ */
+function hasStepThatChecks(text, scripts) {
+  if (scripts.size === 0 && !text.includes("agent-skills-toolkit")) return false;
+  for (const run of new Set(runTexts(text))) {
+    if (commandsOf(run).map(commandIn).some((words) => isInstalledCheck(words) || runsInstalledBin(startedScript(words, scripts)))) return true;
+  }
+  return false;
 }
 
 /**
@@ -154,22 +276,18 @@ export function check(ctx) {
   if (files.length === 0) {
     return [finding(meta.id, SEVERITY.ERROR, "no CI workflow under .github/workflows/; this rule requires self-hosting CI that runs the conformance gate (Standard sec 2.6 G2, sec 4).", { file: ".github/workflows/", reqId: meta.reqId })];
   }
-  const gateScripts = gateNpmScripts(ctx.root);
-  const npmPatterns = [];
-  for (const name of gateScripts) {
-    npmPatterns.push(`npm\\s+run\\s+${escapeRe(name)}\\b`);
-    if (name === "test") npmPatterns.push("npm\\s+test\\b");
-  }
-  const npmRe = npmPatterns.length ? new RegExp(npmPatterns.join("|")) : null;
+  const npm = npmScriptsThatCheck(ctx.root);
+  const npmRe = looseNpmPattern(npm.gate);
 
   const runsGate = files.some((f) => {
-    let text;
+    let source, text;
     try {
-      text = executableText(stripComments(readFileSync(path.join(wfDir, f), "utf8")));
+      source = readFileSync(path.join(wfDir, f), "utf8");
+      text = executableText(stripComments(source));
     } catch {
       return false;
     }
-    return invokesGate(text) || (npmRe !== null && npmRe.test(text));
+    return invokesGate(text) || (npmRe !== null && npmRe.test(text)) || hasStepThatChecks(source, npm.installed);
   });
   if (!runsGate) {
     return [finding(meta.id, SEVERITY.ERROR, "a CI workflow is present but none runs the conformance gate; this rule requires the plugin to pass its own validators in CI (Standard sec 2.6 G2). Any of these counts: `npx agent-skills-toolkit .`, the installed bin invoked directly on a `run:` line, an `agent-skills-toolkit` GitHub Action (any owner - a fork runs the same gate, and the vendored form has never checked provenance either), `node scripts/check.mjs` if you vendor the gate, or an npm script that runs any of them.", { file: ".github/workflows/", reqId: meta.reqId, migration: G2_MENTION_MIGRATION })];
