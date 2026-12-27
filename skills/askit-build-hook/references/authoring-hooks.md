@@ -85,7 +85,7 @@ exits 0 and emits:
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "Blocked: this tool call would write em-dash (U+2014) to disk. Replace with an ASCII hyphen with spaces (' - ') or restructure with a comma, colon, or sentence break (this repository's no-dash house style)."
+    "permissionDecisionReason": "Blocked: this tool call would write em-dash (U+2014) to disk. Replace with an ASCII hyphen with spaces (' - ') or restructure with a comma, colon, or sentence break (the no-dash house style of the agent-skills-toolkit plugin)."
   }
 }
 ```

@@ -11,7 +11,7 @@ Promote the changelog, curate notes, compute the version, and check readiness (S
 
 ## 1. Compute the version
 
-Invoke `askit-release` (version mode). It takes the max component bump since the last release (MAJOR beats MINOR beats PATCH, sec 7.4), applies it to `library.json`, and syncs `package.json`, which U9 (package version) compares.
+Invoke `askit-release` (version mode). It takes the max component bump since the last release (MAJOR beats MINOR beats PATCH, sec 7.4), and applies it to `library.json`, and to `package.json` if there is one. U9 (package version) fails the check when the two differ. Then it generates the native manifests again with `npx agent-skills-toolkit gen-manifest . --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`.
 
 ## 2. Promote the changelog and curate notes
 
@@ -19,11 +19,11 @@ Invoke `askit-release` (version mode). It takes the max component bump since the
 
 ## 3. Run the readiness gate
 
-`askit-release` (gate mode), or the checklist in `docs/internal/RELEASE.md`: version consistency, a dated CHANGELOG section, RELEASE-NOTES present, README status current, generated surfaces drift-free, conformance gate green, no em/en dashes, and the Codex round-trip recorded. Tag only when it passes.
+`askit-release` (gate mode), or the checklist in `docs/internal/RELEASE.md`: version consistency, a dated CHANGELOG section, RELEASE-NOTES present, README status current, generated files up to date, the check green (`npx agent-skills-toolkit check .`), and the Codex round-trip recorded. Tag only when all of it holds. These are steps for you or your agent: the npm package has no command that runs them all.
 
 ## Marketplace
 
-Register a plugin in a marketplace at its first tagged release, and not before (Standard sec 12; D8, marketplace timing).
+Register a plugin in a marketplace at its first tagged release, and not before (Standard sec 12).
 
 ## See also
 
