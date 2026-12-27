@@ -153,7 +153,7 @@ function distance(a, b) {
  */
 function isBrokenMarker(source) {
   const line = source.replace(/`[^`]*`/g, "");
-  if (!/<!|<-|-->|->/.test(line)) return false;
+  if (!/<!|<-|->/.test(line)) return false;
   if (/dated[\s_-]*record/i.test(line)) return true;
   if (!/^[ \t]*<[!-]/.test(line)) return false; // an arrow in a diagram ends in the same sign
   const letters = line.toLowerCase().replace(/[^a-z]/g, "");
