@@ -2,7 +2,7 @@
 name: askit-init-plugin
 description: Creates a starting plugin that passes the core rules and onboards the maintainer, in three modes (interview, questionnaire, hybrid). Use when starting a new plugin from scratch, onboarding a maintainer, or generating a scaffolding questionnaire.
 metadata:
-  version: 0.1.1
+  version: 0.1.2
   audience: beginner
 ---
 
@@ -29,4 +29,4 @@ When starting a brand-new plugin from scratch, onboarding a maintainer, or gener
 2. Process the returned, corrected questionnaire, then scaffold and check the result as in interview mode.
 
 ## Scope
-The seed scaffold is the smallest sound plugin (the structural match the asserted test enforces, ADR 0023, not a byte-exact diff): it passes the 13 core rules, and also the house rules U1 (library manifest) and U2 (root agent guide), with 0 errors. It switches on no house rule. That is the maintainer's choice, and `askit-migrate` (plan mode) helps to make it. The minimal `.claude-plugin/plugin.json` is install recognition ONLY, not per-target emission, which S6 (manifest per agent) looks at: it does not carry `agent-targets`, `prefix`, a `components` index, or a second native manifest, so the seed does not claim behavior it has not built (ADR 0043). The richer surfaces (a real README via `askit-build-docs`, CHANGELOG via `askit-release`, ADRs via `askit-decision`, backlogs via `askit-backlog`, and the full per-target manifests via `npx agent-skills-toolkit gen-manifest` once `library.json` names its `agent-targets`, `author`, `homepage` and `repository`) are scaffolded by their own skills, so init composes the toolkit rather than duplicating it. Marketplace scaffolding is `askit-init-marketplace`.
+The seed scaffold is the smallest sound plugin (the structural match the asserted test enforces, ADR 0023, not a byte-exact diff): it passes the 13 core rules, and also the house rules U1 (library manifest) and U2 (root agent guide), with 0 errors. It switches on no house rule. That is the maintainer's choice, and `askit-migrate` (plan mode) helps to make it. The minimal `.claude-plugin/plugin.json` is install recognition ONLY, not per-target emission, which S6 (manifest per agent) looks at: it does not carry `agent-targets`, `prefix`, a `components` index, or a second native manifest, so the seed does not claim behavior it has not built (ADR 0043). The richer surfaces (a real README via `askit-build-docs`, CHANGELOG via `askit-release`, ADRs via `askit-decision`, backlogs via `askit-backlog`, and the full per-target manifests via `npx agent-skills-toolkit gen-manifest` once `library.json` names its `agent-targets`) are scaffolded by their own skills, so init composes the toolkit rather than duplicating it. Marketplace scaffolding is `askit-init-marketplace`.

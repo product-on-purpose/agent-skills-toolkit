@@ -172,9 +172,10 @@ rendering at warn until 0.14 so nobody is gated on our defect.
 baseline, except two that gain one capped warning each from the `G4` migration. Zero verdicts moved.
 
 ## Where we are now
-- Version **2.0.0, shipped 2026-12-27** (tagged at `b45d7b3`, on npm, and pinned by the
-  `product-on-purpose` marketplace from registry 1.148.0). Standard **0.19**, **35 rules** (13 core rules and 22 house rules), **3 scopes** (plugin, component, marketplace), **27
-  skills**, suite **2267 tests, 2263 pass, 0 failures, 4 skipped**, the own check **0 errors, 0 warnings** with all 35 rules on,
+- Version **2.0.1, cut 2026-12-27**. Its tag, its npm release and its marketplace pin are recorded in
+  [`STATUS.md`](STATUS.md) after the tag. The release before it, 2.0.0, is tagged at `b45d7b3`, is on npm, and is
+  pinned by the `product-on-purpose` marketplace from registry 1.148.0. Standard **0.19**, **35 rules** (13 core rules and 22 house rules), **3 scopes** (plugin, component, marketplace), **27
+  skills**, suite **2380 tests, 2376 pass, 0 failures, 4 skipped**, the own check **0 errors, 0 warnings** with all 35 rules on,
   `release-ready` all seven gates green with a GitHub token. Full detail in [`STATUS.md`](STATUS.md),
   which is the live state this file's own convention points readers to. **This line read `1.17.0` from
   2026-08-28 until 2026-10-23**, unrefreshed through v1.17.1, v1.18.0, v1.19.0, and v1.20.0 - the same
@@ -473,3 +474,19 @@ fields. The JSON report has format 2 with a schema. A compatibility table lists 
 export and field with its replacement. 91 plugin folders were compared with v1.24.0 in 728 runs: 27 went
 from pass to fail, and all of them are plugins that declare a low tier and also ask for house rules above it.
 A test keeps the retired words out of current pages, scripts and skills.
+
+### v2.0.1 - fewer false alarms (2026-12-27)
+
+**What:** a patch. Five rules reported things that are right: U11 (MCP servers), U6 (broken links), S4 (agent
+chains), G2 (check in CI) and U12 (Mermaid diagrams). `gen-manifest` wrote manifests that Claude Code refuses. A
+dead link in the file system ended the commands with a stack trace. The GitHub Action left its outputs empty when
+the check could not start. No rule was added, and no rule became stricter.
+
+**Value, plainly:** a check that is wrong teaches people to ignore it. Ten plugins in Anthropic's own marketplace
+failed the core rules only because of the first fault, and they pass now.
+
+**Value, for engineers:** 213 plugin folders were compared with v2.0.0 in 852 runs. 68 findings disappear, all of
+U11, exactly as predicted before the change, and none is new. Two Codex reviews and seven attacking agents looked
+at the code, the later ones at the repairs of the earlier ones. None of them found a plugin that passed with v2.0.0
+and fails now. They found input that is broken and would have passed. Each such case that a real plugin can
+plausibly meet has a repair with a test, and the others are stated as limits.

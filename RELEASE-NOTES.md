@@ -4,6 +4,41 @@ Curated, user-facing highlights. For the full technical history see [`CHANGELOG.
 
 Every result covers less than it may seem to. *A result covers the rules that ran and nothing else. It is deterministic and reproducible. It is not a content review, a safety audit, or a statement that the skills work.* See [what a result does not cover](docs/explanation/limitations.md). Entries for 1.24.0 and earlier speak of tiers, which are retired. This note stays in the header so that no release body picks it up.
 
+## 2.0.1 - 2026-12-27
+
+[![npm](https://img.shields.io/npm/v/agent-skills-toolkit?label=npm&color=cb3837)](https://www.npmjs.com/package/agent-skills-toolkit)
+[![standard](https://img.shields.io/badge/Standard-0.19-6b4fa8)](https://product-on-purpose.github.io/agent-skills-toolkit/reference/rules/)
+
+**Fewer false alarms.** This patch repairs faults in five rules, in `gen-manifest` and in the GitHub Action. No rule was added, and no rule became stricter. We ran 2.0.0 and this version on 213 plugin folders. No folder went from pass to fail, none got a new error or warning, and 22 folders that failed the core rules pass now.
+
+### Do you have to do anything?
+
+- **Your check passes with 2.0.0.** No. It passes with 2.0.1 too.
+- **Your check failed on U11 (MCP servers), U6 (broken links), S4 (agent chains), G2 (check in CI) or U12 (Mermaid diagrams), and you thought that the check was wrong.** Run it again. If you switched the rule off or waived the finding for that reason, take that out of `askit.config.json`, so that the rule protects you again.
+- **Your `library.json` has no `author`, `homepage` or `repository`, and you use `gen-manifest`.** Generate the manifests once more. Print the new text first with `npx agent-skills-toolkit@2.0.1 gen-manifest . --target=claude`, or `--target=codex`, and compare it with your manifest. If a `null` is left, it stands in `library.json`, so take it out there. If nothing is lost that has to stay, run the command with `--write` and commit the result. A CI step that generates the manifests again and compares them reports a difference until you do.
+- **You use the GitHub Action by its tag.** Change the line to `product-on-purpose/agent-skills-toolkit@v2.0.1`.
+
+### What was wrong, and what works now
+
+- **U11 (MCP servers) failed working plugins.** Claude Code loads an `.mcp.json` whose servers stand at the top level of the file, and U11 demanded the `mcpServers` wrapper. U11 also refused a WebSocket server, and an address with a variable that has a default, such as `http://127.0.0.1:${PORT:-8080}/mcp`. All three pass now. Ten plugins in Anthropic's own marketplace failed the core rules only because of this, among them `github` and `playwright`.
+- **`gen-manifest` wrote manifests that Claude Code refuses.** It wrote `null` for an `author`, `homepage` or `repository` that `library.json` does not have. It leaves the field out now.
+- **U6 (broken links) reported links that work.** A link with a title, with angle brackets, with `%20`, with parentheses or with a `?query` counted as broken although the file is there.
+- **A link in the file system whose target is gone stopped the commands with a stack trace.** `check`, `evaluate`, `gen-index` and `gen-manifest` skip such an entry in `skills/` or `hooks/` now, and go on.
+- **S4 (agent chains)** did not know commands and workflows, and reported them as missing. **G2 (check in CI)** did not see the installed command inside an npm script. **U12 (Mermaid diagrams)** did not know `xychart` and `sankey` without `-beta`.
+- **The GitHub Action** left every output empty when the `profile` does not exist or the `path` is not a folder. `result` is `could-not-run` now. The step still fails, also with `fail-on-error: false`.
+
+### What to know before you rely on it
+
+- **A pass of U11 says nothing about secrets in `headers` or `args`.** It does not see a plain secret there, and it never did. It sees a secret that is the default of a variable, such as `${API_TOKEN:-0123456789abcdef}`, in some servers only. Some files used to fail for another reason, and they pass now, so look at those two fields yourself.
+- **S3 (component list) and S6 (manifest per agent) do not look at servers without the `mcpServers` wrapper.** Use the wrapper if you want those two rules to protect your servers. Move all servers of the file at once, because Claude Code loads only the servers under `mcpServers` when a file has both forms. S3 reads them from then on, so name each one in `components.mcpServers` of `library.json`.
+- **A dead link under `skills/` is skipped without a message.** If a skill is missing in the result, look for such a link.
+- **S4 no longer finds one case:** the chain contract names a skill or a subagent that you deleted, and a command or a workflow with the same name is still there. S7 (command mapping) reports such a command when its `maps-to` still names the deleted skill.
+- **Read `result` in your workflows, not only `errors`.** `errors` is `0` when nothing was checked.
+
+### Not repaired yet
+
+U11 still fails an address in which a variable without a default stands at the beginning or in the port, such as `http://localhost:${PORT}/mcp`. Give the variable a default. U12 does not know some of the newest Mermaid diagram types. [What a result does not cover](docs/explanation/limitations.md) lists more limits, and the [backlog](docs/internal/backlog/enhancements.md) lists the open faults.
+
 ## 2.0.0 - 2026-12-27
 
 [![npm](https://img.shields.io/npm/v/agent-skills-toolkit?label=npm&color=cb3837)](https://www.npmjs.com/package/agent-skills-toolkit)

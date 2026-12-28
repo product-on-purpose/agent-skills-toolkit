@@ -218,7 +218,7 @@ This deliberately REVERSES a guarantee the resolver used to make, which was that
 - `ctx.subagents` - parallel `SubagentInfo` array from `agents/<name>.md`.
 - `ctx.commands` - parallel `CommandInfo` array from `commands/<name>.md`.
 - `ctx.claudeManifest` / `ctx.codexManifest` - the parsed native manifests (`.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`) or `null`. These are the *generated* artifacts; drift checks compare them against `library.json`.
-- `ctx.mcpServers` - the portable `.mcp.json` flattened to a list of `{ name, def }`, plus `ctx.mcpPath`, `ctx.mcpParseError`, and `ctx.mcpMalformed` so `mcp-valid` (`U11`, MCP servers) can fail closed on a present-but-malformed file.
+- `ctx.mcpServers` - the portable `.mcp.json` flattened to a list of `{ name, def }`, plus `ctx.mcpPath`, `ctx.mcpParseError`, and `ctx.mcpMalformed` so `mcp-valid` (`U11`, MCP servers) can fail closed on a present-but-malformed file. `ctx.mcpFlatServers` holds the servers of a file without the `mcpServers` wrapper. They stay out of `ctx.mcpServers`, because `S3` (component list) and `S6` (manifest per agent) do not look at them.
 - `ctx.agentsMdPath` - the path to root `AGENTS.md` when present, else `null`.
 
 Frontmatter parsing runs once in the loader, via `scripts/lib/frontmatter.mjs`. The YAML parser it uses is the toolkit's single runtime dependency.

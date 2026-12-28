@@ -33,7 +33,7 @@ export const RULE_TEXT = Object.freeze({
     name: "links resolve", finding: "error", standard: ["2.5"],
     checks: "Every relative link of the form `[text](path)` in a `SKILL.md`, and in the Markdown files directly in its `references/`, leads to something that exists.",
     looksAt: "The rule reads `SKILL.md` and the `.md` files directly in `references/`. It does not read a deeper folder, another file of the skill, a command or a subagent. It skips links in fenced code blocks and in backticks, web addresses, paths that begin with `/`, and paths that contain a curly bracket. It does not check that the heading after a `#` exists.",
-    fix: "Correct the path, or create the file. A path starts at the folder of the file that contains the link, so a file in `references/` reaches the skill with `../SKILL.md`. The rule takes the path as it is written, so remove a title in quotes after it, and rename a file whose name needs `%20` or contains a parenthesis.",
+    fix: "Correct the path, or create the file. A path starts at the folder of the file that contains the link, so a file in `references/` reaches the skill with `../SKILL.md`. For a file whose name contains a space, put the path in angle brackets, or write `%20` for the space.",
   },
   U7: {
     name: "body length", finding: "warn", standard: ["1", "3.1"],
@@ -58,13 +58,13 @@ export const RULE_TEXT = Object.freeze({
     name: "MCP servers", finding: "error", standard: ["3.9", "9"],
     checks: "Every MCP server definition is well-formed, and has no recognizable secret in its `env`, its `bearer_token` or its URL.",
     also: "An HTTP server with no address only warns.",
-    looksAt: "The rule reads every server in `.mcp.json`. It looks for a secret in `env`, in `bearer_token` and in the URL, and not in `args` or `headers`. In `env` it sees a secret only when the name suggests one, such as `API_KEY`. The value also needs at least 16 characters, and only letters, digits, hyphens and underscores. It does not start the server.",
-    fix: 'Correct the JSON if it cannot be read, and put all servers into one object with the name `mcpServers`. Give a local server a `command`, and a remote server a `url` that begins with `https://` or `http://`. Take a secret out of the file and name an environment variable instead, such as `"API_KEY": "${API_KEY}"`. A secret that was committed stays in the Git history, so replace it. `askit-build-mcp` in improve mode corrects the file.',
+    looksAt: "The rule reads every server in `.mcp.json`, also when the servers stand at the top level of the file, without the `mcpServers` wrapper. In a file without the wrapper, each server also has to fit its `type`, and an HTTP server with no address is an error. Such a file gets one message for everything that is wrong with its servers, and that message does not name the server. The rule looks for a secret in `env`, in `bearer_token` and in the URL. It does not see a plain secret in `args` or `headers`. In `env` it sees a secret only when the name suggests one, such as `API_KEY`. The value also needs at least 16 characters, and only letters, digits, hyphens and underscores. It does not start the server.",
+    fix: 'Correct the JSON if it cannot be read, and put all servers into one object with the name `mcpServers`. Give a local server a `command`, and a remote server a `url` that begins with `https://` or `http://`. If its `type` is `ws`, the `url` can also begin with `wss://` or `ws://`. If the address contains a variable, give the variable a default, such as `${PORT:-8080}`. Take a secret out of the file and name an environment variable instead, such as `"API_KEY": "${API_KEY}"`. A secret that was committed stays in the Git history, so replace it. `askit-build-mcp` in improve mode corrects the file.',
   },
   U12: {
     name: "diagrams", finding: "error", standard: ["2.1"],
     checks: "Every Mermaid diagram is structurally valid.",
-    looksAt: "The rule reads every `mermaid` block that is fenced with three backticks, in all `.md` and `.mdx` files of the plugin. It skips a block in an HTML comment, and folders such as `node_modules`, `dist` and `_local`. It checks the structure only, so a diagram that passes can still fail to render. It knows a fixed list of diagram types and reports any other, even if Mermaid can draw it. For example, it knows `xychart-beta` and not `xychart`.",
+    looksAt: "The rule reads every `mermaid` block that is fenced with three backticks, in all `.md` and `.mdx` files of the plugin. It skips a block in an HTML comment, and folders such as `node_modules`, `dist` and `_local`. It checks the structure only, so a diagram that passes can still fail to render. It knows a fixed list of diagram types and reports any other, even if Mermaid can draw it. For example, it does not know `venn-beta`.",
     fix: 'Begin the block with a known type of diagram, such as `flowchart` or `sequenceDiagram`. Close every bracket, every quotation mark and the block itself. Use spaces and no tabs. Put a label that contains a bracket in quotes, such as `A["f(x"]`.',
   },
   U13: {
@@ -143,8 +143,8 @@ export const RULE_TEXT = Object.freeze({
   S4: {
     name: "agent chains", finding: "error", standard: ["3.6"],
     checks: "Every call that a component declares is permitted, and the contract names only components that exist.",
-    looksAt: "The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. It takes the `chain` under `metadata`. If that is missing or has nothing after the colon, it takes the one outside. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow. The file can name only skills and subagents: the rule reports a workflow or a command in it as missing, even if it exists.",
-    fix: "If a header names something that is no skill and no subagent, correct the header first. For a command, name the skill that the command runs. Then add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone, or that names a workflow or a command. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.",
+    looksAt: "The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. It takes the `chain` under `metadata`. If that is missing or has nothing after the colon, it takes the one outside. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow. The file can name skills, subagents, commands and workflows. The rule reports a name that belongs to none of them.",
+    fix: "If a header names something that does not exist, correct the header first. Then add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.",
   },
   S5: {
     name: "workflow steps", finding: "error", standard: ["3.4"],
@@ -179,7 +179,7 @@ export const RULE_TEXT = Object.freeze({
   G2: {
     name: "check in CI", finding: "error", standard: ["4"],
     checks: "A CI workflow calls this toolkit's check.",
-    looksAt: "The rule reads the text of the workflow files in `.github/workflows/`. It accepts `npx agent-skills-toolkit`, the GitHub Action, `node scripts/check.mjs`, and an npm script that runs the first or the third of these. It accepts the installed command `agent-skills-toolkit` only as the first command of a `run:` step, and not inside an npm script. It does not see which command, folder or rules the workflow names, whether the workflow ever starts, or whether it passes.",
+    looksAt: "The rule reads the text of the workflow files in `.github/workflows/`. It accepts `npx agent-skills-toolkit`, the GitHub Action, `node scripts/check.mjs`, and the installed command `agent-skills-toolkit` in a `run:` step. It also accepts an npm script that runs the installed command, `npx agent-skills-toolkit` or `node scripts/check.mjs`, when the workflow starts that script. The name of the script has to follow `run` directly, as in `npm run check`. It does not follow a script that starts another npm script. It does not see which command, folder or rules the workflow names, whether the workflow ever starts, or whether it passes.",
     fix: "Add a step with `run: npx agent-skills-toolkit check .`, or use the Action as [Run the gate in GitHub Actions](../how-to/run-the-gate-in-github-actions.md) shows.",
   },
   G3: {

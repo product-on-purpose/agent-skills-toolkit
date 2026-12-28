@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: product-on-purpose/agent-skills-toolkit@v2.0.0
+      - uses: product-on-purpose/agent-skills-toolkit@v2.0.1
         with:
           path: .
 ```
@@ -48,7 +48,7 @@ not clone anything for you.
 ## Pin a released tag, not a branch
 
 ```yaml
-uses: product-on-purpose/agent-skills-toolkit@v2.0.0   # a tag, or a full commit sha
+uses: product-on-purpose/agent-skills-toolkit@v2.0.1   # a tag, or a full commit sha
 ```
 
 A tag or a sha means your build is checked by a version you chose. `@main` means an upstream change
@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - id: gate
-        uses: product-on-purpose/agent-skills-toolkit@v2.0.0
+        uses: product-on-purpose/agent-skills-toolkit@v2.0.1
         with:
           path: .
           sarif: true
@@ -126,7 +126,7 @@ additive presentation, never the result itself.
 | `result` | `pass` | One of `pass`, `fail`, `could-not-run`. |
 | `errors` | `0` | Errors that count against the result. |
 | `warnings` | `3` | Warnings, which never fail the gate. |
-| `operator-errors` | `0` | Problems with the **run**, not the plugin: a setting in `askit.config.json` that the check cannot use, or a folder with nothing to check. Non-zero means the check did not run. Then `result` is `could-not-run`, and `errors` and `warnings` say nothing about the plugin. |
+| `operator-errors` | `0` | Problems with the **run**, not the plugin: a setting in `askit.config.json` that the check cannot use, a folder with nothing to check, an unknown `profile`, or a `path` that is not a folder. Non-zero means the check did not run. Then `result` is `could-not-run`, and `errors` and `warnings` say nothing about the plugin. |
 | `sarif-path` | `/tmp/...sarif` | Empty unless `sarif: true`. |
 | `advisory-count` | `2` | Count of deterministic advisory findings (ADV1-ADV4); never affects `errors`, `warnings`, or the gate. Empty when the `advisory` input turned the layer off, not `0`. |
 
@@ -136,10 +136,12 @@ tell them apart in a workflow. With `fail-on-error: false` neither fails the bui
 `operator-errors` exists as an output.
 
 Two mistakes are an exception: a `profile` that the check does not know, and a `path` that is not a folder.
-The check then writes no report, so the outputs stay empty and the step fails even with `fail-on-error: false`.
-The log names the mistake.
+The check then cannot start, and the step fails even with `fail-on-error: false`. `result` is `could-not-run`,
+and the log names the mistake. `advisory-count` and `sarif-path` are empty.
 
-Branch on them like any other step output:
+Branch on `result`, and not on `errors` alone: `errors` is `0` when nothing was checked.
+
+Read them like any other step output:
 
 ```yaml
       - run: echo "Result ${{ steps.gate.outputs.result }} with ${{ steps.gate.outputs.errors }} error(s)"

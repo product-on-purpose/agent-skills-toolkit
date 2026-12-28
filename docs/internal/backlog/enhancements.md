@@ -1195,13 +1195,13 @@ below are the findings that needed a decision or build rather than a fact correc
 - **Options.** First, a new core rule that parses the file, with a warn-first window under ADR 0027 (versioning and compatibility policy). Second, extend `U8`, which already fails a native manifest that does not parse. **Recommendation: the second, if a ruling accepts `hooks.json` as part of what a manifest declares**, because it adds no rule.
 - **Status:** OPEN. Stated in `docs/explanation/limitations.md` section 3.
 
-### E93 - `U11` fails MCP files that Claude Code loads  [correctness, effort S, OPEN]
+### E93 - `U11` fails MCP files that Claude Code loads  [correctness, effort S, SHIPPED in v2.0.1]
 
 - **Target:** `scripts/checks/mcp-valid.mjs` and `mcpMalformed` in `scripts/lib/load-plugin.mjs`.
 - **What happened.** Measured 2026-12-25 on Claude Code 2.1.329. An `.mcp.json` that lists its servers without the `mcpServers` wrapper fails `U11`, and so does a server of type `ws` with a `wss://` address. `claude plugin validate` lists both servers and reports no error. Version 1.23.0 gives the same result.
 - **Why it matters.** `U11` is a core rule, so it now fails a working plugin that asked for nothing but the defaults.
 - **Options.** Accept both shapes, with a vendor claim that pins the sentence on the manifest reference page. Check what Codex does with each shape first.
-- **Status:** OPEN. Stated in `docs/explanation/limitations.md` section 3.
+- **Status:** **SHIPPED in v2.0.1.** Both shapes pass, and so does an address in which every variable has a default. The effect was larger than this entry says: on 2026-12-27, 21 of 28 real `.mcp.json` files on one computer had no wrapper, and ten plugins of Anthropic's own marketplace failed for this reason alone. Codex loads the shape without the wrapper too. The sentences stand on the vendor's plugin components page and not on the manifest reference. What is left is E100.
 
 ### E94 - `evaluate` says that a plugin with only a native manifest is not a plugin  [correctness, effort S, OPEN]
 
@@ -1211,10 +1211,65 @@ below are the findings that needed a decision or build rather than a fact correc
 - **Options.** Count a native manifest as evidence of a plugin. Marketplace scope asks the same function, so members it skips today would be graded: compare the family and the fixtures before and after. Fix it together with E88 (a root-level SKILL.md plugin shape), which names the same function.
 - **Status:** OPEN.
 
-### E95 - a dangling link under `skills/` ends every command with a stack trace  [robustness, effort S, OPEN]
+### E95 - a dangling link under `skills/` ends every command with a stack trace  [robustness, effort S, SHIPPED in v2.0.1]
 
 - **Target:** `listSkillDirs()` in `scripts/lib/fs-utils.mjs`.
 - **What happened.** Found 2026-12-25. A link in `skills/` whose target is gone makes `check`, `tier-report` and `evaluate` stop with `ENOENT` and exit code 1, although no rule ran. Version 1.23.0 does the same. `claude plugin validate` warns that the entry was not read.
 - **Why it matters.** Exit code 1 means "at least one error in the plugin", and the reader gets no reason.
 - **Options.** Skip the entry and say so, or report "Could not run". `walkAgentDocs()` already guards the same call.
+- **Status:** **SHIPPED in v2.0.1.** The entry is skipped without a message, as in `agents/`. The same repair covers a dead link inside a skill folder and in `hooks/`, which ended `evaluate`.
+
+### E96 - an odd value in `library.json` or a native manifest ends a command with a stack trace  [robustness, effort M, OPEN]
+
+- **Target:** `scripts/checks/manifest-drift.mjs`, `scripts/checks/per-target-presence.mjs`, about eight other places that put a value from JSON into a text, and the writer in `scripts/generators/gen-manifest.mjs`.
+- **What happened.** Found 2026-12-27. `"name": {"toString": 1}` in `library.json` ends `check` and `evaluate` with a `TypeError` and exit code 1. `"agent-targets": ["constructor"]` does the same. A native manifest with a key such as `toString` or `constructor` ends `gen-manifest`. A plain object as the name does not: U8 (manifests agree) reports it.
+- **Why it matters.** Little in practice, because no real plugin has such a value and the run fails safely. It matters when somebody else's plugin is checked, because exit code 1 then means "at least one error in the plugin".
+- **Options.** One helper that turns any value into a text without calling its `toString`, used at each place, and lookups that ignore inherited names. The places hide each other, so test them one by one.
+- **Status:** OPEN.
+
+### E97 - the headline of a failed check reads as if every rule had failed  [wording, effort M, OPEN]
+
+- **Target:** `verdictLine()` in `scripts/lib/run-result.mjs`, and `STANDARD.md`, which quotes the form.
+- **What happened.** A failed check ends with "Fail: 13 core rules, and all 22 house rules this plugin chose." The sentence names the rules that ran. A reader takes it for the rules that failed.
+- **Why it matters.** It is the first line that a person reads after a failure.
+- **Options.** "Fail: 1 error. Checked with 13 core rules." A prototype changed about 26 files and 34 tests on 2026-12-27, and it touches a sentence of the Standard. **Recommendation: do it in the next minor version**, because people may compare the line in their own scripts.
+- **Status:** OPEN.
+
+### E98 - `U12` does not know the newest Mermaid types, and reports valid brackets  [correctness, effort M, OPEN]
+
+- **Target:** `DIAGRAM_KEYWORDS` and the bracket rule in `scripts/checks/mermaid-valid.mjs`.
+- **What happened.** Measured 2026-12-27 against Mermaid 11.16.0 and 13.0.0. The rule reports types such as `venn-beta`, `treeView-beta`, `wardley-beta`, `ishikawa`, `eventmodeling` and `architecture` (without `-beta`) as unknown. It also reports brackets that Mermaid accepts: the shape `id1>text]` in a flowchart, a message with `:(` in a sequence diagram, and `o{--||` in an entity diagram.
+- **Why it matters.** `U12` is a core rule, so a diagram that renders fails the plugin.
+- **Options.** Add the types that a released Mermaid version draws, each as a whole word, as was done for `xychart` and `sankey`. Accept `xychart title "Sales"` on one line, which Mermaid reads. Take the bracket rule out for the types whose syntax uses single brackets. Pin the list to a Mermaid version, so that a new version is noticed.
+- **Status:** OPEN.
+
+### E99 - `G10` does not see a link with a title  [correctness, effort S, OPEN]
+
+- **Target:** `scripts/checks/docs-presence.mjs`.
+- **What happened.** Found 2026-12-27. `G10` (docs sections) asks that the overview page links the detailed page. It does not recognize `[details](detail.md "Details")`. `U6` (broken links) had the same fault.
+- **Options.** Use the reader that `U6` has now (`linkAddress()` in `scripts/checks/reference-links.mjs`), and try the plain text first, so that the rule can only become less strict.
+- **Status:** OPEN.
+
+### E100 - what `U11` and its neighbours still do not see in an `.mcp.json`  [correctness, effort M, ruling needed, OPEN]
+
+- **Target:** `scripts/checks/mcp-valid.mjs`, `scripts/checks/components-index.mjs` (S3), `scripts/checks/per-target-presence.mjs` (S6) and `STANDARD.md` sec 3.9.
+- **What happened.** Measured 2026-12-27 while E93 was repaired. `U11` still fails an address in which a variable without a default stands at the beginning or in the port, such as `http://localhost:${PORT}/mcp`, and Claude Code loads it. It passes three things that Claude Code refuses or ignores: a file that contains only `null`, a server with a `url` and no `type`, and a server with `"type": "ws"` and a `command`. It does not see a plain secret in `headers` or `args`. It sees a secret that is the default of a variable, such as `${API_TOKEN:-0123456789abcdef}`, only in a server that `isNewlyAccepted()` or `acceptsFlatServers()` has to judge. S3 and S6 do not look at servers without the `mcpServers` wrapper. In a file with both forms, Claude Code loads only the servers under `mcpServers`, and no rule reports the others. The Standard calls the wrapper "the standard portable" format and does not mention the other shape.
+- **Why it matters.** The first point is a false alarm of a core rule. The others are gaps, and closing them makes a rule stricter.
+- **Options.** Accept an address with any variable, and say in the message that the check could not read it. Close the gaps in a new edition with a warn-first window under ADR 0027 (versioning and compatibility policy). **Recommendation: the first in a patch, the others with the next edition.**
+- **Status:** OPEN. The first point and the secrets are stated in `docs/explanation/limitations.md` section 3.
+
+### E101 - real ways to run the check in CI that `G2` does not recognize  [correctness, effort S, OPEN]
+
+- **Target:** `scripts/checks/self-hosting.mjs`.
+- **What happened.** Found 2026-12-27. `G2` (check in CI) reports a workflow that runs the check in one of these ways: `npm exec`, `pnpm exec` or `yarn` with the installed command, a path such as `./node_modules/.bin/agent-skills-toolkit`, `npm run-script check`, `npm run --silent check`, `pretest`, and an npm script that starts another npm script. The older forms go too far the other way: the text `npx agent-skills-toolkit` counts also in the name of a step. The newer ones count `npm run check -h`, a bash list and a PowerShell line break that look like the command.
+- **Why it matters.** `G2` is a house rule, so only a plugin that asked for it sees the false alarm.
+- **Options.** Extend `isInstalledCheck()` and `startedScript()`, which read the commands of a step or a script one by one. Making the older forms stricter needs a new edition, because a plugin can pass through them today.
+- **Status:** OPEN.
+
+### E102 - `gen-manifest` can write a poor manifest without a word  [correctness, effort S, OPEN]
+
+- **Target:** `scripts/generators/gen-manifest.mjs`, mainly `fieldLosses()`.
+- **What happened.** Found 2026-12-27 by the Codex review of the release change, and older than that change. The command refuses to drop a field that `library.json` does not have, but it compares whole fields only. With an `author` of `{ "name": "Acme" }` in `library.json`, it replaces an `author` with an `email` and a `url` and says nothing. Without a `library.json`, or without a `name` in it, it writes a manifest without a name. It copies a `null` that stands in `library.json`, which Claude Code refuses.
+- **Why it matters.** The first point loses data that somebody wrote by hand. No rule sees any of the three.
+- **Options.** Compare the members of `author` one by one, refuse to write without a `name`, and treat `null` as a missing field. **Recommendation: all three in the next patch.** Until then, the skills say to print the new text first and to compare it.
 - **Status:** OPEN.

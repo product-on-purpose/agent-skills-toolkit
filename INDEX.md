@@ -4,7 +4,7 @@
 > drift-checked (G4). Edit the source, not this file. Overview and positioning are
 > in [`README.md`](README.md); agent guidance is in [`AGENTS.md`](AGENTS.md).
 
-Standard 0.19. Version 2.0.0. Self-validating: `node scripts/check.mjs`.
+Standard 0.19. Version 2.0.1. Self-validating: `node scripts/check.mjs`.
 
 ## Components
 

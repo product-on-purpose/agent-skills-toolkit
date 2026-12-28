@@ -26,7 +26,7 @@ npx agent-skills-toolkit gen-manifest . --write --target=all
 - `--target=all` writes `manifest.generated.json`, `.claude-plugin/plugin.json`, and `.codex-plugin/plugin.json`.
 - `--target=claude` or `--target=codex` writes just one.
 
-**Set `author`, `homepage` and `repository` in `library.json` before you run it.** The command writes `null` for each one that is missing. `claude plugin validate` then fails, with a message such as `author: Invalid input: expected object, received null`. The `author` is an object, such as `{ "name": "Acme" }`, and the other two are addresses.
+**Set `author`, `homepage` and `repository` in `library.json` if the plugin has them.** The command leaves out each one that is missing, and `claude plugin validate` then passes with a warning about the missing `author`. The `author` is an object, such as `{ "name": "Acme" }`, and the other two are addresses.
 
 `.claude-plugin/plugin.json` carries the shared spine (name, version, description,
 author, homepage, repository, keywords). `.codex-plugin/plugin.json` adds a
@@ -60,6 +60,11 @@ The refusal names every lost field and its target file, and nothing is
 written. Add the field to `library.json`, or pass `--allow-field-loss` to
 overwrite it anyway. See "Adopting a plugin with hand-written manifest
 fields" below.
+
+The command compares whole fields only. If `library.json` has an `author` with a `name`, it replaces an
+`author` that also has an `email` or a `url`, and does not refuse. So print the new
+text first with `npx agent-skills-toolkit gen-manifest . --target=claude`, or `--target=codex`, and compare it
+with the manifest. Without `--write`, the command takes one agent at a time.
 
 ## 3. Validate
 

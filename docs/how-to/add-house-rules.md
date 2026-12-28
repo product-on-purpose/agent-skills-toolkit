@@ -131,7 +131,7 @@ This is the finished file of the example plugin:
 
 - **S1 (agent targets)** asks for `agent-targets`. Name only the agents that you support.
 - **S3 (component list)** asks for `components`. No command writes this list for you. Give each skill a `path` too, because the core rule U13 (skills registered) reads it.
-- **`author`, `homepage` and `repository`** are not for a rule. The next command copies them into the native manifests. It writes `null` for each one that is missing, and `claude plugin validate` rejects a manifest with that `null`.
+- **`author`, `homepage` and `repository`** are not for a rule. The next command copies them into the native manifests, and leaves out each one that is missing.
 
 Run the check again. S1 and S3 are quiet now. S6 (manifest per agent) had nothing to look at before, and it now reports the missing Codex manifest:
 
@@ -211,7 +211,7 @@ If it does not run the check yet, [run the gate in GitHub Actions](run-the-gate-
 ## If something goes wrong
 
 - **The run stops with exit code 2.** A rule ID or a setting is misspelled, and the message names it: `unknown rule id 'G44' in config.rules`. The check stops, because it could otherwise leave out a rule that you asked for.
-- **`claude plugin validate` reports `expected object, received null`.** The `author` is missing in `library.json`. Add it, with `homepage` and `repository`, and run `gen-manifest` again.
+- **`claude plugin validate` reports `expected object, received null`.** Either an older version of this toolkit wrote the manifest, or `library.json` itself says `null` for that field. Take such a `null` out of `library.json`. Then run `gen-manifest` again with the current version, which leaves out a field that `library.json` does not have.
 - **Another finding is not clear.** [Troubleshoot the gate](troubleshoot-the-gate.md) lists the common messages with their causes.
 
 ## See also
