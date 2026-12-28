@@ -2,7 +2,7 @@
 name: askit-build-skill
 description: Creates and improves agentskills.io skills to the Advanced Skill Library Standard. Use when you need to author a new SKILL.md, scaffold a skill directory, or raise an existing skill's conformance and description quality.
 metadata:
-  version: 0.1.4
+  version: 0.1.5
   audience: beginner
   chain: askit-skill-author, askit-reviewer
 ---
@@ -25,9 +25,9 @@ When the user asks to create, scaffold, write, or improve a skill.
    - If no file lists the skills, add nothing. A new list with only this skill makes the core rule U13 (skills registered) fail the plugin for every other skill.
    - U13 reads only one of these lists, so a pass does not show that the others are complete.
 
-   A new skill needs no new native manifest. Generate the manifests only if `library.json` has `agent-targets` (for example `["claude", "codex"]`), or if the user asks for them now. The small `.claude-plugin/plugin.json` of a new plugin is enough.
-   - First make sure that `library.json` has `author`, `homepage` and `repository`. The command writes `null` for each one that is missing, and Claude Code rejects that file. Ask the user for the values, and do not make one up.
-   - Then run `npx agent-skills-toolkit gen-manifest <plugin-root> --write` with `--target=all` for both agents, or with `--target=claude` or `--target=codex` for one. It writes `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` from `library.json`. The field `agent-targets` says which agents the plugin supports, and the command does not read it.
+   A new skill needs no new native manifest. Generate the manifests only if there is a `library.json` with a `name`, and if it has `agent-targets` (for example `["claude", "codex"]`) or the user asks for them now. Without that name the command writes a manifest without a name, so use `askit-migrate` first. The small `.claude-plugin/plugin.json` of a new plugin is enough.
+   - The command copies `author`, `homepage` and `repository` from `library.json`, and leaves out each one that is missing. Ask the user for the missing values, and do not make one up.
+   - Then print the new text of each manifest: `npx agent-skills-toolkit gen-manifest <plugin-root> --target=claude` or `--target=codex`. Without `--write` the command changes no file. If the new text loses nothing that has to stay and holds no `null`, run the same command with `--write`. It writes `.claude-plugin/plugin.json` or `.codex-plugin/plugin.json` from `library.json`. If there is a `manifest.generated.json`, generate it too: `npx agent-skills-toolkit gen-manifest <plugin-root> --target=resolved --write`. The field `agent-targets` says which agents the plugin supports, and the command does not read it.
    - If the plugin has a `.claude-plugin/plugin.json` now, run `claude plugin validate <plugin-root>`. If that fails, or if `gen-manifest` refuses to write, see "Multi-agent emission" in [references/authoring-guide.md](references/authoring-guide.md) before you go on.
 6. Assess the new skill with `npx agent-skills-toolkit evaluate skills/<name> --json --profile house` (what the `askit-evaluate` skill runs, plus U5 (description score)), report the result, and iterate until it passes with 0 errors. Then run `npx agent-skills-toolkit check . --profile core --mode published-verdict` once for the whole plugin. "Pass" or "Pass with warnings" means that the core rules hold, whatever the plugin switched off, lowered or waived in its own `askit.config.json`. "Fail" names the errors: fix those that name the new skill, and tell the user about the rest.
 

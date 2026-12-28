@@ -83,7 +83,9 @@ These are current, tracked, and stated here rather than discovered by you.
 
 - A skill, an agent, a command or an MCP file in a folder that only the manifest names is not read. The check says nothing about it. This is the other half of E19 above.
 - No core rule reads `hooks/hooks.json`. When that file is not valid JSON, Claude Code reports that the plugin failed to load, and the check passes. Run `claude plugin validate` to catch it. Tracked as [E92, no core rule reads hooks.json](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
-- `U11` (MCP servers) goes too far the other way. It fails an `.mcp.json` without the `mcpServers` wrapper and a `ws` server, and Claude Code loads both. Tracked as [E93, U11 fails MCP files that Claude Code loads](https://github.com/product-on-purpose/agent-skills-toolkit/blob/main/docs/internal/backlog/enhancements.md).
+- `U11` (MCP servers) looks for a secret in `env`, in `bearer_token` and in the address of a server. It does not see a plain secret in `headers` or `args`. It sees a secret that is the default of a variable, such as `${API_TOKEN:-0123456789abcdef}`, in some servers only. Check these places yourself. `U11` also does not check the other fields of a server, such as `oauth`, and `claude plugin validate` does.
+
+`U11` also goes too far in one case. It fails an address in which a variable without a default stands at the beginning or in the port, such as `http://localhost:${PORT}/mcp`, and Claude Code loads it. Give the variable a default, such as `${PORT:-8080}`, and the address passes.
 
 ## 4. Marketplace scope grades the collection, but not everything about it
 

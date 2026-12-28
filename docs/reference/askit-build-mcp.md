@@ -10,11 +10,11 @@ level: intermediate
 Authors a plugin's MCP servers as one portable `.mcp.json` and wires the per-target `mcpServers` manifest pointer.
 
 ## Modes
-- `create`: interview (name, transport, command/args or url, env-var names), author or extend `.mcp.json`, register in `library.json` `components.mcpServers`, add the pointer to each native manifest, check until no finding names the server. `gen-manifest --write --target=all` adds the pointer if `library.json` has `author`, `homepage` and `repository`. The command writes `null` for each one that is missing, and Claude Code then rejects its manifest. If a manifest already holds servers itself, or names another file for them, the skill changes nothing and asks first. It names each agent that would not get the server.
+- `create`: interview (name, transport, command/args or url, env-var names), author or extend `.mcp.json`, register in `library.json` `components.mcpServers`, add the pointer to each native manifest, check until no finding names the server. `gen-manifest --write --target=all` adds the pointer. If a manifest already holds servers itself, or names another file for them, the skill changes nothing and asks first. It names each agent that would not get the server.
 - `improve`: consume evaluate findings (malformed server, committed secret, missing pointer, undeclared server) and fix each.
 
 ## Checks it must satisfy
-- **U11 (MCP servers):** each server is well-formed (stdio has `command`, http has `url`) and commits no inline secret (use env-var references or `bearer_token_env_var`).
+- **U11 (MCP servers):** each server is well-formed (stdio has `command`, http, sse and ws have `url`) and commits no inline secret (use env-var references or `bearer_token_env_var`).
 - **S3 (component list):** every `.mcp.json` server is declared in `components.mcpServers`, and vice versa.
 - **S6 (manifest per agent):** when `.mcp.json` exists, each declared target's native manifest carries the `mcpServers` pointer.
 

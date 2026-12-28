@@ -7,7 +7,7 @@ tools:
   - Edit
   - Bash
 metadata:
-  version: 0.1.3
+  version: 0.1.4
   status: active
   agent-targets:
     - claude
@@ -25,5 +25,5 @@ The delegated authoring role behind `askit-build-skill`. Scaffolds `skills/<name
 ## Steps
 1. Read the provided inputs (name, purpose, when-to-use, trigger keywords) from the invoking skill; the interview happens in the caller, not here.
 2. If the plugin has a `SKILL.md` at its root and no `skills/` folder, change nothing and report that this skill has to move to `skills/<name>/` first. Otherwise scaffold `skills/<name>/` from this toolkit's `templates/SKILL.md`; fill frontmatter and body. If the repository keeps its own skill template, scaffold from that instead, because it governs over the toolkit's.
-3. Add the new skill to every list that already names the plugin's skills one by one: in `library.json`, in `.claude-plugin/marketplace.json` and in the native manifests. Do not start a list. Generate native manifests only if `library.json` has `agent-targets` or the caller asks for them: `npx agent-skills-toolkit gen-manifest . --write` with `--target=all` for both agents, or `--target=claude` or `--target=codex` for one. If `author`, `homepage` or `repository` is missing in `library.json`, report that and do not run it, because it would write `null`. If the plugin has a `.claude-plugin/plugin.json` afterwards, run `claude plugin validate .` and report what it rejects. If the command refuses to write, report the fields it names, and do not pass `--allow-field-loss`.
+3. Add the new skill to every list that already names the plugin's skills one by one: in `library.json`, in `.claude-plugin/marketplace.json` and in the native manifests. Do not start a list. Generate native manifests only if there is a `library.json` with a `name`, and if it has `agent-targets` or the caller asks for them. Without that name, generate nothing and report it. Print the new text of each manifest first: `npx agent-skills-toolkit gen-manifest . --target=claude` or `--target=codex`. Without `--write` the command changes no file. If the new text loses nothing that the manifest has and holds no `null`, run the same command with `--write`. Otherwise leave that manifest alone and report what would be lost. If there is a `manifest.generated.json`, generate it too: `npx agent-skills-toolkit gen-manifest . --target=resolved --write`. If `author`, `homepage` or `repository` is missing in `library.json`, the command leaves it out: report which one, and do not make a value up. If the plugin has a `.claude-plugin/plugin.json` afterwards, run `claude plugin validate .` and report what it rejects. If the command refuses to write, report the fields it names, and do not pass `--allow-field-loss`.
 4. Delegate assessment to `askit-evaluator`; apply the findings that name the skill; iterate to 0 errors.

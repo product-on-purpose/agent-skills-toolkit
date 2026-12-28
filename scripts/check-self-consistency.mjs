@@ -111,9 +111,8 @@ function lineLabel(lines, i) {
 
 /**
  * Spine fields of the committed manifest that disagree with library.json. Pure over two parsed objects
- * so a test can drive it without a tree. A field MISSING from the manifest is a disagreement, not a
- * skip: the generator always emits all three (it writes null when library.json has no value), so an
- * absent key means the file was hand-edited.
+ * so a test can drive it without a tree. A field that library.json has and the manifest lacks is a
+ * disagreement, not a skip. A field that neither has is none: the generator leaves it out.
  */
 export function spineDisagreements(manifest, library) {
   const out = [];

@@ -24,7 +24,7 @@
 #
 #   - name: Check this plugin against the Advanced Skill Library Standard
 #     id: gate
-#     uses: product-on-purpose/agent-skills-toolkit@v2.0.0   # pin a released tag or a commit sha
+#     uses: product-on-purpose/agent-skills-toolkit@v2.0.1   # pin a released tag or a commit sha
 #     with:
 #       path: .
 #       fail-on-error: true
@@ -102,7 +102,7 @@ outputs:
     description: "Warning count."
     value: ${{ steps.gate.outputs.warnings }}
   operator-errors:
-    description: "Problems with the RUN rather than the plugin: a setting in askit.config.json that the check cannot use, or a folder with nothing to check. Non-zero means the check did not run: `result` is `could-not-run`, and `errors` and `warnings` say nothing about the plugin."
+    description: "Problems with the RUN rather than the plugin: a setting in askit.config.json that the check cannot use, a folder with nothing to check, an unknown profile, or a path that is not a folder. Non-zero means the check did not run: `result` is `could-not-run`, and `errors` and `warnings` say nothing about the plugin."
     value: ${{ steps.gate.outputs.operator-errors }}
   advisory-count:
     description: "Count of deterministic advisory findings (the ADV1-ADV4 layer); never affects errors, warnings, or the gate. Empty when the advisory input turned the layer off, not 0."

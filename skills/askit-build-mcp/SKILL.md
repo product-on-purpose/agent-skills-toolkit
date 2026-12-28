@@ -2,7 +2,7 @@
 name: askit-build-mcp
 description: Creates and improves MCP server definitions (a portable .mcp.json) for a plugin to the Advanced Skill Library Standard. Use when you need to add an MCP server to a plugin, author or extend .mcp.json, or wire the per-target mcpServers manifest pointer.
 metadata:
-  version: 0.1.1
+  version: 0.1.2
   audience: advanced
 ---
 
@@ -17,14 +17,14 @@ When the user asks to add, scaffold, author, or improve an MCP server (tools, re
 ## create mode
 1. Brief interview: server name (kebab-case), transport (`stdio` or `http`), the `command` plus `args` (stdio) or the `url` (http), and any secrets as an env-var NAME (never an inline value). Skip the interview if these are already in context.
 2. Read `mcpServers` in each native manifest that the plugin has, before you write anything.
-   - If it is missing or says `"./.mcp.json"`, author or extend the root `.mcp.json`: add the server under `mcpServers`. Copy [`templates/mcp.json`](../../templates/mcp.json) if the file does not exist yet.
+   - If it is missing or says `"./.mcp.json"`, author or extend the root `.mcp.json`: add the server under `mcpServers`. If the file has its servers at the top level, without `mcpServers`, move all of them under `mcpServers` first, because Claude Code loads only the servers under `mcpServers` when a file has both forms. Before you move them, look at every field for a secret yourself, because U11 (MCP servers) sees fewer of them under `mcpServers`. Copy [`templates/mcp.json`](../../templates/mcp.json) if the file does not exist yet.
    - If a manifest holds the servers itself, or names another file, change nothing. Ask the user whether the new server goes there too, and name each agent that will not get it, because its manifest is another file. If yes, add it there, run `claude plugin validate` as in step 4, and leave the other steps out, because the check reads only `.mcp.json`. Never replace such an entry with a pointer, because the servers behind it would stop loading.
-3. Register the server in `library.json` `components.mcpServers` as `{ name, version, status }`. If `library.json` has no `components` yet, leave this step out, unless the plugin switched on S3 (component list). In that case list every component that the plugin has, and not only this one. Do not create a `library.json` for this step.
+3. Register the server in `library.json` `components.mcpServers` as `{ name, version, status }`. If you moved servers in step 2, register each of them that the list does not name yet, because S3 (component list) reads them now. If `library.json` has no `components` yet, leave this step out, unless the plugin switched on S3 (component list). In that case list every component that the plugin has, and not only this one. Do not create a `library.json` for this step.
 4. Wire the per-target pointer: each native manifest that the plugin has needs the line `"mcpServers": "./.mcp.json"`.
-   - If `library.json` has `author`, `homepage` and `repository`, generate the manifests: `npx agent-skills-toolkit gen-manifest <plugin-root> --write --target=all`. For a plugin that supports one agent, use `--target=claude` or `--target=codex`.
-   - If one of the three fields is missing, or if the command refuses to write, add the line by hand to each native manifest that has no `mcpServers`, and change nothing else in it. The command writes `null` for a missing field, and Claude Code rejects a manifest with that `null`.
+   - If the plugin has a `library.json` with a `name`, print the new text of each manifest first: `npx agent-skills-toolkit gen-manifest <plugin-root> --target=claude` or `--target=codex`. Without `--write` the command changes no file. If the new text loses nothing that has to stay and holds no `null`, run the same command with `--write`. If there is a `manifest.generated.json`, generate it too: `npx agent-skills-toolkit gen-manifest <plugin-root> --target=resolved --write`.
+   - Otherwise, or if the command refuses to write, add the line by hand to each native manifest that has no `mcpServers`, and change nothing else in it.
    - If the plugin has a `.claude-plugin/plugin.json`, run `claude plugin validate <plugin-root>`. It has to pass, and it has to list the new server and all the servers that were there before. It does not read a Codex manifest, so read that one yourself.
-5. Assess with `npx agent-skills-toolkit check . --json --profile house` and iterate until no finding names the new server. U11 (MCP servers), S3 (component list) and S6 (manifest per agent) look at it. Without `--profile house` the run covers only the core rules and the house rules this plugin chose, so it would not check the registration.
+5. Assess with `npx agent-skills-toolkit check . --json --profile house` and iterate until no error names the new server or a server that you moved. Read the warnings. The one about an `http` server without an address is right for a connector that the host manages. U11 (MCP servers), S3 (component list) and S6 (manifest per agent) look at it. Without `--profile house` the run covers only the core rules and the house rules this plugin chose, so it would not check the registration.
 
 ## improve mode
 1. Run `npx agent-skills-toolkit check . --json --profile house` and read the report.

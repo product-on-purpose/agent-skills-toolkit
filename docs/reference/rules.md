@@ -100,7 +100,7 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 #### U6 links resolve
 
 - **What it looks at:** The rule reads `SKILL.md` and the `.md` files directly in `references/`. It does not read a deeper folder, another file of the skill, a command or a subagent. It skips links in fenced code blocks and in backticks, web addresses, paths that begin with `/`, and paths that contain a curly bracket. It does not check that the heading after a `#` exists.
-- **How to fix it:** Correct the path, or create the file. A path starts at the folder of the file that contains the link, so a file in `references/` reaches the skill with `../SKILL.md`. The rule takes the path as it is written, so remove a title in quotes after it, and rename a file whose name needs `%20` or contains a parenthesis.
+- **How to fix it:** Correct the path, or create the file. A path starts at the folder of the file that contains the link, so a file in `references/` reaches the skill with `../SKILL.md`. For a file whose name contains a space, put the path in angle brackets, or write `%20` for the space.
 - **Stated in:** the Standard, section 2.5.
 - **Came in with:** an edition before 0.10.
 - **Code:** `scripts/checks/reference-links.mjs`
@@ -131,15 +131,15 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 
 #### U11 MCP servers
 
-- **What it looks at:** The rule reads every server in `.mcp.json`. It looks for a secret in `env`, in `bearer_token` and in the URL, and not in `args` or `headers`. In `env` it sees a secret only when the name suggests one, such as `API_KEY`. The value also needs at least 16 characters, and only letters, digits, hyphens and underscores. It does not start the server.
-- **How to fix it:** Correct the JSON if it cannot be read, and put all servers into one object with the name `mcpServers`. Give a local server a `command`, and a remote server a `url` that begins with `https://` or `http://`. Take a secret out of the file and name an environment variable instead, such as `"API_KEY": "${API_KEY}"`. A secret that was committed stays in the Git history, so replace it. `askit-build-mcp` in improve mode corrects the file.
+- **What it looks at:** The rule reads every server in `.mcp.json`, also when the servers stand at the top level of the file, without the `mcpServers` wrapper. In a file without the wrapper, each server also has to fit its `type`, and an HTTP server with no address is an error. Such a file gets one message for everything that is wrong with its servers, and that message does not name the server. The rule looks for a secret in `env`, in `bearer_token` and in the URL. It does not see a plain secret in `args` or `headers`. In `env` it sees a secret only when the name suggests one, such as `API_KEY`. The value also needs at least 16 characters, and only letters, digits, hyphens and underscores. It does not start the server.
+- **How to fix it:** Correct the JSON if it cannot be read, and put all servers into one object with the name `mcpServers`. Give a local server a `command`, and a remote server a `url` that begins with `https://` or `http://`. If its `type` is `ws`, the `url` can also begin with `wss://` or `ws://`. If the address contains a variable, give the variable a default, such as `${PORT:-8080}`. Take a secret out of the file and name an environment variable instead, such as `"API_KEY": "${API_KEY}"`. A secret that was committed stays in the Git history, so replace it. `askit-build-mcp` in improve mode corrects the file.
 - **Stated in:** the Standard, sections 3.9 and 9.
 - **Came in with:** an edition before 0.10.
 - **Code:** `scripts/checks/mcp-valid.mjs`
 
 #### U12 diagrams
 
-- **What it looks at:** The rule reads every `mermaid` block that is fenced with three backticks, in all `.md` and `.mdx` files of the plugin. It skips a block in an HTML comment, and folders such as `node_modules`, `dist` and `_local`. It checks the structure only, so a diagram that passes can still fail to render. It knows a fixed list of diagram types and reports any other, even if Mermaid can draw it. For example, it knows `xychart-beta` and not `xychart`.
+- **What it looks at:** The rule reads every `mermaid` block that is fenced with three backticks, in all `.md` and `.mdx` files of the plugin. It skips a block in an HTML comment, and folders such as `node_modules`, `dist` and `_local`. It checks the structure only, so a diagram that passes can still fail to render. It knows a fixed list of diagram types and reports any other, even if Mermaid can draw it. For example, it does not know `venn-beta`.
 - **How to fix it:** Begin the block with a known type of diagram, such as `flowchart` or `sequenceDiagram`. Close every bracket, every quotation mark and the block itself. Use spaces and no tabs. Put a label that contains a bracket in quotes, such as `A["f(x"]`.
 - **Stated in:** the Standard, section 2.1.
 - **Came in with:** edition 0.10.
@@ -245,8 +245,8 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 
 #### S4 agent chains
 
-- **What it looks at:** The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. It takes the `chain` under `metadata`. If that is missing or has nothing after the colon, it takes the one outside. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow. The file can name only skills and subagents: the rule reports a workflow or a command in it as missing, even if it exists.
-- **How to fix it:** If a header names something that is no skill and no subagent, correct the header first. For a command, name the skill that the command runs. Then add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone, or that names a workflow or a command. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.
+- **What it looks at:** The rule compares every `chain` in the header of a skill or a subagent with `agents/_chain-permitted.yaml`. It takes the `chain` under `metadata`. If that is missing or has nothing after the colon, it takes the one outside. That file has to exist as soon as a component declares a call or the plugin has a workflow. The rule does not see a call that only stands in the text of a component. It does not check whether the file permits the steps of a workflow. The file can name skills, subagents, commands and workflows. The rule reports a name that belongs to none of them.
+- **How to fix it:** If a header names something that does not exist, correct the header first. Then add the call to the file, in a list below the name of the component that calls. Remove an entry whose component is gone. If the plugin has a workflow and no calls, a file that contains only `{}` satisfies the rule. `askit-build-chain-contract` in improve mode corrects the file.
 - **Stated in:** the Standard, section 3.6.
 - **Came in with:** an edition before 0.10.
 - **Code:** `scripts/checks/chain-contract.mjs`
@@ -293,7 +293,7 @@ There is no U10. That rule (no dashes) was retired in edition 0.11, and its numb
 
 #### G2 check in CI
 
-- **What it looks at:** The rule reads the text of the workflow files in `.github/workflows/`. It accepts `npx agent-skills-toolkit`, the GitHub Action, `node scripts/check.mjs`, and an npm script that runs the first or the third of these. It accepts the installed command `agent-skills-toolkit` only as the first command of a `run:` step, and not inside an npm script. It does not see which command, folder or rules the workflow names, whether the workflow ever starts, or whether it passes.
+- **What it looks at:** The rule reads the text of the workflow files in `.github/workflows/`. It accepts `npx agent-skills-toolkit`, the GitHub Action, `node scripts/check.mjs`, and the installed command `agent-skills-toolkit` in a `run:` step. It also accepts an npm script that runs the installed command, `npx agent-skills-toolkit` or `node scripts/check.mjs`, when the workflow starts that script. The name of the script has to follow `run` directly, as in `npm run check`. It does not follow a script that starts another npm script. It does not see which command, folder or rules the workflow names, whether the workflow ever starts, or whether it passes.
 - **How to fix it:** Add a step with `run: npx agent-skills-toolkit check .`, or use the Action as [Run the gate in GitHub Actions](../how-to/run-the-gate-in-github-actions.md) shows.
 - **Stated in:** the Standard, section 4.
 - **Came in with:** an edition before 0.10.

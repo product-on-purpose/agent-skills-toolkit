@@ -2,7 +2,7 @@
 name: askit-migrate
 description: Assesses an existing skills repository against the Advanced Skill Library Standard, plans the work in order (the core rules first, then the house rules its maintainer chooses), and writes the few files the repo needs to adopt the Standard. Use when adopting a foreign or ad-hoc skills repo, bringing an inherited plugin into conformance, migrating a Claude-only plugin toward Codex, or deciding which house rules an existing plugin should switch on.
 metadata:
-  version: 0.3.0
+  version: 0.3.1
   audience: advanced
 ---
 
@@ -36,7 +36,7 @@ Show the maintainer the files before writing them. Do not start until the choice
 3. Write the chosen house rules into `askit.config.json`: `"profile": "core"`, and one line per rule under `rules`. Use `"error"` for a rule that passes. Use `"warn"` for a rule that a later step of the plan will make pass, and change it to `"error"` in that step. If no house rule was chosen and there is no such file, do not write one.
    If the file exists already, read it first, because it may contain choices of its own. The profile `house` runs every house rule. A line under `rules` wins over the profile, in both directions. Show the maintainer the house rules that the file switches on or off now, and bring them into line with the choice. Set the profile to `core`, delete the lines of house rules that were not chosen, and add or change the lines of those that were. This applies to the choice "none" as well. If a waiver under `suppressions` covers a chosen rule, ask the maintainer whether it should stay, because it hides what the rule finds. Keep all other settings.
 4. Run `npx agent-skills-toolkit check <repo>`. The result line names how many house rules ran. That number must be the number chosen, and the rules under `rules` must be the chosen ones. If the check reports an error that `assess` did not show, a file from this mode caused it. Correct that file before you go on. An example is U8 (manifests agree), when the version in the new `library.json` differs from the one in a native manifest.
-5. For a plugin that should work on more than one agent, continue with "Emit native manifests" in the reference. Copy the hand-written fields into `library.json` first, and add `author`, `homepage` and `repository`. `gen-manifest` refuses to drop a field that `library.json` does not have. If a field has no place in `library.json`, stop there: keep the native manifest that somebody wrote by hand, or move what it describes first, as the reference says. Do not pass `--allow-field-loss` unless the maintainer agreed to lose each field that the refusal names. If the repo has a `.claude-plugin/plugin.json` afterwards, run `claude plugin validate <repo>`, and correct what it rejects.
+5. For a plugin that should work on more than one agent, continue with "Emit native manifests" in the reference. Copy the hand-written fields into `library.json` first. `gen-manifest` refuses to drop a field that `library.json` does not have. If a field has no place in `library.json`, stop there: keep the native manifest that somebody wrote by hand, or move what it describes first, as the reference says. Do not pass `--allow-field-loss` unless the maintainer agreed to lose each field that the refusal names. If the repo has a `.claude-plugin/plugin.json` afterwards, run `claude plugin validate <repo>`, and correct what it rejects.
 6. Hand off to the `askit-build-*` skills and `askit-evaluate` for the rest of the plan.
 
 ## Scope

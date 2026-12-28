@@ -110,8 +110,6 @@ To keep the result from then on, run the same check in CI. The [how-to for GitHu
 
 `npx agent-skills-toolkit gen-manifest . --write --target=all` writes `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` from `library.json`, and the combined `manifest.generated.json`. Declare `agent-targets` first. The command does not read that list: for a plugin that supports one agent, use `--target=claude` or `--target=codex`. Commit before you run it, so that each file can be restored.
 
-Put `author`, `homepage` and `repository` into `library.json` before you run it. For each one that is missing, the command writes `null` into the native manifests, and `claude plugin validate` reports that as an error.
-
 The repo may already have native manifests that somebody wrote by hand. Copy their fields into `library.json` before you run the command:
 
 | Field in the native manifest | Where it goes in `library.json` |
@@ -130,7 +128,7 @@ If the refusal says that no `library.json` field carries a value, stop. The gene
 
 The option `--allow-field-loss` drops all fields that the refusal names, in every manifest of that run, and not only one of them. Use it only after the maintainer has seen that list and agreed to lose each field on it.
 
-Check the result every time. If the repo has a `.claude-plugin/plugin.json`, run `claude plugin validate .`, and read its last line, "Validation passed" or "Validation failed". What it says about the plugin directory does not change the result. If it rejects a `null`, add that field to `library.json` and generate again. If the plugin has no such address, delete the `null` line from the generated file. The next run writes the line again. Look for `null` in the Codex manifest yourself, because the command does not read that file.
+Check the result every time. If the repo has a `.claude-plugin/plugin.json`, run `claude plugin validate .`, and read its last line, "Validation passed" or "Validation failed". What it says about the plugin directory does not change the result. If it rejects a `null`, `library.json` holds that `null` itself. Give the field a value there, or take the line out, and generate again. The command does not read the Codex manifest, so read that file yourself.
 
 ## Handing off
 

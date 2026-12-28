@@ -65,7 +65,7 @@ U1 (library manifest), U2 (root agent guide), U5 (description score) and U16 (he
 
 - **Symptom:** `reference link "<path>" does not resolve`.
 - **Cause:** a relative markdown link in a `SKILL.md` body or a `references/*.md` file points at a path that does not exist. A `references/` file sits one directory deeper than `SKILL.md`, which is exactly where a copied `../../` prefix silently breaks (Standard sec 2.5).
-- **Fix:** correct the path (links resolve relative to the file they live in), or create the missing target. External `https:`/`mailto:`/anchor links are not checked. Links in commands and subagents are not checked either.
+- **Fix:** correct the path (links resolve relative to the file they live in), or create the missing target. For a file whose name contains a space, put the path in angle brackets, or write `%20` for the space. External `https:`/`mailto:`/anchor links are not checked. Links in commands and subagents are not checked either.
 
 ### U7 (body length) - instruction budget (warn)
 
@@ -95,7 +95,7 @@ If the command writes nothing and names a field, see [Emit for multiple agents](
 
 - **Symptom:** an `mcp-valid` finding against `.mcp.json`.
 - **Cause:** the portable MCP server definitions file is malformed or a server entry is not well-formed (Standard sec 3.9). Conditional: only fires when `.mcp.json` is present.
-- **Fix:** correct the `{ "mcpServers": { ... } }` shape, or regenerate the server entry with `askit-build-mcp`. Never commit secrets - use `env` indirection (Standard sec 9).
+- **Fix:** correct the server that the message names, or regenerate its entry with `askit-build-mcp`. The message `no valid "mcpServers" object` names no server. Put the servers of that file under `mcpServers` and run the check again: a new message names the server. If the check passes then, the fault is one that `U11` does not look for under the wrapper. Look for a secret that is the default of a variable, such as `${TOKEN:-the-real-token}`, and run `claude plugin validate .`, which names a field that has the wrong form. Never commit secrets - use `env` indirection (Standard sec 9).
 
 ## `S` rule findings (house rules)
 

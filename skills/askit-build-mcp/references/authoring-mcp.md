@@ -102,15 +102,26 @@ MCP. If you cannot run it, you have written a configuration, not a server.
 | U11 checks | U11 does not check |
 |---|---|
 | a stdio server has a non-empty `command` | that the command exists or can run |
-| an http server has a parseable `http(s)` `url` | that the URL answers |
-| every server is an object under `mcpServers.<name>` | that the server implements MCP |
-| no obvious inline credential | that the credential you referenced is set |
+| a remote server has a parseable `http(s)` `url`, or a `ws(s)` one when its `type` is `ws` | that the URL answers |
+| every server is an object, under `mcpServers.<name>` or at the top level of the file | that the server implements MCP |
+| no obvious credential in `env`, `bearer_token` or `url` | a credential in `headers` or `args`, many that are the default of a variable, and whether the one you referenced is set |
 
-It **fails closed**: a present-but-unparseable `.mcp.json`, or one with no valid `mcpServers` object,
-is an error, never silently treated as "this plugin has no servers".
+It **fails closed**: a present-but-unparseable `.mcp.json` is an error, never silently treated as "this
+plugin has no servers". Put new servers under `mcpServers`. If the file has servers at the top level, move all
+of them under `mcpServers` first: in a file with both forms, Claude Code loads only the servers under
+`mcpServers`, and no rule reports the others. Declare each moved server in `library.json` too, because `S3`
+reads it now.
 
-**The managed-connector exception.** A server typed `http` with an empty or absent `url` is a WARNING,
-not an error: the host supplies the endpoint at runtime. This is not a loophole, it is the recorded
+A file without the wrapper passes when nothing is wrong with any server in it. Otherwise it gets one error,
+`no valid "mcpServers" object`, which does not name the server. `S6` does not look at such a file, and `S3`
+does not report a server in it that `library.json` leaves out.
+
+**Variables.** An address in which every variable has a default, such as
+`http://127.0.0.1:${PORT:-8080}/mcp`, is read with the defaults. A variable without a default makes the
+address unreadable for the check if it stands at the beginning or in the port, and that is an error.
+
+**The managed-connector exception.** Under `mcpServers`, a server typed `http` with an empty or absent `url`
+is a WARNING, not an error: the host supplies the endpoint at runtime. This is not a loophole, it is the recorded
 official convention. ADR 0030
 ([calibrate U6 and U11](../../../docs/internal/decisions/0030-calibrate-u6-reference-links-and-u11-mcp-valid.md))
 records that Anthropic's knowledge-work plugins ship `gmail` and `google calendar` as
@@ -147,18 +158,18 @@ the plugin or the run switches them on:
 
 Two things follow.
 
-**Never hand-edit a generated manifest.** Declare the server in `library.json` for `S3`. Then regenerate,
-which satisfies the other two:
+**Never hand-edit a generated manifest.** Declare the server in `library.json` for `S3`. Then print the
+new text of each manifest, compare it, and write it, which satisfies the other two:
 
-    npx agent-skills-toolkit gen-manifest . --write --target=all
+    npx agent-skills-toolkit gen-manifest . --target=claude
+    npx agent-skills-toolkit gen-manifest . --target=claude --write
 
-For a plugin that supports one agent, use `--target=claude` or `--target=codex`. `library.json` needs
-`author`, `homepage` and `repository` first. The command writes `null` for each one that is missing, and
-`claude plugin validate` then rejects the manifest. A plugin without these fields keeps its small manifest
-by hand, and gets the pointer line by hand too. The same holds for a manifest that the command refuses to
-write. For the others, `library.json` is the
-authored source of truth; the native manifests are output. No rule notices every edit by hand: `U8` sees
-a changed name or version, and `S6` a changed pointer. The next regeneration overwrites the rest.
+For Codex, use `--target=codex`. If there is a `manifest.generated.json`, generate it with
+`--target=resolved --write`. A manifest that would lose something, or that the command refuses to
+write, is kept by hand and gets the pointer line by hand too. For the others,
+`library.json` is the authored source of truth; the native manifests are output. No rule notices every edit
+by hand: `U8` sees a changed name or version, and `S6` a changed pointer. The next regeneration overwrites
+the rest.
 
 **`S6` compares the pointer literally.** It looks for the exact string `./.mcp.json`. A pointer written
 as `.mcp.json` or `./../.mcp.json` fails even though it might resolve, which is deliberate: the

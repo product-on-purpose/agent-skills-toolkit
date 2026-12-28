@@ -191,15 +191,14 @@ they are **generated**, never hand-edited:
 
 `--target=claude` or `--target=codex` writes just one.
 
-Set `author`, `homepage` and `repository` in `library.json` before you run it. The command writes `null`
-for each one that is missing. No rule reports that, and Claude Code rejects the file. So look at the result
-every time:
+The command copies `author`, `homepage` and `repository` from `library.json`, and leaves out each one that
+is missing. Look at the result every time:
 
 - If the plugin has a `.claude-plugin/plugin.json`, run `claude plugin validate <plugin>`. The line that counts is the last one, "Validation passed" or
   "Validation failed". What the output says about the plugin directory does not change it. The command reads
-  the Claude Code manifest only, so look for `null` in `.codex-plugin/plugin.json` yourself.
-- If a field is `null`, add it to `library.json` and generate again. If the plugin has no such address, delete
-  the `null` line from the generated file. The next run writes the line again, so repeat this after each run.
+  the Claude Code manifest only.
+- If a field is `null`, `library.json` holds that `null` itself. Give it a value there, or take the line out,
+  and generate again.
 - If the command refuses to write, it names the fields that the file on disk has and `library.json` does not.
   Add them there. Some fields have no place in `library.json`;
   [Emit native manifests](../../askit-migrate/references/migration-workflow.md#emit-native-manifests) says
