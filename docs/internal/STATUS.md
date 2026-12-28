@@ -6,8 +6,8 @@
 > technical history), and `docs/internal/release-plans/` (the per-release spec + implementation
 > packets). Do not add accretive per-release paragraphs here; append them to those instead.
 >
-> Last updated: 2026-12-27 (v2.0.1 is cut: a patch that repairs false alarms. v2.0.0 is on npm and pinned by the
-> `agent-plugins` marketplace).
+> Last updated: 2026-12-27 (v2.0.1 shipped: a patch that repairs false alarms. It is tagged, on the GitHub release
+> page, on npm, and pinned by the `agent-plugins` marketplace).
 >
 > **This page is the STATE. The PLAN is [`roadmap.md`](roadmap.md)** (added 2026-09-17): what is open,
 > what each open item depends on, what "done" means for it with its acceptance criteria quoted
@@ -18,7 +18,7 @@
 
 | Fact | Value |
 |---|---|
-| Version | **2.0.1**, cut 2026-12-27: a patch that repairs false alarms in five rules, `gen-manifest` and the GitHub Action. The tag, the GitHub release, npm and the marketplace pin are verified after the tag and recorded then. Its packet is [`release-plans/plan_v2.0.1/`](release-plans/plan_v2.0.1/README.md). The record of the earlier releases is below the table. |
+| Version | **2.0.1**, released 2026-12-27: a patch that repairs false alarms in five rules, `gen-manifest` and the GitHub Action. Verified the same day (local time, 2026-12-28 in UTC): tag `v2.0.1` (annotated) at `75efac0`, the merge of [PR #430](https://github.com/product-on-purpose/agent-skills-toolkit/pull/430), whose tree is identical to the tested head `88f01f1`; the GitHub release, published 02:58 UTC; publish run 52213183959; npm `latest` serves 2.0.1 with `gitHead` `75efac0`; the `agent-plugins` marketplace pins it from registry 1.149.0. The package from npm passed 41 runs from an empty folder, and the Action passed six runs by its tag. Its packet is [`release-plans/plan_v2.0.1/`](release-plans/plan_v2.0.1/README.md). The record of the earlier releases is below the table. |
 | Rules | All 35: 13 core rules and 22 house rules. `askit.config.json` selects the profile `house`. |
 | Standard pin | **0.19**, the `standard` field of `library.json`. Release 1.24.0 shipped with edition 0.18. Releases 2.0.0 and 2.0.1 ship with edition 0.19. |
 | Spine | 35 checks |
