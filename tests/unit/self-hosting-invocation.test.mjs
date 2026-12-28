@@ -4,7 +4,7 @@ import path from "node:path";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { check as g2, executableText } from "../../scripts/checks/self-hosting.mjs";
+import { check as g2, commandsOf, executableText } from "../../scripts/checks/self-hosting.mjs";
 
 /** A throwaway plugin root with one workflow and an optional package.json scripts block. */
 function plugin(workflow, scripts) {
@@ -151,4 +151,206 @@ test("RS-B3: the docblock states the limits rather than implying completeness", 
     assert.ok(lower.includes(limit), `the KNOWN LIMITS list no longer names ${limit}`);
   }
   assert.ok(lower.includes("not a shell parser"), "the docblock must not imply full shell parsing");
+});
+
+// ---------------------------------------------------------------------------------------------
+// The installed command inside an npm script. The finding has always promised that "an npm script that runs
+// any of them" counts, and G2 refused `"check": "agent-skills-toolkit check ."`.
+// ---------------------------------------------------------------------------------------------
+
+const runs = (script) => passes(wf("    - run: npm run check"), { check: script });
+
+test("an npm script that runs the installed command counts", () => {
+  for (const script of [
+    "agent-skills-toolkit",
+    "agent-skills-toolkit .",
+    "agent-skills-toolkit check .",
+    "agent-skills-toolkit check . --profile house",
+    "agent-skills-toolkit evaluate . --json",
+    "eslint . && agent-skills-toolkit check .",
+    "eslint .;agent-skills-toolkit .",
+    "node build.mjs \"a && b\" && agent-skills-toolkit .",
+  ]) assert.equal(runs(script), true, script);
+  assert.equal(passes(wf("    - run: npm test"), { test: "node --test && agent-skills-toolkit check ." }), true, "npm test");
+  assert.equal(passes(wf("    - run: pnpm run check"), { check: "agent-skills-toolkit check ." }), true, "pnpm run");
+});
+
+test("an npm script that only names the command does not count", () => {
+  for (const script of [
+    "echo agent-skills-toolkit check .",
+    "echo \"later && agent-skills-toolkit check .\"",
+    "npm install agent-skills-toolkit",
+    "npm i -D agent-skills-toolkit && node build.mjs",
+    "node lint.mjs # todo; agent-skills-toolkit check .",
+    "agent-skills-toolkit --version",
+    "agent-skills-toolkit --help",
+    "agent-skills-toolkit gen-index . --write",
+    "agent-skills-toolkit gen-manifest . --write",
+    "agent-skills-toolkit.sh",
+    "agent-skills-toolkit/other.sh",
+    "agent-skills-toolkit-extra .",
+    "agent-skills-toolkit=1 node build.mjs",
+  ]) assert.equal(runs(script), false, script);
+});
+
+test("the workflow has to run that script, and not another one whose name starts the same", () => {
+  const scripts = { check: "agent-skills-toolkit check .", "check:lint": "eslint ." };
+  assert.equal(passes(wf("    - run: npm run check"), scripts), true);
+  for (const line of ["npm run check:lint", "npm run check-types", "npm runcheck", "echo npm run check"]) {
+    assert.equal(passes(wf(`    - run: ${line}`), scripts), false, line);
+  }
+});
+
+// The older forms are looser about the name, and a plugin can pass because of that. It must not start to fail.
+test("a script that runs the vendored check keeps its looser match", () => {
+  assert.equal(passes(wf("    - run: npm run check:lint"), { check: "node scripts/check.mjs ." }), true);
+});
+
+test("a very long npm script is read promptly", () => {
+  for (const script of [" ".repeat(100000), "\n".repeat(20000), "a && ".repeat(20000), "\"".repeat(50001), "# ".repeat(50000), `agent-skills-toolkit ${"--a ".repeat(20000)}`]) {
+    const started = performance.now();
+    runs(script);
+    const ms = performance.now() - started;
+    assert.ok(ms < 3000, `${JSON.stringify(script.slice(0, 12))}: ${ms.toFixed(0)} ms`);
+  }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Only a command that a step really starts counts for the installed command. The older forms are searched for in
+// the whole text of a workflow; these tests keep the new form out of that search.
+// ---------------------------------------------------------------------------------------------
+
+const CHECK = { check: "agent-skills-toolkit check .", lint: "eslint ." };
+
+test("the name of a step, a comment, an env value and a printed text do not start the npm script", () => {
+  for (const steps of [
+    "    - name: npm run check\n      run: npm run lint",
+    "    - run: npm run lint # TODO npm run check",
+    "    - run: |\n        npm run lint\n        # npm run check",
+    "    - run: npm run lint\n      env:\n        NEXT: npm run check",
+    "    - run: echo later; echo npm run check",
+    "    - run: echo \"a; npm run check\"",
+    "    - run: npm run check/ci",
+    "    - run: npm run check.old",
+    "    - run: npm run",
+    "    - uses: some/action@v1\n      with:\n        run: npm run check",
+  ]) assert.equal(passes(wf(steps), CHECK), false, steps);
+  assert.equal(passes("run: npm run check\n", CHECK), false, "no job");
+  assert.equal(passes("jobs:\n  a:\n    steps:\n    - run: npm run check\n  - broken: [\n", CHECK), false, "not YAML");
+});
+
+test("every ordinary way to start the npm script counts", () => {
+  for (const run of [
+    "npm run check", "npm run check -- --strict", "npm ci && npm run check", "npm ci; npm run \"check\"", "CI=1 npm run check",
+    "|\n        npm ci\n        npm run check", ">-\n        npm ci &&\n        npm run check", "|\n        npm \\\n          run check", "(cd . && npm run check)", "if npm run check; then echo ok; fi",
+  ]) assert.equal(passes(wf(`    - run: ${run}`), CHECK), true, run);
+  assert.equal(passes("on: push\njobs:\n  a:\n    runs-on: x\n    steps: [{ uses: a/b@v1 }, { run: npm run check }]\n", CHECK), true, "steps on one line");
+});
+
+test("an npm script in which the command prints, generates or stands in a text does not count", () => {
+  for (const script of [
+    "agent-skills-toolkit \"--version\"", "agent-skills-toolkit '--help'", "agent-skills-toolkit check . --hel\\p", "agent-skills-toolkit \"gen-index\" . --write", "agent-skills-toolkit tier-report .",
+    "echo hello \\; agent-skills-toolkit check .", "echo \"it's; agent-skills-toolkit .\"", "echo 'a\" && agent-skills-toolkit . && \"b'", "node a.mjs 2>&1agent-skills-toolkit",
+  ]) assert.equal(runs(script), false, script);
+});
+
+test("commandsOf reads quotes, escapes, comments and connectors", () => {
+  for (const [script, want] of [
+    ["", []], [" ; && \n", []], ["a b", [["a", "b"]]], ["a&&b||c;d|e&f", [["a"], ["b"], ["c"], ["d"], ["e"], ["f"]]],
+    ["a \"b c\" 'd \\' e", [["a", "b c", "d \\", "e"]]], ["a \"x\\\"y\\z\"", [["a", "x\"y\\z"]]], ["a\\ b c\\;d", [["a b", "c;d"]]],
+    ["a # b; c\nd", [["a"], ["d"]]], ["a#b", [["a#b"]]], ["a \\\n b \\\r\n c", [["a", "b", "c"]]], ["a 2>&1 b", [["a", "2", ">", "&1", "b"]]],
+    ["a '' \"\"", [["a", "", ""]]], ["a \"never closed; b", [["a", "never closed; b"]]], ["a\\", [["a"]]], ["$(a b) c", [["$"], ["a", "b"], ["c"]]],
+  ]) assert.deepEqual(commandsOf(script), want, JSON.stringify(script));
+});
+
+test("many empty lines take no more than linear time, in a workflow and in an npm script", () => {
+  const time = (n, where) => {
+    const lines = "\n".repeat(n);
+    const root = where === "workflow" ? plugin(wf("    - run: npm run lint") + lines, CHECK) : plugin(wf("    - run: npm run lint"), { check: lines });
+    const started = performance.now();
+    g2(root);
+    return performance.now() - started;
+  };
+  for (const where of ["workflow", "script"]) {
+    time(1000, where);
+    // Quadratic time took more than six seconds for 80,000 lines, and it would take over a minute here.
+    const ms = time(320000, where);
+    assert.ok(ms < 8000, `${where}: ${ms.toFixed(0)} ms`);
+  }
+});
+
+test("the installed command counts in a step of several commands or lines, too", () => {
+  for (const run of ["npm ci && agent-skills-toolkit check .", "npm ci; agent-skills-toolkit .", "|\n        npm ci\n        agent-skills-toolkit check .", "|\n        agent-skills-toolkit check . -v", "npm i -g agent-skills-toolkit && agent-skills-toolkit"]) {
+    assert.equal(passes(wf(`    - run: ${run}`)), true, run);
+  }
+  for (const run of ["npm ci && echo agent-skills-toolkit check .", "|\n        npm ci\n        # agent-skills-toolkit check .", "|\n        npm ci\n        agent-skills-toolkit gen-index . --write", "npm i -g agent-skills-toolkit", "gh pr comment --body \"Run it; agent-skills-toolkit check .\""]) {
+    assert.equal(passes(wf(`    - run: ${run}`)), false, run);
+  }
+  assert.equal(passes("jobs:\n  a:\n    steps:\n    - name: npm ci && agent-skills-toolkit check .\n      run: npm ci\n"), false, "the name of a step");
+});
+
+test("odd npm scripts and names neither crash the rule nor count", () => {
+  const line = wf("    - run: npm run check");
+  for (const scripts of [{ check: 5 }, { check: null }, { check: ["agent-skills-toolkit"] }]) assert.equal(passes(line, scripts), false, JSON.stringify(scripts));
+  for (const pkg of ['{"scripts":null}', '{"scripts":"x"}', "[]", "null", "{"]) {
+    const at = plugin(line);
+    writeFileSync(path.join(at.root, "package.json"), pkg);
+    assert.equal(g2(at).length, 1, pkg);
+  }
+  assert.equal(passes(wf("    - run: npm run axb"), { "a.b": "agent-skills-toolkit ." }), false);
+  assert.equal(passes(wf("    - run: npm run a.b"), { "a.b": "agent-skills-toolkit ." }), true);
+  assert.equal(passes(wf("    - run: npm test:unit"), { test: "agent-skills-toolkit ." }), false);
+  assert.equal(passes(wf("    - run: npm testing"), { test: "agent-skills-toolkit ." }), false);
+  assert.equal(passes(wf("    - run: npm run checks"), CHECK), false);
+  assert.equal(passes(wf("    - run: gh pr comment --body \"Run npm run check before you push\""), CHECK), false);
+  for (const odd of ["jobs: x", "jobs: [1]", "jobs:\n  a: null", "jobs:\n  a:\n    steps: x", "jobs:\n  a:\n    steps: [null, 5, { run: [npm run check] }]", "- a", ""]) assert.equal(passes(odd, CHECK), false, odd);
+});
+
+// Both forms in one script: the older one decides, because a plugin can pass through its looser match.
+test("a script with the vendored check and the installed command keeps the looser match", () => {
+  assert.equal(passes(wf("    - run: npm run check:lint"), { check: "agent-skills-toolkit . && node scripts/check.mjs ." }), true);
+});
+
+test("npm counts only as the command itself, and with the words that it adds to the script", () => {
+  const bare = { check: "agent-skills-toolkit", lint: "echo lint" };
+  for (const run of ["npm run lint -- npm run check", "npm run check -- --version", "npm run check --version", "npm run check -- gen-index", "npm run check -- -v", "npm ls npm run check", "npx npm run check", "git commit -m x npm run check", "npm run", "npm", "npm run check:x", "npm run lint agent-skills-toolkit"]) {
+    assert.equal(passes(wf(`    - run: ${run}`), bare), false, run);
+  }
+  for (const run of ["npm run check", "npm run check -- --json", "npm run check --silent", "CI=1 npm run check", "CI=1 FORCE_COLOR=0 npm run check -- check .", "if npm run check; then echo ok; fi", "! npm run check", "time npm run check", "pnpm run check", "if [ -f x ]; then npm run check; else true; fi", "if false; then true; else npm run check; fi", "if false; then true; elif npm run check; then true; fi", "for d in a; do npm run check; done", "{ npm run check; }", "npm run check>out.txt", "npm run check 2>&1"]) {
+    assert.equal(passes(wf(`    - run: "${run}"`), bare), true, run);
+  }
+  assert.equal(passes(wf("    - run: FORCE_COLOR=1 agent-skills-toolkit check .")), true);
+  assert.equal(passes(wf("    - run: A=1 B=2")), false);
+  assert.equal(passes(wf("    - run: npm test -- --help"), { test: "agent-skills-toolkit ." }), false);
+  assert.equal(passes(wf("    - run: npm run toString"), bare), false);
+  for (const check of ["agent-skills-toolkit -h", "agent-skills-toolkit --version>version.txt", "agent-skills-toolkit check . --help>help.txt"]) {
+    assert.equal(passes(wf("    - run: npm run check"), { check }), false, check);
+  }
+  assert.equal(passes(wf("    - run: npm run check"), { check: "agent-skills-toolkit>out.txt" }), true);
+});
+
+test("a text that YAML repeats many times is read once", () => {
+  const time = (repeats) => {
+    const ctx = plugin(`jobs:\n  build:\n    steps:\n    - &a\n      run: "${":;".repeat(100000)}"\n${"    - *a\n".repeat(repeats)}`, { check: "agent-skills-toolkit" });
+    const started = performance.now();
+    assert.equal(g2(ctx).length, 1);
+    return performance.now() - started;
+  };
+  time(1);
+  const [once, often] = [time(1), time(90)];
+  assert.ok(often < 10 * once + 200, `one: ${once.toFixed(0)} ms, ninety: ${often.toFixed(0)} ms`);
+});
+
+test("the lines of a heredoc are data, and the commands after it count again", () => {
+  const block = (...lines) => wf(["    - run: |", ...lines.map((l) => (l ? `        ${l}` : ""))].join("\n"));
+  const script = { check: "agent-skills-toolkit check ." };
+  for (const start of ["<<'EOF'", "<<EOF", '<<"EOF"', "<<-EOF", "<< EOF"]) {
+    for (const line of ["npm run check", "agent-skills-toolkit check ."]) {
+      assert.equal(passes(block(`cat > note.md ${start}`, "Please run this:", "", line, "EOF", "gh pr comment --body-file note.md"), script), false, `${start} ${line}`);
+      assert.equal(passes(block(`cat > note.md ${start}`, line, "EOF", line), script), true, `after ${start}: ${line}`);
+    }
+  }
+  assert.equal(passes(block("cat <<EOF && npm run check", "text", "EOF"), script), true);
+  assert.equal(passes(block("cat <<EOF", "npm run check"), script), false, "a heredoc without its end");
+  assert.equal(passes(block("cat <<< x", "npm run check"), script), true, "a here-string has no lines");
 });

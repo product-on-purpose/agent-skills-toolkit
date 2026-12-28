@@ -36,6 +36,12 @@ const DIAGRAM_KEYWORDS = [
   "packet-beta", "packet", "kanban", "architecture-beta", "radar-beta",
   "treemap", "zenuml", "info",
 ];
+// Mermaid also accepts these two without their "-beta". They are not in the list above, because the list matches
+// any line that STARTS with an entry, and both words are ordinary names: a flowchart that lost its header line
+// and whose first node is `sankey` must still be reported. So only a line passes that Mermaid 11.16.0 reads as the
+// header: `sankey` alone, without even a space after it, and `xychart` alone or with a direction, a semicolon or a
+// comment after it.
+const NAME_WITHOUT_BETA = /^\s*(?:sankey|xychart(?:\s+(?:horizontal|vertical))?[\s;]*(?:%%.*)?)$/;
 
 const SCAN = /\.(md|mdx)$/;
 
@@ -276,7 +282,7 @@ export function check(ctx) {
       // The recognized diagram type (undefined when the keyword rule below fails) scopes the mermaid
       // syntax-token allowance in bracketsBalanced: an unrecognized block gets no allowance at all.
       const diagramType = DIAGRAM_KEYWORDS.find((kw) => dl.text.startsWith(kw));
-      if (dl.index === -1 || !DIAGRAM_KEYWORDS.some((kw) => dl.text.startsWith(kw))) {
+      if (dl.index === -1 || (diagramType === undefined && !NAME_WITHOUT_BETA.test(bodyLines[dl.index]))) {
         const lineNo = dl.index === -1 ? b.startLine : b.startLine + 1 + dl.index;
         out.push(finding(meta.id, SEVERITY.ERROR, `mermaid block starting at line ${b.startLine} has no recognized diagram keyword on its first diagram line (line ${lineNo}, got ${JSON.stringify(firstWord)}).`, { file: rel, reqId: meta.reqId, line: lineNo }));
       }

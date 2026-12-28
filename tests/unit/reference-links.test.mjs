@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { check } from "../../scripts/checks/reference-links.mjs";
+import { check, linkAddress } from "../../scripts/checks/reference-links.mjs";
 
 function skillCtx(body) {
   const root = mkdtempSync(path.join(tmpdir(), "rl-"));
@@ -169,4 +169,108 @@ test("ACCEPTED COST: a dangling root-relative repo path is deliberately not repo
   // reversed and needs an ADR, not an edit.
   const ctx = skillCtx("see [nowhere](/docs/does-not-exist.md)");
   assert.equal(check(ctx).filter((f) => f.reqId === "U6").length, 0);
+});
+
+// --- A link with a title, and the other spellings of an address that CommonMark allows ---------------
+// U6 read everything between the parentheses as the path, so `[a](guide.md "The guide")` was reported as
+// broken although guide.md is there. Each spelling is tested twice: the target exists, and it does not.
+
+/** A skill with these files under references/, and the U6 messages for this body. */
+function u6(body, files = []) {
+  const ctx = skillCtx(body);
+  const refs = path.join(ctx.skills[0].dir, "references");
+  mkdirSync(refs, { recursive: true });
+  for (const f of files) writeFileSync(path.join(refs, f), "x");
+  return check(ctx).map((f) => f.message);
+}
+const broken = (raw) => `reference link "${raw}" does not resolve (resolves relative to the containing file).`;
+
+for (const [raw, file] of [
+  ['references/guide.md "The guide"', "guide.md"],
+  ["references/guide.md 'The guide'", "guide.md"],
+  ['references/guide.md#part "The guide"', "guide.md"],
+  ['references/guide.md\n"The guide"', "guide.md"],
+  ["<references/guide.md>", "guide.md"],
+  ["<references/my guide.md>", "my guide.md"],
+  ['<references/my guide.md> "The guide"', "my guide.md"],
+  ["references/my%20guide.md", "my guide.md"],
+  ["references/guide.md?plain=1", "guide.md"],
+  ["<references/guide.md#part>", "guide.md"],
+  ["references/my%20guide.md#part", "my guide.md"],
+  ['references/guide.md\r\n"The guide"', "guide.md"],
+  ['references/guide.md\t"The guide"', "guide.md"],
+  [' references/guide.md "The guide" ', "guide.md"],
+  ['references/guide.md "say \\"hi\\" to it"', "guide.md"],
+]) {
+  test(`U6 reads the address of (${JSON.stringify(raw).slice(1, -1)}): found when the file is there, reported word for word when it is not`, () => {
+    assert.deepEqual(u6(`see [the guide](${raw})`, [file]), []);
+    assert.deepEqual(u6(`![the picture](${raw})`, [file]), []);
+    assert.deepEqual(u6(`see [the guide](${raw})`), [broken(raw)]);
+  });
+}
+
+// The finding quotes the text up to the first ")", as it always did: a waiver can match on it.
+for (const [link, file, quoted] of [
+  ["[g](references/a_(b).md)", "a_(b).md", "references/a_(b"],
+  ["[g](references/a_\\(b\\).md)", "a_(b).md", "references/a_\\(b\\"],
+  ['[g](references/guide.md "see (this) part")', "guide.md", 'references/guide.md "see (this'],
+  ["[g](references/guide.md (The guide))", "guide.md", "references/guide.md (The guide"],
+  ['[g](references/a_(b_(c)).md "T")', "a_(b_(c)).md", "references/a_(b_(c"],
+  ["[g](references/a\\(b.md)", "a(b.md", "references/a\\(b.md"],
+  ['[see (x)](references/guide.md "T")', "guide.md", 'references/guide.md "T"'],
+]) {
+  test(`U6 reads ${link}, whose address or title holds a parenthesis`, () => {
+    assert.deepEqual(u6(link, [file]), []);
+    assert.deepEqual(u6(link), [broken(quoted)]);
+  });
+}
+
+test("U6 skips an external address or an anchor inside angle brackets, as it does without them", () => {
+  assert.deepEqual(u6("[a](<https://example.test/a>) [b](<#part>) [c](<https://example.test> 'Title')"), []);
+});
+
+test("a file name that only looks like an escape or a title still resolves (U6)", () => {
+  assert.deepEqual(u6("[a](references/a%20b.md) [b](references/100%.md) [c](references/it's.md) [d](references/x 'y'.md)", ["a%20b.md", "100%.md", "it's.md", "x 'y'.md"]), []);
+  assert.deepEqual(u6("[b](references/100%.md)"), [broken("references/100%.md")]);
+});
+
+test("a text after the address that is no title keeps the finding (U6)", () => {
+  for (const raw of ['references/guide.md "never closed', 'references/guide.md"no space"', "references/guide.md two words", "<references/guide.md", '<references/guide.md>"T"', 'references/guide.md\f"T"', "<>", "?a=1", 'references/guide.md?x=( "T"', 'references/guide.md "The guide"\n\n', 'references/guide.md "The guide.\n \t\r\n## Next"']) {
+    assert.deepEqual(u6(`see [g](${raw})`, ["guide.md"]), [broken(raw)], raw);
+  }
+});
+
+test("the forms U6 never read stay unread, so none of them is a new error", () => {
+  assert.deepEqual(u6('[a]: references/gone.md "Title"\n\n[a\\]b](references/gone.md) [a [b] c](references/gone.md)'), []);
+});
+
+test("one broken and one good link with a title in one line: only the broken one is reported (U6)", () => {
+  assert.deepEqual(u6('[a](references/gone.md "A") and [b](references/guide.md "B")', ["guide.md"]), [broken('references/gone.md "A"')]);
+});
+
+// Only the reading of the links is measured. The whole check also looks for each file, and that depends on the disk.
+test("a page of unfinished links takes linear time (U6)", () => {
+  for (const unit of ["[a](b()", "[a](b\\)", "[a](b (c\\)", '[a](b "c)', "[a](<b)", "[a](b (c)", "[a](   b)"]) {
+    const page = unit.repeat(40000);
+    const started = performance.now();
+    for (let open = 3; open < page.length; open += unit.length) linkAddress(page, open);
+    const ms = performance.now() - started;
+    assert.ok(ms < 3000, `${unit}: ${ms.toFixed(0)} ms`);
+  }
+});
+
+// The query was decoded together with the path, so "/../" inside it led from a missing file to one that exists.
+test("nothing in a query or in an encoded separator makes a missing file look present (U6)", () => {
+  for (const raw of ["gone.md?file=%2F..%2FSKILL.md", "<gone.md?file=%2F..%2FSKILL.md>", 'gone.md?file=%2F..%2FSKILL.md "Title"', "gone.md?file=%5C..%5CSKILL.md", "gone%2F..%2FSKILL.md", "gone%5c..%5cSKILL.md", "references%2Fguide.md", "?file=SKILL.md", "gone.md#x?y", 'gone.md?next=/../SKILL.md "Open"', "<gone.md?next=/../SKILL.md>", 'gone.md\\?next=/../SKILL.md "Open"', 'gone.md#x?y/../../SKILL.md "Open"']) {
+    const ctx = skillCtx(`see [g](${raw})`);
+    writeFileSync(path.join(ctx.skills[0].dir, "SKILL.md"), "x");
+    mkdirSync(path.join(ctx.skills[0].dir, "references"), { recursive: true });
+    writeFileSync(path.join(ctx.skills[0].dir, "references", "guide.md"), "x");
+    assert.deepEqual(check(ctx).map((f) => f.message), [broken(raw)], raw);
+  }
+});
+
+test("U6 still accepts a link to a folder, and only a real escape is taken out", () => {
+  assert.deepEqual(u6('[a](references) [b](references/ "The folder") [c](<references>)', ["guide.md"]), []);
+  assert.deepEqual(u6('[a](references\\guide.md "T")'), [broken('references\\guide.md "T"')], "a backslash before a letter is no escape");
 });

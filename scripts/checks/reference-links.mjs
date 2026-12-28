@@ -56,7 +56,89 @@ function stripCode(text) {
     .replace(/(`+)(.+?)\1/g, "");
 }
 
-/** Flag every relative markdown link in `text` that does not resolve from `baseDir`. */
+/** Is there a file or a folder at `target`, seen from `baseDir`? */
+function resolves(baseDir, target) {
+  try {
+    const st = statSync(path.resolve(baseDir, target));
+    return st.isFile() || st.isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+const SPACE = /[ \t\r\n]/;
+const TITLE_END = { '"': '"', "'": "'", "(": ")" };
+// CommonMark lets a reader limit how deep parentheses nest in an address, and its own program stops at 32. That
+// also keeps a page of unfinished links linear: each of them would be read to the end of the file otherwise.
+const MAX_DEPTH = 32;
+
+/**
+ * The address of the link whose "(" stands at `open`, as CommonMark reads it: `<...>` or a run without spaces,
+ * then an optional title, then ")". Null when the text does not have that shape. Escapes stay as written.
+ */
+export function linkAddress(text, open) {
+  let i = open + 1;
+  const skipSpace = () => { while (i < text.length && SPACE.test(text[i])) i++; };
+  skipSpace();
+  const start = i;
+  let address;
+  if (text[i] === "<") {
+    for (i++; text[i] !== ">"; i++) {
+      if (i >= text.length || text[i] === "\n" || text[i] === "<") return null;
+      if (text[i] === "\\") i++;
+    }
+    address = text.slice(start + 1, i);
+    i++;
+  } else {
+    let depth = 0;
+    for (; i < text.length && !SPACE.test(text[i]); i++) {
+      if (text[i] === "\\") i++;
+      else if (text[i] === "(" && ++depth > MAX_DEPTH) return null;
+      else if (text[i] === ")" && --depth < 0) break;
+    }
+    if (depth > 0) return null; // a "(" that nothing closes
+    address = text.slice(start, i);
+  }
+  const end = i;
+  skipSpace();
+  const close = i > end ? TITLE_END[text[i]] : undefined;
+  if (close) {
+    for (i++; text[i] !== close; i++) {
+      if (i >= text.length || (close === ")" && text[i] === "(")) return null;
+      if (text[i] === "\\") i++;
+    }
+    i++;
+    skipSpace();
+  }
+  // A link ends with its paragraph, so an empty line inside it means that this is none.
+  return text[i] === ")" && !/\n[ \t\r]*\n/.test(text.slice(open, i)) ? address : null;
+}
+
+/**
+ * The paths that an address can mean on disk: without its escapes, its "#part" and its "?query", then also decoded.
+ * The query never takes part, and an encoded separator stays encoded. Otherwise a missing `gone.md?next=/../SKILL.md`
+ * or `gone.md%2F..%2FSKILL.md` would lead to a file that exists.
+ */
+function pathsOf(address) {
+  const path = address.replace(/\\([!-/:-@[-`{-~])/g, "$1").split(/[?#]/)[0];
+  const paths = new Set([path]);
+  if (!/%(?:2f|5c)/i.test(path)) {
+    try {
+      paths.add(decodeURIComponent(path));
+    } catch {
+      // "100%.md" is a name, not an escape
+    }
+  }
+  paths.delete("");
+  return [...paths];
+}
+
+/**
+ * Flag every relative markdown link in `text` that does not resolve from `baseDir`. The text between the
+ * parentheses is tried as a path first, as it stands. Only when nothing is there, the link is read again as
+ * CommonMark reads it, with a title, angle brackets or an escape. So the second reading can only REMOVE a
+ * finding, and a file whose name looks like a link with a title keeps resolving.
+ */
 function scanLinks(text, baseDir, fileRel, out) {
   let m;
   LINK.lastIndex = 0;
@@ -67,15 +149,10 @@ function scanLinks(text, baseDir, fileRel, out) {
     if (TEMPLATE_TOKEN.test(target)) continue;
     target = target.split("#")[0];
     if (!target) continue;
-    const resolved = path.resolve(baseDir, target);
-    let ok = false;
-    try {
-      const st = statSync(resolved);
-      ok = st.isFile() || st.isDirectory();
-    } catch {
-      ok = false;
-    }
-    if (!ok) out.push(finding(meta.id, SEVERITY.ERROR, `reference link "${m[1]}" does not resolve (resolves relative to the containing file).`, { file: fileRel, reqId: "U6" }));
+    if (resolves(baseDir, target)) continue;
+    const address = linkAddress(scanText, m.index + m[0].indexOf("](") + 1);
+    const found = address !== null && (SKIP_SCHEME.test(address) || pathsOf(address).some((p) => p !== target && resolves(baseDir, p)));
+    if (!found) out.push(finding(meta.id, SEVERITY.ERROR, `reference link "${m[1]}" does not resolve (resolves relative to the containing file).`, { file: fileRel, reqId: "U6" }));
   }
 }
 

@@ -386,3 +386,27 @@ test("ACCEPTED false negative: a stray hyphen-paren in sequence message text no 
     assert.equal(check({ root: dir }).length, 0, "accepted trade-off; change this only via a new ADR");
   });
 });
+
+// Mermaid dropped the "-beta" from these two names. U12 knew only the old spelling.
+test("xychart and sankey are recognized with and without -beta (U12)", () => {
+  for (const head of ["xychart", "xychart-beta", "xychart horizontal", "xychart-beta horizontal", "sankey", "  sankey", "sankey-beta", "sankey-beta  ", "xychart  ", "xychart;", "xychart vertical;", "xychart %% sales", "xychart horizontal %% sales", "xychart%% sales", "xychart ; "]) {
+    inTmp("mermaid-new-names-", (dir) => {
+      const rest = head.startsWith("xychart") ? "\n  title \"Sales\"\n  x-axis [jan, feb]\n  bar [5, 6]" : "\n\nA,B,10";
+      writeFileSync(path.join(dir, "a.md"), md(head + rest));
+      assert.deepEqual(check({ root: dir }).map((f) => f.message), [], head);
+    });
+  }
+});
+
+// The two words are ordinary names. A flowchart that lost its header line must not pass because its first node
+// has one of them.
+test("a first line that only starts with one of the two words is still reported (U12)", () => {
+  for (const line of ["xychart --> b", "sankey-->b", "sankey -.-> b", "xychart ==> b", "sankey <--> b", "sankey o--o b", "xychart ~~~ b", "sankey & b --> c", "sankey:::big --> b", "sankey[Flows] --> b", "xychart(Plot)", "sankeyFlow", "xychart2", "xychart-old", "xychart_a --> b", "sankey [Flows] --> b", "xychart (Plot) --> users", "sankey e1@--> b", "xychart e1@--> b", "xychart {Plot}", "sankey A,B,10", "xychart sales", "xychart horizontal sales", "xychart horizontalsales", "xychart barrel --> b", "xychart line-a --> b", "xychart%", "sankey;", "sankey ", "  sankey  ", "sankey %% flows", "sankey horizontal", "sankey x--x b", "sankey -> b", "sankey ->> b: hi", "sankey; a --> b", "sankey <|-- Dog", "xychart \"Sales\"", "xychart horizontal; a --> b"]) {
+    inTmp("mermaid-not-new-names-", (dir) => {
+      writeFileSync(path.join(dir, "a.md"), md(line));
+      const got = check({ root: dir }).map((f) => f.message);
+      assert.equal(got.length, 1, `${line}: ${got.join(" | ")}`);
+      assert.match(got[0], /no recognized diagram keyword/, line);
+    });
+  }
+});
